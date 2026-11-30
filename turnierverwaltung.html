@@ -657,6 +657,16 @@ tbody tr:hover,.history-table tbody tr:hover{background:#252a31!important}
 }
 .club-multi-row{border-color:#343a43!important}
 
+.meldestand{display:flex;align-items:center;gap:10px;margin-top:8px;font-size:.86rem;font-weight:600;flex-wrap:wrap}
+.meldestand-balken{flex:0 0 120px;height:8px;border-radius:5px;background:rgba(127,127,127,.28);overflow:hidden}
+.meldestand-balken span{display:block;height:100%;border-radius:5px;background:#2f9e44}
+.meldestand[data-stand="knapp"] .meldestand-balken span{background:#e8890c}
+.meldestand[data-stand="voll"] .meldestand-balken span{background:#d63a3a}
+.meldestand-hinweis{padding:1px 8px;border-radius:10px;font-size:.78rem;color:#fff!important}
+.meldestand[data-stand="knapp"] .meldestand-hinweis{background:#e8890c}
+.meldestand[data-stand="voll"] .meldestand-hinweis{background:#d63a3a}
+.mobile-mode .meldestand{margin-top:5px;font-size:.8rem;gap:7px}
+.mobile-mode .meldestand-balken{flex-basis:80px}
 .list-item{
   color:#f2f4f7!important;
   border-color:#343a43!important;
@@ -4786,7 +4796,7 @@ if(!embeddedInMain){
 }
 let turniereUnsub = null, vereineUnsub = null, dokumenteUnsub = null, historyMeldungenUnsub = null, liveMeldungenUnsub = null, liveStartlistenViewerUnsub = null;
 let vereineGeladen=false, dokumenteGeladen=false, dokumenteMeldungen=[];
-let turniereCache = [], meldungenCache = [], meldungenGeladen = false, editMeldungId = null, historyMeldungenCache=[], liveMeldungenAll=[], liveStartlistenCache=[];
+let turniereCache = [], meldungenCache = [], meldungenGeladen = false, editMeldungId = null, historyMeldungenCache=[], liveMeldungenAll=[], liveMeldungenGeladen=false, liveStartlistenCache=[];
 let liveStartlistenPublishTimer=null;
 let busy = false;
 let messageTimer;
@@ -4813,7 +4823,7 @@ function stopListeners() {
   document.getElementById('historyBody')?.replaceChildren();document.getElementById('historyCompareBody')?.replaceChildren();historyBasisStatus('Teilnahmehistorie wird nach Anmeldung aus Firebase geladen.');
   vereineGeladen=false; dokumenteGeladen=false; dokumenteMeldungen=[];
   documentDrafts.clear(); activeDocumentId="";
-  turniereCache = []; vereineCache = []; meldungenCache = []; historyMeldungenCache=[]; liveMeldungenAll=[]; aktuellesTurnier = null;
+  turniereCache = []; vereineCache = []; meldungenCache = []; historyMeldungenCache=[]; liveMeldungenAll=[]; liveMeldungenGeladen=false; aktuellesTurnier = null;
   meldungenGeladen = false; editMeldungId = null;
   document.getElementById('turniereListe').replaceChildren();
   document.getElementById('dTurnierSelect').value='';
@@ -5494,7 +5504,8 @@ function listenLiveStartlistenSource(){
   if(liveMeldungenUnsub)liveMeldungenUnsub();
   liveMeldungenUnsub=onSnapshot(query(collection(db,'meldungen')),snap=>{
     homepageEntriesLoaded = !snap.metadata?.fromCache && !snap.metadata?.hasPendingWrites;
-    liveMeldungenAll=snap.docs.map(d=>({...d.data(),id:d.id}));
+    liveMeldungenAll=snap.docs.map(d=>({...d.data(),id:d.id}));liveMeldungenGeladen=true;
+    updateMeldestandAnzeigen();
     scheduleLiveStartlistenPublish();
     if (homepageEntriesLoaded) turniereCache.filter(t=>t.homepageFreigabe?.startList).forEach(t=>publishHomepageTournament(t));
   },err=>console.warn('Live Startlisten Meldungen:',err),{includeMetadataChanges:true});
@@ -5822,10 +5833,27 @@ function renderTurniere() {
   if(!list.length) container.innerHTML='<p class="meta">'+(term?'Keine passenden offenen Turniere gefunden.':'Keine offenen Turniere vorhanden. Abgeschlossene Turniere findest du im Archiv.')+'</p>';
   list.forEach(t=>{
     const item=document.createElement('button'); item.className='list-item';
-    item.innerHTML=`<div><strong>${escapeHtml(t.name||'Turnier')}</strong><div class="meta">${escapeHtml([t.datum?formatDatum(t.datum):'Datum offen',tournamentCategory(t),t.uhrzeit?t.uhrzeit+' Uhr':'',t.ort,t.maxMannschaften?'Max. '+t.maxMannschaften+' Mannschaften':''].filter(Boolean).join(' · '))}</div></div><span aria-hidden="true">›</span>`;
+    item.innerHTML=`<div><strong>${escapeHtml(t.name||'Turnier')}</strong><div class="meta">${escapeHtml([t.datum?formatDatum(t.datum):'Datum offen',tournamentCategory(t),t.uhrzeit?t.uhrzeit+' Uhr':'',t.ort,t.maxMannschaften?'Max. '+t.maxMannschaften+' Mannschaften':''].filter(Boolean).join(' · '))}</div><div class="meldestand" data-meldestand="${escapeHtml(t.id)}"></div></div><span aria-hidden="true">›</span>`;
     item.addEventListener('click',()=>openTurnier(t.id,t)); container.appendChild(item);
   });
   renderArchiv();
+  updateMeldestandAnzeigen();
+}
+
+// Meldestand je Turnier in der Turnierliste, z. B. „8 von 10 Mannschaften gemeldet“.
+// Gezählt werden alle gespeicherten Meldungen; abgemeldete Mannschaften sind gelöscht und zählen nicht.
+function meldestandText(anzahl,max){return max?`${anzahl} von ${max} Mannschaften gemeldet`:`${anzahl} Mannschaft${anzahl===1?'':'en'} gemeldet`;}
+function updateMeldestandAnzeigen(){
+  document.querySelectorAll('#turniereListe [data-meldestand]').forEach(el=>{
+    const t=turniereCache.find(x=>x.id===el.dataset.meldestand);if(!t)return;
+    if(!liveMeldungenGeladen){el.removeAttribute('data-stand');el.textContent='Meldungen werden geladen …';return;}
+    const anzahl=liveMeldungenAll.filter(m=>m.turnierId===t.id).length,max=Number(t.maxMannschaften)||0,frei=max-anzahl;
+    const stand=!max?'offen':frei<=0?'voll':frei<=2?'knapp':'frei';
+    el.dataset.stand=stand;
+    const hinweis=stand==='voll'?'Ausgebucht':stand==='knapp'?`noch ${frei} ${frei===1?'Platz':'Plätze'} frei`:'';
+    el.innerHTML=(max?`<span class="meldestand-balken" aria-hidden="true"><span style="width:${Math.min(100,Math.round(anzahl/max*100))}%"></span></span>`:'')
+      +`<span>${meldestandText(anzahl,max)}</span>`+(hinweis?`<span class="meldestand-hinweis">${hinweis}</span>`:'');
+  });
 }
 
 // V2.9.34 – Archivnachtrag und originalgetreue PDF-Anzeige.
@@ -6247,7 +6275,7 @@ function listenMeldungen(turnierId) {
 function updateKapazitaetsAnzeige() {
   const el=document.getElementById('tdKapazitaet'),btn=document.getElementById('tdAddMeldungBtn');
   const max=aktuellesTurnier?.maxMannschaften;
-  el.classList.remove('hidden'); el.textContent=meldungenGeladen?`${aktuelleMeldungenAnzahl}${max?' / '+max:''} Mannschaften gemeldet${max?' · '+Math.max(0,max-aktuelleMeldungenAnzahl)+' freie Plätze':''}`:'Mannschaften werden geladen …';
+  el.classList.remove('hidden'); el.textContent=meldungenGeladen?`${meldestandText(aktuelleMeldungenAnzahl,max)}${max?' · '+Math.max(0,max-aktuelleMeldungenAnzahl)+' freie Plätze':''}`:'Mannschaften werden geladen …';
   const voll=!editMeldungId && max && aktuelleMeldungenAnzahl>=max;
   btn.disabled=busy || !meldungenGeladen || voll || !navigator.onLine;
   btn.textContent=editMeldungId?'Änderung speichern':voll?'Maximale Anzahl erreicht':'Mannschaft hinzufügen';
