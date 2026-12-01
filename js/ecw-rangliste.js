@@ -25,10 +25,10 @@ const WOMEN_CATS=['Frauencup','Vereinsmeisterschaft','Frauen Solo Pyramide'],WOM
 const inScope=(cat,scope)=>scope==='frauen'?WOMEN_CATS.includes(cat):!WOMEN_ONLY.includes(cat);
 const DEFAULT_TYPE={'Frauen Solo Pyramide':'pyramid','Frauencup':'group','Duo Cup':'group','Montags Solo':'round','Solo Cup':'round','Solo Pyramide':'pyramid','Ziel-JM':'jm','Vereinsmeisterschaft':'vm'};
 const PYR_WIN=2,PYR_LOSS=1;
-// Die Solo Pyramide ersetzt ab dieser Saison den Solo Cup. Vorher zählt sie in der allgemeinen Rangliste nicht,
-// ab dann zählt der Solo Cup nicht mehr. (Frauen Solo Pyramide ist davon nicht betroffen.)
-const PYRAMID_FROM='2027/28';
-function pyramidActive(season){return seasonKey(season)>=seasonKey(PYRAMID_FROM);}
+// Die Solo Pyramide zählt erst, wenn ein Admin sie in der Vereinsrangliste aktiviert. Dann ersetzt sie den
+// Solo Cup (der zählt ab da nicht mehr). Die Frauen Solo Pyramide ist davon nicht betroffen.
+function pyramidActive(){return !!cfg?.pyramidOn;}
+const PYR_TOP={'Solo Pyramide':200,'Frauen Solo Pyramide':150};
 let cfg=null,result=null,busy=false,msg='',openEv=null;
 
 const esc=s=>String(s??'').replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
@@ -43,11 +43,12 @@ const seasonKey=s=>Number(String(s||'').match(/\d{4}/)?.[0]||0);
 function currentSeason(){const d=new Date(),y=d.getFullYear();return d.getMonth()>=11?y+'/'+String(y+1).slice(2):(y-1)+'/'+String(y).slice(2);}
 
 // Solo Pyramide: 150 / 130 / 110, danach gleichmäßig bis 15 Punkte für den Letzten
-function pyramidPoints(rank,n){
+// Höchstwert je Pyramide (allgemein 200, Damen 150): alle Stufen werden im gleichen Verhältnis umgerechnet
+function pyramidPoints(rank,n,max){
   if(!(n>0)||!(rank>0))return 0;
-  const top=[150,130,110];if(rank<=3)return top[rank-1];
-  if(n<=3)return 15;
-  return Math.round(110-(110-15)*(rank-3)/(n-3));
+  const f=(Number(max)||150)/150,top=[150,130,110];if(rank<=3)return Math.round(top[rank-1]*f);
+  if(n<=3)return Math.round(15*f);
+  return Math.round((110-(110-15)*(rank-3)/(n-3))*f);
 }
 // Duo Cup Zwischenstand: 10 Punkte je Mannschaft – bei 16 Mannschaften Erster 160, Zweiter 150 … Letzter 10
 function cupLivePoints(rank,n){return rank>0&&n>0?Math.max(0,10*(n-rank+1)):0;}
@@ -190,7 +191,7 @@ async function load(){
   let rl;
   try{rl=await getDoc(DOC[0],DOC[1]);}catch(e){cfg=null;throw Error('Rangliste konnte nicht geladen werden ('+(e.code||e.message)+'). Es wurde nichts verändert.');}
   const c=rl&&rl.config||{};
-  cfg={visible:!!c.visible,season:c.season||currentSeason(),events:Array.isArray(c.events)?c.events:[],aliases:c.aliases&&typeof c.aliases==='object'?c.aliases:{},seeded:!!c.seeded,seedVersion:Number(c.seedVersion)||(c.seeded?1:0),women:Array.isArray(c.women)?c.women:[],jmCarry:c.jmCarry&&typeof c.jmCarry==='object'?c.jmCarry:null};
+  cfg={visible:!!c.visible,season:c.season||currentSeason(),events:Array.isArray(c.events)?c.events:[],aliases:c.aliases&&typeof c.aliases==='object'?c.aliases:{},pyramidOn:!!c.pyramidOn,seeded:!!c.seeded,seedVersion:Number(c.seedVersion)||(c.seeded?1:0),women:Array.isArray(c.women)?c.women:[],jmCarry:c.jmCarry&&typeof c.jmCarry==='object'?c.jmCarry:null};
   // ältere Version: nur StockTV-Ergebnisse ohne Kategorie
   cfg.events.forEach(ev=>{if(!ev.category)ev.category=ev.type==='vm'?'Vereinsmeisterschaft':'Duo Cup';if(!ev.season)ev.season=cfg.season;if(ev.type==='cupFinal')ev.type='final';
     if(!Array.isArray(ev.rows))ev.rows=[];ev.rows.forEach(r=>{if(!Array.isArray(r.players))r.players=[];});});
@@ -200,7 +201,7 @@ async function load(){
 }
 async function saveConfig(extra){
   if(!isAdmin())throw Error('Nur Administratoren dürfen die Rangliste bearbeiten.');
-  const payload={visible:!!cfg.visible,config:{visible:!!cfg.visible,season:cfg.season,events:cfg.events,aliases:cfg.aliases,seeded:!!cfg.seeded,seedVersion:cfg.seedVersion||0,women:cfg.women||[],jmCarry:cfg.jmCarry||null},...(extra||{})};
+  const payload={visible:!!cfg.visible,config:{visible:!!cfg.visible,season:cfg.season,events:cfg.events,aliases:cfg.aliases,pyramidOn:!!cfg.pyramidOn,seeded:!!cfg.seeded,seedVersion:cfg.seedVersion||0,women:cfg.women||[],jmCarry:cfg.jmCarry||null},...(extra||{})};
   await db().collection(DOC[0]).doc(DOC[1]).set(JSON.parse(JSON.stringify(payload)),{merge:true});
 }
 
@@ -211,8 +212,8 @@ function countingSeasons(){
   return latest;
 }
 const counts=(ev,latest)=>latest[ev.category]===ev.season
-  &&!(ev.category==='Solo Pyramide'&&!pyramidActive(ev.season))
-  &&!(ev.category==='Solo Cup'&&pyramidActive(cfg.season));
+  &&!(ev.category==='Solo Pyramide'&&!pyramidActive())
+  &&!(ev.category==='Solo Cup'&&pyramidActive());
 
 /* ---------- Berechnung ---------- */
 function isWoman(name,ros){
@@ -234,7 +235,7 @@ function compute(scope){
     const t=TYPES[ev.type]||TYPES.group,n=Number(ev.n)||ev.rows.length;
     for(const r of ev.rows){
       // Ziel-JM: Punkte = Endergebnis (Durchschnitt laut Wertungsregeln); ohne Wert nach Platz
-      const pts=ev.type==='cupLive'?cupLivePoints(Number(r.rank),n):ev.type==='jm'&&Number.isFinite(Number(r.value))&&r.value!==''&&r.value!==null?Math.round(Number(r.value)):ev.type==='pyramid'?pyramidPoints(Number(r.rank),n):placePoints(t.max,Number(r.rank),n);
+      const pts=ev.type==='cupLive'?cupLivePoints(Number(r.rank),n):ev.type==='jm'&&Number.isFinite(Number(r.value))&&r.value!==''&&r.value!==null?Math.round(Number(r.value)):ev.type==='pyramid'?pyramidPoints(Number(r.rank),n,PYR_TOP[ev.category]):placePoints(t.max,Number(r.rank),n);
       const seen=new Set(),names=r.players.map(x=>resolveName(x,ros)).map(clean).filter(Boolean);
       // einzelne Wörter, die nur Teil eines vollen Namens derselben Zeile sind (ältere StockTV-Einlesung), überspringen
       const words=new Set(names.filter(n=>/\s/.test(n)).flatMap(n=>n.toLocaleLowerCase('de-DE').split(' ')));
@@ -415,6 +416,7 @@ function render(){
   const typeOpts=Object.entries(TYPES).map(([k,t])=>'<option value="'+k+'">'+esc(t.label)+' – max. '+t.max+'</option>').join('');
   root.innerHTML='<div class="card"><div class="rl-row">'
     +'<button type="button" class="primary" data-rl-publish'+(busy?' disabled':'')+'>Rangliste berechnen</button><button type="button" data-rl-print>Drucken</button></div>'
+    +'<label style="display:flex;gap:8px;align-items:center;margin-top:10px"><input type="checkbox" data-rl-pyramid'+(cfg.pyramidOn?' checked':'')+' style="width:auto;margin:0"> <b>Solo Pyramide aktiviert</b> <span class="small">(zählt dann statt Solo Cup, Erster 200 Punkte)</span></label>'
     +'<label style="display:flex;gap:8px;align-items:center;margin-top:10px"><input type="checkbox" data-rl-visible'+(cfg.visible?' checked':'')+' style="width:auto;margin:0"> <b>Am Smartphone in „Meine Ergebnisse“ anzeigen</b></label>'
     +(msg?'<div class="small" style="margin-top:8px">'+esc(msg)+'</div>':'')+'</div>'
     +'<div class="card"><h3 style="margin-top:0">Rangliste Herren</h3>'+table+'</div>'
@@ -435,14 +437,18 @@ function render(){
     +'<div class="rl-row" style="margin-top:12px"><label class="small" style="display:flex;gap:6px;align-items:center;margin:0">Aktuelle Saison (Vorgabe für neue Einträge) <input type="text" data-rl-season value="'+esc(cfg.season)+'" style="width:90px"></label></div></div>'
     +'<div class="card"><h3 style="margin-top:0">Eingetragene Wettbewerbe</h3>'+(evHtml||'<div class="small">Noch keine Wettbewerbe eingetragen.</div>')+'<div class="small" style="margin-top:8px">Spieler, die nicht in der Spielerliste stehen, sind rot markiert. Unten unter „Namen prüfen“ den richtigen Spieler aus der Spielerliste zuordnen – die Zuordnung wird gemerkt und beim nächsten Einlesen automatisch verwendet.</div></div>'
     +namesCard()
-    +'<div class="card"><h3 style="margin-top:0">Punkteverteilung</h3><table class="rl-table">'+Object.values(TYPES).map(t=>'<tr><td>'+esc(t.label)+'</td><td class="r"><b>'+t.max+'</b></td></tr>').join('')+'<tr><td colspan="2" class="small">Solo Pyramide zählt erst ab Saison '+PYRAMID_FROM+' und ersetzt dann den Solo Cup (Frauen Solo Pyramide zählt in der Damenwertung schon jetzt).</td></tr><tr><td>Solo Pyramide · Endstand Platz 1 / 2 / 3, danach abgestuft bis 15</td><td class="r"><b>150 / 130 / 110</b></td></tr><tr><td>Solo Pyramide · je gewonnenes / verlorenes Spiel</td><td class="r"><b>'+PYR_WIN+' / '+PYR_LOSS+'</b></td></tr></table><div class="small">Sieger 100 %, Letzter 10 % der Höchstpunkte, dazwischen gleichmäßig. Mannschaften: jeder Spieler bekommt die Punkte der Mannschaft.</div></div>';
+    +'<div class="card"><h3 style="margin-top:0">Punkteverteilung</h3><table class="rl-table">'+Object.values(TYPES).map(t=>'<tr><td>'+esc(t.label)+'</td><td class="r"><b>'+t.max+'</b></td></tr>').join('')+'<tr><td colspan="2" class="small">Solo Pyramide zählt erst, wenn sie oben aktiviert ist ('+(cfg.pyramidOn?'<b>aktiviert</b>':'<b>noch nicht aktiviert</b>')+'), und ersetzt dann den Solo Cup.</td></tr><tr><td>Solo Pyramide · Endstand Platz 1 / 2 / 3, danach abgestuft bis 20</td><td class="r"><b>200 / 173 / 147</b></td></tr><tr><td>Frauen Solo Pyramide · Platz 1 / 2 / 3, danach abgestuft bis 15</td><td class="r"><b>150 / 130 / 110</b></td></tr><tr><td>Solo Pyramide · je gewonnenes / verlorenes Spiel</td><td class="r"><b>'+PYR_WIN+' / '+PYR_LOSS+'</b></td></tr></table><div class="small">Sieger 100 %, Letzter 10 % der Höchstpunkte, dazwischen gleichmäßig. Mannschaften: jeder Spieler bekommt die Punkte der Mannschaft.</div></div>';
   const catSel=root.querySelector('#rlNewCat'),typeSel=root.querySelector('#rlNewType');
   if(catSel&&typeSel){typeSel.value=DEFAULT_TYPE[catSel.value]||'group';catSel.onchange=()=>{typeSel.value=DEFAULT_TYPE[catSel.value]||'group';};}
 }
 async function onChange(e){
   const t=e.target,d=t.dataset;if(!cfg)return;
   try{
-    if('rlVisible' in d){
+    if('rlPyramid' in d){
+      if(!confirm(t.checked?'Solo Pyramide aktivieren? Sie zählt dann in der Rangliste, der Solo Cup zählt nicht mehr.':'Solo Pyramide deaktivieren? Ihre Punkte fallen aus der Rangliste, der Solo Cup zählt wieder.')){t.checked=!t.checked;return;}
+      cfg.pyramidOn=t.checked;liveSig='';await saveConfig();await autoRefresh('Solo Pyramide '+(t.checked?'aktiviert':'deaktiviert'));await publish();
+      msg=cfg.pyramidOn?'Solo Pyramide ist aktiviert (ersetzt den Solo Cup).':'Solo Pyramide ist deaktiviert.';render();
+    }else if('rlVisible' in d){
       if(t.checked&&!confirm('Rangliste jetzt für alle Spieler am Smartphone anzeigen?')){t.checked=false;return;}
       cfg.visible=t.checked;await saveConfig();msg=cfg.visible?'Rangliste ist am Smartphone sichtbar.':'Rangliste am Smartphone ausgeblendet.';render();
     }else if('rlSeason' in d){cfg.season=clean(t.value)||currentSeason();await saveConfig();render();}
@@ -529,7 +535,7 @@ async function autoRefresh(reason){
     if(!cfg)await load();
     const ros=roster(),season=cfg.season,live=[];
     const duo=await liveDuoEvents(ros);duo.forEach(e=>live.push({...e,source:'live-duo'}));
-    for(const w of [false,true]){if(!w&&!pyramidActive(season))continue;const e=await livePyramidEvent(w,ros);if(e)live.push({...e,source:w?'live-pyrF':'live-pyr'});}
+    for(const w of [false,true]){if(!w&&!pyramidActive())continue;const e=await livePyramidEvent(w,ros);if(e)live.push({...e,source:w?'live-pyrF':'live-pyr'});}
     const sig=JSON.stringify(live.map(e=>[e.source,e.label,e.n,e.rows.map(r=>[r.rank,r.players,r.played]),e.games||null]))+'|'+season;
     const stored=JSON.stringify(cfg.events.filter(e=>String(e.source||'').startsWith('live-')&&e.season===season).map(e=>[e.source,e.label,e.n,e.rows.map(r=>[r.rank,r.players,r.played]),e.games||null]))+'|'+season;
     if((sig===liveSig||sig===stored)&&!cfg.seasonAuto){liveSig=sig;return;}
