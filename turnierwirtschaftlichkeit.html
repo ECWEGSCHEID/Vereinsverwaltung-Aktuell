@@ -207,15 +207,14 @@ function renderAnnual(s){
  // Sachspenden haben einen dokumentierten Preiswert, aber keinen Geldzufluss.
  // Darum in der Preiswert-Übersicht erfassen, ohne Gewinn und Sponsorengeld zu erhöhen.
  const totalPrizeEquivalent=s.prizePaid+s.sponsorInKind;
- // Sponsorgeld: Einnahmen, daraus bezahlte Ausgaben (Preise, Gastro, weitere) und Restmittel
- $('prizeCompare').innerHTML='<h4 class="annual-group-income">Sponsorgeld</h4>'
-   +row('Sponsoring-Einnahmen (Geld)',s.sponsorCash)
-   +row('Sponsoring-Ausgaben',sponsorCommitted(y))
-   +'<div class="annual-profit '+(availableSponsoring<0?'neg':'pos')+'" style="font-size:16px;margin-top:6px"><span>Restmittel</span><b>'+money(availableSponsoring)+'</b></div>'
-   +'<h4 class="annual-group-expense" style="margin-top:12px">Preise</h4>'
-   +row('Wert der Sachspenden',s.sponsorInKind)
-   +row('Preise bezahlt',s.prizePaid)
-   +row('Gesamter Preiswert',totalPrizeEquivalent,'subtotal');
+ // Sponsoring: Geld + Sachspenden = Gesamteinnahmen, minus Ausgaben für Preise (bezahlt + vergebene Sachpreise) = Restmittel
+ const sponsorTotal=s.sponsorCash+s.sponsorInKind,prizeOut=s.prizePaid+s.prizeSponsored,sponsorRest=sponsorTotal-prizeOut;
+ $('prizeCompare').innerHTML='<h4 class="annual-group-income">Sponsoring</h4>'
+   +row('Sponsoring Geldeinnahmen',s.sponsorCash)
+   +row('Sponsoring Sachspenden (Warenwert)',s.sponsorInKind)
+   +row('Gesamteinnahmen Sponsoring',sponsorTotal,'subtotal')
+   +row('minus Ausgaben Preise <small style="opacity:.7">(bezahlt '+money(s.prizePaid)+' + Sachpreise '+money(s.prizeSponsored)+')</small>',-prizeOut)
+   +'<div class="annual-profit '+(sponsorRest<0?'neg':'pos')+'" style="font-size:16px;margin-top:8px"><span>Restmittel zur Verfügung</span><b>'+money(sponsorRest)+'</b></div>';
  $('annualExtra').value=s.extra;
  $('annualNet').innerHTML='<p class="explain">Der Jahresgewinn wird oben unter dem Strich ausgewiesen.</p>';
 }
