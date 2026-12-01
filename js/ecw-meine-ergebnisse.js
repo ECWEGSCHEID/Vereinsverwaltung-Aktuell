@@ -241,13 +241,37 @@ function rankingBox(container, rl, title, limit, women) {
     });
 }
 // Tabelle Platz · Name · Punkte; eigene Zeile hervorgehoben
+// Antippen einer Zeile zeigt die Einzelergebnisse dieses Spielers (Punkte je Wettbewerb).
+function partsText(p) {
+  return p.type === 'pyramidGames' ? p.label + ': ' + p.won + ' Siege / ' + p.lost + ' Niederlagen (+' + p.points + ')'
+    : p.label + ': Platz ' + p.place + ' von ' + p.of + ' (+' + p.points + ')';
+}
 function rankTable(parent, rows, ownAt) {
   const list = el('ol', null, parent, 'my-list my-rank-table');
   rows.forEach((r, i) => {
-    const item = el('li', null, list, i === ownAt ? 'my-rank-own' : '');
+    const item = el('li', null, list, (i === ownAt ? 'my-rank-own ' : '') + 'my-rank-tap');
     el('span', r.rank + '.', item, 'my-rank-no');
-    el('span', r.name + (r.all ? ' ★' : ''), item);
+    el('span', r.name + (r.all ? ' ★' : '') + ' ▸', item);
     el('strong', String(r.total), item);
+    item.setAttribute('role', 'button');item.tabIndex = 0;
+    let open = null;
+    const toggle = event => {
+      event.preventDefault(); event.stopPropagation();
+      if (open) { open.remove(); open = null; return; }
+      open = document.createElement('li');open.className = 'my-rank-detail';
+      const parts = Array.isArray(r.parts) ? r.parts : [];
+      const cats = [...new Set(parts.map(p => p.category))];
+      if (!cats.length) el('small', 'Keine Einzelergebnisse gespeichert.', open);
+      for (const c of cats) {
+        const ps = parts.filter(p => p.category === c);
+        const box = el('div', null, open, 'my-rank-detail-cat');
+        el('b', c + ' · ' + ps.reduce((n, p) => n + (Number(p.points) || 0), 0) + ' Punkte', box);
+        for (const p of ps) el('small', partsText(p), box);
+      }
+      item.after(open);
+    };
+    item.addEventListener('click', toggle);
+    item.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') toggle(e); });
   });
   return list;
 }
