@@ -1,0 +1,13 @@
+[Unit]
+Description=EC Wegscheid Homematic IP Status und Heizungsbefehle
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=administrator
+WorkingDirectory=/home/administrator
+ExecStart=/usr/bin/python3 /home/administrator/ecw_homematic.py --publish --befehle
+TimeoutStartSec=90
+UMask=0077
+PrivateTmp=true

@@ -1038,6 +1038,7 @@ function applyAppPermissionsUI(){
   updateWhiteboardScreenControls();
   applyPasswordUI();
   document.querySelectorAll('[data-global-admin]').forEach(el=>{el.hidden=appPermissions.admin!==true;el.disabled=appPermissions.admin!==true;});
+  document.querySelectorAll('[data-hall-access]').forEach(el=>{const ok=appPermissions.admin===true||(appPermissions.heizung===true&&!isWhiteboardUser());el.hidden=!ok;el.disabled=!ok;});
   document.querySelectorAll('[data-app-perm]').forEach(el=>{
     const k=el.dataset.appPerm, ok=hasAppPermission(k);
     el.disabled=!ok; el.classList.toggle('app-disabled',!ok); el.setAttribute('aria-disabled',String(!ok));

@@ -36,3 +36,30 @@ Das Statusprogramm auf dem Pi schreibt jede Minute nach Firebase:
 Die Seite „Aktivität Halle“ zeigt diese Werte live an, sobald sie jünger als
 5 Minuten sind. Bis dahin erscheinen dort Testdaten (gekennzeichnet).
 Nur lesen – es werden keine Leuchten geschaltet.
+
+HEIZUNG (Homematic IP, Access Point) – Anbau, Küche, Toiletten
+Einmalig auf dem ECWDRUCKSERVER (als Benutzer administrator):
+1. Python-Version prüfen:  python3 --version
+   (pip wählt automatisch die neueste passende Version der Bibliothek)
+2. Bibliothek installieren:
+     pip install --user --break-system-packages homematicip
+3. Zugang erzeugen – dafür muss jemand am Access Point im Vereinsheim sein:
+     mkdir -p ~/.homematicip-rest-api && cd ~/.homematicip-rest-api
+     hmip_generate_auth_token
+   SGTIN des Access Points eingeben (Aufkleber auf der Rückseite) und, wenn verlangt,
+   den blauen Knopf am Access Point drücken. Es entsteht config.ini.
+     chmod 600 ~/.homematicip-rest-api/config.ini
+   config.ini NIE in dieses Repository legen.
+4. Testen (ändert nichts):
+     python3 /home/administrator/ecw_homematic.py --dry-run
+   Anbau, Küche, Toiletten, Kontakte und Geräte müssen angezeigt werden.
+5. Firebase-Regeln aus firebase-regelblock-heizung.txt einfügen und veröffentlichen.
+6. Dienst einrichten:
+     sudo cp ecw-homematic.service ecw-homematic.timer /etc/systemd/system/
+     sudo systemctl daemon-reload
+     sudo systemctl enable --now ecw-homematic.timer
+7. Berechtigung vergeben: Admin → Benutzer & Rechte → „Heizung steuern (Aktivität Halle)“.
+   Administratoren dürfen immer steuern.
+Steuerung: Soll-Temperatur 5–22 °C in 0,5-Schritten und Boost. Befehle älter als
+10 Minuten werden verworfen. Im Automatikbetrieb gilt eine geänderte Soll-Temperatur
+bis zum nächsten Schaltpunkt des Zeitprofils.
