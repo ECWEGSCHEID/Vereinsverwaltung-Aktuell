@@ -1183,14 +1183,6 @@ function openUserRightsAdmin(){
   const a=document.getElementById('adminMain');
   a.innerHTML=
     '<h2>Benutzer, Rechte und Datensicherung</h2>'+
-    '<div class="card" style="margin-bottom:14px">'+
-      '<h3 style="margin-top:0">📱 Mobilzugang – Smartphone & Tablet</h3>'+
-      '<p class="small">Ein gemeinsamer QR-Code führt zu einer einfachen mobilen Übersicht mit vier Bereichen: Turnierverwaltung, Vereinsnachrichten, neuen Termin/Turnier anlegen und Ziel Jahresmeisterschaft eingeben. Welche Bereiche ein Benutzer sieht, wird über die Rechte unten gesteuert.</p>'+
-      '<iframe src="mobile-zugang.html?qr=1&v=2.5.2" title="QR-Code Mobilzugang" style="width:100%;max-width:760px;height:500px;border:0;border-radius:12px;background:transparent;display:block;margin:10px auto"></iframe>'+
-      '<div style="display:flex;justify-content:center;gap:10px;flex-wrap:wrap">'+
-        '<button type="button" onclick="window.open(\'mobile-zugang.html?v=2.5.2\',\'_blank\')">Mobilzugang öffnen</button>'+
-      '</div>'+
-    '</div>'+
     '<div class="card" style="margin-bottom:14px"><h3>Kontoverwaltung & Datensicherung</h3><div class="row" style="gap:9px;flex-wrap:wrap"><button type="button" onclick="openUserPassword()" '+(canChangeOwnPassword()?'':'disabled')+'>Benutzerkennwort ändern</button><button type="button" class="primary" onclick="openBackupFromUserRights()">Datensicherung öffnen</button></div><p class="small">Die Datensicherung ist nur für Administratoren verfügbar. Das eigene Kennwort kann mit einem persönlichen Konto geändert werden.</p></div>'+
     '<div class="card"><h3>Benutzerkonten</h3><p class="small">Hier werden die in Firestore angelegten Benutzerprofile mit ihren Rechten angezeigt. Die vollständige Liste der Firebase-Authentication-Konten ist aus einer Browser-Webseite aus Sicherheitsgründen nicht abrufbar.</p><div class="row" style="gap:8px;flex-wrap:wrap"><button type="button" class="primary" onclick="openNewFirebaseUserHelp()">+ Neuen Benutzer hinzufügen</button><button type="button" onclick="loadUserRightsAdmin()">Benutzerliste aktualisieren</button></div><div id="userCreateHelp" style="display:none;margin:12px 0" class="small"></div><div id="userRightsList">Benutzer werden geladen …</div></div>' +
     '<div id="wbPermissionsEmbedded" style="margin-top:20px"></div>';
@@ -1218,7 +1210,7 @@ async function loadUserRightsAdmin(){
     rows.sort((a,b)=>accountName(a).localeCompare(accountName(b),'de'));
     const loggedIn=firebaseAuthUser?.email||'';
     el.innerHTML='<p class="small">Angemeldet: <b>'+esc(firebaseAuthUser?.displayName||loggedIn||'–')+'</b>. Nachfolgend die in Firestore verfügbaren Benutzerprofile ('+rows.length+').</p>'+
-      (rows.map(u=>'<div class="card" style="margin-top:10px"><div><b>Benutzername: '+esc(accountName(u)||'Nicht hinterlegt')+'</b></div><div class="small">'+esc(u.email||'Keine E-Mail im Profil')+' · Rolle: '+esc(u.admin?'Administrator':u.whiteboard?'Whiteboard':'Benutzer')+'</div><details open><summary class="small" style="cursor:pointer">Berechtigungen für diesen Benutzer</summary><div class="small">UID: '+esc(u.id)+'</div><label><input type="checkbox" '+(u.whiteboard?'checked':'')+' onchange="changeUserPermission(\''+esc(u.id)+'\',\'whiteboard\',this.checked)"> Whiteboard</label><label style="display:block;margin-top:8px"><input type="checkbox" '+(u.admin?'checked':'')+' onchange="changeUserPermission(\''+esc(u.id)+'\',\'admin\',this.checked)"> Administrator</label><div class="perm-apps">'+Object.entries(APP_PERMISSIONS).map(([k,n])=>'<label><input type="checkbox" '+(u[k]?'checked':'')+' '+(u.admin?'disabled':'')+' onchange="changeUserPermission(\''+esc(u.id)+'\',\''+k+'\',this.checked)"> '+esc(n)+'</label>').join('')+'</div></details></div>').join('')||'<p class="small">Keine Firestore-Benutzerprofile abrufbar. Das ist keine vollständige Firebase-Authentication-Benutzerliste.</p>');
+      (rows.map(u=>'<div class="card" style="margin-top:10px"><div><b>Benutzername: '+esc(accountName(u)||'Nicht hinterlegt')+'</b></div><div class="small">'+esc(u.email||'Keine E-Mail im Profil')+' · Rolle: '+esc(u.admin?'Administrator':u.whiteboard?'Whiteboard':'Benutzer')+'</div><div class="row" style="gap:8px;flex-wrap:wrap;align-items:flex-end;margin:8px 0"><label class="small" style="flex:1 1 180px">Benutzername<input type="text" maxlength="80" data-profile-name="'+esc(u.id)+'" value="'+esc(u.username||u.userName||u.benutzername||u.name||'')+'" style="width:100%"></label><label class="small" style="flex:2 1 240px">E-Mail<input type="email" maxlength="120" data-profile-mail="'+esc(u.id)+'" value="'+esc(u.email||'')+'" style="width:100%"></label><button type="button" onclick="saveUserProfile(\''+esc(u.id)+'\')">Speichern</button></div><details open><summary class="small" style="cursor:pointer">Berechtigungen für diesen Benutzer</summary><div class="small">UID: '+esc(u.id)+'</div><label><input type="checkbox" '+(u.whiteboard?'checked':'')+' onchange="changeUserPermission(\''+esc(u.id)+'\',\'whiteboard\',this.checked)"> Whiteboard</label><label style="display:block;margin-top:8px"><input type="checkbox" '+(u.admin?'checked':'')+' onchange="changeUserPermission(\''+esc(u.id)+'\',\'admin\',this.checked)"> Administrator</label><div class="perm-apps">'+Object.entries(APP_PERMISSIONS).map(([k,n])=>'<label><input type="checkbox" '+(u[k]?'checked':'')+' '+(u.admin?'disabled':'')+' onchange="changeUserPermission(\''+esc(u.id)+'\',\''+k+'\',this.checked)"> '+esc(n)+'</label>').join('')+'</div></details></div>').join('')||'<p class="small">Keine Firestore-Benutzerprofile abrufbar. Das ist keine vollständige Firebase-Authentication-Benutzerliste.</p>');
   };
   try{
     const snap=await firestoreDb.collection('users').get();
@@ -1229,6 +1221,16 @@ async function loadUserRightsAdmin(){
     try{const uid=firebaseAuthUser?.uid;if(!uid)throw e;const own=await firestoreDb.collection('users').doc(uid).get();showRows(own.exists?[{id:own.id,...own.data()}]:[]);el.insertAdjacentHTML('beforeend','<p class="small">Die übrigen Profile konnten aufgrund der Firestore-Berechtigungen nicht geladen werden. Für die vollständige Benutzerliste ist eine sichere Administratorfunktion nötig.</p>');}
     catch(err){el.textContent='Fehler beim Laden der Benutzer: '+(e.message||e)}
   }
+}
+// Benutzername und E-Mail im Firestore-Profil (ändert nicht die Anmelde-E-Mail in Firebase Authentication)
+async function saveUserProfile(uid){
+  if(!appPermissions.admin)return;
+  const q=a=>document.querySelector('['+a+'="'+CSS.escape(uid)+'"]');
+  const username=String(q('data-profile-name')?.value||'').trim().slice(0,80);
+  const email=String(q('data-profile-mail')?.value||'').trim().toLowerCase().slice(0,120);
+  if(email&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){alert('Bitte eine gültige E-Mail-Adresse eingeben.');return;}
+  try{await saveUserPermissions(uid,{username,email});showToast('Benutzerdaten gespeichert');await loadUserRightsAdmin()}
+  catch(e){alert('Benutzerdaten konnten nicht gespeichert werden: '+(e.message||e))}
 }
 async function changeUserPermission(uid,key,value){
   if(!appPermissions.admin)return;

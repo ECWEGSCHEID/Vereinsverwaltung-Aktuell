@@ -18,7 +18,7 @@ match /heizungBefehle/{id} {
   allow read: if ecwPrintServer() || ecwHeizungErlaubt();
   allow create: if ecwHeizungErlaubt()
     && request.resource.data.keys().hasOnly(['raum','art','wert','status','erstellt','uid','name'])
-    && request.resource.data.raum in ['anbau','kueche','toiletten']
+    && request.resource.data.raum in ['anbau','kueche','toiletten','theke']
     && request.resource.data.status == 'offen'
     && request.resource.data.erstellt == request.time
     && request.resource.data.uid == request.auth.uid
