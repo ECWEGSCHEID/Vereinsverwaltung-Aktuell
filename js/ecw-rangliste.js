@@ -14,8 +14,9 @@ const TYPES={
   round:{label:'Vorrunde Einzel (nur beste zählt)',max:100},
   soloFinal:{label:'Finale / Endrunde Einzel',max:150},
   pyramid:{label:'Solo Pyramide Endstand',max:150},
-  jm:{label:'Ziel-Jahresmeisterschaft (Punkte = Durchschnitt)',max:150},
-  vm:{label:'Vereinsmeisterschaft (zusammengelost)',max:40}
+  jm:{label:'Ziel-Jahresmeisterschaft (rollierend: letzte 6 Ergebnisse, 1 Streichresultat, Summe ÷ 5)',max:150},
+  vm:{label:'Vereinsmeisterschaft (zusammengelost)',max:40},
+  cupLive:{label:'Duo Cup Zwischenstand je Gruppe (automatisch)',max:100}
 };
 const CATEGORIES=['Duo Cup','Montags Solo','Solo Cup','Solo Pyramide','Ziel-JM','Vereinsmeisterschaft','Frauencup','Frauen Solo Pyramide'];
 // Frauenwertung: eigene Rangliste aus Frauencup, Vereinsmeisterschaft und Frauen Solo Pyramide.
@@ -48,6 +49,72 @@ function placePoints(max,rank,n){
   if(!(n>0)||!(rank>0))return 0;
   if(n===1)return max;
   return Math.round(max*(0.1+0.9*Math.max(0,n-rank)/(n-1)));
+}
+
+let jmCarryBefore=null;
+// Gruppentabelle wie im Cup-Programm: 3 Punkte Sieg, 1 Unentschieden; dann Satzpunkte, dann Stockquote
+function cupStandings(g){const N=x=>Number(x)||0,stats=new Map();
+  for(const t of (g.teams||[]))stats.set(String(t.id),{id:String(t.id),name:t.name||'—',played:0,points:0,sets:0,for:0,against:0,dq:!!t.dq,dnf:!!t.dnf});
+  for(const m of Object.values(g.matches||{})){const a=stats.get(String(m.teamA)),b=stats.get(String(m.teamB));if(!a||!b)continue;if(!m.completed&&!(a.dq||a.dnf||b.dq||b.dnf))continue;
+    if(!a.dq&&!a.dnf)a.played++;if(!b.dq&&!b.dnf)b.played++;
+    if(!(a.dq||a.dnf||b.dq||b.dnf)){a.for+=N(m.stocksA);a.against+=N(m.stocksB);b.for+=N(m.stocksB);b.against+=N(m.stocksA);}
+    let pa=0,pb=0;if(m.games?.length){for(const gm of m.games){if(N(gm.sA)>N(gm.sB))pa+=2;else if(N(gm.sB)>N(gm.sA))pb+=2;else if(N(gm.sA)||N(gm.sB)){pa++;pb++;}}}else{pa=N(m.pointsA);pb=N(m.pointsB);}
+    if(a.dq||a.dnf){if(!(b.dq||b.dnf)){b.points+=3;b.sets+=2;}}else if(b.dq||b.dnf){a.points+=3;a.sets+=2;}else if(pa>pb)a.points+=3;else if(pb>pa)b.points+=3;else{a.points++;b.points++;}
+    if(!(a.dq||a.dnf||b.dq||b.dnf)){a.sets+=pa;b.sets+=pb;}}
+  const arr=[...stats.values()];for(const r of arr){if(r.dq||r.dnf){r.played=0;r.points=0;r.sets=0;r.for=0;r.against=0;}r.quota=r.against===0?(r.for?999:1):r.for/r.against;}
+  return arr.sort((a,b)=>Number(a.dq)-Number(b.dq)||Number(a.dnf)-Number(b.dnf)||b.points-a.points||b.sets-a.sets||b.quota-a.quota);}
+// Vorschau: neue Gesamtrangliste neben der bisherigen, mit Ziel-JM-Details; true = übernehmen
+function previewDialog(old,neu,info,title,col){
+  return new Promise(resolve=>{
+    const before=new Map(old.rows.map(r=>[key(r.name),r]));
+    const jm=info;
+    const trs=neu.rows.map(r=>{const b=before.get(key(r.name)),d=b?r.total-b.total:r.total,j=jm.get(key(r.name)),mv=b?b.rank-r.rank:null;
+      return '<tr><td class="r"><b>'+r.rank+'</b></td><td>'+esc(r.name)+'</td><td class="r"><b>'+r.total+'</b></td><td class="r">'+(b?b.rank+' · '+b.total:'neu')+'</td><td class="r" style="color:'+(d>0?'#6fdc8c':d<0?'#ff8a8a':'#bbb')+'">'+(d>0?'+':'')+d+'</td><td class="r">'+(mv?(mv>0?'▲'+mv:'▼'+(-mv)):'–')+'</td><td class="r">'+(j?j.value:'–')+'</td><td class="small">'+esc(j?.detail||'')+'</td></tr>';}).join('');
+    const dl=document.createElement('dialog');dl.className='rl-preview';
+    dl.style.cssText='max-width:min(1100px,96vw);width:96vw;max-height:92vh;padding:16px;background:#15171b;color:#fff;border:1px solid #555;border-radius:12px';
+    dl.innerHTML='<h3 style="margin:0 0 6px">Vorschau: neue Vereinsrangliste – '+esc(title)+'</h3><p class="small" style="margin:0 0 10px">Noch nichts gespeichert. „Bisher“ = aktuelle Rangliste. '+esc(col)+' = Punkte aus der neuen Übernahme.</p>'
+      +'<div style="overflow:auto;max-height:68vh"><table class="rl-table" style="width:100%"><thead><tr><th>Platz</th><th>Name</th><th>Punkte neu</th><th>Bisher (Platz · Punkte)</th><th>Änderung</th><th>Platz ±</th><th>'+esc(col)+'</th><th>Berechnung</th></tr></thead><tbody>'+trs+'</tbody></table></div>'
+      +'<div class="rl-row" style="margin-top:12px;justify-content:flex-end;gap:8px"><button type="button" data-x="0">Abbrechen</button><button type="button" class="primary" data-x="1">Übernehmen</button></div>';
+    document.body.appendChild(dl);
+    dl.addEventListener('close',()=>{dl.remove();resolve(dl.returnValue==='1');},{once:true});
+    dl.querySelectorAll('[data-x]').forEach(b=>b.onclick=()=>dl.close(b.dataset.x));
+    dl.showModal();
+  });
+}
+
+/* ---------- Ziel-Jahresmeisterschaft (rollierend, ab Saison 2026/27) ----------
+   6 Durchgänge im Jahr (alle 2 Monate). Jedes neue Ergebnis ersetzt das Ergebnis desselben Durchgangs
+   aus dem Vorjahr (Vorjahr aus dem Archiv der Jahresmeisterschaft). Es zählen also immer die letzten
+   6 Ergebnisse; das schlechteste wird gestrichen, die übrigen 5 werden addiert und durch 5 geteilt (aufgerundet).
+   Weniger als 6 Ergebnisse: alle addieren, durch 5 teilen. */
+const JM_DIV=5;   // Summe der zählenden Ergebnisse ÷ 5 (wie bisher) – Ausgangsrangliste bleibt gleich
+function jmVals(p){return Array.from({length:6},(_,i)=>{const r=p?.r?.[i];const sh=Array.isArray(r)?r:(r&&r.__ecwNestedArrayV1);return Array.isArray(sh)&&sh.length&&sh.every(Number.isFinite)?sh.reduce((x,y)=>x+y,0):null;});}
+function jmPrevSnapshot(st){
+  const arc=(Array.isArray(st.archives)?st.archives:[]).filter(a=>a&&a.snapshot&&Array.isArray(a.snapshot.players));
+  const y=Number(st.seasonYear)||0;
+  // laufende Saison schon archiviert (noch keine neue gestartet): Vorjahr ist das Archiv davor
+  const cand=arc.filter(a=>!y||Number(a.year)<y||(Number(a.year)===y&&!st.archived)).sort((a,b)=>Number(b.year)-Number(a.year));
+  return (st.archived?cand.find(a=>Number(a.year)<y):cand[0])?.snapshot||null;
+}
+function jmRows(st,ros){
+  const map=new Map(),add=(p,field)=>{const name=clean(p?.n);if(!name)return;const k=key(resolveName(name,ros));if(!map.has(k))map.set(k,{name:resolveName(name,ros)});map.get(k)[field]=jmVals(p);};
+  (st.players||[]).forEach(p=>add(p,'cur'));
+  const prevSnap=jmPrevSnapshot(st);(prevSnap?.players||[]).forEach(p=>add(p,'prev'));
+  // Fallback ohne Einzelergebnisse: bisheriger Durchschnittswert (÷ 5) unverändert übernommen
+  if(!cfg.jmCarry){
+    const oldEv=cfg.events.filter(e=>e.category==='Ziel-JM'&&!(e.rows||[]).some(r=>r&&'detail' in r)).sort((a,b)=>seasonKey(b.season)-seasonKey(a.season))[0];
+    cfg.jmCarry={};(oldEv?.rows||[]).forEach(r=>{const n=r.players?.[0]||r.team;if(n&&Number.isFinite(Number(r.value)))cfg.jmCarry[key(resolveName(n,ros))]={name:resolveName(n,ros),value:Number(r.value)};});
+  }
+  for(const [k,o] of Object.entries(cfg.jmCarry||{}))if(!map.has(k))map.set(k,{name:o.name,carry:o.value});
+  const rows=[];
+  for(const x of map.values()){
+    if(x.carry!==undefined&&!x.cur&&!x.prev){rows.push({name:x.name,result:Math.ceil(x.carry*5/JM_DIV),detail:'Vorjahreswert übernommen'});continue;}
+    const slots=Array.from({length:6},(_,i)=>{const v=x.cur?.[i];return v!==null&&v!==undefined?v:(x.prev?.[i]??null);});
+    const vals=slots.filter(v=>v!==null);if(!vals.length)continue;
+    const nNew=(x.cur||[]).filter(v=>v!==null).length,sum=vals.reduce((a,b)=>a+b,0),drop=vals.length>=6?Math.min(...vals):0;
+    rows.push({name:x.name,result:Math.ceil((sum-drop)/JM_DIV),detail:vals.length+' Ergebnisse ('+nNew+' neu, '+(vals.length-nNew)+' Vorjahr)'+(drop?' · Streichresultat '+drop:'')+' · ÷ '+JM_DIV});
+  }
+  return rows.sort((a,b)=>b.result-a.result);
 }
 
 /* ---------- Spielerliste (Grundlage für alle Namen) ---------- */
@@ -117,7 +184,7 @@ async function load(){
   let rl;
   try{rl=await getDoc(DOC[0],DOC[1]);}catch(e){cfg=null;throw Error('Rangliste konnte nicht geladen werden ('+(e.code||e.message)+'). Es wurde nichts verändert.');}
   const c=rl&&rl.config||{};
-  cfg={visible:!!c.visible,season:c.season||currentSeason(),events:Array.isArray(c.events)?c.events:[],aliases:c.aliases&&typeof c.aliases==='object'?c.aliases:{},seeded:!!c.seeded,seedVersion:Number(c.seedVersion)||(c.seeded?1:0),women:Array.isArray(c.women)?c.women:[]};
+  cfg={visible:!!c.visible,season:c.season||currentSeason(),events:Array.isArray(c.events)?c.events:[],aliases:c.aliases&&typeof c.aliases==='object'?c.aliases:{},seeded:!!c.seeded,seedVersion:Number(c.seedVersion)||(c.seeded?1:0),women:Array.isArray(c.women)?c.women:[],jmCarry:c.jmCarry&&typeof c.jmCarry==='object'?c.jmCarry:null};
   // ältere Version: nur StockTV-Ergebnisse ohne Kategorie
   cfg.events.forEach(ev=>{if(!ev.category)ev.category=ev.type==='vm'?'Vereinsmeisterschaft':'Duo Cup';if(!ev.season)ev.season=cfg.season;if(ev.type==='cupFinal')ev.type='final';
     if(!Array.isArray(ev.rows))ev.rows=[];ev.rows.forEach(r=>{if(!Array.isArray(r.players))r.players=[];});});
@@ -125,7 +192,7 @@ async function load(){
 }
 async function saveConfig(extra){
   if(!isAdmin())throw Error('Nur Administratoren dürfen die Rangliste bearbeiten.');
-  const payload={visible:!!cfg.visible,config:{visible:!!cfg.visible,season:cfg.season,events:cfg.events,aliases:cfg.aliases,seeded:!!cfg.seeded,seedVersion:cfg.seedVersion||0,women:cfg.women||[]},...(extra||{})};
+  const payload={visible:!!cfg.visible,config:{visible:!!cfg.visible,season:cfg.season,events:cfg.events,aliases:cfg.aliases,seeded:!!cfg.seeded,seedVersion:cfg.seedVersion||0,women:cfg.women||[],jmCarry:cfg.jmCarry||null},...(extra||{})};
   await db().collection(DOC[0]).doc(DOC[1]).set(JSON.parse(JSON.stringify(payload)),{merge:true});
 }
 
@@ -242,19 +309,18 @@ async function importSeed(){
 }
 // Aus dem Programm übernehmen (Momentaufnahme als normaler Wettbewerb)
 async function importFromApp(kind){
-  const ros=roster(),season=cfg.season,add=[];
+  const ros=roster(),season=cfg.season,add=[];jmCarryBefore=cfg.jmCarry?JSON.parse(JSON.stringify(cfg.jmCarry)):null;
   if(kind==='ms'){
     const ms=await getDoc('turnierauswertung','montagsSolo');if(!ms)return toast('Kein Montags Solo gespeichert.');
     ['v1','v2','v3'].forEach((k,i)=>{const r=ms.rounds?.[k];const rows=r?.result?.rows;if(rows?.length)add.push({category:'Montags Solo',type:'round',label:'Montags Solo · Vorrunde '+(i+1),date:r.date||'',rows:rows.map(x=>({rank:x.rank,team:x.name,players:[resolveName(x.name,ros)]}))});});
     const fr=ms.finale?.result?.rows;if(fr?.length)add.push({category:'Montags Solo',type:'soloFinal',label:'Montags Solo · Finale',date:ms.finale.date||'',rows:fr.map(x=>({rank:x.rank,team:x.name,players:[resolveName(x.name,ros)]}))});
   }else if(kind==='jm'){
     const st=(await getDoc('turnierauswertung','jahresmeisterschaft'))?.state;if(!st?.players)return toast('Keine Ziel-Jahresmeisterschaft gespeichert.');
-    const rows=st.players.map(p=>{const vals=Array.from({length:6},(_,i)=>{const r=p?.r?.[i];const s=Array.isArray(r)?r:(r&&r.__ecwNestedArrayV1);return Array.isArray(s)&&s.every(Number.isFinite)?s.reduce((a,b)=>a+b,0):null;});
-      // Wertungsregel: schlechtestes von 6 Ergebnissen streichen (nur wenn alle 6 gespielt), Summe durch 5, aufrunden
-      const got=vals.filter(v=>v!==null),played=got.length,total=got.reduce((a,b)=>a+b,0);
-      const result=Math.ceil((played>=6?total-Math.min(...got):total)/5);return {name:clean(p?.n),result,played};})
-      .filter(r=>r.name&&r.played>0).sort((a,b)=>b.result-a.result);
-    let rk=0,prev=null;add.push({category:'Ziel-JM',type:'jm',label:clean(st.title)||'Ziel-Jahresmeisterschaft',date:'',rows:rows.map((r,i)=>{if(r.result!==prev)rk=i+1;prev=r.result;return {rank:rk,team:r.name,players:[resolveName(r.name,ros)],value:r.result};})});
+    const rows=jmRows(st,ros);if(!rows.length)return toast('Noch keine Ergebnisse in der Ziel-Jahresmeisterschaft.');
+    let rk=0,prev=null;add.push({category:'Ziel-JM',type:'jm',label:clean(st.title)||'Ziel-Jahresmeisterschaft',date:'',rows:rows.map((r,i)=>{if(r.result!==prev)rk=i+1;prev=r.result;return {rank:rk,team:r.name,players:[r.name],value:r.result,detail:r.detail};})});
+  }else if(kind==='duo'){
+    add.push(...await liveDuoEvents(ros));
+    if(!add.length)return toast('Im Duo Cup wurde noch nicht gespielt.');
   }else if(kind==='pyr'||kind==='pyrF'){
     const women=kind==='pyrF',cat=women?'Frauen Solo Pyramide':'Solo Pyramide';
     const s=await getDoc('soloPyramide',women?'frauen':'state');if(!s?.players)return toast('Keine '+cat+' gespeichert.');
@@ -265,8 +331,19 @@ async function importFromApp(kind){
   }
   if(!add.length)return toast('Keine Ergebnisse gefunden.');
   // gleiche Übernahme derselben Saison ersetzen
-  cfg.events=cfg.events.filter(e=>!(e.source==='app-'+kind&&e.season===season));
-  add.forEach((e,i)=>cfg.events.push({...e,id:'ev_'+kind+'_'+Date.now()+'_'+i,season,source:'app-'+kind}));
+  const before=cfg.events,carryBefore=jmCarryBefore;
+  const after=cfg.events.filter(e=>!(e.source==='app-'+kind&&e.season===season)&&!(kind==='jm'&&e.category==='Ziel-JM'&&e.season===season)&&!(kind==='duo'&&e.category==='Duo Cup'&&(e.type==='group'||e.type==='cupLive')&&e.season===season));
+  add.forEach((e,i)=>after.push({...e,id:'ev_'+kind+'_'+Date.now()+'_'+i,season,source:'app-'+kind}));
+  // Ziel-JM: erst Vorschau der neuen Rangliste, gespeichert wird nur nach Bestätigung
+  if(kind==='jm'||kind==='duo'){
+    const old=compute('all');cfg.events=after;const neu=compute('all');cfg.events=before;
+    const info=new Map();
+    if(kind==='jm')(add[0].rows||[]).forEach(r=>info.set(key(r.team),{value:r.value,detail:r.detail}));
+    else add.forEach(ev=>(ev.rows||[]).forEach(r=>{const pts=placePoints(TYPES.cupLive.max,r.rank,ev.n);(r.players||[]).forEach(p=>{const k=key(p),o=info.get(k);const d=ev.label.replace(/^Duo Cup · /,'')+': Platz '+r.rank+' von '+ev.n+' ('+r.played+' Sp.)';info.set(k,o?{value:o.value+pts,detail:o.detail+' · '+d}:{value:pts,detail:d});});}));
+    const what=kind==='jm'?['Ziel-JM (rollierend, ÷ '+JM_DIV+')','Ziel-JM']:['Duo Cup Zwischenstand','Duo Cup'];
+    if(!await previewDialog(old,neu,info,what[0],what[1])){cfg.jmCarry=carryBefore;msg=what[1]+' nicht übernommen – Rangliste unverändert.';return;}
+  }
+  cfg.events=after;
   await saveConfig();msg=add.length+' Wettbewerb(e) aus dem Programm übernommen (Saison '+season+').';
 }
 
@@ -343,7 +420,7 @@ function render(){
     +'<label>StockTV-Datei (.skmr)<input id="rlNewFile" type="file" accept=".skmr,.xml"></label></div>'
     +'<label style="display:block;margin-top:8px">… oder Platzierungen eingeben (je Zeile: Platz und Name, Mannschaften mit „/“ oder „und“)<textarea id="rlNewText" placeholder="1. Höglinger Paul&#10;2. Höglinger Heinz&#10;3. Freund Heiner und Höglinger Paul"></textarea></label>'
     +'<div class="rl-row" style="margin-top:8px"><button type="button" class="primary" data-rl-add>Ergebnis speichern</button></div>'
-    +'<h4 style="margin:14px 0 4px">Aus dem Programm übernehmen (Saison '+esc(cfg.season)+')</h4><div class="rl-row"><button type="button" data-rl-app="ms">Montags Solo</button><button type="button" data-rl-app="pyr">Solo Pyramide (mit Spielen)</button><button type="button" data-rl-app="pyrF">Frauen Solo Pyramide (mit Spielen)</button><button type="button" data-rl-app="jm">Ziel-Jahresmeisterschaft</button></div>'
+    +'<h4 style="margin:14px 0 4px">Aus dem Programm übernehmen (Saison '+esc(cfg.season)+')</h4><div class="rl-row"><button type="button" data-rl-app="ms">Montags Solo</button><button type="button" data-rl-app="pyr">Solo Pyramide (mit Spielen)</button><button type="button" data-rl-app="pyrF">Frauen Solo Pyramide (mit Spielen)</button><button type="button" data-rl-app="jm">Ziel-Jahresmeisterschaft</button><button type="button" data-rl-app="duo">Duo Cup (Zwischenstand)</button></div><div class="small" style="margin-top:6px">Duo Cup, Solo Pyramide und Frauen Solo Pyramide aktualisieren sich automatisch, sobald Ergebnisse eingetragen werden (Duo Cup: Erster je Gruppe 100 Punkte, abfallend). Der Knopf zeigt nur die Vorschau.</div>'
     +(cfg.seeded||!window.ECW_RANGLISTE_2025_26?'':'<div class="rl-row" style="margin-top:12px"><button type="button" class="primary" data-rl-seed>Ergebnisse Saison 2025/26 übernehmen (Startstand)</button></div>')
     +'<div class="rl-row" style="margin-top:12px"><label class="small" style="display:flex;gap:6px;align-items:center;margin:0">Aktuelle Saison (Vorgabe für neue Einträge) <input type="text" data-rl-season value="'+esc(cfg.season)+'" style="width:90px"></label></div></div>'
     +'<div class="card"><h3 style="margin-top:0">Eingetragene Wettbewerbe</h3>'+(evHtml||'<div class="small">Noch keine Wettbewerbe eingetragen.</div>')+'<div class="small" style="margin-top:8px">Spieler, die nicht in der Spielerliste stehen, sind rot markiert. Unten unter „Namen prüfen“ den richtigen Spieler aus der Spielerliste zuordnen – die Zuordnung wird gemerkt und beim nächsten Einlesen automatisch verwendet.</div></div>'
@@ -402,6 +479,78 @@ async function open(){
   if((!cfg.seeded||(cfg.seedVersion||0)<sv)&&window.ECW_RANGLISTE_2025_26){const n=mergeSeed();try{await saveConfig();await publish();msg='Saison 2025/26 ergänzt ('+n+' Wettbewerbe, Damenliste) und Rangliste neu berechnet. '+msg;}catch(e){msg='Fehler: '+(e.code||e.message);}}
   render();
 }
+/* ---------- Automatische Aktualisierung (Duo Cup, Solo Pyramide, Frauen Solo Pyramide) ----------
+   Die Vereinsverwaltung beobachtet Cup und Pyramide in Firebase. Ändert sich etwas, wird der Zwischenstand
+   als „live“-Wettbewerb der aktuellen Saison neu eingetragen und die Rangliste neu veröffentlicht.
+   Schreiben dürfen nur Administratoren – es läuft also, solange ein Admin angemeldet ist
+   (beim Eintragen der Ergebnisse ist das der Fall; beim nächsten Admin-Login wird nachgezogen). */
+async function liveDuoEvents(ros){
+  const ts=(await getDoc('turnierauswertung','cup'))?.tournaments||{};
+  const duo=Object.entries(ts).filter(([,t])=>t&&typeof t==='object'&&/duo/i.test(t.name||''));
+  if(!duo.length)return [];
+  // neuester Duo Cup: höchste Jahreszahl im Namen, sonst zuletzt angelegt
+  const yr=t=>Math.max(0,...(String(t.name||'').match(/20\d{2}/g)||[]).map(Number));
+  const [,cup]=duo.sort((a,b)=>yr(b[1])-yr(a[1])||String(b[0]).localeCompare(String(a[0])))[0];
+  const out=[];
+  for(const [gId,g] of Object.entries(cup.groups||{})){
+    const st=cupStandings(g).filter(x=>!x.dq&&!x.dnf);if(!st.some(x=>x.played>0))continue;
+    const teams=new Map((g.teams||[]).map(t=>[String(t.id),t]));let rk=0,prev='';
+    const rows=st.map((x,i)=>{const sig=x.points+'|'+x.sets+'|'+x.quota.toFixed(6);if(sig!==prev)rk=i+1;prev=sig;const tm=teams.get(x.id);
+      const players=Array.isArray(tm?.players)&&tm.players.length?tm.players.map(n=>resolveName(clean(n),ros)):splitPlayers(x.name,ros);
+      return {rank:rk,team:x.name,players,played:x.played};}).filter(r=>r.played>0);
+    out.push({category:'Duo Cup',type:'cupLive',label:'Duo Cup · '+clean(g.name||gId)+' (Zwischenstand)',n:st.length,rows});
+  }
+  return out;
+}
+async function livePyramidEvent(women,ros){
+  const cat=women?'Frauen Solo Pyramide':'Solo Pyramide';
+  const s=await getDoc('soloPyramide',women?'frauen':'state');if(!s?.players)return null;
+  const list=s.players.filter(p=>typeof p==='string'&&clean(p)&&p!=='FREI');const games={};let n=0;
+  for(const line of s.hist||[]){const m=String(line).match(/^(.*?)\s+-\s+(.+?)\s+besiegte\s+(.+?)\s+(\d+):(\d+)\s*$/);if(!m)continue;n++;
+    for(const [nm,won] of [[m[2],true],[m[3],false]]){const who=resolveName(nm,ros);const g=games[who]||(games[who]={w:0,l:0});won?g.w++:g.l++;}}
+  if(!n||!list.length)return null;   // erst zählen, wenn die Pyramide gestartet ist (mindestens ein Spiel)
+  return {category:cat,type:'pyramid',label:cat+' · Zwischenstand',rows:list.map((p,i)=>({rank:i+1,team:p,players:[resolveName(p,ros)]})),games};
+}
+let liveBusy=false,liveTimer=null,liveSig='';
+async function autoRefresh(reason){
+  if(!isAdmin()||!db()||liveBusy||busy)return;
+  liveBusy=true;
+  try{
+    if(!cfg)await load();
+    const ros=roster(),season=cfg.season,live=[];
+    const duo=await liveDuoEvents(ros);duo.forEach(e=>live.push({...e,source:'live-duo'}));
+    for(const w of [false,true]){const e=await livePyramidEvent(w,ros);if(e)live.push({...e,source:w?'live-pyrF':'live-pyr'});}
+    const sig=JSON.stringify(live.map(e=>[e.source,e.label,e.n,e.rows.map(r=>[r.rank,r.players,r.played]),e.games||null]))+'|'+season;
+    const stored=JSON.stringify(cfg.events.filter(e=>String(e.source||'').startsWith('live-')&&e.season===season).map(e=>[e.source,e.label,e.n,e.rows.map(r=>[r.rank,r.players,r.played]),e.games||null]))+'|'+season;
+    if(sig===liveSig||sig===stored){liveSig=sig;return;}
+    const has=src=>live.some(e=>e.source===src);
+    cfg.events=cfg.events.filter(e=>{
+      if(String(e.source||'').startsWith('live-'))return false;
+      if(e.season!==season)return true;
+      // gleiche Saison: Zwischenstand ersetzt bisherige Einträge derselben Kategorie (sonst doppelt)
+      if(has('live-duo')&&e.category==='Duo Cup'&&(e.type==='group'||e.type==='cupLive'))return false;
+      if(has('live-pyr')&&e.category==='Solo Pyramide'&&e.type==='pyramid')return false;
+      if(has('live-pyrF')&&e.category==='Frauen Solo Pyramide'&&e.type==='pyramid')return false;
+      return true;});
+    const today=new Date().toISOString().slice(0,10);
+    live.forEach((e,i)=>cfg.events.push({...e,id:'ev_'+e.source+'_'+i,season,date:today}));
+    liveSig=sig;
+    await publish();
+    console.info('Rangliste automatisch aktualisiert ('+(reason||'Änderung')+').');
+  }catch(e){console.warn('Rangliste automatisch aktualisieren:',e);}
+  finally{liveBusy=false;}
+}
+// Beobachter auf Cup und Pyramiden, sobald ein Administrator angemeldet ist
+let liveWatching=false;
+function startLiveWatch(){
+  if(liveWatching||!isAdmin()||!db())return;
+  liveWatching=true;
+  const kick=why=>{clearTimeout(liveTimer);liveTimer=setTimeout(()=>autoRefresh(why),4000);};
+  [['turnierauswertung','cup','Duo Cup'],['soloPyramide','state','Solo Pyramide'],['soloPyramide','frauen','Frauen Solo Pyramide']]
+    .forEach(([c,d,why])=>{try{db().collection(c).doc(d).onSnapshot(()=>kick(why),err=>console.warn('Rangliste beobachten '+why+':',err));}catch(e){console.warn(e);}});
+}
+setInterval(startLiveWatch,15000);setTimeout(startLiveWatch,3000);
+
 // Schnittstelle für den Ergebnis-Assistenten
 async function addEventApi(ev){
   if(!isAdmin())throw Error('Nur Administratoren dürfen die Rangliste bearbeiten.');
@@ -415,5 +564,5 @@ async function addEventApi(ev){
 }
 function resolvePlayersApi(team){if(!cfg)return [];return splitPlayers(team,roster());}
 async function ensureLoaded(){if(!cfg)await load();}
-window.ECWRangliste={open,placePoints,pyramidPoints,addEvent:addEventApi,resolvePlayers:resolvePlayersApi,ensureLoaded,matchName,rosterNames,_test:{compute,parseText,setCfg:c=>{cfg=Object.assign({visible:false,season:'2026/27',events:[],aliases:{}},c);},countingSeasons}};
+window.ECWRangliste={open,placePoints,pyramidPoints,addEvent:addEventApi,resolvePlayers:resolvePlayersApi,ensureLoaded,matchName,rosterNames,_test:{compute,parseText,autoRefresh,setCfg:c=>{cfg=Object.assign({visible:false,season:'2026/27',events:[],aliases:{}},c);},countingSeasons}};
 })();

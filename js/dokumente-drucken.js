@@ -85,6 +85,8 @@ async function open(category,fromAdmin=false){
 }
 function renderPublic(){
  const box=$('ecwDocPublic');if(!box)return;
+ // ab der 3. Ebene (Dokumentenliste eines Bereichs) Hintergrund ohne Logo
+ document.body.classList.toggle('ecw-ohne-logo',!!selected&&!!$('druckdokumente')?.classList.contains('active'));
  if(loadSource==='error'){
   box.innerHTML='<div class="ecw-doc-card" role="alert"><h2>⚠ Dokumente konnten nicht geladen werden</h2><p>'+esc(loadError)+'</p><p>Die Dokumente sind nicht automatisch gelöscht. Die Liste wird bei einem Ladefehler bewusst nicht als leer angezeigt.</p><button type="button" id="ecwDocRetry">Erneut vom Firebase-Server laden</button><p class="small">Diagnose: Dokumentenverwaltung '+VERSION+' · Firestore appSettings/druckdokumente</p></div>';
  }else{

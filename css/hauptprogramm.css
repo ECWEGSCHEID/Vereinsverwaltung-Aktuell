@@ -2341,3 +2341,15 @@ span.tp-result-open{cursor:default}
 #admin.ecw-wide .ecw-embed,#admin.ecw-wide .tv-admin-embed{height:calc(100vh - 70px)}
 #admin.ecw-wide>#ecwWideOff{display:block;position:fixed;top:6px;left:50%;transform:translateX(-50%);z-index:60;padding:6px 14px;font-size:14px;opacity:.85}
 #admin.ecw-wide>#ecwWideOff:hover{opacity:1}
+
+/* V3.1.139: Eigene Turniere – Live-Startlisten im rechten Sechstel, Sechsecke versetzt */
+#tContent .own-live-hex-row.own-live-hex-col{flex:none;height:100%;padding:0;flex-direction:column;align-items:stretch;justify-content:flex-start;gap:10px}
+#tContent .own-live-hex-col .own-live-hex-title{text-align:center;flex:none}
+#tContent .own-live-hex-col .own-live-hex-buttons{position:relative;display:block;flex:1 1 auto;width:100%;height:auto;min-height:0}
+#tContent .own-live-hex-col .own-live-hex-buttons .own-live-turnier-btn{position:absolute!important;margin:0!important}
+#tContent .own-live-hex-col .own-live-empty{position:static;padding-top:20px}
+#tContent .own-live-hex-col .own-live-hex-buttons .own-live-turnier-btn{font-size:clamp(10px,calc(var(--live-hex,150px)*.115),20px)!important;line-height:1.15!important}
+#tContent .own-live-hex-col .own-live-status{display:block;white-space:nowrap;margin-top:.35em;padding:.12em .5em;border-radius:1em;font-size:.72em;font-weight:800;line-height:1.25;background:rgba(0,0,0,.42);color:#fff}
+#tContent .own-live-hex-col .own-live-status.frei{box-shadow:inset 0 0 0 1.5px #49c36a}
+#tContent .own-live-hex-col .own-live-status.knapp{background:#e8890c;color:#111}
+#tContent .own-live-hex-col .own-live-status.voll{background:#111;color:#ff6b6b;box-shadow:inset 0 0 0 1.5px #ff6b6b;text-transform:uppercase;letter-spacing:.04em}
