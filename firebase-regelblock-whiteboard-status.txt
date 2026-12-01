@@ -1,0 +1,13 @@
+// In die vorhandenen Firestore-Regeln unter match /databases/{database}/documents einfügen.
+// Lebenszeichen des Whiteboards für „Aktivität Halle“ (js/ecw-whiteboard-status.js).
+// Das Whiteboard läuft meist im Anzeigemodus ohne Anmeldung. Deshalb darf dieses eine
+// Dokument ohne Anmeldung geschrieben werden – aber nur genau diese vier Felder,
+// mit Serverzeit. Es enthält keine Vereinsdaten.
+// Lesen: über die bestehende Regel für die Sammlung „technik“ (wie stockTvStatus).
+match /technik/whiteboardStatus {
+  allow create, update: if request.resource.data.keys().hasOnly(['zuletztAktiv','gestartetAm','sichtbar','modus'])
+    && request.resource.data.zuletztAktiv == request.time
+    && request.resource.data.gestartetAm is int
+    && request.resource.data.sichtbar is bool
+    && request.resource.data.modus in ['anzeige','angemeldet'];
+}

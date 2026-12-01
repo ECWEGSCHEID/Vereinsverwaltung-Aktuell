@@ -13,6 +13,12 @@ DEVICES = {
     '4': '192.168.178.71',
 }
 
+# Whiteboard (Samsung WM65B): IP-Adresse eintragen, z. B. '192.168.178.50'.
+# Leer = keine Prüfung, der Whiteboard-Status kommt dann nur über das Programm-Lebenszeichen.
+WHITEBOARD_IP = ''
+if WHITEBOARD_IP:
+    DEVICES['whiteboard'] = WHITEBOARD_IP
+
 
 def ping(address):
     for attempt in range(2):
@@ -32,7 +38,7 @@ def ping(address):
 
 
 def collect():
-    with ThreadPoolExecutor(max_workers=4) as pool:
+    with ThreadPoolExecutor(max_workers=len(DEVICES)) as pool:
         return dict(zip(DEVICES, pool.map(ping, DEVICES.values())))
 
 
@@ -59,7 +65,8 @@ def main():
     args = ap.parse_args()
     states = collect()
     for n, value in states.items():
-        print(f'StockTV {n} ({DEVICES[n]}): ' + ('EIN' if value is True else 'AUS' if value is False else 'UNBEKANNT'))
+        label = 'Whiteboard' if n == 'whiteboard' else f'StockTV {n}'
+        print(f'{label} ({DEVICES[n]}): ' + ('EIN' if value is True else 'AUS' if value is False else 'UNBEKANNT'))
     if args.publish:
         publish(states)
         print('StockTV-Status in Firebase aktualisiert')
