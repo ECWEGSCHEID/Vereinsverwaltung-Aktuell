@@ -103,6 +103,8 @@ function jmPrevSnapshot(st){
   const cand=arc.filter(a=>!y||Number(a.year)<y||(Number(a.year)===y&&!st.archived)).sort((a,b)=>Number(b.year)-Number(a.year));
   return (st.archived?cand.find(a=>Number(a.year)<y):cand[0])?.snapshot||null;
 }
+// Ende der 6 Zwei-Monats-Zeiträume einer JM-Saison (Nov–Dez Vorjahr, Jan–Feb … Sep–Okt)
+function jmPeriodEnds(y){return [new Date(y-1,11,31,23,59,59),new Date(y,2,0,23,59,59),new Date(y,4,0,23,59,59),new Date(y,6,0,23,59,59),new Date(y,8,0,23,59,59),new Date(y,10,0,23,59,59)];}
 function jmRows(st,ros){
   const map=new Map(),add=(p,field)=>{const name=clean(p?.n);if(!name)return;const k=key(resolveName(name,ros));if(!map.has(k))map.set(k,{name:resolveName(name,ros)});map.get(k)[field]=jmVals(p);};
   (st.players||[]).forEach(p=>add(p,'cur'));
@@ -113,14 +115,16 @@ function jmRows(st,ros){
     cfg.jmCarry={};(oldEv?.rows||[]).forEach(r=>{const n=r.players?.[0]||r.team;if(n&&Number.isFinite(Number(r.value)))cfg.jmCarry[key(resolveName(n,ros))]={name:resolveName(n,ros),value:Number(r.value)};});
   }
   for(const [k,o] of Object.entries(cfg.jmCarry||{}))if(!map.has(k))map.set(k,{name:o.name,carry:o.value});
-  const rows=[];
+  const rows=[],y=Number(st.seasonYear)||0,ends=y?jmPeriodEnds(y):null,now=new Date();
   for(const x of map.values()){
     if(x.carry!==undefined&&!x.cur&&!x.prev){rows.push({name:x.name,result:Math.round(x.carry),detail:'Vorjahreswert übernommen (keine Einzelergebnisse)'});continue;}
-    const slots=Array.from({length:6},(_,i)=>{const v=x.cur?.[i];return v!==null&&v!==undefined?v:(x.prev?.[i]??null);});
+    // Heuriges Ergebnis ersetzt das vom Vorjahr. Ist der Zeitraum heuer vorbei und kein Ergebnis abgegeben,
+    // gibt es dafür keine Punkte mehr (das Vorjahresergebnis fällt dann weg).
+    const slots=Array.from({length:6},(_,i)=>{const v=x.cur?.[i];if(v!==null&&v!==undefined)return v;return ends&&now>ends[i]?null:(x.prev?.[i]??null);});
     const vals=slots.filter(v=>v!==null);if(!vals.length)continue;
     // Heuriges Zwei-Monats-Ergebnis ersetzt das vom Vorjahr; jedes Ergebnis ÷ 4, alle zusammengezählt
     const nNew=(x.cur||[]).filter(v=>v!==null).length,sum=vals.reduce((a,b)=>a+b,0);
-    rows.push({name:x.name,result:Math.round(sum/JM_DIV),detail:vals.length+' Ergebnisse ('+nNew+' heuer, '+(vals.length-nNew)+' Vorjahr) je ÷ '+JM_DIV});
+    rows.push({name:x.name,result:Math.round(sum/JM_DIV),detail:vals.length+' Ergebnisse ('+nNew+' heuer, '+(vals.length-nNew)+' Vorjahr) je ÷ '+JM_DIV+(ends?' · ohne Ergebnis in abgelaufenen Zeiträumen: '+ends.filter((e,i)=>now>e&&(x.cur?.[i]??null)===null).length:'')});
   }
   return rows.sort((a,b)=>b.result-a.result);
 }
