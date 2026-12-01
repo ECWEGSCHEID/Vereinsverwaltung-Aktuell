@@ -1,0 +1,11 @@
+[Unit]
+Description=EC Wegscheid Homematic IP jede Minute
+
+[Timer]
+OnBootSec=60s
+OnUnitActiveSec=60s
+AccuracySec=5s
+Unit=ecw-homematic.service
+
+[Install]
+WantedBy=timers.target

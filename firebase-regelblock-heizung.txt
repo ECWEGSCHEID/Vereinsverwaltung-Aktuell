@@ -1,0 +1,32 @@
+// In die vorhandenen Firestore-Regeln unter match /databases/{database}/documents einfügen,
+// z. B. direkt nach der Funktion ecwPrintServer() { … }.
+// isAdmin() und ecwPrintServer() stammen aus den bestehenden Projektregeln.
+function ecwHeizungErlaubt() {
+  return request.auth != null && (isAdmin()
+    || get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('heizung', false) == true);
+}
+
+// Homematic-Status: schreibt nur der ECWDRUCKSERVER. Lesen über die bestehende Regel für „technik“.
+match /technik/homematicStatus {
+  allow write: if ecwPrintServer();
+}
+
+// Heizungsbefehle aus „Aktivität Halle“ (Soll-Temperatur, Boost).
+// Anlegen nur mit Berechtigung „Heizung“ oder als Administrator, nur gültige Werte.
+// Ausführen und Status setzen nur durch den ECWDRUCKSERVER.
+match /heizungBefehle/{id} {
+  allow read: if ecwPrintServer() || ecwHeizungErlaubt();
+  allow create: if ecwHeizungErlaubt()
+    && request.resource.data.keys().hasOnly(['raum','art','wert','status','erstellt','uid','name'])
+    && request.resource.data.raum in ['anbau','kueche','toiletten']
+    && request.resource.data.status == 'offen'
+    && request.resource.data.erstellt == request.time
+    && request.resource.data.uid == request.auth.uid
+    && request.resource.data.name is string && request.resource.data.name.size() <= 80
+    && ((request.resource.data.art == 'soll' && request.resource.data.wert is number
+          && request.resource.data.wert >= 5 && request.resource.data.wert <= 22)
+        || (request.resource.data.art == 'boost' && request.resource.data.wert is bool));
+  allow update: if ecwPrintServer()
+    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','detail','erledigt'])
+    && request.resource.data.status in ['ausgefuehrt','fehler','verworfen'];
+}
