@@ -7,7 +7,7 @@
 @media(max-width:1100px){.kpis{grid-template-columns:repeat(3,minmax(0,1fr))}.grid2{grid-template-columns:1fr}}@media(max-width:640px){.wrap{padding:9px 8px 55px}.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.formgrid{grid-template-columns:1fr 1fr}.w2,.w4{grid-column:1/-1}.toolbar input{width:100%}.push{margin-left:0}.expense-item{grid-template-columns:1fr 105px 32px}.head{padding:13px}.version{display:none}}@media print{.head,.toolbar,.tabs,.rowactions,#bottomScroll,.modalhead{display:none!important}.wrap{padding:0}.table-wrap{max-height:none;overflow:visible}#eventTable{min-width:0;font-size:8px}.kpis{grid-template-columns:repeat(6,1fr)}th{position:static}.panel{box-shadow:none}}
 
 /* V2.9.11 – Einnahmen/Ausgaben getrennt, Sponsoring links */
-.annual-grid{grid-template-columns:minmax(0,0.9fr) minmax(0,1.1fr)}
+.annual-grid{grid-template-columns:minmax(0,1.25fr) minmax(0,0.75fr)}
 .annual-group-income,.annual-group-expense{font-size:15px;margin:15px 0 4px;padding:7px 9px;border-radius:6px}
 .annual-group-income{background:#154332;color:#b7f6d6}.annual-group-expense{background:#4b2029;color:#ffc5cd}
 @media(max-width:1100px){.annual-grid{grid-template-columns:1fr}}
@@ -83,6 +83,16 @@ dialog{background:#202025;color:#fff;border:1px solid #a64550;box-shadow:0 24px 
 .helper-new-role{border:1px dashed #a85862;border-radius:10px;margin-top:14px;padding:13px;background:#3a242a}
 #helperTable,#helperRankingTable{width:max-content;min-width:100%;table-layout:auto}
 #helperTable th,#helperRankingTable th{min-width:95px}
+.annual-split{display:grid;grid-template-columns:1fr 1fr;gap:14px;align-items:stretch}
+.annual-side{display:flex;flex-direction:column}.annual-side .calc-row.subtotal{margin-top:auto}
+.annual-side h4{margin-top:4px!important}
+.annual-side .calc-row{padding:4px 0}
+.calc-row.subtotal{border-top:2px solid #888;border-bottom:0;font-weight:800;margin-top:4px;padding-top:6px}
+.annual-in .calc-row.subtotal b{color:#4fd394}.annual-out .calc-row.subtotal b{color:#ff8f9b}
+.annual-profit{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:12px;padding:9px 12px;border-radius:8px;font-size:18px;font-weight:800}
+.annual-profit small{display:block;font-size:11px;font-weight:600;opacity:.75}
+.annual-profit.pos{background:#154332;color:#d6ffe9}.annual-profit.neg{background:#4b2029;color:#ffd6db}
+@media(max-width:700px){.annual-split{grid-template-columns:1fr}}
 </style><style>html:not(.tw-authorized) body > :not(#twGuard):not(script):not(style){display:none!important}</style></head><body>
 <header class="head"><div class="head-inner"><div><h1>EC Wegscheid · Turnierwirtschaftlichkeit und Helfer</h1><p>Turniere, Einnahmen, Ausgaben, Helfer und Sponsoring</p></div><div class="version">Version 2.9.27</div></div></header>
 <div id="twGuard" role="alertdialog" aria-modal="true" style="position:fixed;inset:0;background:#11080df5;z-index:100000;display:flex;align-items:center;justify-content:center;padding:20px;color:#fff;font:16px system-ui"><div style="max-width:570px;width:100%;background:#272127;border:1px solid #8f737b;border-radius:14px;padding:25px;box-shadow:0 12px 50px #000"><h2 id="twGuardTitle">Firebase-Anmeldung wird geprüft …</h2><div id="twGuardText">Bitte warten.</div><div id="twGuardActions" style="display:flex;gap:10px;flex-wrap:wrap;margin-top:18px"></div></div></div>
@@ -97,8 +107,8 @@ dialog{background:#202025;color:#fff;border:1px solid #a64550;box-shadow:0 24px 
 </div></section>
 <section id="tab-sponsors" class="hidden"><div class="kpis" id="sponsorKpis"></div><div class="panel"><div class="panel-head sponsor-head"><h2>Sponsoring <span id="sponsorYear"></span></h2><span class="hint">Geldspenden, Sachspenden und Leistungen zentral für das ganze Jahr erfassen.</span><button class="primary push" id="newSponsorBtn">+ Sponsoring eintragen</button></div><div class="table-wrap"><table id="sponsorTable"><thead><tr><th>Datum</th><th>Sponsor / Firma</th><th>Art</th><th>Gesponsert / Beschreibung</th><th>Gesammelt von</th><th class="money">Wert (€)</th><th>Aktion</th></tr></thead><tbody id="sponsorRows"></tbody></table></div><div class="year-note" style="margin:12px">Übernommene Sponsoring-Angaben aus der alten Turnierliste sind als „Art noch offen“ markiert. Bitte prüfen, ob es sich um Geld, Waren oder Leistungen handelt.</div></div></section>
 <section id="tab-annual" class="hidden"><div class="kpis" id="annualKpis"></div><div class="panel"><div class="grid2 annual-grid">
+<div class="card"><h3>Jahresabrechnung <span id="annualYear"></span></h3><div id="annualCalc"></div><p class="explain">Geldspenden zählen einmalig als Einnahme. Sachspenden zählen mit ihrem Wert als Preise, nicht als Geldzufluss oder bezahlte Ausgabe. Die Sponsoring-Übersicht rechts ist keine zweite Buchung.</p><hr><h3>Weitere Jahresausgaben</h3><p class="explain">Zum Beispiel Startgelder für auswärtige Turniere.</p><label for="annualExtra">Zusätzliche Jahresausgaben (€)</label><div style="display:flex;gap:8px;margin-top:8px"><input id="annualExtra" type="number" min="0" step="0.01" style="max-width:180px"><button class="primary" id="saveExtra">Speichern</button></div><div id="annualNet"></div></div>
 <div class="card"><h3>Sponsoring-Übersicht <span id="annualSponsorYear"></span></h3><div id="prizeCompare"></div><p class="explain">Sachspenden zählen mit ihrem eingetragenen Euro-Wert zum Gesamtwert der Preise. Tatsächliche Geldausgaben und Sachwerte werden getrennt ausgewiesen. Keine doppelte Gewinnbuchung.</p></div>
-<div class="card"><h3>Jahresabrechnung <span id="annualYear"></span></h3><div id="annualCalc"></div><p class="explain">Geldspenden zählen einmalig als Einnahme. Sachspenden zählen mit ihrem Wert als Preise, nicht als Geldzufluss oder bezahlte Ausgabe. Die Sponsoring-Übersicht links ist keine zweite Buchung.</p><hr><h3>Weitere Jahresausgaben</h3><p class="explain">Zum Beispiel Startgelder für auswärtige Turniere.</p><label for="annualExtra">Zusätzliche Jahresausgaben (€)</label><div style="display:flex;gap:8px;margin-top:8px"><input id="annualExtra" type="number" min="0" step="0.01" style="max-width:180px"><button class="primary" id="saveExtra">Speichern</button></div><div id="annualNet"></div></div>
 </div></div>
 <div class="panel comparison-panel"><div class="panel-head"><h2>Jahresvergleiche</h2><span class="hint">Automatisch aus allen erfassten Jahren · Beträge in Euro</span></div>
 <div class="comparison-grid">
@@ -181,19 +191,31 @@ function renderAnnual(s){
  const availableSponsoring=s.sponsorCash-sponsorCommitted(y);
  $('annualSponsorYear').textContent=y;
  $('annualKpis').innerHTML=kpi('Turniere',s.count)+kpi('Startgeldeinnahmen',money(startFees))+kpi('Gastroeinnahmen',money(gastroIncome))+kpi('Sponsorengelder',money(s.sponsorCash))+kpi('Jahresausgaben',money(totalExpense))+kpi('Jahresgewinn',money(finalCash));
- $('annualCalc').innerHTML='<h4 class="annual-group-income">Einnahmen</h4>'+
-  row('Startgeldeinnahmen',startFees)+row('Gastroeinnahmen',gastroIncome)+row('Sponsorengelder (Geldspenden)',s.sponsorCash)+row('Weitere Turniereinnahmen',otherIncome)+
-  '<h4 class="annual-group-expense">Ausgaben</h4>'+row('Kosten für Preise',-s.prizePaid)+row('Kosten Gastro',-gastroExpense)+row('Weitere Turnierausgaben',-otherExpenses)+row('Weitere Jahresausgaben',-s.extra)+
-  row('Jahresgewinn',finalCash,'total');
+ // Einnahmen links, Ausgaben rechts, je mit Summe; darunter Gewinn = Einnahmen − Ausgaben
+ const otherOut=otherExpenses+s.extra;
+ $('annualCalc').innerHTML='<div class="annual-split">'
+  +'<div class="annual-side annual-in"><h4 class="annual-group-income">Einnahmen</h4>'
+   +row('Startgelder',startFees)+row('Getränke und Speisen',gastroIncome)+row('Sponsoring (Geldspenden)',s.sponsorCash)+row('Diverses',otherIncome)
+   +row('Summe Einnahmen',totalIncome,'subtotal')+'</div>'
+  +'<div class="annual-side annual-out"><h4 class="annual-group-expense">Ausgaben</h4>'
+   +row('Preise',s.prizePaid)+row('Speisen und Getränke',gastroExpense)
+   +(otherOut?row('Diverses (Turnier- und Jahresausgaben)',otherOut):'')
+   +row('Summe Ausgaben',totalExpense,'subtotal')+'</div>'
+  +'</div>'
+  +'<div class="annual-profit '+(finalCash<0?'neg':'pos')+'"><span>Gewinn <small>Einnahmen '+money(totalIncome)+' − Ausgaben '+money(totalExpense)+'</small></span><b>'+money(finalCash)+'</b></div>';
  // Bestehende Sponsoring-Restwertberechnung unverändert: nicht mit allen Preiskosten verrechnen.
  // Sachspenden haben einen dokumentierten Preiswert, aber keinen Geldzufluss.
  // Darum in der Preiswert-Übersicht erfassen, ohne Gewinn und Sponsorengeld zu erhöhen.
  const totalPrizeEquivalent=s.prizePaid+s.sponsorInKind;
- $('prizeCompare').innerHTML=row('Sponsoreinnahmen (Geld)',s.sponsorCash)
-   +row('Geldwert der Sachspenden (Preise)',s.sponsorInKind)
-   +row('Kosten für Preise – tatsächlich bezahlt',s.prizePaid)
-   +row('Gesamter Preiswert inkl. Sachspenden',totalPrizeEquivalent,'total')
-   +row('Noch verfügbares Sponsorgeld',availableSponsoring);
+ // Sponsorgeld: Einnahmen, daraus bezahlte Ausgaben (Preise, Gastro, weitere) und Restmittel
+ $('prizeCompare').innerHTML='<h4 class="annual-group-income">Sponsorgeld</h4>'
+   +row('Sponsoring-Einnahmen (Geld)',s.sponsorCash)
+   +row('Sponsoring-Ausgaben',sponsorCommitted(y))
+   +'<div class="annual-profit '+(availableSponsoring<0?'neg':'pos')+'" style="font-size:16px;margin-top:6px"><span>Restmittel</span><b>'+money(availableSponsoring)+'</b></div>'
+   +'<h4 class="annual-group-expense" style="margin-top:12px">Preise</h4>'
+   +row('Wert der Sachspenden',s.sponsorInKind)
+   +row('Preise bezahlt',s.prizePaid)
+   +row('Gesamter Preiswert',totalPrizeEquivalent,'subtotal');
  $('annualExtra').value=s.extra;
  $('annualNet').innerHTML='<p class="explain">Der Jahresgewinn wird oben unter dem Strich ausgewiesen.</p>';
 }
