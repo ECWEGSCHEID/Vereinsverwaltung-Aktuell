@@ -14,7 +14,7 @@ const TYPES={
   round:{label:'Vorrunde Einzel (nur beste zählt)',max:100},
   soloFinal:{label:'Finale / Endrunde Einzel',max:150},
   pyramid:{label:'Solo Pyramide Endstand',max:150},
-  jm:{label:'Ziel-Jahresmeisterschaft (rollierend: letzte 6 Ergebnisse, 1 Streichresultat, Summe ÷ 5)',max:150},
+  jm:{label:'Ziel-Jahresmeisterschaft (6 Zwei-Monats-Ergebnisse je ÷ 4; im laufenden Zeitraum zählt der bessere Wert, danach nur heuer; kein Streichresultat)',max:150},
   vm:{label:'Vereinsmeisterschaft (zusammengelost)',max:80},
   cupLive:{label:'Duo Cup Zwischenstand (10 Punkte je Mannschaft: Erster = Anzahl × 10, je Platz 10 weniger)',max:160}
 };
@@ -94,7 +94,7 @@ function previewDialog(old,neu,info,title,col){
    aus dem Vorjahr (Vorjahr aus dem Archiv der Jahresmeisterschaft). Es zählen also immer die letzten
    6 Ergebnisse; das schlechteste wird gestrichen, die übrigen 5 werden addiert und durch 5 geteilt (aufgerundet).
    Weniger als 6 Ergebnisse: alle addieren, durch 5 teilen. */
-const JM_DIV=5;   // Summe der zählenden Ergebnisse ÷ 5 (wie bisher) – Ausgangsrangliste bleibt gleich
+const JM_DIV=4;   // V3.1.145: jedes der 6 Zwei-Monats-Ergebnisse zählt ÷ 4, kein Streichresultat
 function jmVals(p){return Array.from({length:6},(_,i)=>{const r=p?.r?.[i];const sh=Array.isArray(r)?r:(r&&r.__ecwNestedArrayV1);return Array.isArray(sh)&&sh.length&&sh.every(Number.isFinite)?sh.reduce((x,y)=>x+y,0):null;});}
 function jmPrevSnapshot(st){
   const arc=(Array.isArray(st.archives)?st.archives:[]).filter(a=>a&&a.snapshot&&Array.isArray(a.snapshot.players));
@@ -103,23 +103,31 @@ function jmPrevSnapshot(st){
   const cand=arc.filter(a=>!y||Number(a.year)<y||(Number(a.year)===y&&!st.archived)).sort((a,b)=>Number(b.year)-Number(a.year));
   return (st.archived?cand.find(a=>Number(a.year)<y):cand[0])?.snapshot||null;
 }
+// Ende der 6 Zwei-Monats-Zeiträume einer JM-Saison (Nov–Dez Vorjahr, Jan–Feb … Sep–Okt)
+function jmPeriodEnds(y){return [new Date(y-1,11,31,23,59,59),new Date(y,2,0,23,59,59),new Date(y,4,0,23,59,59),new Date(y,6,0,23,59,59),new Date(y,8,0,23,59,59),new Date(y,10,0,23,59,59)];}
 function jmRows(st,ros){
   const map=new Map(),add=(p,field)=>{const name=clean(p?.n);if(!name)return;const k=key(resolveName(name,ros));if(!map.has(k))map.set(k,{name:resolveName(name,ros)});map.get(k)[field]=jmVals(p);};
   (st.players||[]).forEach(p=>add(p,'cur'));
   const prevSnap=jmPrevSnapshot(st);(prevSnap?.players||[]).forEach(p=>add(p,'prev'));
-  // Fallback ohne Einzelergebnisse: bisheriger Durchschnittswert (÷ 5) unverändert übernommen
+  // Fallback ohne Einzelergebnisse: bisheriger Wert aus der Ausgangsrangliste unverändert übernommen
   if(!cfg.jmCarry){
     const oldEv=cfg.events.filter(e=>e.category==='Ziel-JM'&&!(e.rows||[]).some(r=>r&&'detail' in r)).sort((a,b)=>seasonKey(b.season)-seasonKey(a.season))[0];
     cfg.jmCarry={};(oldEv?.rows||[]).forEach(r=>{const n=r.players?.[0]||r.team;if(n&&Number.isFinite(Number(r.value)))cfg.jmCarry[key(resolveName(n,ros))]={name:resolveName(n,ros),value:Number(r.value)};});
   }
   for(const [k,o] of Object.entries(cfg.jmCarry||{}))if(!map.has(k))map.set(k,{name:o.name,carry:o.value});
-  const rows=[];
+  const rows=[],y=Number(st.seasonYear)||0,ends=y?jmPeriodEnds(y):null,now=new Date();
   for(const x of map.values()){
-    if(x.carry!==undefined&&!x.cur&&!x.prev){rows.push({name:x.name,result:Math.ceil(x.carry*5/JM_DIV),detail:'Vorjahreswert übernommen'});continue;}
-    const slots=Array.from({length:6},(_,i)=>{const v=x.cur?.[i];return v!==null&&v!==undefined?v:(x.prev?.[i]??null);});
+    if(x.carry!==undefined&&!x.cur&&!x.prev){rows.push({name:x.name,result:Math.round(x.carry),detail:'Vorjahreswert übernommen (keine Einzelergebnisse)'});continue;}
+    // Heuriges Ergebnis ersetzt das vom Vorjahr. Ist der Zeitraum heuer vorbei und kein Ergebnis abgegeben,
+    // gibt es dafür keine Punkte mehr (das Vorjahresergebnis fällt dann weg).
+    // Solange der Zeitraum läuft, zählt der bessere Wert (heuer oder Vorjahr); erst nach Ablauf nur noch heuer.
+    const slots=Array.from({length:6},(_,i)=>{const v=x.cur?.[i],pv=x.prev?.[i]??null,has=v!==null&&v!==undefined,over=!ends||now>ends[i];
+      if(over)return has?v:null;
+      return has&&pv!==null?Math.max(v,pv):has?v:pv;});
     const vals=slots.filter(v=>v!==null);if(!vals.length)continue;
-    const nNew=(x.cur||[]).filter(v=>v!==null).length,sum=vals.reduce((a,b)=>a+b,0),drop=vals.length>=6?Math.min(...vals):0;
-    rows.push({name:x.name,result:Math.ceil((sum-drop)/JM_DIV),detail:vals.length+' Ergebnisse ('+nNew+' neu, '+(vals.length-nNew)+' Vorjahr)'+(drop?' · Streichresultat '+drop:'')+' · ÷ '+JM_DIV});
+    // Heuriges Zwei-Monats-Ergebnis ersetzt das vom Vorjahr; jedes Ergebnis ÷ 4, alle zusammengezählt
+    const nNew=(x.cur||[]).filter(v=>v!==null).length,sum=vals.reduce((a,b)=>a+b,0);
+    rows.push({name:x.name,result:Math.round(sum/JM_DIV),detail:vals.length+' Ergebnisse ('+nNew+' heuer, '+(vals.length-nNew)+' Vorjahr) je ÷ '+JM_DIV+(ends?' · ohne Ergebnis in abgelaufenen Zeiträumen: '+ends.filter((e,i)=>now>e&&(x.cur?.[i]??null)===null).length:'')});
   }
   return rows.sort((a,b)=>b.result-a.result);
 }
