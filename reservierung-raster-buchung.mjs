@@ -45,7 +45,7 @@ export function createRasterBooking(app, auth, {games, whiteboard, status, showR
       results.forEach((result, index) => {
         if (result.status !== 'fulfilled') return;
         if (result.value.data.canBook === true && !games) writable.add(days[index]);
-        if (result.value.data.admin === true) admin = true;
+        if (result.value.data.admin === true && !admin) { admin = true; window.ecwRasterAdminChanged?.(true); }
         for (const booking of result.value.data.bookings || []) {
           if ((!whiteboard && !/^[a-f0-9]{64}$/.test(booking.id)) || booking.date !== days[index] ||
               !resourcePattern.test(booking.resource) || !timePattern.test(booking.timeFrom) ||
@@ -226,10 +226,40 @@ export function createRasterBooking(app, auth, {games, whiteboard, status, showR
     setImported(rows) { imported = rows; loaded = true; },
     reset() {
       sequence++; session++; loaded = false; dateKey = ''; imported = []; dates = [];
-      writable.clear(); options = undefined; formAccount = undefined; pending = undefined; editing = undefined; admin = false;
+      writable.clear(); options = undefined; formAccount = undefined; pending = undefined; editing = undefined;
+      if (admin) { admin = false; window.ecwRasterAdminChanged?.(false); }
       window.closeBookingModal(true);
     },
     update, canBookDay, canBook, openSlot, submit, cancelBooking, editBooking,
-    isAdmin: () => admin, stopEditing() { editing = undefined; }, isBusy: () => busy
+    isAdmin: () => admin, stopEditing() { editing = undefined; }, isBusy: () => busy,
+    // Administrator: Spielerliste für „Gebucht von“ (Serienreservierung)
+    async players() {
+      const account = uid();
+      const data = (await callWithRetry({action: 'bookingOptions', view: 'whiteboard'}, account)).data;
+      return Array.isArray(data?.players) ? data.players : [];
+    },
+    // Administrator: Serienreservierung – jeder Termin wird einzeln über den Server gebucht und geprüft.
+    async bookSeries(seriesDates, booking, progress) {
+      if (!admin || busy) throw new Error('Nur der Administrator darf Serienreservierungen anlegen.');
+      busy = true;
+      const account = uid(), created = [], skipped = [];
+      try {
+        for (const date of seriesDates) {
+          if (account !== uid()) break;
+          if (date + ' ' + booking.timeFrom < clock.format(new Date())) { skipped.push({date, reason: 'liegt in der Vergangenheit'}); continue; }
+          progress?.(created.length + skipped.length, seriesDates.length);
+          try {
+            await callWithRetry({...booking, action: 'book', view: 'whiteboard', date, requestId: crypto.randomUUID()}, account);
+            created.push(date);
+          } catch (error) {
+            skipped.push({date, reason: error.message || 'nicht möglich'});
+          }
+        }
+      } finally {
+        busy = false;
+      }
+      update(dates, true);
+      return {created, skipped};
+    }
   };
 }
