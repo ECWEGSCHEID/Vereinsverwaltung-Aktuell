@@ -1,0 +1,38 @@
+EC Wegscheid · Aktivität Halle – Licht (Casambi) und Whiteboard
+================================================================
+
+WHITEBOARD (Samsung WM65B)
+1. Firebase-Regel aus firebase-regelblock-whiteboard-status.txt in die Firestore-Regeln
+   einfügen und veröffentlichen.
+2. Am Whiteboard das Informationssystem einmal mit diesem Link öffnen:
+     https://ecwegscheid.github.io/Vereinsverwaltung-Aktuell/?geraet=whiteboard
+   Danach meldet sich das Programm alle 2 Minuten. Ist das Whiteboard schon als
+   Whiteboard angemeldet, ist dieser Schritt nicht nötig.
+   Rückgängig: ?geraet=kein-whiteboard
+3. Ein/Aus per Netzwerkprüfung: IP-Adresse in ecw_stocktv_status.py bei
+   WHITEBOARD_IP eintragen und die Datei auf dem ECWDRUCKSERVER ersetzen
+   (/home/administrator/ecw_stocktv_status.py). IP in der Fritzbox fest vergeben.
+
+LICHT (Casambi über Bluetooth, Raspberry Pi 3B)
+Voraussetzungen:
+ - Netzteil: offizielles Raspberry-Pi-Netzteil Micro-USB 5,1 V / 2,5 A
+ - Aktuelles Raspberry Pi OS (Raspberry Pi Imager: WLAN, SSH, Benutzer gleich einstellen)
+ - Pi in Bluetooth-Reichweite einer Casambi-Leuchte
+ - Casambi-Netzwerk mit Evolution-Firmware
+Zugangsdaten (Casambi-Netzwerk, API-Schlüssel) NIE in dieses Repository legen.
+Sie kommen nur in eine Datei auf dem Pi, die nur der Benutzer lesen darf (chmod 600).
+
+Das Statusprogramm auf dem Pi schreibt jede Minute nach Firebase:
+  technik/lichtStatus = {
+    updatedAt: Serverzeit,
+    gruppen: {
+      licht1:    { an: <Anzahl Leuchten an>, gesamt: 4 },
+      licht2:    { an: ..., gesamt: 4 },
+      licht3:    { an: ..., gesamt: 4 },
+      licht4:    { an: ..., gesamt: 4 },
+      lichtGang: { an: ..., gesamt: 2 }
+    }
+  }
+Die Seite „Aktivität Halle“ zeigt diese Werte live an, sobald sie jünger als
+5 Minuten sind. Bis dahin erscheinen dort Testdaten (gekennzeichnet).
+Nur lesen – es werden keine Leuchten geschaltet.
