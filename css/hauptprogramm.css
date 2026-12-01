@@ -2349,3 +2349,7 @@ span.tp-result-open{cursor:default}
 #tContent .own-live-hex-col .own-live-hex-buttons .own-live-turnier-btn{position:absolute!important;margin:0!important}
 #tContent .own-live-hex-col .own-live-empty{position:static;padding-top:20px}
 #tContent .own-live-hex-col .own-live-hex-buttons .own-live-turnier-btn{font-size:clamp(10px,calc(var(--live-hex,150px)*.115),20px)!important;line-height:1.15!important}
+#tContent .own-live-hex-col .own-live-status{display:block;white-space:nowrap;margin-top:.35em;padding:.12em .5em;border-radius:1em;font-size:.72em;font-weight:800;line-height:1.25;background:rgba(0,0,0,.42);color:#fff}
+#tContent .own-live-hex-col .own-live-status.frei{box-shadow:inset 0 0 0 1.5px #49c36a}
+#tContent .own-live-hex-col .own-live-status.knapp{background:#e8890c;color:#111}
+#tContent .own-live-hex-col .own-live-status.voll{background:#111;color:#ff6b6b;box-shadow:inset 0 0 0 1.5px #ff6b6b;text-transform:uppercase;letter-spacing:.04em}

@@ -3891,10 +3891,19 @@ function wbLiveStartlistVisible(x){
 }
 let wbLivePanelKey='';
 function wbLiveDate(v){const p=String(v||'').split('-');return p.length===3?(p[2]+'.'+p[1]+'.'+p[0]):String(v||'')}
+// V3.1.139: Meldestand wie in der Turnierverwaltung („8 von 10 gemeldet“ bzw. „Ausgebucht“)
+function wbLiveMeldestand(x){
+ const n=Array.isArray(x.entries)?x.entries.filter(e=>e&&!e.free).length:0,max=Number(x.maxMannschaften)||0;
+ if(!max)return n?{text:n+' gemeldet',cls:'frei'}:null;
+ const frei=max-n;
+ return frei<=0?{text:'Ausgebucht',cls:'voll'}:{text:n+' von '+max+' gemeldet',cls:frei<=2?'knapp':'frei'};
+}
 function wbLiveCardHtml(x){
  const when=[wbLiveDate(x.datum),x.uhrzeit?x.uhrzeit+' Uhr':''].filter(Boolean).join(' · ');
+ const st=wbLiveMeldestand(x);
  return '<button type="button" class="own-live-turnier-btn" data-live-id="'+esc(x.id)+'" title="Startliste anzeigen">'
-  +'<span>'+esc(x.name||'Turnier')+'</span>'+(when?'<span class="own-live-date">'+esc(when)+'</span>':'')+'</button>';
+  +'<span>'+esc(x.name||'Turnier')+'</span>'+(when?'<span class="own-live-date">'+esc(when)+'</span>':'')
+  +(st?'<span class="own-live-status '+st.cls+'">'+esc(st.text)+'</span>':'')+'</button>';
 }
 // Schrift so weit verkleinern, dass alle Startlisten ohne Scrollen in den Bereich passen.
 function wbFitLivePanel(){
@@ -3943,13 +3952,15 @@ function renderOwnTournaments(){
  // V3.1.139: Rechts ein Sechstel der Breite für die Live-Startlisten (Sechsecke versetzt wie auf der Startseite),
  // links die Einladungen in höchstens 2 Reihen, so groß wie möglich.
  const fullH=Math.max(200,c.clientHeight),fullW=Math.max(300,c.clientWidth),gap=10;
- const liveW=Math.max(170,Math.round(fullW/6));
- const availableH=fullH,availableW=Math.max(120,fullW-liveW-gap);
+ const minLiveW=Math.max(170,Math.round(fullW/6));
+ const availableH=fullH,availableW=Math.max(120,fullW-minLiveW-gap);
  // Größe immer wie bei 8 Einladungen (4 Spalten × 2 Reihen), auch wenn weniger vorhanden sind
  const cols=4,rows=2;
  const slotH=Math.floor((availableH-(rows-1)*gap)/rows),slotW=Math.floor((availableW-(cols-1)*gap)/cols);
  const bw=Math.max(40,Math.min(slotW,Math.floor(slotH*(210/297))));
  const best={cols:Math.min(cols,Math.max(1,items.length)),rows:items.length>cols?2:1,w:bw,h:Math.round(bw*(297/210))};
+ // Platz, den die Einladungen nicht brauchen, bekommt die Startlisten-Spalte (größere Waben)
+ const liveW=Math.max(minLiveW,fullW-(cols*bw+(cols-1)*gap)-gap);
  c.style.display='flex';c.style.flexDirection='row';c.style.alignItems='stretch';c.style.justifyContent='space-between';c.style.gap=gap+'px';
  c.style.gridTemplateColumns='';c.style.gridTemplateRows='';
  const grid=document.createElement('div');grid.className='own-invite-grid';
@@ -3969,7 +3980,7 @@ function renderOwnTournaments(){
 
  const live=document.createElement('div');
  live.className='own-live-hex-row own-live-hex-col';
- live.style.width=liveW+'px';live.dataset.maxHex=String(Math.round(fullW*0.109));   // höchstens so groß wie bei 2 Startlisten
+ live.style.width=liveW+'px';live.dataset.maxHex=String(Math.round(fullW*0.125));   // Obergrenze der Wabengröße
  live.innerHTML='<div class="own-live-hex-title">Startlisten</div><div id="ownLiveStartlistButtons" class="own-live-hex-buttons"></div>';
  c.appendChild(live);
  wbLivePanelKey='';
