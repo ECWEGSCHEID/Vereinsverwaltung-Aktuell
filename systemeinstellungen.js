@@ -20,9 +20,11 @@ const PRESETS={
   'blau-silber-mit-logo':{label:'Blau Silber – mit Logo',file:'designvorlagen/startseite/blau-silber-mit-logo.jpg',theme:'blue'},
   'blau-silber-ohne-logo':{label:'Blau Silber – ohne Logo',file:'designvorlagen/startseite/blau-silber-ohne-logo.jpg',theme:'blue'},
   'blau-hell-glatt-mit-logo':{label:'Blau Silber glatt – mit Logo (ohne Struktur)',file:'designvorlagen/startseite/blau-hell-glatt-mit-logo.jpg?v=chrom1',theme:'blue'},
+  'blau-hell-glatt-ohne-logo':{label:'Blau Silber glatt – ohne Logo (ohne Struktur)',file:'designvorlagen/startseite/blau-hell-glatt-ohne-logo.jpg?v=chrom2',theme:'blue'},
   'blau-dunkel-mit-logo':{label:'Dunkelblau Silber – mit Logo',file:'designvorlagen/startseite/blau-dunkel-mit-logo.jpg?v=chrom1',theme:'bluedark'},
   'blau-dunkel-ohne-logo':{label:'Dunkelblau Silber – ohne Logo',file:'designvorlagen/startseite/blau-dunkel-ohne-logo.jpg?v=chrom1',theme:'bluedark'},
   'blau-dunkel-glatt-mit-logo':{label:'Dunkelblau Silber glatt – mit Logo (ohne Struktur)',file:'designvorlagen/startseite/blau-dunkel-glatt-mit-logo.jpg?v=chrom1',theme:'bluedark'},
+  'blau-dunkel-glatt-ohne-logo':{label:'Dunkelblau Silber glatt – ohne Logo (ohne Struktur)',file:'designvorlagen/startseite/blau-dunkel-glatt-ohne-logo.jpg?v=chrom2',theme:'bluedark'},
   'gruen-mit-logo':{label:'Grün Silber – mit Logo',file:'designvorlagen/startseite/gruen-mit-logo.jpg',theme:'green'},
   'gruen-ohne-logo':{label:'Grün Silber – ohne Logo',file:'designvorlagen/startseite/gruen-ohne-logo.jpg',theme:'green'},
   'silber-hell-mit-logo':{label:'Silber Hell – mit Logo',file:'designvorlagen/startseite/silber-hell-mit-logo.jpg',theme:'silver'},
@@ -30,7 +32,8 @@ const PRESETS={
   // Schwarz/Chrom (ersetzt Schwarz Silber, Schlüssel bleiben für gespeicherte Einstellungen gleich)
   'schwarz-silber-original-mit-logo':{label:'Schwarz Chrom – mit Logo',file:'designvorlagen/startseite/schwarz-silber-mit-logo.jpg?v=chrom2',theme:'blacksilver'},
   'schwarz-carbon-original-mit-logo':{label:'Schwarz Chrom – ohne Logo',file:'designvorlagen/startseite/schwarz-silber-ohne-logo.jpg?v=chrom2',theme:'blacksilver'},
-  'schwarz-chrom-glatt-mit-logo':{label:'Schwarz Chrom glatt – mit Logo (ohne Struktur)',file:'designvorlagen/startseite/schwarz-chrom-glatt-mit-logo.jpg?v=chrom2',theme:'blacksilver'}
+  'schwarz-chrom-glatt-mit-logo':{label:'Schwarz Chrom glatt – mit Logo (ohne Struktur)',file:'designvorlagen/startseite/schwarz-chrom-glatt-mit-logo.jpg?v=chrom2',theme:'blacksilver'},
+  'schwarz-chrom-glatt-ohne-logo':{label:'Schwarz Chrom glatt – ohne Logo (ohne Struktur)',file:'designvorlagen/startseite/schwarz-chrom-glatt-ohne-logo.jpg?v=chrom2',theme:'blacksilver'}
 };
 function presetUrl(key){
   const file=PRESETS[key]?.file||'';
