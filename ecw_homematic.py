@@ -81,7 +81,7 @@ def geraete_status(home):
 
 
 def kontakte(home):
-    # Fenster-/Türkontakte (z. B. Küche, Theke): alle Geräte mit Fensterzustand
+    # Türkontakte (Küche, Theke): alle Geräte mit Öffnungszustand (windowState)
     out = []
     for d in getattr(home, 'devices', []) or []:
         zustand = getattr(d, 'windowState', None)
@@ -199,7 +199,7 @@ def main():
     home, gruppen, daten = sammeln()
     for k, r in daten['raeume'].items():
         print(f"{r['name']}: Ist {r['ist']} °C · Soll {r['soll']} °C · Feuchte {r['luftfeuchte']} % · "
-              f"Ventil {r['ventil']} % · Fenster {'offen' if r['fensterOffen'] else 'zu'} · Boost {'an' if r['boost'] else 'aus'}")
+              f"Ventil {r['ventil']} % · Tür/Fenster {'offen' if r['fensterOffen'] else 'zu'} · Boost {'an' if r['boost'] else 'aus'}")
     if daten['fehlendeRaeume']:
         print('Nicht gefunden (Raumname in der App prüfen):', ', '.join(daten['fehlendeRaeume']))
     for k in daten['kontakte']:

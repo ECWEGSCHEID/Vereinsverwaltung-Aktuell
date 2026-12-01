@@ -104,7 +104,7 @@ function connectTelemetry(){
 }
 // ---------- Temperaturen: ThermoBeacon (Außen, Halle, Vereinsheim, Theke) + Homematic IP ----------
 let hmReport=null,hmError='Heizungsdaten werden geladen …',hmCached=false;
-const HM_ROOMS=[['anbau','Anbau'],['kueche','Küche'],['toiletten','Toiletten'],['theke','Theke']],HM_OPTIONAL=new Set(['theke']),HM_FRESH=200000,SOLL_MIN=5,SOLL_MAX=22;
+const HM_ROOMS=[['anbau','Anbau'],['kueche','Küche'],['toiletten','Toiletten'],['theke','Theke']],HM_OPTIONAL=new Set(['theke']),TUER_RAEUME=new Set(['kueche','theke']),HM_FRESH=200000,SOLL_MIN=5,SOLL_MAX=22;
 const hmDraft={},hmMsg={};
 function parentWin(){try{return window.parent!==window?window.parent:null}catch(_){return null}}
 function canHeat(){const p=parentWin()?.appPermissions||{};return p.admin===true||p.heizung===true;}
@@ -119,7 +119,7 @@ function hmRoom([k,name]){
  if(beacon!==null)bits.unshift('Thermostat '+deg(r.ist));
  if(typeof r.luftfeuchte==='number')bits.push('💧 '+decimal.format(r.luftfeuchte)+' %');
  if(typeof r.ventil==='number')bits.push('Ventil '+r.ventil+' %');
- if(r.fensterOffen)bits.push('🪟 Fenster offen');
+ if(r.fensterOffen)bits.push(TUER_RAEUME.has(k)?'🚪 Tür offen':'🪟 Fenster/Tür offen');
  if(r.boost)bits.push('🔥 Boost');
  if(r.erreichbar===false)bits.push('⚠ nicht erreichbar');
  let ctl='';
@@ -134,7 +134,7 @@ function hmExtras(){
  const k=(hmReport.kontakte||[]).map(c=>`<div class="device"><div><b>🚪 ${esc(c.name)}</b>${c.erreichbar===false?'<small>⚠ nicht erreichbar</small>':''}</div><span class="pill ${c.offen?'off':'on'}">${c.gekippt?'◐ GEKIPPT':c.offen?'● OFFEN':'● ZU'}</span></div>`).join('');
  const g=hmReport.geraete||{},nr=g.nichtErreichbar||[],bat=g.batterieLeer||[];
  const info=`<p class="muted">Homematic: ${g.gesamt??'?'} Geräte${nr.length?' · <span class="off">⚠ nicht erreichbar: '+esc(nr.join(', '))+'</span>':' · alle erreichbar'}${bat.length?' · <span class="partial">🔋 Batterie leer: '+esc(bat.join(', '))+'</span>':''}</p>`;
- return (k?`<h3 class="subhead">Fenster / Türen</h3>${k}`:'')+info;
+ return (k?`<h3 class="subhead">Türkontakte</h3>${k}`:'')+info;
 }
 function temperatures(){
  const t=stockTime(tempReport?.updatedAt),fresh=Number.isFinite(t)&&Date.now()-t<=420000&&Date.now()-t>=-60000&&!tempCached&&!tempError;
