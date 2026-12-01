@@ -104,7 +104,7 @@ function connectTelemetry(){
 }
 // ---------- Temperaturen: ThermoBeacon (Außen, Halle, Vereinsheim, Theke) + Homematic IP ----------
 let hmReport=null,hmError='Heizungsdaten werden geladen …',hmCached=false;
-const HM_ROOMS=[['anbau','Anbau'],['kueche','Küche'],['toiletten','Toiletten']],HM_FRESH=200000,SOLL_MIN=5,SOLL_MAX=22;
+const HM_ROOMS=[['anbau','Anbau'],['kueche','Küche'],['toiletten','Toiletten'],['theke','Theke']],HM_OPTIONAL=new Set(['theke']),HM_FRESH=200000,SOLL_MIN=5,SOLL_MAX=22;
 const hmDraft={},hmMsg={};
 function parentWin(){try{return window.parent!==window?window.parent:null}catch(_){return null}}
 function canHeat(){const p=parentWin()?.appPermissions||{};return p.admin===true||p.heizung===true;}
@@ -112,8 +112,11 @@ function hmFresh(){const t=stockTime(hmReport?.updatedAt),age=Date.now()-t;retur
 const deg=v=>typeof v==='number'&&Number.isFinite(v)?decimal.format(v)+' °C':'—';
 function hmRoom([k,name]){
  const r=hmReport?.raeume?.[k],fresh=hmFresh();
+ if(!r&&HM_OPTIONAL.has(k))return '';
  if(!r)return `<div class="device"><div><b>🔥 ${name}</b><small>${hmReport?'Raum in Homematic nicht gefunden':'Noch keine Heizungsdaten'}</small></div><span class="pill unknown">—</span></div>`;
  const bits=['Soll '+deg(r.soll)];
+ const beacon=k==='theke'&&typeof tempReport?.theke==='number'?tempReport.theke:null;
+ if(beacon!==null)bits.unshift('Thermostat '+deg(r.ist));
  if(typeof r.luftfeuchte==='number')bits.push('💧 '+decimal.format(r.luftfeuchte)+' %');
  if(typeof r.ventil==='number')bits.push('Ventil '+r.ventil+' %');
  if(r.fensterOffen)bits.push('🪟 Fenster offen');
@@ -124,7 +127,7 @@ function hmRoom([k,name]){
   const base=typeof r.soll==='number'?r.soll:20,draft=hmDraft[k]??base,m=hmMsg[k];
   ctl=`<div class="hm-ctl"><button data-hm-step="${k}" data-d="-0.5" aria-label="${name} kälter">−</button><span class="soll">${deg(draft)}</span><button data-hm-step="${k}" data-d="0.5" aria-label="${name} wärmer">+</button>${draft!==base?`<button class="active" data-hm-set="${k}">Setzen</button>`:''}<button data-hm-boost="${k}" data-on="${r.boost?'0':'1'}" class="${r.boost?'boost-on':''}">${r.boost?'Boost aus':'Boost'}</button>${m?`<span class="hm-msg ${m.cls||''}">${esc(m.text)}</span>`:''}</div>`;
  }
- return `<div class="device"><div><b>🔥 ${name}</b><small>${bits.join(' · ')}</small></div><span class="pill" style="font-size:20px;color:${fresh?'#85aaf9':'#b8bdc6'}">${deg(r.ist)}</span></div>${ctl}`;
+ return `<div class="device"><div><b>🔥 ${name}</b><small>${bits.join(' · ')}</small></div><span class="pill" style="font-size:20px;color:${fresh?'#85aaf9':'#b8bdc6'}" title="${beacon!==null?'Raumtemperatur ThermoBeacon':'Homematic'}">${deg(beacon??r.ist)}</span></div>${ctl}`;
 }
 function hmExtras(){
  if(!hmReport)return '';
