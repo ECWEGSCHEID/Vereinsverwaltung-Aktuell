@@ -14,7 +14,7 @@ const TYPES={
   round:{label:'Vorrunde Einzel (nur beste zählt)',max:100},
   soloFinal:{label:'Finale / Endrunde Einzel',max:150},
   pyramid:{label:'Solo Pyramide Endstand',max:150},
-  jm:{label:'Ziel-Jahresmeisterschaft (6 Zwei-Monats-Ergebnisse je ÷ 4, heuriges ersetzt Vorjahr, kein Streichresultat)',max:150},
+  jm:{label:'Ziel-Jahresmeisterschaft (6 Zwei-Monats-Ergebnisse je ÷ 4; im laufenden Zeitraum zählt der bessere Wert, danach nur heuer; kein Streichresultat)',max:150},
   vm:{label:'Vereinsmeisterschaft (zusammengelost)',max:80},
   cupLive:{label:'Duo Cup Zwischenstand (10 Punkte je Mannschaft: Erster = Anzahl × 10, je Platz 10 weniger)',max:160}
 };
@@ -120,7 +120,10 @@ function jmRows(st,ros){
     if(x.carry!==undefined&&!x.cur&&!x.prev){rows.push({name:x.name,result:Math.round(x.carry),detail:'Vorjahreswert übernommen (keine Einzelergebnisse)'});continue;}
     // Heuriges Ergebnis ersetzt das vom Vorjahr. Ist der Zeitraum heuer vorbei und kein Ergebnis abgegeben,
     // gibt es dafür keine Punkte mehr (das Vorjahresergebnis fällt dann weg).
-    const slots=Array.from({length:6},(_,i)=>{const v=x.cur?.[i];if(v!==null&&v!==undefined)return v;return ends&&now>ends[i]?null:(x.prev?.[i]??null);});
+    // Solange der Zeitraum läuft, zählt der bessere Wert (heuer oder Vorjahr); erst nach Ablauf nur noch heuer.
+    const slots=Array.from({length:6},(_,i)=>{const v=x.cur?.[i],pv=x.prev?.[i]??null,has=v!==null&&v!==undefined,over=!ends||now>ends[i];
+      if(over)return has?v:null;
+      return has&&pv!==null?Math.max(v,pv):has?v:pv;});
     const vals=slots.filter(v=>v!==null);if(!vals.length)continue;
     // Heuriges Zwei-Monats-Ergebnis ersetzt das vom Vorjahr; jedes Ergebnis ÷ 4, alle zusammengezählt
     const nNew=(x.cur||[]).filter(v=>v!==null).length,sum=vals.reduce((a,b)=>a+b,0);
