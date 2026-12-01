@@ -86,6 +86,11 @@ dialog{background:#202025;color:#fff;border:1px solid #a64550;box-shadow:0 24px 
 .annual-split{display:grid;grid-template-columns:1fr 1fr;gap:14px;align-items:stretch}
 .annual-side{display:flex;flex-direction:column}.annual-side .calc-row.subtotal{margin-top:auto}
 .annual-side h4{margin-top:4px!important}
+.calc-detail summary{cursor:pointer;list-style:none}.calc-detail summary::-webkit-details-marker{display:none}
+.calc-detail summary i{font-style:normal;font-size:.8em;opacity:.6;display:inline-block;transition:transform .15s}.calc-detail[open] summary i{transform:rotate(90deg)}
+.calc-detail summary:hover{background:#ffffff0d}
+.calc-items{margin:2px 0 6px 10px;padding:4px 8px;border-left:3px solid #a51d29;background:#ffffff08;border-radius:0 6px 6px 0;font-size:12.5px}
+.calc-items div{display:flex;justify-content:space-between;gap:10px;padding:2px 0}.calc-items b{font-weight:600;white-space:nowrap}
 .annual-side .calc-row{padding:4px 0}
 .calc-row.subtotal{border-top:2px solid #888;border-bottom:0;font-weight:800;margin-top:4px;padding-top:6px}
 .annual-in .calc-row.subtotal b{color:#4fd394}.annual-out .calc-row.subtotal b{color:#ff8f9b}
@@ -178,6 +183,11 @@ function render(){const y=year();ensureYear(y);const s=summary(y);$('eventYear')
  $('sponsorRows').innerHTML=spons.map((r,i)=>`<tr><td>${esc(r.date||'')}</td><td>${esc(r.name||'–')}</td><td>${esc(r.kind||'Art noch offen')}</td><td>${esc(r.description||'–')}</td><td>${esc(r.collectedBy||'–')}</td><td class="money"><b>${money(r.amount)}</b></td><td class="rowactions"><button class="secondary mini" data-sponsor-edit="${i}">Bearbeiten</button> <button class="danger mini" data-sponsor-delete="${i}">Löschen</button></td></tr>`).join('')||'<tr><td colspan="7" class="no-data">Noch kein Sponsoring erfasst.</td></tr>';
  renderAnnual(s);renderYearCharts();renderHelpers();renderHelperRanking();requestAnimationFrame(updateScroll)}
 function row(label,value,cls=''){return `<div class="calc-row ${cls}"><span>${label}</span><b>${money(value)}</b></div>`}
+// Zeile mit aufklappbarer Zusammensetzung
+function drow(label,value,items){
+ if(!items||!items.length)return row(label,value);
+ return `<details class="calc-detail"><summary class="calc-row"><span>${label} <i>▸</i></span><b>${money(value)}</b></summary><div class="calc-items">${items.map(([t,v])=>`<div><span>${esc(t)}</span><b>${money(v)}</b></div>`).join('')}</div></details>`;
+}
 function renderAnnual(s){
  const y=year(),events=state.events[y]||[];
  const startFees=sum(events,r=>num(r.startFee));
@@ -193,13 +203,19 @@ function renderAnnual(s){
  $('annualKpis').innerHTML=kpi('Turniere',s.count)+kpi('Startgeldeinnahmen',money(startFees))+kpi('Gastroeinnahmen',money(gastroIncome))+kpi('Sponsorengelder',money(s.sponsorCash))+kpi('Jahresausgaben',money(totalExpense))+kpi('Jahresgewinn',money(finalCash));
  // Einnahmen links, Ausgaben rechts, je mit Summe; darunter Gewinn = Einnahmen − Ausgaben
  const otherOut=otherExpenses+s.extra;
+ // Antippen einer Zeile zeigt, wie sich der Betrag zusammensetzt (je Turnier bzw. je Sponsor)
+ const evName=r=>(r.date?r.date.split('-').reverse().join('.')+' · ':'')+(r.title||'Turnier');
+ const per=f=>events.filter(r=>num(f(r))).map(r=>[evName(r),num(f(r))]);
+ const otherOutItems=[];events.forEach(r=>(Array.isArray(r.expenses)?r.expenses:[]).forEach(e=>{if(num(e.amount))otherOutItems.push([evName(r)+' · '+(e.type||'Ausgabe'),num(e.amount)])}));
+ if(s.extra)otherOutItems.push(['Weitere Jahresausgaben',s.extra]);
+ const cashSponsors=(state.sponsors[y]||[]).filter(r=>r.kind==='Geldspende'&&num(r.amount)).map(r=>[(r.date?r.date.split('-').reverse().join('.')+' · ':'')+(r.name||'Sponsor'),num(r.amount)]);
  $('annualCalc').innerHTML='<div class="annual-split">'
   +'<div class="annual-side annual-in"><h4 class="annual-group-income">Einnahmen</h4>'
-   +row('Startgelder',startFees)+row('Getränke und Speisen',gastroIncome)+row('Sponsoring (Geldspenden)',s.sponsorCash)+row('Diverses',otherIncome)
+   +drow('Startgelder',startFees,per(r=>r.startFee))+drow('Getränke und Speisen',gastroIncome,per(r=>r.gastroRevenue))+drow('Sponsoring (Geldspenden)',s.sponsorCash,cashSponsors)+drow('Diverses',otherIncome,per(r=>r.otherIncome))
    +row('Summe Einnahmen',totalIncome,'subtotal')+'</div>'
   +'<div class="annual-side annual-out"><h4 class="annual-group-expense">Ausgaben</h4>'
-   +row('Preise',s.prizePaid)+row('Speisen und Getränke',gastroExpense)
-   +(otherOut?row('Diverses (Turnier- und Jahresausgaben)',otherOut):'')
+   +drow('Preise',s.prizePaid,per(r=>r.prizeCost))+drow('Speisen und Getränke',gastroExpense,per(r=>r.gastroCost))
+   +(otherOut?drow('Diverses (Turnier- und Jahresausgaben)',otherOut,otherOutItems):'')
    +row('Summe Ausgaben',totalExpense,'subtotal')+'</div>'
   +'</div>'
   +'<div class="annual-profit '+(finalCash<0?'neg':'pos')+'"><span>Gewinn <small>Einnahmen '+money(totalIncome)+' − Ausgaben '+money(totalExpense)+'</small></span><b>'+money(finalCash)+'</b></div>';
