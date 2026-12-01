@@ -7356,7 +7356,7 @@ function renderTurnierWirtschaftlichkeitAdmin(){
   a.innerHTML='<div class="row" style="align-items:center;justify-content:space-between;gap:12px;margin-bottom:10px;flex-wrap:wrap">'
     +'<h2 style="margin:0">Turnierwirtschaftlichkeit und Helfer</h2>'
     +'<button type="button" onclick="renderAdminMenuLanding()">← Zurück zur Verwaltung</button></div>'
-    +'<iframe id="twAdminFrame" title="Turnierwirtschaftlichkeit und Helfer EC Wegscheid" src="turnierwirtschaftlichkeit.html?v=2.9.54" '
+    +'<iframe id="twAdminFrame" title="Turnierwirtschaftlichkeit und Helfer EC Wegscheid" src="turnierwirtschaftlichkeit.html?v='+encodeURIComponent((document.getElementById('appVersion')?.textContent.match(/\d[\d.]*/)||['1'])[0])+'" '
     +'style="width:100%;height:calc(100vh - 185px);min-height:690px;border:1px solid rgba(255,255,255,.28);border-radius:12px;background:#16080b" '
     +'loading="eager" referrerpolicy="same-origin"></iframe>';
 }
