@@ -8637,7 +8637,7 @@ function ecwReservationAdmin(){
  '<div class="row" style="gap:8px;flex-wrap:wrap"><button type="button" onclick="ecwReservationReload()">Neu laden</button>'+
  '<button type="button" onclick="ecwReservationCompareView()">Namen vergleichen</button>'+
  '<button type="button" onclick="ecwReservationLoginAsInfosystem()">Als Informationssystem anmelden</button>'+
- '<a href="ecw-reservierung-v2955.html" target="_blank" rel="noopener noreferrer" style="padding:10px;color:#fff">Altes System ↗</a>'+
+ 
  '<button type="button" onclick="renderAdminMenuLanding()">← Zurück zur Verwaltung</button></div></div>'+
  '<iframe id="ecwReservationAdminFrame" title="Reservierungssystem" src="'+ecwReservationAdminUrl()+'" loading="eager" style="border:1px solid #777;background:#fff"></iframe></div>';
 }

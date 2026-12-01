@@ -167,14 +167,14 @@ function chromeCss(){
   // Waben und Buttons aus demselben gebürsteten Metall wie das Logo, mit 3D-Kanten wie bei Carbon Rot
   const T='html[data-ecw-theme="blacksilver"] ';
   const sel=x=>x.split(',').map(y=>T+y).join(',');
-  const metall='url("bilder/logo-metall.jpg?v=chrom3") 0 0/512px 128px';
+  const metall='url("bilder/logo-metall.jpg?v=chrom4") 0 0/195px 190px';   // Oberfläche direkt aus dem Logo
   const schrift='color:#fff !important;text-shadow:-1px -1px 0 #3a3a3a,1px -1px 0 #3a3a3a,-1px 1px 0 #3a3a3a,1px 1px 0 #3a3a3a,0 2px 3px #000 !important;';
   const kante='inset 2px 2px 0 rgba(255,255,255,.55),inset -2px -2px 0 rgba(0,0,0,.45),3px 4px 6px rgba(0,0,0,.8)';
   const knopf='background:'+metall+' !important;background-blend-mode:normal !important;border:1px solid rgba(255,255,255,.75) !important;box-shadow:'+kante+' !important;'+schrift;
   const hover=HEX_SEL.split(',').map(x=>T+x+':not(.app-disabled):hover').join(',');
   // Gruppenschatten aus: jede Wabe hat ihren eigenen Schatten (verschachtelte Filter färben in Chrome ein)
   return T+'#startseite #shGrid.sh-whiteboard-hex{filter:none !important;}'
-   +sel(HEX_SEL)+'{background:transparent url("bilder/wabe-chrom.svg?v=chrom3") center/100% 100% no-repeat !important;filter:drop-shadow(3px 5px 4px rgba(0,0,0,.85)) !important;'+schrift+'}'
+   +sel(HEX_SEL)+'{background:transparent url("bilder/wabe-chrom.svg?v=chrom4") center/100% 100% no-repeat !important;filter:drop-shadow(3px 5px 4px rgba(0,0,0,.85)) !important;'+schrift+'}'
    +hover+'{filter:drop-shadow(3px 5px 5px rgba(0,0,0,.85)) brightness(1.1) !important;}'
    +T+'#startseite #shGrid:not(.sh-whiteboard-hex) > .shbtn{'+knopf+'}'
    +T+'button.primary{'+knopf+'}'
