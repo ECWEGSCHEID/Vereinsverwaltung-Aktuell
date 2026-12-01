@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """EC Wegscheid · Homematic IP (Access Point) für „Aktivität Halle“.
 
-Liest Anbau, Küche, Toiletten und – falls vorhanden – Theke (Heizungsgruppen) und den Gerätezustand und
+Liest Anbau, Küche, Toiletten und Theke (Heizungsgruppen) und den Gerätezustand und
 schreibt sie nach Firebase (technik/homematicStatus). Mit --befehle werden
 freigegebene Befehle aus heizungBefehle ausgeführt (Soll-Temperatur, Boost).
 
@@ -22,7 +22,7 @@ sys.path.insert(0, '/home/administrator')
 # Raumname in der Homematic-App -> Schlüssel in Firebase
 RAEUME = {'Anbau': 'anbau', 'Küche': 'kueche', 'Toiletten': 'toiletten', 'Theke': 'theke'}
 # Räume, die fehlen dürfen, ohne als Fehler gemeldet zu werden
-OPTIONAL = {'theke'}
+OPTIONAL = set()
 SOLL_MIN, SOLL_MAX = 5.0, 22.0
 BEFEHL_MAX_ALTER = 600  # Sekunden; ältere Befehle werden verworfen
 MAX_BEFEHLE = 10

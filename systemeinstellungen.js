@@ -164,21 +164,24 @@ function accentCssBase(p){
 // Schwarz/Chrom: Waben und Buttons in gleichmäßig gebürstetem Metall (statt Einfärbung per Filter)
 const HEX_SEL='#startseite #shGrid.sh-whiteboard-hex > .shbtn,#teamsGrid .team-group-grid > .gbtn,#ecwResultsDialog .er-public-grid > .er-tile,#ecwUtilityDialog .utility-hex-grid > .utility-hex-tile,#druckdokumente .ecw-doc-tiles > button,#tContent .own-live-hex-buttons .own-live-turnier-btn';
 function chromeCss(){
+  // Waben und Buttons aus demselben gebürsteten Metall wie das Logo, mit 3D-Kanten wie bei Carbon Rot
   const T='html[data-ecw-theme="blacksilver"] ';
   const sel=x=>x.split(',').map(y=>T+y).join(',');
-  const schliff='url("bilder/chrom-schliff.png?v=chrom2") 0 0/512px 128px';
-  const chrom='linear-gradient(180deg,#e2e6ea 0%,#c9ced4 55%,#aeb5bc 100%)';   // gebürstetes Silber, ohne Spiegelband
-  const dunkel='linear-gradient(180deg,#3a3f46,#1b1d21)';
+  const metall='url("bilder/logo-metall.jpg?v=chrom3") 0 0/512px 128px';
+  const schrift='color:#fff !important;text-shadow:-1px -1px 0 #3a3a3a,1px -1px 0 #3a3a3a,-1px 1px 0 #3a3a3a,1px 1px 0 #3a3a3a,0 2px 3px #000 !important;';
+  const kante='inset 2px 2px 0 rgba(255,255,255,.55),inset -2px -2px 0 rgba(0,0,0,.45),3px 4px 6px rgba(0,0,0,.8)';
+  const knopf='background:'+metall+' !important;background-blend-mode:normal !important;border:1px solid rgba(255,255,255,.75) !important;box-shadow:'+kante+' !important;'+schrift;
   const hover=HEX_SEL.split(',').map(x=>T+x+':not(.app-disabled):hover').join(',');
   // Gruppenschatten aus: jede Wabe hat ihren eigenen Schatten (verschachtelte Filter färben in Chrome ein)
-  return T+'#startseite #shGrid.sh-whiteboard-hex{filter:none !important;}'+sel(HEX_SEL)+'{background:transparent url("bilder/wabe-chrom.svg?v=chrom2") center/100% 100% no-repeat !important;filter:drop-shadow(0 6px 8px rgba(0,0,0,.6)) !important;color:#fff !important;text-shadow:0 1px 2px #000 !important;}'
-   +hover+'{filter:drop-shadow(0 6px 10px rgba(0,0,0,.6)) brightness(1.15) !important;}'
-   +T+'#startseite #shGrid:not(.sh-whiteboard-hex) > .shbtn{background:'+schliff+','+dunkel+' !important;background-blend-mode:overlay !important;border:1px solid #4a4f57 !important;}'
-   +T+'button.primary{background:'+schliff+','+chrom+' !important;background-blend-mode:overlay !important;color:#0c0d0f !important;border-color:#f2f4f6 !important;text-shadow:0 1px 0 rgba(255,255,255,.6) !important;box-shadow:0 2px 6px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,255,255,.7),inset 0 -1px 0 rgba(0,0,0,.25) !important;}'
-   +T+'#admin .admin-side button{background:'+schliff+',linear-gradient(180deg,#33373d,#17191c) !important;background-blend-mode:overlay !important;border-color:#3a3e45 !important;color:#e9edf1 !important;}'
-   +T+'#admin .admin-side button[data-menu-icon]::before{background:'+schliff+','+chrom+' !important;background-blend-mode:overlay !important;color:#111 !important;border-color:#f2f4f6 !important;}'
-   +T+'#admin .admin-side button.ecw-menu-active{background:'+schliff+',linear-gradient(110deg,#6a7178,#2a2d32) !important;background-blend-mode:overlay !important;border-color:#dfe4e9 !important;box-shadow:inset 3px 0 0 #dfe4e9,0 2px 9px rgba(0,0,0,.3) !important;}'
-   +T+'#admin .admin-side button:hover{border-color:#b8c0c8 !important;}';
+  return T+'#startseite #shGrid.sh-whiteboard-hex{filter:none !important;}'
+   +sel(HEX_SEL)+'{background:transparent url("bilder/wabe-chrom.svg?v=chrom3") center/100% 100% no-repeat !important;filter:drop-shadow(3px 5px 4px rgba(0,0,0,.85)) !important;'+schrift+'}'
+   +hover+'{filter:drop-shadow(3px 5px 5px rgba(0,0,0,.85)) brightness(1.1) !important;}'
+   +T+'#startseite #shGrid:not(.sh-whiteboard-hex) > .shbtn{'+knopf+'}'
+   +T+'button.primary{'+knopf+'}'
+   +T+'#admin .admin-side button{'+knopf+'}'
+   +T+'#admin .admin-side button[data-menu-icon]::before{background:rgba(20,20,22,.75) !important;color:#fff !important;border-color:rgba(0,0,0,.6) !important;box-shadow:inset 0 1px 2px rgba(0,0,0,.6) !important;text-shadow:none !important;}'
+   +T+'#admin .admin-side button.ecw-menu-active{box-shadow:inset 4px 0 0 #fff,'+kante+' !important;filter:brightness(1.12);}'
+   +T+'#admin .admin-side button:hover{filter:brightness(1.08);}';
 }
 function cssFor(d){
   const bg=d.backgroundImage||presetUrl(d.backgroundPreset);

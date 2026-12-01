@@ -2329,3 +2329,15 @@ span.tp-result-open{cursor:default}
 /* Turnierverwaltung im Verwaltungsbereich (rechts neben dem Menü) */
 .tv-admin-embed{height:calc(100vh - 190px);min-height:520px;border-radius:10px;overflow:hidden;background:#fff}
 .tv-admin-embed iframe{width:100%;height:100%;border:0;display:block;background:#fff}
+
+/* V3.1.137: Bereiche neben dem Menü; Vollbild nur auf Wunsch über „⛶ Vollbild“ */
+.ecw-embed{height:calc(100vh - 190px);min-height:520px;display:flex;flex-direction:column}
+.ecw-embed>iframe{flex:1;width:100%;min-height:0;border:0;border-radius:10px;display:block}
+#ecwWideOff{display:none}
+#admin.ecw-wide{padding:8px}
+#admin.ecw-wide>.header,#admin.ecw-wide>.member-wide-toolbar{display:none}
+#admin.ecw-wide>.admin-grid{grid-template-columns:minmax(0,1fr)!important;gap:0;margin-top:0}
+#admin.ecw-wide>.admin-grid>.admin-side{display:none}
+#admin.ecw-wide .ecw-embed,#admin.ecw-wide .tv-admin-embed{height:calc(100vh - 70px)}
+#admin.ecw-wide>#ecwWideOff{display:block;position:fixed;top:6px;left:50%;transform:translateX(-50%);z-index:60;padding:6px 14px;font-size:14px;opacity:.85}
+#admin.ecw-wide>#ecwWideOff:hover{opacity:1}
