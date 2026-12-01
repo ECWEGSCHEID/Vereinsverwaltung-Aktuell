@@ -2687,10 +2687,10 @@ function unloadMvAdmin(){
 }
 function renderMemberAdmin(){
   const a=document.getElementById('adminMain');
-  document.getElementById('admin').classList.add('member-wide');
+  // V3.1.137: neben dem Menü wie alle Bereiche; Vollbild über „⛶ Vollbild“ in der Kopfzeile
   applyPasswordUI();
-  a.classList.add('mv-mode');
-  a.innerHTML='<iframe id="mvAdminFrame" title="Mitgliederverwaltung"></iframe>';
+  a.classList.remove('mv-mode');
+  a.innerHTML='<div class="ecw-embed"><iframe id="mvAdminFrame" title="Mitgliederverwaltung" style="background:#111"></iframe></div>';
   try{
     document.getElementById('mvAdminFrame').src='mitgliederverwaltung.html?embed=admin';
   }catch(e){
@@ -8631,16 +8631,15 @@ if(!isPublicWhiteboardMode()){
 function ecwReservationAdmin(){
  const a=document.getElementById('adminMain');if(!a)return;
  if(appPermissions.admin!==true){showToast('Nur für Administratoren.');return;}
- // Vollbild wie bei „Versammlungen“: Menü links ausgeblendet, Reservierung nutzt die ganze Fläche.
- document.getElementById('admin').classList.add('meeting-wide');
- a.classList.add('meeting-mode');
- a.innerHTML='<div class="row" style="justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px"><h2 style="margin:0">Reservierungssystem</h2>'+
+ // V3.1.137: neben dem Menü; Vollbild über „⛶ Vollbild“ in der Kopfzeile
+ a.classList.remove('meeting-mode');
+ a.innerHTML='<div class="ecw-embed"><div class="row" style="justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px;flex:none"><h2 style="margin:0">Reservierungssystem</h2>'+
  '<div class="row" style="gap:8px;flex-wrap:wrap"><button type="button" onclick="ecwReservationReload()">Neu laden</button>'+
  '<button type="button" onclick="ecwReservationCompareView()">Namen vergleichen</button>'+
  '<button type="button" onclick="ecwReservationLoginAsInfosystem()">Als Informationssystem anmelden</button>'+
  '<a href="ecw-reservierung-v2955.html" target="_blank" rel="noopener noreferrer" style="padding:10px;color:#fff">Altes System ↗</a>'+
  '<button type="button" onclick="renderAdminMenuLanding()">← Zurück zur Verwaltung</button></div></div>'+
- '<iframe id="ecwReservationAdminFrame" title="Reservierungssystem" src="'+ecwReservationAdminUrl()+'" loading="eager" style="display:block;width:100%;flex:1;min-height:0;border:1px solid #777;border-radius:10px;background:#fff"></iframe>';
+ '<iframe id="ecwReservationAdminFrame" title="Reservierungssystem" src="'+ecwReservationAdminUrl()+'" loading="eager" style="border:1px solid #777;background:#fff"></iframe></div>';
 }
 // Namensvergleich (Test) als eigene Ansicht
 function ecwReservationCompareView(){
@@ -8698,9 +8697,9 @@ window.ecwCanUseVersammlungen=function(){return !!firebaseAuthUser&&!isWhiteboar
 function renderVersammlungenAdmin(){
  if(!window.ecwCanUseVersammlungen()){showToast('Versammlungen und Arbeitseinsätze sind nicht freigegeben.');return}
  const a=document.getElementById('adminMain');if(!a)return;
- document.getElementById("admin").classList.add("meeting-wide");
- a.classList.add("meeting-mode");
- a.innerHTML='<div class="row" style="justify-content:space-between;align-items:center;margin-bottom:10px"><h2 style="margin:0">Versammlungen und Arbeitseinsätze</h2><button type="button" onclick="ecwReturnFromMeetings()">← Zurück zur Verwaltung</button></div><iframe id="vsAdminFrame" title="Versammlungen und Arbeitseinsätze" src="ecw-versammlungen-v2957.html?v=3.1.68.241126" style="width:100%;height:100%;min-height:0;flex:1;border:1px solid #ffffff44;border-radius:12px;background:#16080b" loading="eager"></iframe>';
+ // V3.1.137: neben dem Menü; Vollbild über „⛶ Vollbild“ in der Kopfzeile
+ a.classList.remove("meeting-mode");
+ a.innerHTML='<div class="ecw-embed"><div class="row" style="justify-content:space-between;align-items:center;margin-bottom:10px;flex:none"><h2 style="margin:0">Versammlungen und Arbeitseinsätze</h2><button type="button" onclick="ecwReturnFromMeetings()">← Zurück zur Verwaltung</button></div><iframe id="vsAdminFrame" title="Versammlungen und Arbeitseinsätze" src="ecw-versammlungen-v2957.html?v=3.1.68.241126" style="border:1px solid #ffffff44;background:#16080b" loading="eager"></iframe></div>';
 }
 
 window.addEventListener('message',function(event){if(event.data?.type!=='ECW_MEETING_ACCESS_REQUEST')return;const frame=document.getElementById('vsAdminFrame');if(!frame||event.source!==frame.contentWindow)return;let allowed=false;try{allowed=window.ecwCanUseVersammlungen()===true}catch(e){}event.source.postMessage({type:'ECW_MEETING_ACCESS_RESPONSE',allowed},event.origin==='null'?'*':event.origin)});
@@ -8711,3 +8710,10 @@ async function ecwReturnFromMeetings(){
  catch(e){showToast('Speicherung konnte nicht abgeschlossen werden: '+e.message,6000);return}
  renderAdminMenuLanding();
 }
+
+/* V3.1.137 – Vollbild für jeden Verwaltungsbereich auf Wunsch (Menü und Kopfzeile ausblenden). */
+function ecwSetWide(on){
+ const ad=document.getElementById('admin');if(!ad)return;
+ ad.classList.toggle('ecw-wide',!!on);
+}
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&document.getElementById('admin')?.classList.contains('ecw-wide')&&!document.querySelector('dialog[open]'))ecwSetWide(false);});
