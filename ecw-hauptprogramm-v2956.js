@@ -4014,6 +4014,18 @@ function wbLayoutLiveColumn(box){
  }
  box.style.setProperty('--live-hex',w+'px');
  btns.forEach((b,idx)=>{b.style.left=Math.round(pos[idx][0])+'px';b.style.top=Math.round(pos[idx][1])+'px';});
+ wbFitLiveTexts(btns,w,h);
+}
+// V3.1.144: Schrift je Wabe so weit verkleinern, dass Name, Datum und Meldestand innerhalb der Wabe bleiben
+function wbFitLiveTexts(btns,w,h){
+ const maxH=h*0.66;
+ for(const b of btns){
+   const spans=[...b.children];let fs=Math.min(24,Math.max(9,w*0.12));
+   const fits=()=>{if(spans.some(sp=>sp.scrollWidth>sp.clientWidth+1))return false;
+     let sum=0;spans.forEach(sp=>sum+=sp.offsetHeight);return sum+(spans.length-1)*fs*0.25<=maxH;};
+   b.style.setProperty('font-size',fs+'px','important');
+   while(fs>8&&!fits()){fs-=0.5;b.style.setProperty('font-size',fs+'px','important');}
+ }
 }
 function renderTournaments(){
  if(tCollection==='ownTournaments')return renderOwnTournaments();
