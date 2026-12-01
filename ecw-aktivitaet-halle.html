@@ -102,9 +102,9 @@ function connectTelemetry(){
   printReport=snap.docs.map(d=>({id:d.id,...d.data()}));printCached=snap.metadata.fromCache;printError='';refreshTelemetry();
  },error=>{printError=error.code==='permission-denied'?'Firebase-Lesezugriff auf Druckaufträge fehlt. Bitte neue Regeln veröffentlichen.':'Druckaufträge nicht erreichbar.';refreshTelemetry();});
 }
-// ---------- Temperaturen: ThermoBeacon (Außen, Halle, Vereinsheim, Theke) + Homematic IP ----------
+// ---------- Temperaturen: ThermoBeacon (Außen, Halle, Vereinsheim = Theke) + Homematic IP ----------
 let hmReport=null,hmError='Heizungsdaten werden geladen …',hmCached=false;
-const HM_ROOMS=[['anbau','Anbau'],['kueche','Küche'],['toiletten','Toiletten'],['theke','Theke']],HM_OPTIONAL=new Set(['theke']),TUER_RAEUME=new Set(['kueche','theke']),HM_FRESH=200000,SOLL_MIN=5,SOLL_MAX=22;
+const HM_ROOMS=[['anbau','Anbau'],['kueche','Küche'],['toiletten','Toiletten'],['theke','Theke']],HM_OPTIONAL=new Set(),TUER_RAEUME=new Set(['kueche','theke']),HM_FRESH=200000,SOLL_MIN=5,SOLL_MAX=22;
 const hmDraft={},hmMsg={};
 function parentWin(){try{return window.parent!==window?window.parent:null}catch(_){return null}}
 function canHeat(){const p=parentWin()?.appPermissions||{};return p.admin===true||p.heizung===true;}
@@ -115,7 +115,7 @@ function hmRoom([k,name]){
  if(!r&&HM_OPTIONAL.has(k))return '';
  if(!r)return `<div class="device"><div><b>🔥 ${name}</b><small>${hmReport?'Raum in Homematic nicht gefunden':'Noch keine Heizungsdaten'}</small></div><span class="pill unknown">—</span></div>`;
  const bits=['Soll '+deg(r.soll)];
- const beacon=k==='theke'&&typeof tempReport?.theke==='number'?tempReport.theke:null;
+ const beacon=k==='theke'&&typeof tempReport?.vereinsheim==='number'?tempReport.vereinsheim:null;  // Sensor „Vereinsheim“ hängt an der Theke
  if(beacon!==null)bits.unshift('Thermostat '+deg(r.ist));
  if(typeof r.luftfeuchte==='number')bits.push('💧 '+decimal.format(r.luftfeuchte)+' %');
  if(typeof r.ventil==='number')bits.push('Ventil '+r.ventil+' %');
@@ -127,7 +127,7 @@ function hmRoom([k,name]){
   const base=typeof r.soll==='number'?r.soll:20,draft=hmDraft[k]??base,m=hmMsg[k];
   ctl=`<div class="hm-ctl"><button data-hm-step="${k}" data-d="-0.5" aria-label="${name} kälter">−</button><span class="soll">${deg(draft)}</span><button data-hm-step="${k}" data-d="0.5" aria-label="${name} wärmer">+</button>${draft!==base?`<button class="active" data-hm-set="${k}">Setzen</button>`:''}<button data-hm-boost="${k}" data-on="${r.boost?'0':'1'}" class="${r.boost?'boost-on':''}">${r.boost?'Boost aus':'Boost'}</button>${m?`<span class="hm-msg ${m.cls||''}">${esc(m.text)}</span>`:''}</div>`;
  }
- return `<div class="device"><div><b>🔥 ${name}</b><small>${bits.join(' · ')}</small></div><span class="pill" style="font-size:20px;color:${fresh?'#85aaf9':'#b8bdc6'}" title="${beacon!==null?'Raumtemperatur ThermoBeacon':'Homematic'}">${deg(beacon??r.ist)}</span></div>${ctl}`;
+ return `<div class="device"><div><b>🔥 ${name}</b><small>${bits.join(' · ')}</small></div><span class="pill" style="font-size:20px;color:${fresh?'#85aaf9':'#b8bdc6'}" title="${beacon!==null?'Raumtemperatur ThermoBeacon Vereinsheim (Theke)':'Homematic'}">${deg(beacon??r.ist)}</span></div>${ctl}`;
 }
 function hmExtras(){
  if(!hmReport)return '';
@@ -140,9 +140,7 @@ function temperatures(){
  const t=stockTime(tempReport?.updatedAt),fresh=Number.isFinite(t)&&Date.now()-t<=420000&&Date.now()-t>=-60000&&!tempCached&&!tempError;
  const note=tempError||(!Number.isFinite(t)?'Zeitpunkt unbekannt':(fresh?'Aktualisiert: ':'Nicht aktuell · Stand: ')+fmt(t));
  const ht=stockTime(hmReport?.updatedAt),hmNote=hmError||(!Number.isFinite(ht)?'Noch keine Meldung vom ECWDRUCKSERVER':(hmFresh()?'Aktualisiert: ':'Nicht aktuell · Stand: ')+fmt(ht));
- const beacon=[['aussen','Außen'],['halle','Halle'],['vereinsheim','Vereinsheim'],['theke','Theke']].map(([k,name])=>{
-  const has=typeof tempReport?.[k]==='number';
-  if(k==='theke'&&!has)return `<div class="device"><div><b>🌡 Theke</b><small>Sensor wird noch angebunden</small></div><span class="pill unknown">—</span></div>`;
+ const beacon=[['aussen','Außen'],['halle','Halle'],['vereinsheim','Vereinsheim (Theke)']].map(([k,name])=>{
   return `<div class="device"><div><b>🌡 ${name}</b><small>💧 ${numberLabel(tempReport?.[k+'_luftfeuchte_prozent'],'%')} Luftfeuchtigkeit</small></div><span class="pill" style="font-size:20px;color:#85aaf9">${numberLabel(tempReport?.[k],'°C')}</span></div>`;}).join('');
  return `<article class="card"><h2>Temperaturen</h2>${beacon}<p class="muted">ThermoBeacon · ECWDRUCKSERVER · ${esc(note)}</p><h3 class="subhead">Heizung · Homematic IP</h3>${HM_ROOMS.map(hmRoom).join('')}${hmExtras()}<p class="muted">Homematic IP · ECWDRUCKSERVER · ${esc(hmNote)}${canHeat()?' · Änderungen werden innerhalb von ca. 1 Minute übertragen. Im Automatikbetrieb gilt eine geänderte Soll-Temperatur bis zum nächsten Schaltpunkt des Zeitprofils.':''}</p></article>`;
 }
