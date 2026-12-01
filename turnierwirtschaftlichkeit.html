@@ -108,7 +108,7 @@ dialog{background:#202025;color:#fff;border:1px solid #a64550;box-shadow:0 24px 
 <section id="tab-sponsors" class="hidden"><div class="kpis" id="sponsorKpis"></div><div class="panel"><div class="panel-head sponsor-head"><h2>Sponsoring <span id="sponsorYear"></span></h2><span class="hint">Geldspenden, Sachspenden und Leistungen zentral für das ganze Jahr erfassen.</span><button class="primary push" id="newSponsorBtn">+ Sponsoring eintragen</button></div><div class="table-wrap"><table id="sponsorTable"><thead><tr><th>Datum</th><th>Sponsor / Firma</th><th>Art</th><th>Gesponsert / Beschreibung</th><th>Gesammelt von</th><th class="money">Wert (€)</th><th>Aktion</th></tr></thead><tbody id="sponsorRows"></tbody></table></div><div class="year-note" style="margin:12px">Übernommene Sponsoring-Angaben aus der alten Turnierliste sind als „Art noch offen“ markiert. Bitte prüfen, ob es sich um Geld, Waren oder Leistungen handelt.</div></div></section>
 <section id="tab-annual" class="hidden"><div class="kpis" id="annualKpis"></div><div class="panel"><div class="grid2 annual-grid">
 <div class="card"><h3>Jahresabrechnung <span id="annualYear"></span></h3><div id="annualCalc"></div><p class="explain">Geldspenden zählen einmalig als Einnahme. Sachspenden zählen mit ihrem Wert als Preise, nicht als Geldzufluss oder bezahlte Ausgabe. Die Sponsoring-Übersicht rechts ist keine zweite Buchung.</p><hr><h3>Weitere Jahresausgaben</h3><p class="explain">Zum Beispiel Startgelder für auswärtige Turniere.</p><label for="annualExtra">Zusätzliche Jahresausgaben (€)</label><div style="display:flex;gap:8px;margin-top:8px"><input id="annualExtra" type="number" min="0" step="0.01" style="max-width:180px"><button class="primary" id="saveExtra">Speichern</button></div><div id="annualNet"></div></div>
-<div class="card"><h3>Sponsoring-Übersicht <span id="annualSponsorYear"></span></h3><div id="prizeCompare"></div><p class="explain">Sachspenden zählen mit ihrem eingetragenen Euro-Wert zum Gesamtwert der Preise. Tatsächliche Geldausgaben und Sachwerte werden getrennt ausgewiesen. Keine doppelte Gewinnbuchung.</p></div>
+<div class="card"><h3>Sponsoring-Übersicht <span id="annualSponsorYear"></span></h3><div id="prizeCompare"></div></div>
 </div></div>
 <div class="panel comparison-panel"><div class="panel-head"><h2>Jahresvergleiche</h2><span class="hint">Automatisch aus allen erfassten Jahren · Beträge in Euro</span></div>
 <div class="comparison-grid">
@@ -213,7 +213,7 @@ function renderAnnual(s){
    +row('Sponsoring Geldeinnahmen',s.sponsorCash)
    +row('Sponsoring Sachspenden (Warenwert)',s.sponsorInKind)
    +row('Gesamteinnahmen Sponsoring',sponsorTotal,'subtotal')
-   +row('minus Ausgaben Preise <small style="opacity:.7">(bezahlt '+money(s.prizePaid)+' + Sachpreise '+money(s.prizeSponsored)+')</small>',-prizeOut)
+   +row('minus Ausgaben Preise',-prizeOut)
    +'<div class="annual-profit '+(sponsorRest<0?'neg':'pos')+'" style="font-size:16px;margin-top:8px"><span>Restmittel zur Verfügung</span><b>'+money(sponsorRest)+'</b></div>';
  $('annualExtra').value=s.extra;
  $('annualNet').innerHTML='<p class="explain">Der Jahresgewinn wird oben unter dem Strich ausgewiesen.</p>';
