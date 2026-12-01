@@ -14,7 +14,7 @@ const TYPES={
   round:{label:'Vorrunde Einzel (nur beste zählt)',max:100},
   soloFinal:{label:'Finale / Endrunde Einzel',max:150},
   pyramid:{label:'Solo Pyramide Endstand',max:150},
-  jm:{label:'Ziel-Jahresmeisterschaft (Summe ÷ 4, rollierend, bei 6 Ergebnissen 1 Streichresultat)',max:150},
+  jm:{label:'Ziel-Jahresmeisterschaft (rollierend: letzte 6 Ergebnisse, 1 Streichresultat, Summe ÷ 5)',max:150},
   vm:{label:'Vereinsmeisterschaft (zusammengelost)',max:40}
 };
 const CATEGORIES=['Duo Cup','Montags Solo','Solo Cup','Solo Pyramide','Ziel-JM','Vereinsmeisterschaft','Frauencup','Frauen Solo Pyramide'];
@@ -73,9 +73,9 @@ function previewDialog(old,neu,jmEv){
 /* ---------- Ziel-Jahresmeisterschaft (rollierend, ab Saison 2026/27) ----------
    6 Durchgänge im Jahr (alle 2 Monate). Jedes neue Ergebnis ersetzt das Ergebnis desselben Durchgangs
    aus dem Vorjahr (Vorjahr aus dem Archiv der Jahresmeisterschaft). Es zählen also immer die letzten
-   6 Ergebnisse; das schlechteste wird gestrichen, die übrigen 5 werden addiert und durch 4 geteilt.
-   Weniger als 6 Ergebnisse: alle addieren, durch 4 teilen. */
-const JM_DIV=4;   // Summe der zählenden Ergebnisse ÷ 4
+   6 Ergebnisse; das schlechteste wird gestrichen, die übrigen 5 werden addiert und durch 5 geteilt (aufgerundet).
+   Weniger als 6 Ergebnisse: alle addieren, durch 5 teilen. */
+const JM_DIV=5;   // Summe der zählenden Ergebnisse ÷ 5 (wie bisher) – Ausgangsrangliste bleibt gleich
 function jmVals(p){return Array.from({length:6},(_,i)=>{const r=p?.r?.[i];const sh=Array.isArray(r)?r:(r&&r.__ecwNestedArrayV1);return Array.isArray(sh)&&sh.length&&sh.every(Number.isFinite)?sh.reduce((x,y)=>x+y,0):null;});}
 function jmPrevSnapshot(st){
   const arc=(Array.isArray(st.archives)?st.archives:[]).filter(a=>a&&a.snapshot&&Array.isArray(a.snapshot.players));
@@ -88,7 +88,7 @@ function jmRows(st,ros){
   const map=new Map(),add=(p,field)=>{const name=clean(p?.n);if(!name)return;const k=key(resolveName(name,ros));if(!map.has(k))map.set(k,{name:resolveName(name,ros)});map.get(k)[field]=jmVals(p);};
   (st.players||[]).forEach(p=>add(p,'cur'));
   const prevSnap=jmPrevSnapshot(st);(prevSnap?.players||[]).forEach(p=>add(p,'prev'));
-  // Fallback ohne Einzelergebnisse: bisheriger Durchschnittswert (÷ 5) auf die neue Wertung (÷ 4) umgerechnet
+  // Fallback ohne Einzelergebnisse: bisheriger Durchschnittswert (÷ 5) unverändert übernommen
   if(!cfg.jmCarry){
     const oldEv=cfg.events.filter(e=>e.category==='Ziel-JM'&&!(e.rows||[]).some(r=>r&&'detail' in r)).sort((a,b)=>seasonKey(b.season)-seasonKey(a.season))[0];
     cfg.jmCarry={};(oldEv?.rows||[]).forEach(r=>{const n=r.players?.[0]||r.team;if(n&&Number.isFinite(Number(r.value)))cfg.jmCarry[key(resolveName(n,ros))]={name:resolveName(n,ros),value:Number(r.value)};});
@@ -96,11 +96,11 @@ function jmRows(st,ros){
   for(const [k,o] of Object.entries(cfg.jmCarry||{}))if(!map.has(k))map.set(k,{name:o.name,carry:o.value});
   const rows=[];
   for(const x of map.values()){
-    if(x.carry!==undefined&&!x.cur&&!x.prev){rows.push({name:x.name,result:Math.round(x.carry*5/JM_DIV),detail:'aus Vorjahreswert umgerechnet'});continue;}
+    if(x.carry!==undefined&&!x.cur&&!x.prev){rows.push({name:x.name,result:Math.ceil(x.carry*5/JM_DIV),detail:'Vorjahreswert übernommen'});continue;}
     const slots=Array.from({length:6},(_,i)=>{const v=x.cur?.[i];return v!==null&&v!==undefined?v:(x.prev?.[i]??null);});
     const vals=slots.filter(v=>v!==null);if(!vals.length)continue;
     const nNew=(x.cur||[]).filter(v=>v!==null).length,sum=vals.reduce((a,b)=>a+b,0),drop=vals.length>=6?Math.min(...vals):0;
-    rows.push({name:x.name,result:Math.round((sum-drop)/JM_DIV),detail:vals.length+' Ergebnisse ('+nNew+' neu, '+(vals.length-nNew)+' Vorjahr)'+(drop?' · Streichresultat '+drop:'')+' · ÷ '+JM_DIV});
+    rows.push({name:x.name,result:Math.ceil((sum-drop)/JM_DIV),detail:vals.length+' Ergebnisse ('+nNew+' neu, '+(vals.length-nNew)+' Vorjahr)'+(drop?' · Streichresultat '+drop:'')+' · ÷ '+JM_DIV});
   }
   return rows.sort((a,b)=>b.result-a.result);
 }
