@@ -6,9 +6,10 @@ const THEMES={
   neutral:{label:'Neutral · Anthrazit/Blau',primary:'#476581',background:'#26313c',surface:'#1c2530',text:'#ffffff'},
   carbon:{label:'Carbon Rot · EC Wegscheid',primary:'#b30000',background:'#5b0000',surface:'#211317',text:'#ffffff'},
   blue:{label:'Blau/Silber',primary:'#245fa4',background:'#142b47',surface:'#172333',text:'#ffffff'},
+  bluedark:{label:'Dunkelblau/Silber',primary:'#2c5a94',background:'#0a1c38',surface:'#0e1a2b',text:'#ffffff'},
   green:{label:'Grün/Dunkel',primary:'#32835c',background:'#142d24',surface:'#15251f',text:'#ffffff'},
   silver:{label:'Silber Hell',primary:'#606e7d',background:'#a7afb7',surface:'#e5e7eb',text:'#1c2630'},
-  blacksilver:{label:'Schwarz/Silber Original',primary:'#7c858e',background:'#202125',surface:'#33343a',text:'#ffffff'}
+  blacksilver:{label:'Schwarz/Chrom',primary:'#b8c0c8',background:'#060607',surface:'#121316',text:'#ffffff'}
 };
 const PRESETS={
   none:{label:'Kein Vorlagenbild · bisheriger Hintergrund',file:''},
@@ -18,17 +19,23 @@ const PRESETS={
   'carbon-rot-ohne-logo':{label:'Carbon Rot – ohne Logo',file:'designvorlagen/startseite/carbon-rot-ohne-logo.jpg',theme:'carbon'},
   'blau-silber-mit-logo':{label:'Blau Silber – mit Logo',file:'designvorlagen/startseite/blau-silber-mit-logo.jpg',theme:'blue'},
   'blau-silber-ohne-logo':{label:'Blau Silber – ohne Logo',file:'designvorlagen/startseite/blau-silber-ohne-logo.jpg',theme:'blue'},
+  'blau-hell-glatt-mit-logo':{label:'Blau Silber glatt – mit Logo (ohne Struktur)',file:'designvorlagen/startseite/blau-hell-glatt-mit-logo.jpg?v=chrom1',theme:'blue'},
+  'blau-dunkel-mit-logo':{label:'Dunkelblau Silber – mit Logo',file:'designvorlagen/startseite/blau-dunkel-mit-logo.jpg?v=chrom1',theme:'bluedark'},
+  'blau-dunkel-ohne-logo':{label:'Dunkelblau Silber – ohne Logo',file:'designvorlagen/startseite/blau-dunkel-ohne-logo.jpg?v=chrom1',theme:'bluedark'},
+  'blau-dunkel-glatt-mit-logo':{label:'Dunkelblau Silber glatt – mit Logo (ohne Struktur)',file:'designvorlagen/startseite/blau-dunkel-glatt-mit-logo.jpg?v=chrom1',theme:'bluedark'},
   'gruen-mit-logo':{label:'Grün Silber – mit Logo',file:'designvorlagen/startseite/gruen-mit-logo.jpg',theme:'green'},
   'gruen-ohne-logo':{label:'Grün Silber – ohne Logo',file:'designvorlagen/startseite/gruen-ohne-logo.jpg',theme:'green'},
   'silber-hell-mit-logo':{label:'Silber Hell – mit Logo',file:'designvorlagen/startseite/silber-hell-mit-logo.jpg',theme:'silver'},
   'silber-hell-ohne-logo':{label:'Silber Hell – ohne Logo',file:'designvorlagen/startseite/silber-hell-ohne-logo.jpg',theme:'silver'},
-  'schwarz-silber-original-mit-logo':{label:'Schwarz Silber – mit Logo',file:'designvorlagen/startseite/schwarz-silber-mit-logo.jpg',theme:'blacksilver'},
-  'schwarz-carbon-original-mit-logo':{label:'Schwarz Silber – ohne Logo',file:'designvorlagen/startseite/schwarz-silber-ohne-logo.jpg',theme:'blacksilver'}
+  // Schwarz/Chrom (ersetzt Schwarz Silber, Schlüssel bleiben für gespeicherte Einstellungen gleich)
+  'schwarz-silber-original-mit-logo':{label:'Schwarz Chrom – mit Logo',file:'designvorlagen/startseite/schwarz-silber-mit-logo.jpg?v=chrom2',theme:'blacksilver'},
+  'schwarz-carbon-original-mit-logo':{label:'Schwarz Chrom – ohne Logo',file:'designvorlagen/startseite/schwarz-silber-ohne-logo.jpg?v=chrom2',theme:'blacksilver'},
+  'schwarz-chrom-glatt-mit-logo':{label:'Schwarz Chrom glatt – mit Logo (ohne Struktur)',file:'designvorlagen/startseite/schwarz-chrom-glatt-mit-logo.jpg?v=chrom2',theme:'blacksilver'}
 };
 function presetUrl(key){
   const file=PRESETS[key]?.file||'';
   if(!file)return '';
-  const stem=file.split('/').pop().replace(/\.(png|jpg|jpeg)$/i,'');
+  const stem=file.split('/').pop().replace(/\?.*$/,'').replace(/\.(png|jpg|jpeg)$/i,'');
   return window.ECW_DESIGN_ASSETS?.[stem] || file;
 }
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -151,6 +158,25 @@ function accentCssBase(p){
    +'#startseite #ecwInfoRibbon{border-color:'+mix(45)+' !important;}'
    +'button.primary{background:'+p+' !important;border-color:'+p+' !important;}';
 }
+// Schwarz/Chrom: Waben und Buttons in gleichmäßig gebürstetem Metall (statt Einfärbung per Filter)
+const HEX_SEL='#startseite #shGrid.sh-whiteboard-hex > .shbtn,#teamsGrid .team-group-grid > .gbtn,#ecwResultsDialog .er-public-grid > .er-tile,#ecwUtilityDialog .utility-hex-grid > .utility-hex-tile,#druckdokumente .ecw-doc-tiles > button,#tContent .own-live-hex-buttons .own-live-turnier-btn';
+function chromeCss(){
+  const T='html[data-ecw-theme="blacksilver"] ';
+  const sel=x=>x.split(',').map(y=>T+y).join(',');
+  const schliff='url("bilder/chrom-schliff.png?v=chrom2") 0 0/512px 128px';
+  const chrom='linear-gradient(180deg,#e2e6ea 0%,#c9ced4 55%,#aeb5bc 100%)';   // gebürstetes Silber, ohne Spiegelband
+  const dunkel='linear-gradient(180deg,#3a3f46,#1b1d21)';
+  const hover=HEX_SEL.split(',').map(x=>T+x+':not(.app-disabled):hover').join(',');
+  // Gruppenschatten aus: jede Wabe hat ihren eigenen Schatten (verschachtelte Filter färben in Chrome ein)
+  return T+'#startseite #shGrid.sh-whiteboard-hex{filter:none !important;}'+sel(HEX_SEL)+'{background:transparent url("bilder/wabe-chrom.svg?v=chrom2") center/100% 100% no-repeat !important;filter:drop-shadow(0 6px 8px rgba(0,0,0,.6)) !important;color:#fff !important;text-shadow:0 1px 2px #000 !important;}'
+   +hover+'{filter:drop-shadow(0 6px 10px rgba(0,0,0,.6)) brightness(1.15) !important;}'
+   +T+'#startseite #shGrid:not(.sh-whiteboard-hex) > .shbtn{background:'+schliff+','+dunkel+' !important;background-blend-mode:overlay !important;border:1px solid #4a4f57 !important;}'
+   +T+'button.primary{background:'+schliff+','+chrom+' !important;background-blend-mode:overlay !important;color:#0c0d0f !important;border-color:#f2f4f6 !important;text-shadow:0 1px 0 rgba(255,255,255,.6) !important;box-shadow:0 2px 6px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,255,255,.7),inset 0 -1px 0 rgba(0,0,0,.25) !important;}'
+   +T+'#admin .admin-side button{background:'+schliff+',linear-gradient(180deg,#33373d,#17191c) !important;background-blend-mode:overlay !important;border-color:#3a3e45 !important;color:#e9edf1 !important;}'
+   +T+'#admin .admin-side button[data-menu-icon]::before{background:'+schliff+','+chrom+' !important;background-blend-mode:overlay !important;color:#111 !important;border-color:#f2f4f6 !important;}'
+   +T+'#admin .admin-side button.ecw-menu-active{background:'+schliff+',linear-gradient(110deg,#6a7178,#2a2d32) !important;background-blend-mode:overlay !important;border-color:#dfe4e9 !important;box-shadow:inset 3px 0 0 #dfe4e9,0 2px 9px rgba(0,0,0,.3) !important;}'
+   +T+'#admin .admin-side button:hover{border-color:#b8c0c8 !important;}';
+}
 function cssFor(d){
   const bg=d.backgroundImage||presetUrl(d.backgroundPreset);
   const startBackground=bg
@@ -162,7 +188,10 @@ function cssFor(d){
     +'#shStage{background-color:'+d.background+' !important;}'
     +startBackground
     +(d.colorOnly?'#shArt{background-image:none !important;background-color:'+d.background+' !important;}':'')
-    +accentCss(d.primary);
+    +accentCss(d.primary)
+    +(d.theme==='blacksilver'?chromeCss():'')
+    // Der dunkelrote Schatten der Wabengruppe gehört zu Carbon Rot; bei anderen Designs färbt er die Waben rötlich ein.
+    +(d.theme!=='carbon'?'#startseite #shGrid.sh-whiteboard-hex{filter:drop-shadow(0 .38em .28em rgba(0,0,0,.86)) !important;}':'');
   return css;
 }
 function apply(v){
