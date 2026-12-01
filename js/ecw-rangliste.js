@@ -15,7 +15,7 @@ const TYPES={
   soloFinal:{label:'Finale / Endrunde Einzel',max:150},
   pyramid:{label:'Solo Pyramide Endstand',max:150},
   jm:{label:'Ziel-Jahresmeisterschaft (rollierend: letzte 6 Ergebnisse, 1 Streichresultat, Summe ÷ 5)',max:150},
-  vm:{label:'Vereinsmeisterschaft (zusammengelost)',max:40},
+  vm:{label:'Vereinsmeisterschaft (zusammengelost)',max:80},
   cupLive:{label:'Duo Cup Zwischenstand (10 Punkte je Mannschaft: Erster = Anzahl × 10, je Platz 10 weniger)',max:160}
 };
 const CATEGORIES=['Duo Cup','Montags Solo','Solo Cup','Solo Pyramide','Ziel-JM','Vereinsmeisterschaft','Frauencup','Frauen Solo Pyramide'];
@@ -25,6 +25,10 @@ const WOMEN_CATS=['Frauencup','Vereinsmeisterschaft','Frauen Solo Pyramide'],WOM
 const inScope=(cat,scope)=>scope==='frauen'?WOMEN_CATS.includes(cat):!WOMEN_ONLY.includes(cat);
 const DEFAULT_TYPE={'Frauen Solo Pyramide':'pyramid','Frauencup':'group','Duo Cup':'group','Montags Solo':'round','Solo Cup':'round','Solo Pyramide':'pyramid','Ziel-JM':'jm','Vereinsmeisterschaft':'vm'};
 const PYR_WIN=2,PYR_LOSS=1;
+// Die Solo Pyramide ersetzt ab dieser Saison den Solo Cup. Vorher zählt sie in der allgemeinen Rangliste nicht,
+// ab dann zählt der Solo Cup nicht mehr. (Frauen Solo Pyramide ist davon nicht betroffen.)
+const PYRAMID_FROM='2027/28';
+function pyramidActive(season){return seasonKey(season)>=seasonKey(PYRAMID_FROM);}
 let cfg=null,result=null,busy=false,msg='',openEv=null;
 
 const esc=s=>String(s??'').replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
@@ -206,7 +210,9 @@ function countingSeasons(){
   for(const ev of cfg.events){const k=seasonKey(ev.season);if(!latest[ev.category]||k>seasonKey(latest[ev.category]))latest[ev.category]=ev.season;}
   return latest;
 }
-const counts=(ev,latest)=>latest[ev.category]===ev.season;
+const counts=(ev,latest)=>latest[ev.category]===ev.season
+  &&!(ev.category==='Solo Pyramide'&&!pyramidActive(ev.season))
+  &&!(ev.category==='Solo Cup'&&pyramidActive(cfg.season));
 
 /* ---------- Berechnung ---------- */
 function isWoman(name,ros){
@@ -429,7 +435,7 @@ function render(){
     +'<div class="rl-row" style="margin-top:12px"><label class="small" style="display:flex;gap:6px;align-items:center;margin:0">Aktuelle Saison (Vorgabe für neue Einträge) <input type="text" data-rl-season value="'+esc(cfg.season)+'" style="width:90px"></label></div></div>'
     +'<div class="card"><h3 style="margin-top:0">Eingetragene Wettbewerbe</h3>'+(evHtml||'<div class="small">Noch keine Wettbewerbe eingetragen.</div>')+'<div class="small" style="margin-top:8px">Spieler, die nicht in der Spielerliste stehen, sind rot markiert. Unten unter „Namen prüfen“ den richtigen Spieler aus der Spielerliste zuordnen – die Zuordnung wird gemerkt und beim nächsten Einlesen automatisch verwendet.</div></div>'
     +namesCard()
-    +'<div class="card"><h3 style="margin-top:0">Punkteverteilung</h3><table class="rl-table">'+Object.values(TYPES).map(t=>'<tr><td>'+esc(t.label)+'</td><td class="r"><b>'+t.max+'</b></td></tr>').join('')+'<tr><td>Solo Pyramide · Endstand Platz 1 / 2 / 3, danach abgestuft bis 15</td><td class="r"><b>150 / 130 / 110</b></td></tr><tr><td>Solo Pyramide · je gewonnenes / verlorenes Spiel</td><td class="r"><b>'+PYR_WIN+' / '+PYR_LOSS+'</b></td></tr></table><div class="small">Sieger 100 %, Letzter 10 % der Höchstpunkte, dazwischen gleichmäßig. Mannschaften: jeder Spieler bekommt die Punkte der Mannschaft.</div></div>';
+    +'<div class="card"><h3 style="margin-top:0">Punkteverteilung</h3><table class="rl-table">'+Object.values(TYPES).map(t=>'<tr><td>'+esc(t.label)+'</td><td class="r"><b>'+t.max+'</b></td></tr>').join('')+'<tr><td colspan="2" class="small">Solo Pyramide zählt erst ab Saison '+PYRAMID_FROM+' und ersetzt dann den Solo Cup (Frauen Solo Pyramide zählt in der Damenwertung schon jetzt).</td></tr><tr><td>Solo Pyramide · Endstand Platz 1 / 2 / 3, danach abgestuft bis 15</td><td class="r"><b>150 / 130 / 110</b></td></tr><tr><td>Solo Pyramide · je gewonnenes / verlorenes Spiel</td><td class="r"><b>'+PYR_WIN+' / '+PYR_LOSS+'</b></td></tr></table><div class="small">Sieger 100 %, Letzter 10 % der Höchstpunkte, dazwischen gleichmäßig. Mannschaften: jeder Spieler bekommt die Punkte der Mannschaft.</div></div>';
   const catSel=root.querySelector('#rlNewCat'),typeSel=root.querySelector('#rlNewType');
   if(catSel&&typeSel){typeSel.value=DEFAULT_TYPE[catSel.value]||'group';catSel.onchange=()=>{typeSel.value=DEFAULT_TYPE[catSel.value]||'group';};}
 }
@@ -523,7 +529,7 @@ async function autoRefresh(reason){
     if(!cfg)await load();
     const ros=roster(),season=cfg.season,live=[];
     const duo=await liveDuoEvents(ros);duo.forEach(e=>live.push({...e,source:'live-duo'}));
-    for(const w of [false,true]){const e=await livePyramidEvent(w,ros);if(e)live.push({...e,source:w?'live-pyrF':'live-pyr'});}
+    for(const w of [false,true]){if(!w&&!pyramidActive(season))continue;const e=await livePyramidEvent(w,ros);if(e)live.push({...e,source:w?'live-pyrF':'live-pyr'});}
     const sig=JSON.stringify(live.map(e=>[e.source,e.label,e.n,e.rows.map(r=>[r.rank,r.players,r.played]),e.games||null]))+'|'+season;
     const stored=JSON.stringify(cfg.events.filter(e=>String(e.source||'').startsWith('live-')&&e.season===season).map(e=>[e.source,e.label,e.n,e.rows.map(r=>[r.rank,r.players,r.played]),e.games||null]))+'|'+season;
     if((sig===liveSig||sig===stored)&&!cfg.seasonAuto){liveSig=sig;return;}
