@@ -3926,10 +3926,16 @@ function openWhiteboardLiveStartlist(id){
 }
 function renderOwnTournaments(){
  wbStartLiveStartlistenListener();
- const items=activeOwnItems();
- const mEl=document.getElementById('tMonth');if(mEl)mEl.textContent='';
+ // V3.1.139: höchstens 8 Einladungen je Seite (2 Reihen × 4), weitere auf Seite 2 usw.
+ const allItems=activeOwnItems(),PER_PAGE=8,pages=Math.max(1,Math.ceil(allItems.length/PER_PAGE));
+ currentPage=Math.min(Math.max(0,currentPage|0),pages-1);
+ const items=allItems.slice(currentPage*PER_PAGE,(currentPage+1)*PER_PAGE);
+ const mEl=document.getElementById('tMonth');if(mEl)mEl.textContent=pages>1?('Seite '+(currentPage+1)+' von '+pages):'';
  const f=document.getElementById('tFooter');if(f)f.style.display='none';
- ['prevPageBtn','nextPageBtn','prevMonthBtn','nextMonthBtn','tMonthsBtn'].forEach(id=>{const b=document.getElementById(id);if(b)b.style.display='none'});
+ ['prevMonthBtn','nextMonthBtn','tMonthsBtn'].forEach(id=>{const b=document.getElementById(id);if(b)b.style.display='none'});
+ const pb=document.getElementById('prevPageBtn'),nb=document.getElementById('nextPageBtn');
+ if(pb){pb.style.display=pages>1?'':'none';pb.disabled=currentPage<=0;}
+ if(nb){nb.style.display=pages>1?'':'none';nb.disabled=currentPage>=pages-1;}
  const c=document.getElementById('tContent');c.innerHTML='';
  // Nach den Zeitungsberichten ist der Bereich noch auf Mosaik-Darstellung (display:block) gestellt.
  c.classList.remove('press-mosaic-host');
@@ -3939,15 +3945,11 @@ function renderOwnTournaments(){
  const fullH=Math.max(200,c.clientHeight),fullW=Math.max(300,c.clientWidth),gap=10;
  const liveW=Math.max(170,Math.round(fullW/6));
  const availableH=fullH,availableW=Math.max(120,fullW-liveW-gap);
- const totalSlots=Math.max(1,items.length);
- let best={cols:1,rows:1,w:0,h:0};
- for(let rows=1;rows<=Math.min(2,totalSlots);rows++){
-   const cols=Math.ceil(totalSlots/rows);
-   const slotH=Math.floor((availableH-(rows-1)*gap)/rows);
-   const slotW=Math.floor((availableW-(cols-1)*gap)/cols);
-   const w=Math.max(40,Math.min(slotW,Math.floor(slotH*(210/297))));
-   if(w>best.w)best={cols,rows,w,h:Math.round(w*(297/210))};
- }
+ // Größe immer wie bei 8 Einladungen (4 Spalten × 2 Reihen), auch wenn weniger vorhanden sind
+ const cols=4,rows=2;
+ const slotH=Math.floor((availableH-(rows-1)*gap)/rows),slotW=Math.floor((availableW-(cols-1)*gap)/cols);
+ const bw=Math.max(40,Math.min(slotW,Math.floor(slotH*(210/297))));
+ const best={cols:Math.min(cols,Math.max(1,items.length)),rows:items.length>cols?2:1,w:bw,h:Math.round(bw*(297/210))};
  c.style.display='flex';c.style.flexDirection='row';c.style.alignItems='stretch';c.style.justifyContent='space-between';c.style.gap=gap+'px';
  c.style.gridTemplateColumns='';c.style.gridTemplateRows='';
  const grid=document.createElement('div');grid.className='own-invite-grid';
@@ -3967,7 +3969,7 @@ function renderOwnTournaments(){
 
  const live=document.createElement('div');
  live.className='own-live-hex-row own-live-hex-col';
- live.style.width=liveW+'px';
+ live.style.width=liveW+'px';live.dataset.maxHex=String(Math.round(fullW*0.109));   // höchstens so groß wie bei 2 Startlisten
  live.innerHTML='<div class="own-live-hex-title">Startlisten</div><div id="ownLiveStartlistButtons" class="own-live-hex-buttons"></div>';
  c.appendChild(live);
  wbLivePanelKey='';
@@ -3982,11 +3984,12 @@ function wbLayoutLiveColumn(box){
  const N=btns.length+3,g=4,R=1.135;           // Höhe eines Sechsecks = 1,135 × Breite
  // Muster: Reihen abwechselnd mit k und k-1 Waben (k=1: Zickzack), Reihenabstand 3/4 der Höhe
  let best=null;
+ const maxW=+(box.parentElement?.dataset.maxHex||9999);
  for(const k of [1,2,3]){
    let rows=0,placed=0;while(placed<N){placed+=k===1?1:(rows%2===0?k:k-1);rows++;}
    const wByW=k===1?(W-g)/1.5:(W-(k-1)*g)/k;
    const wByH=(H-(rows-1)*g)/(R*(1+(rows-1)*0.75));
-   const w=Math.floor(Math.min(wByW,wByH));
+   const w=Math.floor(Math.min(wByW,wByH,maxW));
    if(!best||w>best.w)best={k,w};
  }
  const {k,w}=best,h=w*R,step=h*0.75+g;
