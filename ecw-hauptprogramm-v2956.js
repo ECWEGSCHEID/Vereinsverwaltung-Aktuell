@@ -1271,7 +1271,13 @@ function adminPreviewOpen(kind){
   else if(kind==='sp'){ openPublicSection('sponsorPhotos'); window.__adminPreviewMode=true; }
   else if(kind==='m'){ openTeams().then(()=>{window.__adminPreviewMode=true}); }
   else if(kind==='sh'){ window.__ecwAdminHomeReturn=true; window.__adminPreviewMode=true; shOpen=-1; showView('startseite'); shRender(); shUpdateBack(); }
-  else if(kind==='docs'){ window.__adminPreviewMode=true; ecwDocsOpen(null,true); }
+  else if(kind==='docs'){
+    // V3.1.138: wie am Whiteboard – Startseite mit geöffneter Gruppe „Dokumente und Drucken“
+    const gi=(SH.buttons||[]).findIndex(b=>(b.sub||[]).some(x=>/#druckdokumente(?:-|$)/i.test(String(x.u||''))));
+    window.__adminPreviewMode=true;
+    if(gi<0){ecwDocsOpen(null,true);}
+    else{window.__ecwAdminHomeReturn=true;showView('startseite');shOpen=gi;shRender();shUpdateBack();}
+  }
   else if(kind==='tv'){ window.__adminPreviewMode=true; showView('turnierverwaltung'); updateAdminPreviewBackButtons(); /* V3.1.130: kein Vollbildmodus mehr – wie alle anderen Bereiche */ }
   else if(kind==='mv'){ window.__adminPreviewMode=true; openMemberManagement(); }
   else if(kind==='zr'){ window.__adminPreviewMode=true; openTournamentSection('pressReports'); }
@@ -3341,6 +3347,8 @@ function showView(id){
  }
  document.querySelectorAll('.view').forEach(v=>v.classList.remove('active'));
  document.getElementById(id).classList.add('active');
+ // V3.1.138: Unterseiten mit Hintergrund ohne Logo (Dokumente ab 3. Ebene: js/dokumente-drucken.js)
+ document.body.classList.toggle('ecw-ohne-logo',['tournamentMonths','tournaments','tournamentPlanner','teamDetail','photos'].includes(id));
  try{
    if(id==='admin'&&firebaseAuthUser)sessionStorage.setItem('ecw_admin_view_url',ecwAdminViewUrl());
    else sessionStorage.removeItem('ecw_admin_view_url');

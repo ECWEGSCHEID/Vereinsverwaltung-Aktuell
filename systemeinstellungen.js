@@ -183,14 +183,22 @@ function chromeCss(){
    +T+'#admin .admin-side button.ecw-menu-active{box-shadow:inset 4px 0 0 #fff,'+kante+' !important;filter:brightness(1.12);}'
    +T+'#admin .admin-side button:hover{filter:brightness(1.08);}';
 }
+// Unterseiten (Turniereinladungen, Planer, Mannschaft, Fotos, Dokumente ab 3. Ebene) zeigen die Variante ohne Logo.
+function presetOhneLogo(key){
+  if(!key||!PRESETS[key])return '';
+  const alt=key==='schwarz-silber-original-mit-logo'?'schwarz-carbon-original-mit-logo':key.replace(/mit-logo$/,'ohne-logo');
+  return alt!==key&&PRESETS[alt]?presetUrl(alt):'';
+}
 function cssFor(d){
   const bg=d.backgroundImage||presetUrl(d.backgroundPreset);
+  const bgOhne=d.backgroundImage?'':presetOhneLogo(d.backgroundPreset);
   const startBackground=bg
     ? '#shArt{background-image:url("'+bg+'") !important;background-position:center !important;background-size:cover !important;}'
     : '';
   const css='body{background-color:'+d.background+' !important;'
     +(bg?'background-image:url("'+bg+'") !important;':(d.colorOnly?'background-image:none !important;':''))
     +'background-position:center !important;background-size:cover !important;}'
+    +(bgOhne&&!d.colorOnly?'body.ecw-ohne-logo{background-image:url("'+bgOhne+'") !important;}':'')
     +'#shStage{background-color:'+d.background+' !important;}'
     +startBackground
     +(d.colorOnly?'#shArt{background-image:none !important;background-color:'+d.background+' !important;}':'')
