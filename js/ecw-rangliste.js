@@ -16,7 +16,7 @@ const TYPES={
   pyramid:{label:'Solo Pyramide Endstand',max:150},
   jm:{label:'Ziel-Jahresmeisterschaft (rollierend: letzte 6 Ergebnisse, 1 Streichresultat, Summe ÷ 5)',max:150},
   vm:{label:'Vereinsmeisterschaft (zusammengelost)',max:40},
-  cupLive:{label:'Duo Cup Zwischenstand je Gruppe (automatisch)',max:100}
+  cupLive:{label:'Duo Cup Zwischenstand (10 Punkte je Mannschaft: Erster = Anzahl × 10, je Platz 10 weniger)',max:160}
 };
 const CATEGORIES=['Duo Cup','Montags Solo','Solo Cup','Solo Pyramide','Ziel-JM','Vereinsmeisterschaft','Frauencup','Frauen Solo Pyramide'];
 // Frauenwertung: eigene Rangliste aus Frauencup, Vereinsmeisterschaft und Frauen Solo Pyramide.
@@ -45,6 +45,8 @@ function pyramidPoints(rank,n){
   if(n<=3)return 15;
   return Math.round(110-(110-15)*(rank-3)/(n-3));
 }
+// Duo Cup Zwischenstand: 10 Punkte je Mannschaft – bei 16 Mannschaften Erster 160, Zweiter 150 … Letzter 10
+function cupLivePoints(rank,n){return rank>0&&n>0?Math.max(0,10*(n-rank+1)):0;}
 function placePoints(max,rank,n){
   if(!(n>0)||!(rank>0))return 0;
   if(n===1)return max;
@@ -188,6 +190,8 @@ async function load(){
   // ältere Version: nur StockTV-Ergebnisse ohne Kategorie
   cfg.events.forEach(ev=>{if(!ev.category)ev.category=ev.type==='vm'?'Vereinsmeisterschaft':'Duo Cup';if(!ev.season)ev.season=cfg.season;if(ev.type==='cupFinal')ev.type='final';
     if(!Array.isArray(ev.rows))ev.rows=[];ev.rows.forEach(r=>{if(!Array.isArray(r.players))r.players=[];});});
+  // Saison stellt sich automatisch um (ab 1. Dezember neue Saison); gespeichert wird beim nächsten Speichern durch einen Admin
+  if(seasonKey(currentSeason())>seasonKey(cfg.season)){cfg.season=currentSeason();cfg.seasonAuto=true;}
   result=rl&&Array.isArray(rl.rows)?{rows:rl.rows,rowsFrauen:Array.isArray(rl.rowsFrauen)?rl.rowsFrauen:[],updatedAt:rl.updatedAt}:null;
 }
 async function saveConfig(extra){
@@ -224,7 +228,7 @@ function compute(scope){
     const t=TYPES[ev.type]||TYPES.group,n=Number(ev.n)||ev.rows.length;
     for(const r of ev.rows){
       // Ziel-JM: Punkte = Endergebnis (Durchschnitt laut Wertungsregeln); ohne Wert nach Platz
-      const pts=ev.type==='jm'&&Number.isFinite(Number(r.value))&&r.value!==''&&r.value!==null?Math.round(Number(r.value)):ev.type==='pyramid'?pyramidPoints(Number(r.rank),n):placePoints(t.max,Number(r.rank),n);
+      const pts=ev.type==='cupLive'?cupLivePoints(Number(r.rank),n):ev.type==='jm'&&Number.isFinite(Number(r.value))&&r.value!==''&&r.value!==null?Math.round(Number(r.value)):ev.type==='pyramid'?pyramidPoints(Number(r.rank),n):placePoints(t.max,Number(r.rank),n);
       const seen=new Set(),names=r.players.map(x=>resolveName(x,ros)).map(clean).filter(Boolean);
       // einzelne Wörter, die nur Teil eines vollen Namens derselben Zeile sind (ältere StockTV-Einlesung), überspringen
       const words=new Set(names.filter(n=>/\s/.test(n)).flatMap(n=>n.toLocaleLowerCase('de-DE').split(' ')));
@@ -339,7 +343,7 @@ async function importFromApp(kind){
     const old=compute('all');cfg.events=after;const neu=compute('all');cfg.events=before;
     const info=new Map();
     if(kind==='jm')(add[0].rows||[]).forEach(r=>info.set(key(r.team),{value:r.value,detail:r.detail}));
-    else add.forEach(ev=>(ev.rows||[]).forEach(r=>{const pts=placePoints(TYPES.cupLive.max,r.rank,ev.n);(r.players||[]).forEach(p=>{const k=key(p),o=info.get(k);const d=ev.label.replace(/^Duo Cup · /,'')+': Platz '+r.rank+' von '+ev.n+' ('+r.played+' Sp.)';info.set(k,o?{value:o.value+pts,detail:o.detail+' · '+d}:{value:pts,detail:d});});}));
+    else add.forEach(ev=>(ev.rows||[]).forEach(r=>{const pts=cupLivePoints(r.rank,ev.n);(r.players||[]).forEach(p=>{const k=key(p),o=info.get(k);const d=ev.label.replace(/^Duo Cup · /,'')+': Platz '+r.rank+' von '+ev.n+' ('+r.played+' Sp.)';info.set(k,o?{value:o.value+pts,detail:o.detail+' · '+d}:{value:pts,detail:d});});}));
     const what=kind==='jm'?['Ziel-JM (rollierend, ÷ '+JM_DIV+')','Ziel-JM']:['Duo Cup Zwischenstand','Duo Cup'];
     if(!await previewDialog(old,neu,info,what[0],what[1])){cfg.jmCarry=carryBefore;msg=what[1]+' nicht übernommen – Rangliste unverändert.';return;}
   }
@@ -420,7 +424,7 @@ function render(){
     +'<label>StockTV-Datei (.skmr)<input id="rlNewFile" type="file" accept=".skmr,.xml"></label></div>'
     +'<label style="display:block;margin-top:8px">… oder Platzierungen eingeben (je Zeile: Platz und Name, Mannschaften mit „/“ oder „und“)<textarea id="rlNewText" placeholder="1. Höglinger Paul&#10;2. Höglinger Heinz&#10;3. Freund Heiner und Höglinger Paul"></textarea></label>'
     +'<div class="rl-row" style="margin-top:8px"><button type="button" class="primary" data-rl-add>Ergebnis speichern</button></div>'
-    +'<h4 style="margin:14px 0 4px">Aus dem Programm übernehmen (Saison '+esc(cfg.season)+')</h4><div class="rl-row"><button type="button" data-rl-app="ms">Montags Solo</button><button type="button" data-rl-app="pyr">Solo Pyramide (mit Spielen)</button><button type="button" data-rl-app="pyrF">Frauen Solo Pyramide (mit Spielen)</button><button type="button" data-rl-app="jm">Ziel-Jahresmeisterschaft</button><button type="button" data-rl-app="duo">Duo Cup (Zwischenstand)</button></div><div class="small" style="margin-top:6px">Duo Cup, Solo Pyramide und Frauen Solo Pyramide aktualisieren sich automatisch, sobald Ergebnisse eingetragen werden (Duo Cup: Erster je Gruppe 100 Punkte, abfallend). Der Knopf zeigt nur die Vorschau.</div>'
+    +'<h4 style="margin:14px 0 4px">Aus dem Programm übernehmen (Saison '+esc(cfg.season)+')</h4><div class="rl-row"><button type="button" data-rl-app="ms">Montags Solo</button><button type="button" data-rl-app="pyr">Solo Pyramide (mit Spielen)</button><button type="button" data-rl-app="pyrF">Frauen Solo Pyramide (mit Spielen)</button><button type="button" data-rl-app="jm">Ziel-Jahresmeisterschaft</button><button type="button" data-rl-app="duo">Duo Cup (Zwischenstand)</button></div><div class="small" style="margin-top:6px">Duo Cup, Solo Pyramide und Frauen Solo Pyramide aktualisieren sich automatisch, sobald Ergebnisse eingetragen werden (Duo Cup: 10 Punkte je Mannschaft – Erster = Anzahl Mannschaften × 10, je Platz 10 weniger). Der Knopf zeigt nur die Vorschau.</div>'
     +(cfg.seeded||!window.ECW_RANGLISTE_2025_26?'':'<div class="rl-row" style="margin-top:12px"><button type="button" class="primary" data-rl-seed>Ergebnisse Saison 2025/26 übernehmen (Startstand)</button></div>')
     +'<div class="rl-row" style="margin-top:12px"><label class="small" style="display:flex;gap:6px;align-items:center;margin:0">Aktuelle Saison (Vorgabe für neue Einträge) <input type="text" data-rl-season value="'+esc(cfg.season)+'" style="width:90px"></label></div></div>'
     +'<div class="card"><h3 style="margin-top:0">Eingetragene Wettbewerbe</h3>'+(evHtml||'<div class="small">Noch keine Wettbewerbe eingetragen.</div>')+'<div class="small" style="margin-top:8px">Spieler, die nicht in der Spielerliste stehen, sind rot markiert. Unten unter „Namen prüfen“ den richtigen Spieler aus der Spielerliste zuordnen – die Zuordnung wird gemerkt und beim nächsten Einlesen automatisch verwendet.</div></div>'
@@ -522,7 +526,7 @@ async function autoRefresh(reason){
     for(const w of [false,true]){const e=await livePyramidEvent(w,ros);if(e)live.push({...e,source:w?'live-pyrF':'live-pyr'});}
     const sig=JSON.stringify(live.map(e=>[e.source,e.label,e.n,e.rows.map(r=>[r.rank,r.players,r.played]),e.games||null]))+'|'+season;
     const stored=JSON.stringify(cfg.events.filter(e=>String(e.source||'').startsWith('live-')&&e.season===season).map(e=>[e.source,e.label,e.n,e.rows.map(r=>[r.rank,r.players,r.played]),e.games||null]))+'|'+season;
-    if(sig===liveSig||sig===stored){liveSig=sig;return;}
+    if((sig===liveSig||sig===stored)&&!cfg.seasonAuto){liveSig=sig;return;}
     const has=src=>live.some(e=>e.source===src);
     cfg.events=cfg.events.filter(e=>{
       if(String(e.source||'').startsWith('live-'))return false;
@@ -534,7 +538,7 @@ async function autoRefresh(reason){
       return true;});
     const today=new Date().toISOString().slice(0,10);
     live.forEach((e,i)=>cfg.events.push({...e,id:'ev_'+e.source+'_'+i,season,date:today}));
-    liveSig=sig;
+    liveSig=sig;cfg.seasonAuto=false;
     await publish();
     console.info('Rangliste automatisch aktualisiert ('+(reason||'Änderung')+').');
   }catch(e){console.warn('Rangliste automatisch aktualisieren:',e);}

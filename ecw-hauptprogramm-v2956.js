@@ -3935,8 +3935,8 @@ function openWhiteboardLiveStartlist(id){
 }
 function renderOwnTournaments(){
  wbStartLiveStartlistenListener();
- // V3.1.139: höchstens 8 Einladungen je Seite (2 Reihen × 4), weitere auf Seite 2 usw.
- const allItems=activeOwnItems(),PER_PAGE=8,pages=Math.max(1,Math.ceil(allItems.length/PER_PAGE));
+ // V3.1.141: höchstens 6 Einladungen je Seite (2 Reihen × 3), weitere auf Seite 2 usw.
+ const allItems=activeOwnItems(),PER_PAGE=6,pages=Math.max(1,Math.ceil(allItems.length/PER_PAGE));
  currentPage=Math.min(Math.max(0,currentPage|0),pages-1);
  const items=allItems.slice(currentPage*PER_PAGE,(currentPage+1)*PER_PAGE);
  const mEl=document.getElementById('tMonth');if(mEl)mEl.textContent=pages>1?('Seite '+(currentPage+1)+' von '+pages):'';
@@ -3952,10 +3952,10 @@ function renderOwnTournaments(){
  // V3.1.139: Rechts ein Sechstel der Breite für die Live-Startlisten (Sechsecke versetzt wie auf der Startseite),
  // links die Einladungen in höchstens 2 Reihen, so groß wie möglich.
  const fullH=Math.max(200,c.clientHeight),fullW=Math.max(300,c.clientWidth),gap=10;
- const minLiveW=Math.max(170,Math.round(fullW/6));
+ const minLiveW=Math.max(220,Math.round(fullW*2/6));   // zwei Sechstel für die Startlisten
  const availableH=fullH,availableW=Math.max(120,fullW-minLiveW-gap);
- // Größe immer wie bei 8 Einladungen (4 Spalten × 2 Reihen), auch wenn weniger vorhanden sind
- const cols=4,rows=2;
+ // Größe immer wie bei 6 Einladungen (3 Spalten × 2 Reihen), auch wenn weniger vorhanden sind
+ const cols=3,rows=2;
  const slotH=Math.floor((availableH-(rows-1)*gap)/rows),slotW=Math.floor((availableW-(cols-1)*gap)/cols);
  const bw=Math.max(40,Math.min(slotW,Math.floor(slotH*(210/297))));
  const best={cols:Math.min(cols,Math.max(1,items.length)),rows:items.length>cols?2:1,w:bw,h:Math.round(bw*(297/210))};
@@ -3980,7 +3980,7 @@ function renderOwnTournaments(){
 
  const live=document.createElement('div');
  live.className='own-live-hex-row own-live-hex-col';
- live.style.width=liveW+'px';live.dataset.maxHex=String(Math.round(fullW*0.125));   // Obergrenze der Wabengröße
+ live.style.width=liveW+'px';live.dataset.maxHex=String(Math.round(fullW*0.16));   // Obergrenze der Wabengröße
  live.innerHTML='<div class="own-live-hex-title">Startlisten</div><div id="ownLiveStartlistButtons" class="own-live-hex-buttons"></div>';
  c.appendChild(live);
  wbLivePanelKey='';
@@ -3996,7 +3996,7 @@ function wbLayoutLiveColumn(box){
  // Muster: Reihen abwechselnd mit k und k-1 Waben (k=1: Zickzack), Reihenabstand 3/4 der Höhe
  let best=null;
  const maxW=+(box.parentElement?.dataset.maxHex||9999);
- for(const k of [1,2,3]){
+ for(const k of [1,2,3,4,5,6]){
    let rows=0,placed=0;while(placed<N){placed+=k===1?1:(rows%2===0?k:k-1);rows++;}
    const wByW=k===1?(W-g)/1.5:(W-(k-1)*g)/k;
    const wByH=(H-(rows-1)*g)/(R*(1+(rows-1)*0.75));
