@@ -3899,6 +3899,7 @@ function wbLiveCardHtml(x){
 // Schrift so weit verkleinern, dass alle Startlisten ohne Scrollen in den Bereich passen.
 function wbFitLivePanel(){
  const box=document.getElementById('ownLiveStartlistButtons');if(!box)return;
+ if(box.parentElement?.classList.contains('own-live-hex-col')){wbLayoutLiveColumn(box);return;}
  if(box.classList.contains('own-live-hex-buttons')){box.style.fontSize='';const row=box.parentElement,n=box.querySelectorAll('.own-live-turnier-btn').length;if(row&&n){const t=row.querySelector('.own-live-hex-title');const cs=getComputedStyle(row);const inner=row.clientWidth-parseFloat(cs.paddingLeft)-parseFloat(cs.paddingRight)-(t?t.offsetWidth+24:0);const h=(row.clientHeight||170),w=Math.min(h/1.14,(inner-(n-1)*3)/n);box.style.setProperty('--live-hex',Math.max(70,Math.floor(w))+'px');}return;}
  let size=16;box.style.fontSize=size+'px';
  while(size>8&&box.scrollHeight>box.clientHeight+1){size-=.5;box.style.fontSize=size+'px';}
@@ -3933,24 +3934,24 @@ function renderOwnTournaments(){
  // Nach den Zeitungsberichten ist der Bereich noch auf Mosaik-Darstellung (display:block) gestellt.
  c.classList.remove('press-mosaic-host');
 
- // V3.1.130: Einladungen oben so groß wie möglich (bis zu 8 gut lesbar), darunter die Live-Startlisten
- // als sechseckige Buttons mittig in einer Reihe – ohne dunklen Hintergrund.
- const fullH=Math.max(200,c.clientHeight),fullW=Math.max(200,c.clientWidth),gap=8;
- const liveH=Math.max(150,Math.min(250,Math.round(fullH*0.26)));
- const availableH=Math.max(120,fullH-liveH-gap),availableW=fullW;
+ // V3.1.139: Rechts ein Sechstel der Breite für die Live-Startlisten (Sechsecke versetzt wie auf der Startseite),
+ // links die Einladungen in höchstens 2 Reihen, so groß wie möglich.
+ const fullH=Math.max(200,c.clientHeight),fullW=Math.max(300,c.clientWidth),gap=10;
+ const liveW=Math.max(170,Math.round(fullW/6));
+ const availableH=fullH,availableW=Math.max(120,fullW-liveW-gap);
  const totalSlots=Math.max(1,items.length);
- let best={cols:1,rows:totalSlots,w:0,h:0};
- for(let cols=1;cols<=totalSlots;cols++){
-   const rows=Math.ceil(totalSlots/cols);
+ let best={cols:1,rows:1,w:0,h:0};
+ for(let rows=1;rows<=Math.min(2,totalSlots);rows++){
+   const cols=Math.ceil(totalSlots/rows);
    const slotH=Math.floor((availableH-(rows-1)*gap)/rows);
    const slotW=Math.floor((availableW-(cols-1)*gap)/cols);
    const w=Math.max(40,Math.min(slotW,Math.floor(slotH*(210/297))));
    if(w>best.w)best={cols,rows,w,h:Math.round(w*(297/210))};
  }
- c.style.display='flex';c.style.flexDirection='column';c.style.alignItems='center';c.style.justifyContent='space-between';c.style.gap=gap+'px';
+ c.style.display='flex';c.style.flexDirection='row';c.style.alignItems='stretch';c.style.justifyContent='space-between';c.style.gap=gap+'px';
  c.style.gridTemplateColumns='';c.style.gridTemplateRows='';
  const grid=document.createElement('div');grid.className='own-invite-grid';
- grid.style.cssText='display:grid;gap:'+gap+'px;justify-content:center;align-content:center;flex:1 1 auto;min-height:0;width:100%;grid-template-columns:repeat('+best.cols+','+best.w+'px);grid-template-rows:repeat('+best.rows+','+best.h+'px)';
+ grid.style.cssText='display:grid;gap:'+gap+'px;justify-content:center;align-content:center;flex:1 1 auto;min-width:0;min-height:0;height:100%;grid-template-columns:repeat('+best.cols+','+best.w+'px);grid-template-rows:repeat('+best.rows+','+best.h+'px)';
  if(!items.length)grid.innerHTML='<div class="empty">Derzeit keine eigenen Turniereinladungen.</div>';
  items.forEach(x=>{
    const slot=document.createElement('div');
@@ -3965,13 +3966,40 @@ function renderOwnTournaments(){
  c.appendChild(grid);
 
  const live=document.createElement('div');
- live.className='own-live-hex-row';
- live.style.height=liveH+'px';live.style.setProperty('--live-hex',Math.round(liveH/1.18)+'px');
+ live.className='own-live-hex-row own-live-hex-col';
+ live.style.width=liveW+'px';
  live.innerHTML='<div class="own-live-hex-title">Startlisten</div><div id="ownLiveStartlistButtons" class="own-live-hex-buttons"></div>';
  c.appendChild(live);
  wbLivePanelKey='';
  wbRefreshLiveStartlistButtons();
  setTimeout(()=>{wbStartLiveStartlistenListener();wbRefreshLiveStartlistButtons();},900);
+}
+
+// V3.1.139: Live-Startlisten im rechten Sechstel – Sechsecke versetzt (Wabenmuster), Platz für alle + 3 weitere.
+function wbLayoutLiveColumn(box){
+ const btns=[...box.querySelectorAll('.own-live-turnier-btn')];
+ const W=box.clientWidth,H=box.clientHeight;if(!W||!H||!btns.length)return;
+ const N=btns.length+3,g=4,R=1.135;           // Höhe eines Sechsecks = 1,135 × Breite
+ // Muster: Reihen abwechselnd mit k und k-1 Waben (k=1: Zickzack), Reihenabstand 3/4 der Höhe
+ let best=null;
+ for(const k of [1,2,3]){
+   let rows=0,placed=0;while(placed<N){placed+=k===1?1:(rows%2===0?k:k-1);rows++;}
+   const wByW=k===1?(W-g)/1.5:(W-(k-1)*g)/k;
+   const wByH=(H-(rows-1)*g)/(R*(1+(rows-1)*0.75));
+   const w=Math.floor(Math.min(wByW,wByH));
+   if(!best||w>best.w)best={k,w};
+ }
+ const {k,w}=best,h=w*R,step=h*0.75+g;
+ let i=0,row=0;const pos=[];
+ while(pos.length<btns.length){
+   const n=k===1?1:(row%2===0?k:k-1);
+   const rowW=k===1?w:n*w+(n-1)*g;
+   const x0=k===1?((row%2)?(W-w)/2+(w+g)/4:(W-w)/2-(w+g)/4):(W-rowW)/2;
+   for(let j=0;j<n&&pos.length<btns.length;j++)pos.push([x0+j*(w+g),row*step]);
+   row++;
+ }
+ box.style.setProperty('--live-hex',w+'px');
+ btns.forEach((b,idx)=>{b.style.left=Math.round(pos[idx][0])+'px';b.style.top=Math.round(pos[idx][1])+'px';});
 }
 function renderTournaments(){
  if(tCollection==='ownTournaments')return renderOwnTournaments();
@@ -8643,7 +8671,7 @@ function ecwReservationAdmin(){
  a.classList.remove('meeting-mode');
  a.innerHTML='<div class="ecw-embed"><div class="row" style="justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px;flex:none"><h2 style="margin:0">Reservierungssystem</h2>'+
  '<div class="row" style="gap:8px;flex-wrap:wrap"><button type="button" onclick="ecwReservationReload()">Neu laden</button>'+
- '<button type="button" onclick="ecwReservationCompareView()">Namen vergleichen</button>'+
+ 
  '<button type="button" onclick="ecwReservationLoginAsInfosystem()">Als Informationssystem anmelden</button>'+
  
  '<button type="button" onclick="renderAdminMenuLanding()">← Zurück zur Verwaltung</button></div></div>'+

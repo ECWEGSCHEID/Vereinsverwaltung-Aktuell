@@ -2341,3 +2341,11 @@ span.tp-result-open{cursor:default}
 #admin.ecw-wide .ecw-embed,#admin.ecw-wide .tv-admin-embed{height:calc(100vh - 70px)}
 #admin.ecw-wide>#ecwWideOff{display:block;position:fixed;top:6px;left:50%;transform:translateX(-50%);z-index:60;padding:6px 14px;font-size:14px;opacity:.85}
 #admin.ecw-wide>#ecwWideOff:hover{opacity:1}
+
+/* V3.1.139: Eigene Turniere – Live-Startlisten im rechten Sechstel, Sechsecke versetzt */
+#tContent .own-live-hex-row.own-live-hex-col{flex:none;height:100%;padding:0;flex-direction:column;align-items:stretch;justify-content:flex-start;gap:10px}
+#tContent .own-live-hex-col .own-live-hex-title{text-align:center;flex:none}
+#tContent .own-live-hex-col .own-live-hex-buttons{position:relative;display:block;flex:1 1 auto;width:100%;height:auto;min-height:0}
+#tContent .own-live-hex-col .own-live-hex-buttons .own-live-turnier-btn{position:absolute!important;margin:0!important}
+#tContent .own-live-hex-col .own-live-empty{position:static;padding-top:20px}
+#tContent .own-live-hex-col .own-live-hex-buttons .own-live-turnier-btn{font-size:clamp(10px,calc(var(--live-hex,150px)*.115),20px)!important;line-height:1.15!important}
