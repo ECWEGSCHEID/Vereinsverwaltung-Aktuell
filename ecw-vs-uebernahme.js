@@ -1,6 +1,6 @@
 (function(){
 'use strict';
-const prefixes=['ecw_versammlungen','ecw_mannschaft','ecw_work','ecw_gv','ecw_board','ecw_secretary','ecw_year','ecw_team'];
+const prefixes=['ecw_versammlungen','ecw_mannschaft','ecw_work','ecw_gv','ecw_board','ecw_secretary','ecw_year','ecw_team','ecw_projektkosten','ecw_abrechnung'];
 const allowed=key=>prefixes.some(p=>key.startsWith(p));
 const clone=x=>JSON.parse(JSON.stringify(x));
 function normalize(input){
@@ -65,6 +65,8 @@ window.ecwMeetingApplyLive=async function(input,guard){
   if(read('ecw_versammlungen_demo_v1'))window.ecwBoardHydrate(read('ecw_versammlungen_demo_v1'));
   if(read('ecw_mannschaft_v18'))window.msApi.hydrate(read('ecw_mannschaft_v18'));
   if(read('ecw_work_v1'))window.workApi.hydrate(read('ecw_work_v1'));
+  if(read('ecw_projektkosten_v1'))window.pkApi?.hydrate(read('ecw_projektkosten_v1'));
+  if(read('ecw_abrechnung_v1'))window.abApi?.hydrate(read('ecw_abrechnung_v1'));
   if(read('ecw_years_v1'))window.yearApi.hydrate(read('ecw_years_v1'));
   else {if(read('ecw_board_structured_v27'))window.boardApi.setSections(read('ecw_board_structured_v27'));if(read('ecw_secretary_structured_v1'))window.secretaryApi.setSections(read('ecw_secretary_structured_v1'));}
   window.ecwArchiveManager?.render('gv');
