@@ -372,32 +372,36 @@ function inWorten(n){
 const QLOGO='data:image/png;base64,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';
 function quittungHtml(q,items){
  const euro=Math.floor(Math.round(q.betrag*100)/100),lines=q.vermerke.split('\n').filter(l=>l.trim());
+ /* Immer eine Seite: bis 10 Vermerkzeilen in normaler Höhe, darüber wird enger gesetzt */
+ const n=Math.max(lines.length,1),rows=Math.max(n,5),lh=n<=10?6.2:Math.max(3.6,62/n),fs=n<=10?9.5:Math.max(6.5,9.5*lh/6.2);
  const box=on=>`<span class="cb">${on?'X':''}</span>`;
  return `<!DOCTYPE html><html lang="de"><head><meta charset="utf-8"><title>Quittung ${esc(q.nr)}</title><style>
- @page{size:A4;margin:10mm 13mm 10mm 30mm}*{box-sizing:border-box}body{margin:0;font:11pt Arial,Helvetica,sans-serif;color:#000}
- .top{display:flex;justify-content:space-between;align-items:flex-start}.logo{width:58mm}
- .qt{text-align:right}.qt h1{font-size:22pt;margin:8mm 0 3mm}.nr{display:flex;justify-content:flex-end;align-items:flex-end;gap:3mm;font-weight:bold}
- .f{border-bottom:1px solid #000;min-width:30mm;padding:1mm 3mm;font-size:14pt;font-weight:normal;text-align:center}
- .betrag{margin:6mm 0 0 auto;width:62mm;border-top:2px solid #b30000;border-bottom:1px solid #000;font-size:20pt;text-align:right;padding:2mm 3mm;font-weight:bold}
- .lbl{font-size:10pt;margin:2mm 0 0 10mm}.worte{display:flex;gap:5mm;align-items:flex-end;margin-top:9mm}.worte small{font-size:9pt;line-height:1.4;width:28mm}
- .worte .v{flex:1;border-bottom:1px solid #000;font-size:15pt;padding:1mm 3mm}
- .art{display:flex;gap:25mm;margin:10mm 0 0 10mm;font-size:10.5pt;align-items:center}.art span{display:flex;align-items:center;gap:3mm}
- .cb{display:inline-grid;place-items:center;width:7mm;height:7mm;border:1px solid #000;font-weight:bold;font-size:13pt}
- .line{display:flex;gap:4mm;align-items:flex-end;margin-top:10mm}.line b{font-weight:normal;width:10mm}.line .v{flex:1;border-bottom:1px solid #000;padding:0 2mm 1mm;font-size:12pt}
- .blank{border-bottom:1px solid #000;height:9mm}
- table{width:100%;border-collapse:collapse;margin-top:10mm;font-size:10.5pt}td{width:50%;text-align:center;vertical-align:top;padding:2mm}
- td+td{border-left:1px solid #000}tr.sig td{border-top:1px solid #000;height:24mm;vertical-align:top}.small{font-size:9pt}
- .verm{margin-top:9mm}.verm h3{font-size:10.5pt;font-weight:normal;margin:0 0 2mm}.verm div{border-bottom:1px solid #000;min-height:7mm;padding:1.5mm 1mm 0;font-size:10pt}
- </style></head><body>
- <div class="top"><img class="logo" src="${QLOGO}" alt="EC Wegscheid"><div class="qt"><h1>Quittung</h1><div class="nr">Nr.<span class="f">${esc(q.nr)}</span></div></div></div>
- <div class="betrag">${esc(dec.format(q.betrag))}</div><div class="lbl" style="text-align:right">Gesamtbetrag EUR, Cent incl. MwSt.</div>
+ @page{size:A4;margin:8mm 12mm 8mm 25mm}*{box-sizing:border-box}html,body{margin:0}
+ body{font:10.5pt Arial,Helvetica,sans-serif;color:#000}.page{height:279mm;overflow:hidden;display:flex;flex-direction:column}
+ .top{display:flex;justify-content:space-between;align-items:flex-start}.logo{width:42mm}
+ .qt{text-align:right}.qt h1{font-size:20pt;margin:3mm 0 2mm}.nr{display:flex;justify-content:flex-end;align-items:flex-end;gap:3mm;font-weight:bold}
+ .f{border-bottom:1px solid #000;min-width:28mm;padding:0.5mm 3mm;font-size:13pt;font-weight:normal;text-align:center}
+ .betrag{margin:3mm 0 0 auto;width:60mm;border-top:2px solid #b30000;border-bottom:1px solid #000;font-size:18pt;text-align:right;padding:1.5mm 3mm;font-weight:bold}
+ .lbl{font-size:9pt;margin-top:1mm;text-align:right}
+ .worte{display:flex;gap:5mm;align-items:flex-end;margin-top:5mm}.worte small{font-size:8.5pt;line-height:1.35;width:26mm}
+ .worte .v{flex:1;border-bottom:1px solid #000;font-size:13pt;padding:0.5mm 3mm}
+ .art{display:flex;gap:25mm;margin:5mm 0 0 10mm;font-size:10pt;align-items:center}.art span{display:flex;align-items:center;gap:3mm}
+ .cb{display:inline-grid;place-items:center;width:6mm;height:6mm;border:1px solid #000;font-weight:bold;font-size:12pt}
+ .line{display:flex;gap:4mm;align-items:flex-end;margin-top:5mm}.line b{font-weight:normal;width:9mm}.line .v{flex:1;border-bottom:1px solid #000;padding:0 2mm 0.5mm;font-size:11.5pt}
+ table{width:100%;border-collapse:collapse;margin-top:6mm;font-size:10pt}td{width:50%;text-align:center;vertical-align:top;padding:1.5mm}
+ td+td{border-left:1px solid #000}tr.sig td{border-top:1px solid #000;height:20mm}
+ .verm{margin-top:5mm}.verm h3{font-size:10pt;font-weight:normal;margin:0 0 1mm}
+ .verm div{border-bottom:1px solid #000;height:${lh}mm;line-height:${lh-0.8}mm;padding:0 1mm;font-size:${fs.toFixed(1)}pt;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ </style></head><body><div class="page">
+ <div class="top"><img class="logo" src="${QLOGO}" alt="EC Wegscheid"><div class="qt"><h1>Quittung</h1><div class="nr">Nr.<span class="f">${esc(q.nr)}</span></div>
+  <div class="betrag">${esc(dec.format(q.betrag))}</div><div class="lbl">Gesamtbetrag EUR, Cent incl. MwSt.</div></div></div>
  <div class="worte"><small>EUR in Worten<br>Cent wie oben</small><div class="v">${esc(inWorten(euro))}</div></div>
  <div class="art"><span>${box(q.art==='Einnahme')} Einnahme</span><span>${box(q.art==='Ausgabe')} Ausgabe</span></div>
- <div class="line"><b>von</b><div class="v">${esc(q.von)}</div></div><div class="blank"></div>
- <div class="line"><b>für</b><div class="v">${esc(q.fuer)}</div></div><div class="blank"></div>
- <table><tr><td>Ort<br><br>${esc(q.ort)}</td><td>Datum<br><br>${esc(fmtDate(q.datum))}</td></tr><tr class="sig"><td>Unterschrift Vorstand</td><td>Stempel/Unterschrift Kassier</td></tr></table>
- <div class="verm"><h3>Vermerke:</h3>${(lines.length?lines:['']).concat(['','']).slice(0,Math.max(lines.length+1,4)).map(l=>`<div>${esc(l)}</div>`).join('')}</div>
- </body></html>`;
+ <div class="line"><b>von</b><div class="v">${esc(q.von)}</div></div>
+ <div class="line"><b>für</b><div class="v">${esc(q.fuer)}</div></div>
+ <table><tr><td>Ort<br>${esc(q.ort)}</td><td>Datum<br>${esc(fmtDate(q.datum))}</td></tr><tr class="sig"><td>Unterschrift Vorstand</td><td>Stempel/Unterschrift Kassier</td></tr></table>
+ <div class="verm"><h3>Vermerke:</h3>${Array.from({length:rows},(_,i)=>`<div>${esc(lines[i]||'')}</div>`).join('')}</div>
+ </div></body></html>`;
 }
 function printHtml(html){
  const f=document.createElement('iframe');f.style.cssText='position:fixed;right:0;bottom:0;width:0;height:0;border:0';document.body.appendChild(f);
@@ -452,7 +456,9 @@ return {render:()=>{bind();render()},get:()=>JSON.parse(JSON.stringify(state)),s
 
 /* ---------- Reiter ---------- */
 const OWN=['projektkosten','abrechnung'];
-function show(tab){for(const id of OWN){const s=el(id);if(s)s.classList.toggle('hidden',id!==tab)}if(tab==='projektkosten')PK.render();if(tab==='abrechnung')AB.render()}
+function show(tab){for(const id of OWN){const s=el(id);if(s)s.classList.toggle('hidden',id!==tab)}
+ /* „Archiv je Bereich“ (Sitzungsarchiv) unter der Seite gehört nicht zu Projektkosten/Abrechnung */
+ const arch=el('ecwSessionArchive');if(arch)arch.classList.toggle('hidden',!!tab);if(tab==='projektkosten')PK.render();if(tab==='abrechnung')AB.render()}
 document.querySelectorAll('main > nav [data-tab]').forEach(b=>b.addEventListener('click',()=>{const t=b.dataset.tab;if(OWN.includes(t)){b.classList.add('active');document.querySelectorAll('main > nav [data-tab]').forEach(x=>x.classList.toggle('active',x===b))}show(OWN.includes(t)?t:null)}));
 PK.render();AB.render();
 window.pkApi={hydrate:PK.hydrate,render:PK.render,data:PK.data};
