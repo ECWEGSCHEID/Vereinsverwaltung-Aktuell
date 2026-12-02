@@ -111,3 +111,22 @@
 }
 @media(prefers-reduced-motion:reduce){.kx .chev,.kx .bar i{transition:none}}
 @media print{.kx .kx-tools,.kx .pact,.kx [data-act],.kx .lfoot{display:none!important}}
+/* Prüfen (ganzes Projekt) */
+.kx .pruef-btn{font-weight:700;white-space:nowrap}
+.kx .pruef-btn.open{background:#2e2410;border-color:#b08b2e;color:var(--kx-gold)}
+.kx .pruef-btn.ok{background:#10301d;border-color:#3d9b62;color:var(--kx-ok)}
+.kx .proj > .pbody > .besch{margin:12px 0 4px}
+/* Auswahl und Quittung */
+.kx .selc{width:38px;text-align:center}.kx .selc input{width:20px;height:20px;min-height:0;padding:0;cursor:pointer}
+.kx .ab-table tr.picked{background:#e3293112}
+.kx .selbar{display:flex;flex-wrap:wrap;gap:12px;align-items:center;padding:10px 12px;margin-bottom:10px;border:1px solid #e4444c;border-radius:10px;background:#3a151566}
+.kx .selbar .push{flex:1}
+.kx-modal .qform{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.kx-modal .qform .w2{grid-column:span 2}.kx-modal .qform .full{grid-column:1/-1}
+.kx-modal .lbl{display:block;font-size:12px;color:#b9bec9;font-weight:600;margin-bottom:4px}
+.kx-modal .check{display:flex;align-items:center;gap:10px;padding:10px;border-radius:8px;background:#0000004d;border:1px solid #ffffff26;color:#fff;font-size:14px;margin:0}
+.kx-modal .num{text-align:right}
+.kx-modal .mbody{max-height:75vh;overflow:auto}
+@media(max-width:820px){.kx-modal .qform{grid-template-columns:1fr 1fr}.kx-modal .qform .w2{grid-column:1/-1}}
+.kx .check input,.kx-modal .check input{width:22px;height:22px;min-height:0;padding:0;flex:none;margin:0}
+.kx .check span,.kx-modal .check span{flex:1;text-align:left}
