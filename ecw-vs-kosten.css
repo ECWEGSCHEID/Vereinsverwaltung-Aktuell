@@ -1,0 +1,113 @@
+/* Projektkosten und Abrechnung EC Wegscheid – Reiter in Versammlungen und Arbeitseinsätze */
+.kx{--kx-ok:#62d892;--kx-warn:#ffcf66;--kx-gold:#e0b44a;--kx-blue:#7fa8e8}
+.kx .kx-head{display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap}
+.kx .kx-head h2{margin:0}
+.kx .kx-grand{text-align:right}.kx .kx-grand small{display:block;color:var(--muted);font-size:12px}
+.kx .kx-grand b{font-size:clamp(24px,2.6vw,34px);white-space:nowrap;font-variant-numeric:tabular-nums}
+.kx .kx-tools{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 0}
+.kx .kpis{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin:0 0 17px}
+.kx .kpi{background:linear-gradient(155deg,#1d222a,#15191f);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.kx .kpi span{display:block;font-size:12px;color:var(--muted)}
+.kx .kpi b{font-size:clamp(17px,1.7vw,22px);white-space:nowrap;font-variant-numeric:tabular-nums}
+.kx .kpi.ok b{color:var(--kx-ok)}.kx .kpi.warn b{color:var(--kx-warn)}.kx .kpi.gold b{color:var(--kx-gold)}
+.kx .num,.kx input.num{text-align:right;font-variant-numeric:tabular-nums}
+.kx .lbl{display:block;font-size:12px;color:#b9bec9;font-weight:600;margin-bottom:4px}
+.kx input,.kx select{min-height:40px;padding:8px 9px}
+.kx .icon{min-width:38px;padding:6px 10px}
+.kx .btn.small{padding:6px 11px;font-size:13px}
+/* Projektkosten */
+.kx .proj{padding:0;overflow:hidden}
+.kx .phead{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;gap:12px;align-items:center;padding:13px 15px;cursor:pointer}
+.kx .nr{width:40px;height:40px;border-radius:10px;background:linear-gradient(135deg,#b61e28,#e42e37);display:grid;place-items:center;font-weight:700;font-size:18px}
+.kx .pname{font-size:19px;font-weight:700;overflow-wrap:anywhere}
+.kx .pmeta{font-size:12px;color:var(--muted)}
+.kx .psum{font-size:21px;font-weight:700;white-space:nowrap;font-variant-numeric:tabular-nums;text-align:right}
+.kx .pact{display:flex;gap:6px}
+.kx .chev{display:inline-block;transition:transform .2s;margin-right:6px;opacity:.75}
+.kx .proj.closed .chev{transform:rotate(-90deg)}
+.kx .bar{height:4px;background:#ffffff14}.kx .bar i{display:block;height:100%;background:linear-gradient(90deg,#ff4a4a,#b61e28);transition:width .3s}
+.kx .pbody{padding:4px 15px 15px;border-top:1px solid var(--line)}
+.kx .proj.closed .pbody{display:none}
+.kx .pos{border:1px solid #ffffff22;border-radius:11px;background:#ffffff08;padding:10px 12px;margin:10px 0}
+.kx .ptop{display:grid;grid-template-columns:minmax(0,1fr) 84px 180px 140px 44px;gap:8px;align-items:end}
+.kx .psumv{text-align:right;font-weight:700;font-size:17px;white-space:nowrap;font-variant-numeric:tabular-nums;padding-bottom:9px}
+.kx .missing{color:var(--kx-warn)!important;font-weight:400!important;font-size:13px!important}
+.kx .liefs{margin-top:10px;padding:8px 10px;border-radius:9px;background:#00000040}
+.kx .lrow{display:grid;grid-template-columns:34px minmax(0,1fr) 130px 130px 104px 40px;gap:8px;align-items:center;padding:4px 0}
+.kx .lrow .tag{font-size:12px;color:var(--muted);font-weight:700;text-align:center}
+.kx .lrow .ls{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums;color:var(--muted)}
+.kx .lrow.best .ls{color:#fff;font-weight:700}
+.kx .badge2{font-size:12px;font-weight:700;padding:4px 8px;border-radius:20px;text-align:center;white-space:nowrap;visibility:hidden}
+.kx .lrow.best .badge2{visibility:visible;background:#10301d;border:1px solid #3d9b62;color:var(--kx-ok)}
+.kx .lrow.best input[data-f=preis]{border-color:#3d9b62}
+.kx .lfoot{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-top:6px;font-size:12px;color:var(--muted)}
+.kx .pnote{margin-top:8px}
+.kx select.s-bezahlt,.kx select.a-Erstattet{border-color:#3d9b62;background:#10301d}
+.kx select.s-bestellt{border-color:#4f7fc4;background:#132239}
+.kx select.s-beschlossen{border-color:#b08b2e;background:#2e2410}
+.kx select.s-angebot{border-color:#8a6fc0;background:#22183a}
+.kx .besch{margin-top:10px;border:1px solid #b08b2e;border-radius:10px;overflow:hidden;background:#2e241088}
+.kx .besch-h{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 12px;background:linear-gradient(100deg,#5a4513,#2e2410);font-weight:700;cursor:pointer}
+.kx .besch-b{display:grid;grid-template-columns:150px 160px minmax(0,1fr);gap:10px;padding:12px}
+.kx .besch-b .full{grid-column:1/-1}.kx .besch-b .w2{grid-column:span 2}
+.kx .besch.zu .besch-b{display:none}
+.kx .check{display:flex;align-items:center;gap:10px;padding:10px;border-radius:8px;background:#0000004d;border:1px solid #ffffff26;cursor:pointer;min-height:44px;color:#fff;font-size:14px;margin:0}
+.kx .check.done{border-color:#3d9b62;background:#10301d}
+.kx .cmp{font-size:13px;padding:8px 10px;border-radius:8px;background:#0000004d}
+.kx .up{color:#ff8a8a;font-weight:700}.kx .down{color:var(--kx-ok);font-weight:700}
+.kx .pfoot{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;padding-top:8px}
+.kx .pfoot .tot b{font-size:18px;white-space:nowrap}
+.kx .empty{padding:14px 0;color:var(--muted)}
+.kx .note{font-size:12px;color:var(--muted);margin-top:10px}
+/* Abrechnung */
+.kx .ab-filter{display:grid;grid-template-columns:minmax(0,2fr) repeat(2,minmax(0,1fr));gap:10px;margin-bottom:12px}
+.kx .ab-table{width:100%;border-collapse:collapse;font-size:14px}
+.kx .ab-table th{text-align:left;font-size:12px;color:var(--muted);font-weight:600;padding:8px 7px;border-bottom:1px solid var(--line);white-space:nowrap}
+.kx .ab-table td{padding:9px 7px;border-bottom:1px solid #ffffff12;vertical-align:middle}
+.kx .ab-table tr.ab-row{cursor:pointer}.kx .ab-table tr.ab-row:hover{background:#ffffff0a}
+.kx .ab-table tr.open{background:#ffffff10}
+.kx .ab-table .r{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.kx .ab-table tfoot td{font-weight:700;border-top:2px solid var(--line);border-bottom:0}
+.kx .st{display:inline-block;font-size:12px;font-weight:700;padding:3px 9px;border-radius:20px;white-space:nowrap;border:1px solid}
+.kx .st-Offen{color:#ff9a9a;border-color:#a84a4a;background:#3a1515}
+.kx .st-Eingereicht{color:var(--kx-blue);border-color:#4f7fc4;background:#132239}
+.kx .st-Teilweise{color:var(--kx-gold);border-color:#b08b2e;background:#2e2410}
+.kx .st-Erstattet{color:var(--kx-ok);border-color:#3d9b62;background:#10301d}
+.kx .ab-edit td{padding:4px 7px 14px}
+.kx .ab-form{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;padding:12px;border:1px solid #ffffff22;border-radius:10px;background:#ffffff08}
+.kx .ab-form .w2{grid-column:span 2}.kx .ab-form .full{grid-column:1/-1}
+.kx .ab-form .acts{grid-column:1/-1;display:flex;gap:8px;flex-wrap:wrap;justify-content:space-between}
+.kx .an-row{display:grid;grid-template-columns:150px minmax(0,1fr) 40px;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid #ffffff12}.kx .an-row .c-at{grid-column:2/-1}.kx .an-row .check{justify-self:start}
+.kx .an-row.done input[data-af=text]{text-decoration:line-through;color:var(--muted)}
+.kx .split{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:17px;align-items:start}
+.kx .mini{width:100%;border-collapse:collapse;font-size:13px}
+.kx .mini th,.kx .mini td{padding:6px 6px;border-bottom:1px solid #ffffff12;text-align:left}
+.kx .mini .r{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.kx .mini tfoot td{font-weight:700;border-top:2px solid var(--line)}
+.kx textarea.listen{min-height:150px;font-size:13px}
+.kx .listgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+/* Dialog und Hinweis */
+.kx-modal{position:fixed;inset:0;background:#000000a6;display:none;place-items:center;z-index:2000;padding:16px}
+.kx-modal.open{display:grid}
+.kx-modal .mbox{width:min(560px,100%);background:#15191f;border:1px solid var(--line);border-radius:14px;overflow:hidden;box-shadow:0 15px 60px #0009}
+.kx-modal .mhead{background:linear-gradient(135deg,#b61e28,#e42e37);padding:12px 16px;font-weight:700;font-size:17px}
+.kx-modal .mbody{padding:16px}.kx-modal .mbody p{margin:0 0 10px}
+.kx-modal .mfoot{display:flex;gap:8px;justify-content:flex-end;padding:12px 16px;border-top:1px solid var(--line)}
+.kx-toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:#15191ff0;border:1px solid var(--line);border-radius:10px;padding:10px 14px;display:none;gap:12px;align-items:center;z-index:2001;max-width:92vw;color:#fff}
+.kx-toast.show{display:flex}
+@media(max-width:1100px){.kx .kpis{grid-template-columns:repeat(3,minmax(0,1fr))}.kx .split{grid-template-columns:1fr}}
+@media(max-width:820px){
+ .kx .kpis{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .kx .phead{grid-template-columns:auto minmax(0,1fr) auto}.kx .pact{grid-column:1/-1;justify-content:flex-end}
+ .kx .ptop{grid-template-columns:repeat(6,minmax(0,1fr))}
+ .kx .ptop .c-text{grid-column:1/-1}.kx .ptop .c-menge{grid-column:span 2}.kx .ptop .c-status{grid-column:span 3}.kx .ptop .c-del{grid-column:6;grid-row:2}.kx .ptop .psumv{grid-column:1/-1;padding:0}
+ .kx .lrow{grid-template-columns:28px minmax(0,1fr) minmax(0,1fr) 40px}
+ .kx .lrow .c-name{grid-column:2/4}.kx .lrow .c-del{grid-column:4;grid-row:1}.kx .lrow .c-preis{grid-column:2/3}.kx .lrow .ls{grid-column:3/4}.kx .lrow .badge2{grid-column:2/4;justify-self:start}
+ .kx .lrow:not(.best) .badge2{display:none}
+ .kx .besch-b,.kx .ab-form{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+ .kx .ab-filter{grid-template-columns:1fr 1fr}.kx .ab-filter .c-q{grid-column:1/-1}
+ .kx .ab-table .hm{display:none}
+ .kx .listgrid{grid-template-columns:1fr}
+}
+@media(prefers-reduced-motion:reduce){.kx .chev,.kx .bar i{transition:none}}
+@media print{.kx .kx-tools,.kx .pact,.kx [data-act],.kx .lfoot{display:none!important}}

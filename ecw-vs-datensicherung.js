@@ -1,6 +1,6 @@
 (function(){
 'use strict';
-const prefixes=['ecw_versammlungen','ecw_mannschaft','ecw_work','ecw_gv','ecw_board','ecw_secretary','ecw_year','ecw_team'];
+const prefixes=['ecw_versammlungen','ecw_mannschaft','ecw_work','ecw_gv','ecw_board','ecw_secretary','ecw_year','ecw_team','ecw_projektkosten','ecw_abrechnung'];
 async function encode(value){
  if(value instanceof Blob){const bytes=new Uint8Array(await value.arrayBuffer());let binary='';for(let i=0;i<bytes.length;i+=16384)binary+=String.fromCharCode(...bytes.subarray(i,i+16384));return {__ecwType:'Blob',mimeType:value.type,size:value.size,name:value.name||null,lastModified:value.lastModified||null,base64:btoa(binary)}}
  if(Array.isArray(value))return Promise.all(value.map(encode));
