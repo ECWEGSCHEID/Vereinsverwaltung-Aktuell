@@ -264,6 +264,27 @@
       card.append(label, frame);
       qrGrid.append(card);
     }
+    // V3.1.167: Links der Apps Startseite und Verwaltung (Anmeldung erforderlich) mit Icon und QR-Code
+    for (const app of [{k:'startseite', title:'Startseite (App)'}, {k:'verwaltung', title:'Verwaltung (App)'}]) {
+      const card = document.createElement('div');
+      const label = document.createElement('h4');
+      label.style.cssText = 'display:flex;align-items:center;gap:8px';
+      const icon = document.createElement('img');
+      icon.src = 'bilder/icon-' + app.k + '-192.png';
+      icon.alt = '';
+      icon.width = icon.height = 32;
+      icon.style.borderRadius = '7px';
+      label.append(icon, app.title);
+      const url = new URL(app.k + '.html', location.href).href;
+      const link = document.createElement('a');
+      link.href = url; link.textContent = url; link.target = '_blank'; link.rel = 'noopener';
+      link.style.cssText = 'display:block;overflow-wrap:anywhere;margin:4px 0 8px;font-size:13px';
+      const qrBox = document.createElement('div');
+      qrBox.style.cssText = 'background:#fff;border-radius:8px;padding:6px;width:150px';
+      try { const q = qrcode(0, 'M'); q.addData(url); q.make(); qrBox.innerHTML = q.createSvgTag({cellSize: 4, margin: 2, scalable: true}); qrBox.firstElementChild.style.cssText = 'display:block;width:100%;height:auto'; } catch { qrBox.textContent = 'QR-Code nicht verfügbar'; }
+      card.append(label, link, qrBox);
+      qrGrid.append(card);
+    }
     qrSection.append(qrHeading, qrGrid);
     host.append(qrSection);
     const form = host.querySelector('form');
