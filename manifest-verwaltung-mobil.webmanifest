@@ -3,7 +3,7 @@
   "name": "EC Wegscheid Verwaltung mobil",
   "short_name": "ECW Mobil",
   "start_url": "./mobile-zugang.html",
-  "scope": "./",
+  "scope": "./mobile-zugang.html",
   "display": "standalone",
   "background_color": "#111111",
   "theme_color": "#650000",

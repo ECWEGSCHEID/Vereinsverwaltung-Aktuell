@@ -3,7 +3,7 @@
   "name": "EC Wegscheid Verwaltung",
   "short_name": "ECW Verwaltung",
   "start_url": "./index.html?ziel=verwaltung&login=1",
-  "scope": "./",
+  "scope": "./index.html",
   "display": "standalone",
   "background_color": "#111111",
   "theme_color": "#8d1515",
