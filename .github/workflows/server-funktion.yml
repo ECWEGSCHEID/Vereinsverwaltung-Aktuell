@@ -65,17 +65,28 @@ jobs:
       - name: Abhängigkeiten installieren
         if: steps.secret.outputs.ok == 'true'
         run: npm install --prefix functions --omit=dev --no-audit --no-fund
-      - name: Kennwort Vereins-Postfach als Secret hinterlegen
+      - name: Kennwörter der Vereins-Postfächer als Secrets hinterlegen
+        id: mail
         if: steps.secret.outputs.ok == 'true'
         env:
           SMTP_PASSWORT: ${{ secrets.SMTP_PASSWORT }}
+          SMTP_PASSWORT_TURNIER: ${{ secrets.SMTP_PASSWORT_TURNIER }}
         run: |
-          if [ -z "$SMTP_PASSWORT" ]; then
-            echo "Secret SMTP_PASSWORT fehlt – E-Mail-Versand bleibt ohne Kennwort." >> "$GITHUB_STEP_SUMMARY"
-          else
-            printf '%s' "$SMTP_PASSWORT" | npx --yes firebase-tools@14 functions:secrets:set SMTP_PASSWORT --data-file=- --project ec-wegscheid-verwaltung-neu --non-interactive --force \
-              || echo "Secret konnte nicht gesetzt werden (Berechtigung Secret Manager für das Dienstkonto prüfen)." >> "$GITHUB_STEP_SUMMARY"
-          fi
+          # Eine Mail-Funktion wird nur bereitgestellt, wenn ihr Kennwort hinterlegt werden konnte –
+          # sonst würde die gesamte Bereitstellung (auch die Reservierung) scheitern.
+          list="functions:ecwBahnreservierung"
+          setsecret() {
+            if [ -z "$2" ]; then
+              echo "Secret $1 fehlt – $3 wird noch nicht bereitgestellt." >> "$GITHUB_STEP_SUMMARY"
+            elif printf '%s' "$2" | npx --yes firebase-tools@14 functions:secrets:set "$1" --data-file=- --project ec-wegscheid-verwaltung-neu --non-interactive --force; then
+              list="$list,functions:$3"
+            else
+              echo "Secret $1 konnte nicht gesetzt werden (Berechtigung Secret Manager für das Dienstkonto prüfen) – $3 übersprungen." >> "$GITHUB_STEP_SUMMARY"
+            fi
+          }
+          setsecret SMTP_PASSWORT "$SMTP_PASSWORT" ecwMailVersand
+          setsecret SMTP_PASSWORT_TURNIER "$SMTP_PASSWORT_TURNIER" ecwTurnierMail
+          echo "list=$list" >> "$GITHUB_OUTPUT"
       - name: Server-Funktionen bereitstellen
         if: steps.secret.outputs.ok == 'true'
-        run: npx --yes firebase-tools@14 deploy --only functions:ecwBahnreservierung,functions:ecwMailVersand --project ec-wegscheid-verwaltung-neu --non-interactive --force
+        run: npx --yes firebase-tools@14 deploy --only "${{ steps.mail.outputs.list }}" --project ec-wegscheid-verwaltung-neu --non-interactive --force
