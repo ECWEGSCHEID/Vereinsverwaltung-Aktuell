@@ -1691,6 +1691,7 @@ function shMakeBtn(b,idx){
    a.href='#ecw-ergebnisse';a.classList.add('hassub');
    a.onclick=e=>{e.preventDefault();if(window.ecwResults)window.ecwResults.open(false);else showToast('Ergebnisbereich fehlt. Bitte alle Update-Dateien hochladen.');};return a;
   }
+  if(String(b.u||'').endsWith('#ecw-wlan')){a.href='#ecw-wlan';a.onclick=e=>{e.preventDefault();e.stopPropagation();window.ecwUtility?.wlan()};return a;}
   if(String(b.u||'').endsWith('#ecw-utility-links')){a.href='#ecw-utility-links';a.classList.add('hassub');a.onclick=e=>{e.preventDefault();window.ecwUtility.open('links')};return a;}
   if(String(b.u||'').endsWith('#ecw-nuetzliches-links')){a.href='#ecw-nuetzliches-links';a.classList.add('hassub');a.onclick=e=>{e.preventDefault();window.ecwUtility.open()};return a;}
   if(idx>=0&&Array.isArray(b.sub)&&b.sub.length){

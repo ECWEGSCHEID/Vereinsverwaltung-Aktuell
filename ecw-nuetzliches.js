@@ -18,6 +18,10 @@ function normalize(d,j){
  if(useful)useful.t='Nützliches';
  const links=d.buttons.find(b=>String(b.u).endsWith('#ecw-utility-links'));
  if(!links)d.buttons.splice(1,0,{t:'Links',u:'#ecw-utility-links'});
+ const w=j.wlan&&typeof j.wlan==='object'?j.wlan:{};
+ d.wlan={ssid:String(w.ssid||'').slice(0,32),pass:String(w.pass||'').slice(0,63)};
+ if(j.wlanItemAdded!==true&&!d.utilityItems.some(x=>x.u==='#ecw-wlan'))d.utilityItems.unshift({t:'W-Lan Passwort',u:'#ecw-wlan'});
+ d.wlanItemAdded=true;
  d.utilityMenuInitialized=true;return d;
 }
 function dialog(){let d=document.getElementById('ecwUtilityDialog');if(!d){d=document.createElement('dialog');d.id='ecwUtilityDialog';d.className='ecw-results-dialog';d.setAttribute('aria-label','Nützliches und Links');d.addEventListener('cancel',()=>document.body.classList.remove('ecw-utility-open'));document.body.append(d)}return d}
@@ -75,7 +79,29 @@ function open(menu='useful'){
  document.body.classList.add('ecw-utility-open');
 }
 function allowed(){return hasAppPermission('sh')&&(typeof isWhiteboardUser!=='function'||!isWhiteboardUser())}
-function adminHtml(){return '<div class="card" id="utilityItemsAdmin"><h3>Nützliches verwalten</h3><p class="small">Hier die Einträge für die Kachel „Nützliches“ ergänzen oder verschieben. Anschließend „Startseite speichern“ drücken.</p>'+(SH.utilityItems||[]).map((x,i)=>'<div class="sh-row"><div class="in"><label>Bezeichnung<input value="'+esc(x.t)+'" oninput="ecwUtility.set('+i+',\'t\',this.value)"></label><label>Adresse oder interner Link<input value="'+esc(x.u)+'" oninput="ecwUtility.set('+i+',\'u\',this.value)"></label></div><div class="acts"><button type="button" onclick="ecwUtility.move('+i+',-1)">↑</button><button type="button" onclick="ecwUtility.move('+i+',1)">↓</button><button type="button" class="danger" onclick="ecwUtility.remove('+i+')">Löschen</button></div></div>').join('')+'<div class="row"><button type="button" onclick="ecwUtility.add()">+ Nützliches hinzufügen</button><button type="button" onclick="ecwUtility.open()">👁 Vorschau</button></div></div>'}
+function adminHtml(){return '<div class="card" id="utilityItemsAdmin"><h3>Nützliches verwalten</h3><p class="small">Hier die Einträge für die Kachel „Nützliches“ ergänzen oder verschieben. Anschließend „Startseite speichern“ drücken.</p>'+(SH.utilityItems||[]).map((x,i)=>'<div class="sh-row"><div class="in"><label>Bezeichnung<input value="'+esc(x.t)+'" oninput="ecwUtility.set('+i+',\'t\',this.value)"></label><label>Adresse oder interner Link<input value="'+esc(x.u)+'" oninput="ecwUtility.set('+i+',\'u\',this.value)"></label></div><div class="acts"><button type="button" onclick="ecwUtility.move('+i+',-1)">↑</button><button type="button" onclick="ecwUtility.move('+i+',1)">↓</button><button type="button" class="danger" onclick="ecwUtility.remove('+i+')">Löschen</button></div></div>').join('')+'<div class="sh-row"><div class="in"><label>W-Lan Netzwerkname (SSID, für den QR-Code)<input value="'+esc(SH.wlan?.ssid)+'" maxlength="32" oninput="ecwUtility.setWlan(\'ssid\',this.value)"></label><label>W-Lan Passwort<input value="'+esc(SH.wlan?.pass)+'" maxlength="63" autocomplete="off" oninput="ecwUtility.setWlan(\'pass\',this.value)"></label></div><div class="acts"><button type="button" onclick="ecwUtility.wlan()">👁 W-Lan anzeigen</button></div></div><p class="small">Button „W-Lan Passwort“ = Eintrag mit Adresse <b>#ecw-wlan</b>.</p>'
+  +'<div class="row"><button type="button" onclick="ecwUtility.add()">+ Nützliches hinzufügen</button><button type="button" onclick="ecwUtility.open()">👁 Vorschau</button></div></div>'}
 function refresh(){shSave();shRender();renderStartseiteAdmin()}
-window.ecwUtility={normalize,open,close,home,changePage,adminHtml,set(i,k,v){if(!allowed()||!['t','u'].includes(k)||!SH.utilityItems[i])return;SH.utilityItems[i][k]=String(v).slice(0,k==='t'?250:2048);shSave()},add(){if(!allowed())return;(SH.utilityItems=SH.utilityItems||[]).push({t:'Neuer Eintrag',u:''});refresh()},move(i,delta){if(!allowed()||![-1,1].includes(delta))return;const a=SH.utilityItems,j=i+delta;if(i<0||j<0||j>=a.length)return;[a[i],a[j]]=[a[j],a[i]];refresh()},remove(i){if(!allowed()||!SH.utilityItems[i]||!confirm('Eintrag „'+SH.utilityItems[i].t+'“ löschen?'))return;SH.utilityItems.splice(i,1);refresh()}};
+// W-Lan Passwort: Zahlenkombination groß + QR-Code zum Verbinden (Format WIFI:T:WPA;S:…;P:…;;)
+const wifiEsc=v=>String(v).replace(/([\\;,:"])/g,'\\$1');
+function wlan(){
+ const w=SH.wlan||{},pass=String(w.pass||''),ssid=String(w.ssid||'');
+ let d=document.getElementById('ecwWlanDialog');
+ if(!d){d=document.createElement('dialog');d.id='ecwWlanDialog';d.className='ecw-wlan-dialog';d.addEventListener('click',e=>{if(e.target===d)d.close()});document.body.append(d)}
+ if(!pass){d.innerHTML='<h2>W-Lan</h2><p>Es ist noch kein W-Lan Passwort hinterlegt.<br>Eintragen unter Startseite → Nützliches verwalten.</p><button type="button" onclick="this.closest(\'dialog\').close()">Schließen</button>';}
+ else{
+  const groups=/^\d+$/.test(pass)?pass.replace(/(\d{4})(?=\d)/g,'$1 '):pass;
+  let qrSvg='';
+  if(ssid&&typeof qrcode==='function'){try{const q=qrcode(0,'M');q.addData('WIFI:T:WPA;S:'+wifiEsc(ssid)+';P:'+wifiEsc(pass)+';;','Byte');q.make();qrSvg=q.createSvgTag({cellSize:8,margin:2,scalable:true})}catch(e){qrSvg=''}}
+  d.innerHTML='<h2>W-Lan</h2>'+(ssid?'<p class="wlan-ssid">Netzwerk: <b>'+esc(ssid)+'</b></p>':'')
+   +'<div class="wlan-pass" aria-label="W-Lan Passwort">'+esc(groups)+'</div>'
+   +(qrSvg?'<div class="wlan-qr">'+qrSvg+'</div><p class="wlan-hint">Mit der Handy-Kamera scannen, um sich direkt zu verbinden.</p>':(ssid?'':'<p class="wlan-hint">Für den QR-Code bitte den Netzwerknamen hinterlegen.</p>'))
+   +'<button type="button" onclick="this.closest(\'dialog\').close()">Schließen</button>';
+ }
+ if(!d.open)d.showModal?d.showModal():d.setAttribute('open','');
+}
+(function(){if(document.getElementById('ecwWlanStyle'))return;const st=document.createElement('style');st.id='ecwWlanStyle';
+ st.textContent='.ecw-wlan-dialog{border:2px solid #a51d29;border-radius:16px;background:#141416;color:#fff;padding:22px 26px;text-align:center;max-width:min(92vw,520px);font-family:inherit}.ecw-wlan-dialog::backdrop{background:rgba(0,0,0,.7)}.ecw-wlan-dialog h2{margin:0 0 8px;font-size:28px}.ecw-wlan-dialog .wlan-ssid{margin:0 0 10px;opacity:.85}.ecw-wlan-dialog .wlan-pass{font-size:clamp(30px,8vw,52px);font-weight:800;letter-spacing:.08em;font-variant-numeric:tabular-nums;background:#fff;color:#111;border-radius:10px;padding:8px 14px;margin:6px 0 14px;word-break:break-all}.ecw-wlan-dialog .wlan-qr{background:#fff;border-radius:10px;padding:10px;width:min(70vw,300px);margin:0 auto}.ecw-wlan-dialog .wlan-qr svg{display:block;width:100%;height:auto}.ecw-wlan-dialog .wlan-hint{font-size:13px;opacity:.8}.ecw-wlan-dialog button{margin-top:10px;padding:8px 22px;border-radius:8px;border:0;background:#a51d29;color:#fff;font-weight:700;font-size:16px;cursor:pointer}';
+ document.head.append(st)})();
+window.ecwUtility={normalize,open,close,home,changePage,adminHtml,wlan,setWlan(k,v){if(!allowed()||!['ssid','pass'].includes(k))return;SH.wlan=SH.wlan||{ssid:'',pass:''};SH.wlan[k]=String(v).slice(0,k==='ssid'?32:63);shSave()},set(i,k,v){if(!allowed()||!['t','u'].includes(k)||!SH.utilityItems[i])return;SH.utilityItems[i][k]=String(v).slice(0,k==='t'?250:2048);shSave()},add(){if(!allowed())return;(SH.utilityItems=SH.utilityItems||[]).push({t:'Neuer Eintrag',u:''});refresh()},move(i,delta){if(!allowed()||![-1,1].includes(delta))return;const a=SH.utilityItems,j=i+delta;if(i<0||j<0||j>=a.length)return;[a[i],a[j]]=[a[j],a[i]];refresh()},remove(i){if(!allowed()||!SH.utilityItems[i]||!confirm('Eintrag „'+SH.utilityItems[i].t+'“ löschen?'))return;SH.utilityItems.splice(i,1);refresh()}};
 })();
