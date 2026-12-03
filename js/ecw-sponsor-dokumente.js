@@ -172,8 +172,10 @@
     box(L, y - 52, W, 50);
     [[c.sponsorLegalName || iss.name, true], [iss.address, false], [iss.zipCity, false]].forEach(([l, b], i) => T(L + 14, y - 16 - i * 14, l, {size: 11.5, bold: b}));
     y -= 82;
-    T(L, y, 'Bestätigung über Geldzuwendungen/Mitgliedsbeitrag', {bold: true, size: 13});
-    page.drawLine({start: {x: L, y: y - 4}, end: {x: L + fb.widthOfTextAtSize('Bestätigung über Geldzuwendungen/Mitgliedsbeitrag', 13), y: y - 4}, thickness: 1.2, color: red});
+    const sach = s.donationType === 'sach';
+    const head = sach ? 'Bestätigung über Sachzuwendungen' : 'Bestätigung über Geldzuwendungen/Mitgliedsbeitrag';
+    T(L, y, head, {bold: true, size: 13});
+    page.drawLine({start: {x: L, y: y - 4}, end: {x: L + fb.widthOfTextAtSize(head, 13), y: y - 4}, thickness: 1.2, color: red});
     y = para(L, y - 18, 'im Sinne des § 10b des Einkommensteuergesetzes an eine der in § 5 Abs. 1 Nr. 9 des Körperschaftsteuergesetzes bezeichneten Körperschaften, Personenvereinigungen oder Vermögensmassen', W, {size: 8});
     y -= 14;
     // Zuwendender
@@ -186,17 +188,30 @@
     let words = ''; try { words = window.numberToGermanWords ? numberToGermanWords(amount) : ''; } catch (e) {}
     words = (words.charAt(0).toUpperCase() + words.slice(1)).replace(' Euro und 00 Cent', ' Euro');
     const cw = W / 3, bh = 44;
-    [['Betrag der Zuwendung – in Ziffern –', euro(amount)], ['– in Buchstaben –', words], ['Tag der Zuwendung', dateDE(s.donationDate || s.invoiceDate || today())]].forEach(([lab, val], i) => {
+    [[(sach ? 'Wert' : 'Betrag') + ' der Zuwendung – in Ziffern –', euro(amount)], ['– in Buchstaben –', words], ['Tag der Zuwendung', dateDE(s.donationDate || s.invoiceDate || today())]].forEach(([lab, val], i) => {
       const x = L + i * cw; box(x, y - bh, cw, bh);
       T(x + 6, y - 11, lab, {size: 7.5});
       let sz = 12.5; while (sz > 7 && fb.widthOfTextAtSize(clean(val), sz) > cw - 14) sz -= .5;
       T(x + (cw - fb.widthOfTextAtSize(clean(val), sz)) / 2, y - 32, val, {size: sz, bold: true});
     });
     y -= bh + 24;
-    T(L, y, 'Es handelt sich um den Verzicht auf Erstattung von Aufwendungen', {size: 8.5});
-    T(L + 350, y, 'Ja', {size: 8.5}); check(L + 364, y - 1, s.waiver === true);
-    T(L + 395, y, 'Nein', {size: 8.5}); check(L + 417, y - 1, s.waiver !== true);
-    y -= 26;
+    if (sach) {
+      T(L, y + 6, 'Genaue Bezeichnung der Sachzuwendung mit Alter, Zustand, Kaufpreis usw.', {size: 7.5});
+      box(L, y - 40, W, 42);
+      let dy = y - 12; for (const l of wrap(s.donationDescription || '', fb, 10.5, W - 24).slice(0, 3)) { T(L + 10, dy, l, {size: 10.5, bold: true}); dy -= 13; }
+      y -= 58;
+      const o = s.donationOrigin || 'privat';
+      [['betrieb', 'Die Sachzuwendung stammt nach den Angaben des Zuwendenden aus dem Betriebsvermögen. Die Zuwendung wurde nach dem Wert der Entnahme (ggf. mit dem niedrigeren gemeinen Wert) und nach der Umsatzsteuer, die auf die Entnahme entfällt, bewertet.'],
+       ['privat', 'Die Sachzuwendung stammt nach den Angaben des Zuwendenden aus dem Privatvermögen.'],
+       ['unbekannt', 'Der Zuwendende hat trotz Aufforderung keine Angaben zur Herkunft der Sachzuwendung gemacht.']].forEach(([k, t]) => { check(L, y - 1, o === k); y = para(L + 14, y, t, W - 14, {size: 8}) - 4; });
+      check(L, y - 1, s.valuationDocs !== false);
+      y = para(L + 14, y, 'Geeignete Unterlagen, die zur Wertermittlung gedient haben, z. B. Rechnung, Gutachten, liegen vor.', W - 14, {size: 8}) - 14;
+    } else {
+      T(L, y, 'Es handelt sich um den Verzicht auf Erstattung von Aufwendungen', {size: 8.5});
+      T(L + 350, y, 'Ja', {size: 8.5}); check(L + 364, y - 1, s.waiver === true);
+      T(L + 395, y, 'Nein', {size: 8.5}); check(L + 417, y - 1, s.waiver !== true);
+      y -= 26;
+    }
     // nur die zutreffende Voraussetzung
     const useExempt = !!(c.sponsorTaxOffice || c.sponsorTaxNumber) || !(c.sponsor60aOffice || c.sponsor60aTaxNumber);
     check(L, y - 1, true);
@@ -205,15 +220,17 @@
     y -= 20;
     // Zweck
     const purpose = s.receiptPurpose || c.sponsorPurpose || '';
-    const top = y, bh2 = 112;
+    const top = y, bh2 = sach ? 74 : 112;
     box(L, top - bh2, W, bh2);
     T(L + 8, y - 12, 'Es wird bestätigt, dass die Zuwendung nur zur Förderung (Angabe des begünstigten Zwecks / der begünstigten Zwecke)', {size: 7.5});
     let py = y - 34; for (const l of wrap(purpose, fb, 12.5, W - 60)) { T(L + (W - fb.widthOfTextAtSize(l, 12.5)) / 2, py, l, {size: 12.5, bold: true}); py -= 15; }
     T(L + 8, y - 62, 'verwendet wird.', {size: 7.5});
-    T(L + 8, y - 80, 'Nur für steuerbegünstigte Einrichtungen, bei denen die Mitgliedsbeiträge steuerlich nicht abziehbar sind:', {size: 7.5, bold: true});
-    check(L + 8, y - 93, true);
-    para(L + 20, y - 92, 'Es wird bestätigt, dass es sich nicht um einen Mitgliedsbeitrag handelt, dessen Abzug nach § 10b Abs. 1 des Einkommensteuergesetzes ausgeschlossen ist.', W - 28, {size: 7.5});
-    y = top - bh2 - 70;
+    if (!sach) {
+      T(L + 8, y - 80, 'Nur für steuerbegünstigte Einrichtungen, bei denen die Mitgliedsbeiträge steuerlich nicht abziehbar sind:', {size: 7.5, bold: true});
+      check(L + 8, y - 93, true);
+      para(L + 20, y - 92, 'Es wird bestätigt, dass es sich nicht um einen Mitgliedsbeitrag handelt, dessen Abzug nach § 10b Abs. 1 des Einkommensteuergesetzes ausgeschlossen ist.', W - 28, {size: 7.5});
+    }
+    y = top - bh2 - (sach ? 50 : 70);
     T(L + 14, y + 6, 'Wegscheid, am ' + dateDE(s.receiptDate || today()), {size: 11});
     page.drawLine({start: {x: L, y: y}, end: {x: L + W, y: y}, thickness: .6, color: black});
     T(L, y - 11, '(Ort, Datum und Unterschrift des Zuwendungsempfängers)', {size: 7.5});
@@ -329,6 +346,87 @@
       document.body.appendChild(m);
     });
   }
+  // ---------------- Gönner: eigene Liste, Spenden einzeln (Geld- oder Sachspende) ----------------
+  const H = t => String(t ?? '').replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
+  const donationsOf = g => (Array.isArray(g.donations) ? g.donations : (g.donations = []));
+  window.goennerNew = function () {
+    if (typeof ensureAdmin === 'function' && !ensureAdmin()) return;
+    const id = Math.max(0, ...(S.sponsors || []).map(x => +x.id || 0)) + 1;
+    S.sponsors.push({id, kind: 'goenner', company: '', contact: '', address: '', zip: '', city: '', country: 'Deutschland', phone: '', email: '', notes: '', active: true, donations: []});
+    save(); goennerEdit(id);
+  };
+  window.goennerRenderRows = function (body, list) {
+    const y = String(new Date().getFullYear());
+    const head = document.getElementById('sponsorHead');
+    if (head) head.innerHTML = '<tr><th>Gönner</th><th>Kontakt</th><th>E-Mail</th><th>Spenden</th><th>Summe ' + y + '</th><th>Aktionen</th></tr>';
+    body.innerHTML = list.map(g => {
+      const d = donationsOf(g).slice().sort((a, b) => String(b.date).localeCompare(String(a.date)));
+      const sum = d.filter(x => String(x.date).startsWith(y)).reduce((n, x) => n + money(x.value), 0);
+      return '<tr><td><b>' + H(g.company || '–') + '</b>' + (g.active === false ? '<br><span class="muted">inaktiv</span>' : '') + '<br><span class="smallnote">' + H([g.address, [g.zip, g.city].filter(Boolean).join(' ')].filter(Boolean).join(', ')) + '</span></td>'
+        + '<td>' + H(g.contact || '–') + '<br>' + H(g.phone || '') + '</td><td>' + H(g.email || '–') + '</td>'
+        + '<td>' + (d.slice(0, 3).map(x => '<div class="smallnote">' + H(dateDE(x.date)) + ' · ' + (x.type === 'sach' ? 'Sachspende' : 'Geldspende') + (x.description ? ': ' + H(x.description) : '') + ' · <b>' + euro(x.value) + '</b></div>').join('') || '–') + (d.length > 3 ? '<div class="smallnote">… und ' + (d.length - 3) + ' weitere</div>' : '') + '</td>'
+        + '<td><b>' + euro(sum) + '</b></td>'
+        + '<td><div style="display:flex;gap:5px;flex-wrap:wrap"><button class="btn" onclick="goennerEdit(' + g.id + ')">Bearbeiten / Spenden</button><button class="btn danger" onclick="sponsorDelete(' + g.id + ')">Löschen</button></div></td></tr>';
+    }).join('') || '<tr><td colspan="6">Noch keine Gönner angelegt.</td></tr>';
+  };
+  function donationRow(x, i) {
+    const opts = typeof sponsorPurposeOptions === 'function' ? sponsorPurposeOptions() : [];
+    return '<div class="gn-don" data-i="' + i + '">'
+      + '<div class="field"><label>Datum</label><input type="date" data-k="date" value="' + H(x.date || today()) + '"></div>'
+      + '<div class="field"><label>Art</label><select data-k="type"><option value="geld"' + (x.type !== 'sach' ? ' selected' : '') + '>Geldspende</option><option value="sach"' + (x.type === 'sach' ? ' selected' : '') + '>Sachspende</option></select></div>'
+      + '<div class="field"><label>Beschreibung (bei Sachspende: genaue Bezeichnung, Zustand)</label><input data-k="description" value="' + H(x.description || '') + '"></div>'
+      + '<div class="field"><label>Wert (€)</label><input type="number" min="0" step="0.01" data-k="value" value="' + H(x.value ?? '') + '"></div>'
+      + '<div class="field"><label>Zweck</label><input data-k="purpose" list="gnPurposeList" value="' + H(x.purpose || '') + '"></div>'
+      + '<button class="btn danger" title="Spende entfernen" onclick="goennerDonationRemove(' + i + ')">✕</button>'
+      + '<div style="grid-column:1/-1;display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:-2px 0 6px"><label class="smallnote" style="display:' + (x.type === 'sach' ? 'flex' : 'none') + ';gap:5px;align-items:center" data-sach>Herkunft <select data-k="origin"><option value="privat"' + ((x.origin || 'privat') === 'privat' ? ' selected' : '') + '>Privatvermögen</option><option value="betrieb"' + (x.origin === 'betrieb' ? ' selected' : '') + '>Betriebsvermögen</option><option value="unbekannt"' + (x.origin === 'unbekannt' ? ' selected' : '') + '>keine Angabe</option></select></label>'
+      + '<button class="btn" onclick="goennerReceipt(' + i + ')">📄 Spendenbestätigung</button></div>'
+      + (i === 0 ? '<datalist id="gnPurposeList">' + opts.map(o => '<option value="' + H(o) + '">').join('') + '</datalist>' : '') + '</div>';
+  }
+  function readModal(g) {
+    const m = document.getElementById('goennerModal'); if (!m) return;
+    ['company', 'contact', 'address', 'zip', 'city', 'country', 'phone', 'email', 'notes'].forEach(k => { const el = m.querySelector('[data-f="' + k + '"]'); if (el) g[k] = el.value.trim(); });
+    g.active = m.querySelector('[data-f="active"]').value === '1';
+    g.donations = [...m.querySelectorAll('.gn-don')].map((row, i) => {
+      const old = donationsOf(g)[+row.dataset.i] || {};
+      const v = k => row.querySelector('[data-k="' + k + '"]')?.value ?? '';
+      return {id: old.id || (Date.now().toString(36) + i), date: v('date'), type: v('type'), description: v('description').trim(), value: v('value'), purpose: v('purpose').trim(), origin: v('origin') || 'privat'};
+    });
+  }
+  window.goennerEdit = function (id) {
+    if (typeof ensureAdmin === 'function' && !ensureAdmin()) return;
+    const g = S.sponsors.find(x => +x.id === +id); if (!g) return;
+    window.goennerEditId = +id;
+    document.getElementById('goennerModal')?.remove();
+    const f = (k, label, type) => '<div class="field"><label>' + label + '</label><input data-f="' + k + '"' + (type ? ' type="' + type + '"' : '') + ' value="' + H(g[k] || (k === 'country' ? 'Deutschland' : '')) + '"></div>';
+    const m = document.createElement('div');
+    m.className = 'modal'; m.id = 'goennerModal'; m.style.display = 'flex';
+    m.innerHTML = '<div class="modalbox" style="max-width:1100px;width:min(1100px,96vw);max-height:92vh;overflow:auto"><div class="modalhead"><h2>Gönner bearbeiten</h2><button class="btn" onclick="goennerClose()">Schließen</button></div>'
+      + '<div class="formgrid">' + f('company', 'Name / Firma') + f('contact', 'Ansprechpartner') + f('address', 'Straße / Hausnummer') + f('zip', 'PLZ') + f('city', 'Ort') + f('country', 'Land') + f('phone', 'Telefon') + f('email', 'E-Mail', 'email')
+      + '<div class="field"><label>Status</label><select data-f="active"><option value="1"' + (g.active !== false ? ' selected' : '') + '>Aktiv</option><option value="0"' + (g.active === false ? ' selected' : '') + '>Inaktiv</option></select></div></div>'
+      + '<h3 style="margin-top:16px">Spenden</h3><div id="gnDonations">' + donationsOf(g).map(donationRow).join('') + '</div>'
+      + '<button class="btn" onclick="goennerDonationAdd()">+ Spende hinzufügen</button>'
+      + '<div class="field" style="margin-top:12px"><label>Notizen</label><textarea data-f="notes" rows="3">' + H(g.notes || '') + '</textarea></div>'
+      + '<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px"><button class="btn" onclick="goennerClose()">Abbrechen</button><button class="btn primary" onclick="goennerSave()">Speichern</button></div></div>';
+    m.addEventListener('change', e => { if (e.target.matches('[data-k="type"]')) e.target.closest('.gn-don').querySelector('[data-sach]').style.display = e.target.value === 'sach' ? 'flex' : 'none'; });
+    document.body.appendChild(m);
+  };
+  const cur = () => S.sponsors.find(x => +x.id === +window.goennerEditId);
+  window.goennerDonationAdd = function () { const g = cur(); if (!g) return; readModal(g); g.donations.push({date: today(), type: 'geld', value: '', description: '', purpose: ''}); goennerEdit(g.id); };
+  window.goennerDonationRemove = function (i) { const g = cur(); if (!g) return; readModal(g); if (!confirm('Diese Spende entfernen?')) return; g.donations.splice(i, 1); goennerEdit(g.id); };
+  window.goennerSave = function () { const g = cur(); if (!g) return; readModal(g); if (!g.company) { alert('Bitte einen Namen eintragen.'); return; } save(); goennerClose(); renderSponsors(); };
+  window.goennerClose = function () { document.getElementById('goennerModal')?.remove(); window.goennerEditId = null; renderSponsors(); };
+  window.goennerReceipt = async function (i) {
+    const g = cur(); if (!g) return; readModal(g); save();
+    const d = g.donations[i]; if (!d) return;
+    if (!money(d.value)) { alert('Bitte den Wert der Spende eintragen.'); return; }
+    if (!d.purpose) { alert('Bitte den Zweck auswählen oder eintragen.'); return; }
+    if (d.type === 'sach' && !d.description) { alert('Bitte die Sachspende genau beschreiben.'); return; }
+    const s = {...g, amountGross: d.value, amountNet: '', donationDate: d.date || today(), receiptPurpose: d.purpose, receiptDate: today(), donationType: d.type, donationDescription: d.description, donationOrigin: d.origin, valuationDocs: true};
+    try {
+      const r = await receiptPdf(s);
+      showDoc(d.type === 'sach' ? 'Bestätigung Sachzuwendung' : 'Spendenbestätigung', r.bytes, 'Spendenbestaetigung_' + fileSafe(g.company) + '_' + (d.date || today()) + '.pdf', ['Spendenbestaetigungen', r.year], g);
+    } catch (e) { alert('Spendenbestätigung konnte nicht erstellt werden: ' + (e.message || e)); }
+  };
   window.ECWSponsorDokumente = {invoicePdf, receiptPdf, openInvoice, openReceipt, chooseFolder};
   window.printSponsorInvoice = openInvoice;
   window.printSponsorReceipt = openReceipt;
