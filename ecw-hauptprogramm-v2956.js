@@ -5430,22 +5430,52 @@ async function tpLoadLocationInfo(){
  try{const snap=await firestoreDb.collection('appSettings').doc('veranstaltungsorte').get({source:'server'});tpLocInfo=(snap.exists&&snap.data().orte)||{};tpLocInfoLoaded=true;}
  catch(e){tpLocInfoLoaded=true;console.warn('Veranstaltungsorte:',e);}
 }
+// V3.1.177: Ein „Speichern“ für alles – geänderte Namen (Umbenennen/Zusammenführen), Bahnen, Belag, Halle/Freibahn, Ausblenden
 async function tpSaveLocationInfo(){
  const el=document.getElementById('tpLocAdmin');const list=el&&el._list;if(!list)return;
  const st=document.getElementById('tpLocInfoStatus');
- const next={...tpLocInfo};
- list.forEach(([l],i)=>{
+ if(!firebaseReady||!firestoreDb){showToast('Firebase ist nicht verbunden.');return;}
+ const rows=list.map(([l],i)=>{
+  const neu=String(document.getElementById('tpLocNew'+i)?.value||'').trim().replace(/\s+/g,' ')||l;
   const art=String(document.getElementById('tpLocArt'+i)?.value||''),hid=!!document.getElementById('tpLocHide'+i)?.checked;
   const b=String(document.getElementById('tpLocBahnen'+i)?.value||'').trim(),g=String(document.getElementById('tpLocBelag'+i)?.value||'').trim().slice(0,40);
-  const n=b?Math.max(1,Math.min(30,Math.round(Number(b))||0)):'';
-  const k=tpLocKey(l);
-  if(n||g||art||hid)next[k]={name:l,art,bahnen:n||'',belag:g,...(hid?{hidden:true}:{})};else delete next[k];
+  return {old:l,neu,art,hid,bahnen:b?Math.max(1,Math.min(30,Math.round(Number(b))||0)):'',belag:g};
  });
- if(!firebaseReady||!firestoreDb){showToast('Firebase ist nicht verbunden.');return;}
+ const renames=rows.filter(r=>r.neu!==r.old);
+ if(renames.length){
+  const cnt=renames.reduce((n,r)=>n+(data.tournamentPlanner||[]).filter(x=>x&&x.location===r.old).length,0);
+  if(!confirm(renames.length+' Ort(e) werden umbenannt bzw. zusammengeführt:\n'+renames.slice(0,12).map(r=>'„'+r.old+'“ → „'+r.neu+'“').join('\n')+(renames.length>12?'\n…':'')+'\n\n'+cnt+' Veranstaltung(en) werden angepasst. Fortfahren?'))return;
+ }
+ if(st)st.textContent='Wird gespeichert …';
+ const now=new Date().toISOString(),errors=[];
+ // 1. Veranstaltungen umbenennen
+ for(const r of renames){
+  const items=(data.tournamentPlanner||[]).filter(x=>x&&x.location===r.old);
+  items.forEach(x=>{x.location=r.neu;x.updatedAt=now});
+  for(const x of items){
+   try{await fbTimeout(firestoreDb.collection('tournamentPlanner').doc(String(x.id)).update({location:r.neu,updatedAt:now}),30000,'Ort ändern');}
+   catch(e){errors.push((x.date||'')+': '+(e.message||e));}
+  }
+ }
+ try{if(typeof saveData==='function')saveData()}catch(e){}
+ // 2. Angaben je Ort (nach dem neuen Namen), alte Einträge der umbenannten Orte entfernen
+ const next={...tpLocInfo};
+ renames.forEach(r=>{if(tpLocKey(r.old)!==tpLocKey(r.neu))delete next[tpLocKey(r.old)]});
+ rows.forEach(r=>{
+  const k=tpLocKey(r.neu),prev=next[k]||{};
+  const merged={name:r.neu,art:r.art||prev.art||'',bahnen:r.bahnen||prev.bahnen||'',belag:r.belag||prev.belag||'',...(r.hid?{hidden:true}:{})};
+  if(merged.art||merged.bahnen||merged.belag||merged.hidden)next[k]=merged;else delete next[k];
+ });
  try{
-  await fbTimeout(firestoreDb.collection('appSettings').doc('veranstaltungsorte').set({orte:next,updatedAt:new Date().toISOString(),updatedBy:firebaseAuthUser?.email||''}),30000,'Veranstaltungsorte speichern');
-  tpLocInfo=next;if(st)st.textContent='Gespeichert.';showToast('Veranstaltungsorte gespeichert.');tpRenderLocationAdmin();const dl=document.getElementById('tpLocationList');if(dl)dl.innerHTML=tpLocationOptionsHtml();
- }catch(e){if(st)st.textContent='Speichern nicht möglich: '+(e.message||e);showToast('Speichern nicht möglich – Firestore-Regel für appSettings/veranstaltungsorte prüfen.',8000);}
+  await fbTimeout(firestoreDb.collection('appSettings').doc('veranstaltungsorte').set({orte:next,updatedAt:now,updatedBy:firebaseAuthUser?.email||''}),30000,'Veranstaltungsorte speichern');
+  tpLocInfo=next;
+ }catch(e){errors.push('Bahnen/Belag: '+(e.message||e)+' – Firestore-Regel für appSettings/veranstaltungsorte prüfen');}
+ if(st)st.textContent=errors.length?'Teilweise nicht gespeichert: '+errors.slice(0,3).join('; '):'Gespeichert.';
+ showToast(errors.length?'Bitte prüfen: '+errors.slice(0,2).join('; '):'Veranstaltungsorte gespeichert'+(renames.length?' ('+renames.length+' umbenannt)':'')+'.',errors.length?9000:4000);
+ tpRenderLocationAdmin();
+ const dl=document.getElementById('tpLocationList');if(dl)dl.innerHTML=tpLocationOptionsHtml();
+ if(typeof renderTournamentPlannerAdminList==='function')renderTournamentPlannerAdminList();
+ if(document.getElementById('tournamentPlanner')?.classList.contains('active'))renderTournamentPlanner();
 }
 // V3.1.171: Veranstaltungsorte bearbeiten – umbenennen bzw. doppelte zusammenführen (ändert alle Veranstaltungen mit diesem Ort)
 function tpRenderLocationAdmin(){
@@ -5459,18 +5489,18 @@ function tpRenderLocationAdmin(){
  const words=l=>tpLocKey(String(l).split(/[\s,–-]+/)[0]||'');
  const firstCount=new Map();list.forEach(([l])=>{const w=words(l);if(w)firstCount.set(w,(firstCount.get(w)||0)+1)});
  el.innerHTML='<label style="display:flex;align-items:center;gap:8px;margin:0 0 6px"><input type="checkbox" style="width:auto;margin:0"'+(tpLocShowHidden?' checked':'')+' onchange="tpLocShowHidden=this.checked;tpRenderLocationAdmin()"> Ausgeblendete Orte anzeigen ('+hiddenCount+')</label>'
-  +'<p class="small">'+list.length+' Orte. Einmalige Orte mit „Ausblenden“ markieren und speichern – sie erscheinen dann nicht mehr in dieser Liste und nicht mehr als Vorschlag. Halle / Freibahn, Bahnen und Belag eintragen und speichern. Zum Zusammenführen einfach den Namen eines anderen Ortes eintragen (Vorschlagsliste) und „Übernehmen“ drücken – alle Veranstaltungen mit diesem Ort werden geändert. Gelb = gleiche Schreibweise bis auf Leerzeichen/Groß‑klein, hellgelb = gleicher Anfang.</p>'
+  +'<p class="small">'+list.length+' Orte. Einmalige Orte mit „Ausblenden“ markieren und speichern – sie erscheinen dann nicht mehr in dieser Liste und nicht mehr als Vorschlag. Halle / Freibahn, Bahnen und Belag eintragen und speichern. Zum Umbenennen oder Zusammenführen den Namen ändern bzw. den Namen eines anderen Ortes eintragen (Vorschlagsliste). Mit „Speichern“ wird alles übernommen – auch alle Veranstaltungen mit diesem Ort. Gelb = gleiche Schreibweise bis auf Leerzeichen/Groß‑klein, hellgelb = gleicher Anfang.</p>'
   +'<datalist id="tpLocAdminList">'+list.map(([l])=>'<option value="'+esc(l)+'">').join('')+'</datalist>'
   +'<datalist id="tpBelagList">'+TP_BELAEGE.map(b=>'<option value="'+esc(b)+'">').join('')+'</datalist>'
   +'<div class="row" style="justify-content:flex-end;margin:6px 0"><button type="button" class="primary" onclick="tpSaveLocationInfo()">💾 Speichern</button></div>'
-  +'<table class="tp-loc-table"><tr><th>Ort</th><th style="width:60px">Anzahl</th><th style="width:80px">Bahnen</th><th style="width:150px">Belag</th><th style="width:110px">Halle / Freibahn</th><th style="width:80px">Ausblenden</th><th>Neuer Name</th><th></th></tr>'
+  +'<table class="tp-loc-table"><tr><th>Ort</th><th style="width:60px">Anzahl</th><th style="width:80px">Bahnen</th><th style="width:150px">Belag</th><th style="width:110px">Halle / Freibahn</th><th style="width:80px">Ausblenden</th><th>Name (ändern = umbenennen)</th></tr>'
   +list.map(([l,n],i)=>{const dup=groups.get(tpLocKey(l))>1,sim=!dup&&firstCount.get(words(l))>1,info=tpLocInfo[tpLocKey(l)]||{};
     return '<tr style="'+(dup?'background:#6a5a00':sim?'background:#3d3600':'')+'"><td>'+esc(l)+'</td><td>'+n+'</td>'
      +'<td><input id="tpLocBahnen'+i+'" type="number" min="1" max="30" inputmode="numeric" value="'+esc(info.bahnen||'')+'"></td>'
      +'<td><input id="tpLocBelag'+i+'" list="tpBelagList" maxlength="40" value="'+esc(info.belag||'')+'"></td>'
      +'<td><select id="tpLocArt'+i+'"><option value="">–</option>'+['Halle','Freibahn'].map(a=>'<option'+(info.art===a?' selected':'')+'>'+a+'</option>').join('')+'</select></td>'
      +'<td style="text-align:center"><input id="tpLocHide'+i+'" type="checkbox" style="width:auto"'+(info.hidden?' checked':'')+'></td>'
-     +'<td><input id="tpLocNew'+i+'" list="tpLocAdminList" value="'+esc(l)+'" style="width:100%"></td><td><button type="button" onclick="tpRenameLocation('+i+')">Übernehmen</button></td></tr>'}).join('')
+     +'<td><input id="tpLocNew'+i+'" list="tpLocAdminList" value="'+esc(l)+'" style="width:100%"></td></tr>'}).join('')
   +'</table><div class="row" style="justify-content:flex-end;margin:8px 0 0"><button type="button" class="primary" onclick="tpSaveLocationInfo()">💾 Speichern</button></div><p class="small" id="tpLocInfoStatus"></p>';
  el._list=list;
 }
