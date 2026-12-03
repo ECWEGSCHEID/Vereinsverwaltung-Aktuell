@@ -37,7 +37,8 @@
     return {
       name: c.invoiceIssuerName || 'Eis Club Wegscheid e.V.',
       short: 'EC Wegscheid',
-      address: c.invoiceIssuerStreet || 'Kramerschlag 4',
+      address: c.invoiceIssuerStreet || 'Bahnhofstraße 27',
+      board: c.invoiceBoardLine ?? '1. Vorstand Hellauer Manfred, Kramerschlag 4, 94110 Wegscheid',
       zipCity: c.invoiceIssuerZipCity || '94110 Wegscheid',
       vatId: c.invoiceVatId || 'DE358517420',
       vatMode: c.invoiceVatMode || 'regel',          // regel = 19 % / klein = § 19 UStG
@@ -89,6 +90,7 @@
     R(540, y, 'Rechnungsdatum: ' + dateDE(d), {bold: true});
     T(125, y - 16, iss.address, {bold: true}); R(540, y - 16, 'Rechnungs-Nr.: ' + no);
     T(125, y - 32, iss.zipCity, {bold: true}); R(540, y - 32, 'USt-IdNr.: ' + iss.vatId);
+    if (iss.board) T(125, y - 48, iss.board, {size: 9});
     // Titel
     y = 600;
     const title = 'Rechnung', tw = fb.widthOfTextAtSize(title, 18);
@@ -107,8 +109,12 @@
     page.drawLine({start: {x: 60, y: y - 4}, end: {x: 540, y: y - 4}, thickness: .8, color: black});
     const gross0 = s.amountGross !== '' && s.amountGross != null ? money(s.amountGross) : 0;
     const vatRate = money(s.vatRate);
-    let net = money(s.amountNet);
-    if (!net && gross0) net = (ausland || klein) ? gross0 : gross0 / (1 + vatRate / 100);
+    // Deutschland mit MwSt.: eingetragener Bruttobetrag ist maßgeblich, Netto wird zurückgerechnet.
+    // Ausland / Kleinunternehmer: keine MwSt. – Nettobetrag (sonst der eingetragene Betrag).
+    let net;
+    if (ausland || klein) net = money(s.amountNet) || gross0;
+    else net = gross0 ? Math.round(gross0 / (1 + vatRate / 100) * 100) / 100 : money(s.amountNet);
+    const grossDE = gross0 || Math.round(net * (1 + vatRate / 100) * 100) / 100;
     const lines = clean(s.invoiceText || 'Sponsoring EC Wegscheid').split(/\n/).map(x => x.trim()).filter(Boolean).slice(0, 7);
     for (let i = 0; i < 7; i++) {
       const yy = y - 30 - i * 20;
@@ -129,11 +135,11 @@
       sumRow('Gesamtbetrag', euro(net), true);
       y -= 4; T(60, y, 'Gemäß § 19 UStG wird keine Umsatzsteuer berechnet (Kleinunternehmer).', {size: 9.5}); y -= 13;
     } else {
-      const tax = net * vatRate / 100;
+      const tax = Math.round((grossDE - net) * 100) / 100;
       sumRow('Rechnungsbetrag', euro(net), true);
       sumRow('+ MwSt. ' + String(vatRate).replace('.', ',') + ' %', euro(tax), true);
       page.drawLine({start: {x: 330, y: y + 13}, end: {x: 540, y: y + 13}, thickness: .6, color: black});
-      sumRow('Gesamtbetrag', euro(net + tax), true);
+      sumRow('Gesamtbetrag', euro(grossDE), true);
       page.drawLine({start: {x: 330, y: y + 13.5}, end: {x: 540, y: y + 13.5}, thickness: .6, color: black});
       page.drawLine({start: {x: 330, y: y + 11.5}, end: {x: 540, y: y + 11.5}, thickness: .6, color: black});
     }
@@ -143,7 +149,7 @@
     T(60, 130, 'Bankverbindung', {size: 11});
     page.drawLine({start: {x: 60, y: 128}, end: {x: 60 + f.widthOfTextAtSize('Bankverbindung', 11), y: 128}, thickness: .6, color: black});
     T(60, 112, iss.bankName); T(240, 112, 'BIC ' + iss.bic); T(360, 112, 'IBAN ' + iss.iban);
-    T(60, 40, iss.name + ' · ' + iss.address + ' · ' + iss.zipCity + ' · USt-IdNr. ' + iss.vatId, {size: 8, color: grey});
+    T(60, 40, iss.name + ' · ' + iss.address + ' · ' + iss.zipCity + (iss.board ? ' · ' + iss.board : '') + ' · USt-IdNr. ' + iss.vatId, {size: 7.5, color: grey});
     return {bytes: await doc.save(), no, year};
   }
 
