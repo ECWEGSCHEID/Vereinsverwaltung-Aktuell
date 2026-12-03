@@ -1,10 +1,14 @@
 <!doctype html>
 <html lang="de">
-<head><script src="ecw-site-base.js?v=3.1.161.031226"></script>
+<head><script src="ecw-site-base.js?v=3.1.162.031226"></script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#650000">
 <title>EC Wegscheid – Mobilzugang</title>
+<link rel="icon" type="image/png" href="bilder/icon-verwaltung-mobil-32.png">
+<link rel="apple-touch-icon" href="bilder/icon-verwaltung-mobil-180.png">
+<link rel="manifest" href="manifest-verwaltung-mobil.webmanifest">
+<meta name="apple-mobile-web-app-title" content="ECW Mobil">
 <style>
 :root{
   --red:#6d0000;--red2:#3a0000;--panel:rgba(18,18,22,.91);
@@ -95,6 +99,7 @@ hr{border:0;border-top:1px solid var(--line);margin:18px 0}
 .qr-compact #qrBox{width:198px;height:198px;margin:0;padding:8px;box-sizing:border-box;background:white}
 .qr-compact #qrBox svg{display:block;width:100%!important;height:100%!important}
 #tilePlayers[hidden],#tileMore[hidden]{display:none}
+.share-card{border:1px solid var(--line);border-radius:12px;padding:12px;margin:12px 0;background:rgba(0,0,0,.25)}.share-head{display:flex;gap:12px;align-items:center;margin-bottom:8px}.share-head img{border-radius:12px;flex:none}.share-head small{display:block;word-break:break-all;color:var(--muted);font-size:12px}.share-card textarea{width:100%;box-sizing:border-box}.share-actions{display:grid!important;grid-template-columns:1fr 1fr;gap:8px}.share-actions button{min-height:44px}.share-qr{background:#fff;border-radius:10px;padding:8px;max-width:260px;margin:10px auto 0}.share-qr svg{display:block;width:100%;height:auto}
 #mobilePlayerRows{list-style:none;padding:0;display:grid;gap:6px}
 #mobilePlayerRows button,#mobilePlayerDetail button,#mobilePlayersView button{min-height:44px}
 #mobilePlayerRows button{width:100%;text-align:left}
@@ -153,6 +158,7 @@ hr{border:0;border-top:1px solid var(--line);margin:18px 0}
         <button class="tile" id="tilePlanner" type="button"><span class="ico">📅</span><span><h2>Turnier / Termin anlegen oder ändern</h2><p>Termine erfassen und bearbeiten.</p></span></button>
         <button class="tile hidden" id="tileTechnik" type="button" disabled><span class="ico" aria-hidden="true">⚙️</span><span><h2>Technik</h2><p>Temperaturen, StockTV und Druckaufträge.</p></span></button>
         <button class="tile" id="tileJm" type="button"><span class="ico">🎯</span><span><h2>Ziel Jahresmeisterschaft</h2><p>Ergebnis für Spieler und Wertungsblatt eingeben.</p></span></button>
+        <button class="tile hidden" id="tileLinks" type="button" disabled><span class="ico">🔗</span><span><h2>Links versenden</h2><p>Startseite, Verwaltung und Mitglieder teilen.</p></span></button>
       </div>
       <div id="homeStatus" class="status"></div>
     </div>
@@ -170,6 +176,11 @@ hr{border:0;border-top:1px solid var(--line);margin:18px 0}
     <div class="section-head"><h2 id="mobilePlayerHeading"></h2><form method="dialog"><button class="secondary back" type="submit">Schließen</button></form></div>
     <div id="mobilePlayerDetail"></div>
   </dialog>
+  <section id="linksView" class="panel hidden" aria-labelledby="linksHeading">
+    <div class="section-head"><h2 id="linksHeading">🔗 Links versenden</h2><button class="secondary back" data-home type="button">← Übersicht</button></div>
+    <p class="small">Link auswählen, Text bei Bedarf anpassen und teilen. Das Icon erscheint in der Vorschau beim Empfänger.</p>
+    <div id="linksList"></div>
+  </section>
   <section id="technikView" class="panel hidden" aria-labelledby="technikHeading">
     <div class="section-head"><h2 id="technikHeading" tabindex="-1">Technik</h2><button class="secondary back" data-home type="button">← Übersicht</button></div>
     <div class="technik-grid">
@@ -2574,7 +2585,7 @@ function setStatus(id,text,type=''){
   const el=$(id);if(!el)return;el.textContent=text||'';el.className='status'+(type?' '+type:'');
 }
 function show(id){
-  ['qrView','loginView','homeView','newsView','plannerView','jmView','moreView','mobilePointView','technikView'].forEach(x=>$(x)?.classList.add('hidden'));
+  ['qrView','loginView','homeView','newsView','plannerView','jmView','moreView','mobilePointView','technikView','linksView'].forEach(x=>$(x)?.classList.add('hidden'));
   $(id)?.classList.remove('hidden');
   window.ecwTechnik?.setVisible(id==='technikView');
   if(id==='technikView')$('technikHeading').focus();
@@ -2617,6 +2628,30 @@ async function ensureProfile(user){
   return p;
 }
 let smartphoneSettings;
+// V3.1.162: Links mit eigenem Icon versenden (nur Administrator)
+const SHARE_LINKS=[
+ {k:'mitglieder',file:'smartphone-mitglieder.html',title:'Mitglieder',text:'Hallo! Hier ist der Link zum Mitgliederbereich des EC Wegscheid. Einfach öffnen und anmelden:'},
+ {k:'startseite',file:'startseite.html',title:'Startseite',text:'Hier ist der Link zur Startseite des EC Wegscheid Informationssystems. Bitte mit deinem Benutzer anmelden:'},
+ {k:'verwaltung',file:'verwaltung.html',title:'Verwaltung',text:'Hier ist der Link zum Verwaltungsmenü des EC Wegscheid. Bitte mit deinem Benutzer anmelden:'}
+];
+function renderShareLinks(){
+ const host=$('linksList');host.replaceChildren();
+ for(const l of SHARE_LINKS){
+  const url=new URL(l.file,location.href);url.search='';url.hash='';
+  const card=document.createElement('div');card.className='share-card';
+  card.innerHTML='<div class="share-head"><img alt="" width="56" height="56"><div><b></b><small></small></div></div><label>Begleittext<textarea rows="3"></textarea></label><div class="actions share-actions"></div><div class="share-qr" hidden></div><p class="status share-status"></p>';
+  card.querySelector('img').src='bilder/icon-'+l.k+'-192.png';
+  card.querySelector('b').textContent=l.title;card.querySelector('small').textContent=url.href;
+  const ta=card.querySelector('textarea');ta.value=l.text;
+  const st=card.querySelector('.share-status'),acts=card.querySelector('.share-actions'),qrBox=card.querySelector('.share-qr');
+  const btn=(label,cls,fn)=>{const b=document.createElement('button');b.type='button';b.className=cls;b.textContent=label;b.onclick=fn;acts.append(b);return b};
+  if(typeof navigator.share==='function')btn('📤 Teilen','primary',async()=>{try{await navigator.share({title:'EC Wegscheid – '+l.title,text:ta.value.trim(),url:url.href})}catch(e){}});
+  btn('WhatsApp','secondary',()=>{location.href='https://wa.me/?text='+encodeURIComponent(ta.value.trim()+'\n'+url.href)});
+  btn('📋 Kopieren','secondary',async()=>{try{await navigator.clipboard.writeText(ta.value.trim()+'\n'+url.href);st.textContent='Text und Link kopiert ✓'}catch(e){st.textContent='Kopieren nicht möglich – Link bitte markieren.'}setTimeout(()=>st.textContent='',2500)});
+  btn('QR-Code','secondary',()=>{if(!qrBox.innerHTML){const q=qrcode(0,'M');q.addData(url.href);q.make();qrBox.innerHTML=q.createSvgTag({cellSize:5,margin:10,scalable:true})}qrBox.hidden=!qrBox.hidden});
+  host.append(card);
+ }
+}
 function applyTiles(){
   const map=[['tileTv','tv'],['tileNews','n'],['tilePlanner','tp'],['tileJm','jm']];
   map.forEach(([id,k])=>{
@@ -2626,6 +2661,8 @@ function applyTiles(){
   });
   $('tileTechnik').classList.toggle('hidden',!can('admin'));
   $('tileTechnik').disabled=!can('admin');
+  $('tileLinks').classList.toggle('hidden',!can('admin'));
+  $('tileLinks').disabled=!can('admin');
   $('userLine').textContent=(currentUser?.email||'')+(profile?.admin?' · Administrator':'');
   const count=map.filter(x=>can(x[1])).length+Number(can('admin'));
   setStatus('homeStatus',count?count+' mobile Funktion(en) freigegeben.':'Für dieses Konto ist noch keine mobile Funktion freigegeben.');
@@ -2968,6 +3005,7 @@ document.addEventListener('DOMContentLoaded',()=>{
   $('tileNews').onclick=()=>{if(can('n'))show('newsView')};
   $('tilePlanner').onclick=()=>{if(can('tp')){show('plannerView');void loadPlannerRoster();if(!$('tpDate').value)$('tpDate').value=todayIso()}};
   $('tileJm').onclick=()=>{if(can('jm')){show('jmView');loadJm()}};
+  $('tileLinks').onclick=()=>{if(can('admin')){renderShareLinks();show('linksView')}};
   $('saveNewsBtn').onclick=saveNews;
   $('tpType').onchange=resetPlannerClass;
   $('tpClass').onchange=()=>renderPlannerPlayers([]);
