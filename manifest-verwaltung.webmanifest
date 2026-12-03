@@ -1,0 +1,22 @@
+{
+  "id": "./index.html?ziel=verwaltung",
+  "name": "EC Wegscheid Verwaltung",
+  "short_name": "ECW Verwaltung",
+  "start_url": "./index.html?ziel=verwaltung",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#111111",
+  "theme_color": "#8d1515",
+  "icons": [
+    {
+      "src": "bilder/icon-verwaltung-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "bilder/icon-verwaltung-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}
