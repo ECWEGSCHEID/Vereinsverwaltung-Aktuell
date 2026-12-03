@@ -2646,7 +2646,6 @@ function renderShareLinks(){
   const st=card.querySelector('.share-status'),acts=card.querySelector('.share-actions'),qrBox=card.querySelector('.share-qr');
   const btn=(label,cls,fn)=>{const b=document.createElement('button');b.type='button';b.className=cls;b.textContent=label;b.onclick=fn;acts.append(b);return b};
   if(typeof navigator.share==='function')btn('📤 Teilen','primary',async()=>{try{await navigator.share({title:'EC Wegscheid – '+l.title,text:ta.value.trim(),url:url.href})}catch(e){}});
-  btn('WhatsApp','secondary',()=>{location.href='https://wa.me/?text='+encodeURIComponent(ta.value.trim()+'\n'+url.href)});
   btn('📋 Kopieren','secondary',async()=>{try{await navigator.clipboard.writeText(ta.value.trim()+'\n'+url.href);st.textContent='Text und Link kopiert ✓'}catch(e){st.textContent='Kopieren nicht möglich – Link bitte markieren.'}setTimeout(()=>st.textContent='',2500)});
   btn('QR-Code','secondary',()=>{if(!qrBox.innerHTML){const q=qrcode(0,'M');q.addData(url.href);q.make();qrBox.innerHTML=q.createSvgTag({cellSize:5,margin:10,scalable:true})}qrBox.hidden=!qrBox.hidden});
   host.append(card);
