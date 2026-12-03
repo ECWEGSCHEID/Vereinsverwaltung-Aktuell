@@ -2280,7 +2280,7 @@ span.tp-result-open{cursor:default}
 
 /* Turniereinladungen: echte Ansicht */
 .t-real-label{font-size:12px;opacity:.85;margin:12px 0 4px}
-.t-real-page{display:grid;box-sizing:border-box;align-content:start;justify-content:start;border-radius:10px;border:1px solid rgba(255,255,255,.2);background:#120507 url('../assets/startseite-standard.jpg') center/cover;overflow:hidden}
+.t-real-page{display:grid;box-sizing:border-box;align-content:start;justify-content:start;border-radius:10px;border:1px solid rgba(255,255,255,.2);background:#120507 url('../designvorlagen/startseite/carbon-rot-ohne-logo.jpg') center/cover;overflow:hidden}
 .t-real-slot{display:flex;gap:2px;background:#fff;border-radius:4px;overflow:hidden;box-shadow:0 3px 10px rgba(0,0,0,.5)}
 .t-real-slot img{flex:1;min-width:0;width:100%;height:100%;object-fit:contain}
 
