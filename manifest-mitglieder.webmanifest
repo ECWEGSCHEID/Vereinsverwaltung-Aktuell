@@ -1,7 +1,7 @@
 {
   "id": "./smartphone-mitglieder.html",
   "name": "EC Wegscheid Mitglieder",
-  "short_name": "ECW Mitglieder",
+  "short_name": "Mitglieder",
   "start_url": "./smartphone-mitglieder.html",
   "scope": "./smartphone-mitglieder.html",
   "display": "standalone",

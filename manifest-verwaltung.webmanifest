@@ -1,7 +1,7 @@
 {
   "id": "./index.html?ziel=verwaltung",
   "name": "EC Wegscheid Verwaltung",
-  "short_name": "ECW Verwaltung",
+  "short_name": "Verwaltung",
   "start_url": "./index.html?ziel=verwaltung&login=1",
   "scope": "./index.html",
   "display": "standalone",

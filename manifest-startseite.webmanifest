@@ -1,7 +1,7 @@
 {
   "id": "./startseite.html",
   "name": "EC Wegscheid Startseite",
-  "short_name": "ECW Startseite",
+  "short_name": "Startseite",
   "start_url": "./startseite.html",
   "scope": "./startseite.html",
   "display": "standalone",

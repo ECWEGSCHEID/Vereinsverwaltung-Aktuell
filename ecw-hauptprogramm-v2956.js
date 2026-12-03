@@ -4811,16 +4811,31 @@ function tpSyncStatsAndPeriod(){
   const tf=document.getElementById('tpTypeFilter');if(tf&&tf.value!==t)tf.value=t;
   const pf=document.getElementById('tpPeriodFilter');if(pf&&pf.value!==p)pf.value=p;
 }
+// V3.1.169: Zahlen eines Kalenderjahres (für die Vorjahres-Anzeige)
+function tpYearCounts(year){
+  const items=(data.tournamentPlanner||[]).filter(Boolean).filter(x=>tpEventYear(x)===String(year));
+  const typeOf=x=>tpCanonicalType(x&&x.type),today=todayStr();
+  return {
+    veranstaltungen:items.length,
+    turniere:items.filter(x=>typeOf(x)==='Turnier').length,
+    interne:items.filter(x=>typeOf(x)==='Turnier intern').length,
+    ausgerichtete:items.filter(x=>typeOf(x)==='Turnier als Ausrichter').length,
+    meisterschaftenBesucht:items.filter(x=>{if(typeOf(x)!=='Meisterschaft')return false;const d=tpEventDateStr(x);return !!d&&d<today}).length
+  };
+}
 function tpRenderStats(){
   const el=document.getElementById('tpStats');if(!el)return;
   const s=tpStatsCounts(),y=s.year;
-  el.innerHTML='<div class="tp-stat">Veranstaltungen '+y+'<b>'+s.veranstaltungen+'</b><span id="tpListNote" class="small tp-list-note" style="display:block;margin-top:5px;opacity:.85">Angezeigt: –</span></div>'
-    +'<div class="tp-stat">Turniere gemeldet '+y+'<b>'+s.turniereGemeldet+'</b></div>'
+  // Die drei Vorjahre (rollierend: ab 2027 → 2026, 2025, 2024)
+  const prev=[1,2,3].map(d=>({y:Number(y)-d,c:tpYearCounts(Number(y)-d)}));
+  const pl=k=>'<span class="tp-prev">'+prev.map(p=>p.y+' · '+p.c[k]).join(' | ')+'</span>';
+  el.innerHTML='<div class="tp-stat">Veranstaltungen '+y+'<b>'+s.veranstaltungen+' <span id="tpListNote" class="tp-list-note">(–)</span></b>'+pl('veranstaltungen')+'</div>'
+    +'<div class="tp-stat">Turniere gemeldet '+y+'<b>'+s.turniereGemeldet+'</b>'+pl('turniere')+'</div>'
     +'<div class="tp-stat">Turniere besucht '+y+'<b>'+s.turniereBesucht+'</b></div>'
     +'<div class="tp-stat">Turniere offen '+y+'<b>'+s.turniereOffen+'</b></div>'
-    +'<div class="tp-stat">Ausgerichtete Turniere '+y+'<b>'+s.ausgerichteteTurniere+'</b></div>'
-    +'<div class="tp-stat">Interne Turniere '+y+'<b>'+s.interneTurniere+'</b></div>'
-    +'<div class="tp-stat">Meisterschaften besucht '+y+'<b>'+s.meisterschaftenBesucht+'</b></div>'
+    +'<div class="tp-stat">Ausgerichtete Turniere '+y+'<b>'+s.ausgerichteteTurniere+'</b>'+pl('ausgerichtete')+'</div>'
+    +'<div class="tp-stat">Interne Turniere '+y+'<b>'+s.interneTurniere+'</b>'+pl('interne')+'</div>'
+    +'<div class="tp-stat">Meisterschaften besucht '+y+'<b>'+s.meisterschaftenBesucht+'</b>'+pl('meisterschaftenBesucht')+'</div>'
     +'<div class="tp-stat">Meisterschaften offen '+y+'<b>'+s.meisterschaftenOffen+'</b></div>'
     +((n=>n?'<div class="tp-stat tp-stat-alert" title="Vergangene Meisterschaften ohne eingetragenes Ergebnis">Ergebnisse fehlen<b>'+n+'</b></div>':'')(window.ECWMeisterschaftErgebnis?ECWMeisterschaftErgebnis.openCount():0));
 }
@@ -5392,7 +5407,51 @@ async function tpRemovePlayer(name){
 }
 // Firebase-Liste nach erfolgreicher Anmeldung nachladen.
 setTimeout(()=>{tpLoadCentralPlayerList();},2500);
-function tpLocationOptionsHtml(){const locs=[...new Set((data.tournamentPlanner||[]).map(x=>x&&x.location).filter(Boolean))].sort();return locs.map(l=>'<option value="'+esc(l)+'">').join('')}
+function tpLocKey(l){return String(l||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/ß/g,'ss').replace(/[^a-z0-9]+/g,'');}
+function tpLocationOptionsHtml(){
+ // gleiche Orte in unterschiedlicher Schreibweise (Leerzeichen, Groß/klein) nur einmal vorschlagen
+ const seen=new Map();(data.tournamentPlanner||[]).forEach(x=>{const l=String(x&&x.location||'').trim().replace(/\s+/g,' ');if(l&&!seen.has(tpLocKey(l)))seen.set(tpLocKey(l),l)});
+ return [...seen.values()].sort((a,b)=>a.localeCompare(b,'de')).map(l=>'<option value="'+esc(l)+'">').join('');
+}
+// V3.1.171: Veranstaltungsorte bearbeiten – umbenennen bzw. doppelte zusammenführen (ändert alle Veranstaltungen mit diesem Ort)
+function tpRenderLocationAdmin(){
+ const el=document.getElementById('tpLocAdmin');if(!el)return;
+ const m=new Map();(data.tournamentPlanner||[]).forEach(x=>{const l=String(x&&x.location||'');if(l.trim())m.set(l,(m.get(l)||0)+1)});
+ const list=[...m.entries()].sort((a,b)=>a[0].localeCompare(b[0],'de'));
+ const groups=new Map();list.forEach(([l])=>{const k=tpLocKey(l);groups.set(k,(groups.get(k)||0)+1)});
+ // ähnliche Orte (gleicher Anfang) markieren
+ const words=l=>tpLocKey(String(l).split(/[\s,–-]+/)[0]||'');
+ const firstCount=new Map();list.forEach(([l])=>{const w=words(l);if(w)firstCount.set(w,(firstCount.get(w)||0)+1)});
+ el.innerHTML='<p class="small">'+list.length+' Orte. Zum Zusammenführen einfach den Namen eines anderen Ortes eintragen (Vorschlagsliste) und „Übernehmen“ drücken – alle Veranstaltungen mit diesem Ort werden geändert. Gelb = gleiche Schreibweise bis auf Leerzeichen/Groß‑klein, hellgelb = gleicher Anfang.</p>'
+  +'<datalist id="tpLocAdminList">'+list.map(([l])=>'<option value="'+esc(l)+'">').join('')+'</datalist>'
+  +'<table class="tp-loc-table"><tr><th>Ort</th><th style="width:70px">Anzahl</th><th>Neuer Name</th><th></th></tr>'
+  +list.map(([l,n],i)=>{const dup=groups.get(tpLocKey(l))>1,sim=!dup&&firstCount.get(words(l))>1;
+    return '<tr style="'+(dup?'background:#6a5a00':sim?'background:#3d3600':'')+'"><td>'+esc(l)+'</td><td>'+n+'</td><td><input id="tpLocNew'+i+'" list="tpLocAdminList" value="'+esc(l)+'" style="width:100%"></td><td><button type="button" onclick="tpRenameLocation('+i+')">Übernehmen</button></td></tr>'}).join('')
+  +'</table>';
+ el._list=list;
+}
+async function tpRenameLocation(i){
+ const el=document.getElementById('tpLocAdmin');const entry=el&&el._list&&el._list[i];if(!entry)return;
+ const oldName=entry[0],neu=String(document.getElementById('tpLocNew'+i)?.value||'').trim().replace(/\s+/g,' ');
+ if(!neu){showToast('Bitte einen Namen eingeben.');return;}
+ if(neu===oldName){showToast('Name ist unverändert.');return;}
+ const items=(data.tournamentPlanner||[]).filter(x=>x&&x.location===oldName);
+ if(!confirm('„'+oldName+'“ in „'+neu+'“ ändern?\n'+items.length+' Veranstaltung(en) werden angepasst.'))return;
+ const now=new Date().toISOString(),errors=[];
+ items.forEach(x=>{x.location=neu;x.updatedAt=now});
+ try{if(typeof saveData==='function')saveData()}catch(e){}
+ if(firebaseReady&&firestoreDb){
+  for(const x of items){
+   try{await fbTimeout(firestoreDb.collection('tournamentPlanner').doc(String(x.id)).update({location:neu,updatedAt:now}),30000,'Ort ändern');}
+   catch(e){errors.push((x.date||'')+': '+(e.message||e));}
+  }
+ }else errors.push('Firebase nicht verbunden');
+ showToast(errors.length?'Lokal geändert, Firebase prüfen: '+errors.slice(0,2).join('; '):'„'+oldName+'“ → „'+neu+'“ ('+items.length+' Veranstaltung(en)) gespeichert.',errors.length?9000:4000);
+ tpRenderLocationAdmin();
+ const dl=document.getElementById('tpLocationList');if(dl)dl.innerHTML=tpLocationOptionsHtml();
+ renderTournamentPlannerAdminList?.();
+ if(document.getElementById('tournamentPlanner')?.classList.contains('active'))renderTournamentPlanner();
+}
 function renderTournamentPlanner(){
   const el=document.getElementById('tpContent');if(!el)return;
 
@@ -5417,10 +5476,10 @@ function renderTournamentPlanner(){
   const filter=document.getElementById('tpPeriodFilter')?.value||'upcoming';
   const typeFilter=document.getElementById('tpTypeFilter')?.value||'all';
   let items=tpFilterByType(tpFilterByPeriod(tpSortedEvents(),filter),typeFilter);
-  if(!items.length){el.innerHTML='<div class="tp-empty">Keine Veranstaltungen in diesem Zeitraum.</div>';const ln=document.getElementById('tpListNote');if(ln)ln.textContent='Angezeigt: 0 Veranstaltungen';return}
+  if(!items.length){el.innerHTML='<div class="tp-empty">Keine Veranstaltungen in diesem Zeitraum.</div>';const ln=document.getElementById('tpListNote');if(ln)ln.textContent='(0 angezeigt)';return}
   const totalItems=items.length;
   const listNote=document.getElementById('tpListNote');
-  if(listNote)listNote.textContent='Angezeigt: '+totalItems+' Veranstaltungen';
+  if(listNote)listNote.textContent='('+totalItems+' angezeigt)';
   const today=todayStr();
   el.innerHTML=items.map(x=>{
     const players=(x.players&&x.players.length===4)?x.players:['','','',''];
@@ -6241,12 +6300,12 @@ function tpAdminFormHtml(){if(isWhiteboardUser()){showToast('Whiteboard: nur Spi
   const step=(n,title,body,opt)=>'<section class="tp-step" data-tp-step="'+n+'"><div class="tp-step-head" onclick="tpWizGo('+n+')"><span class="tp-step-num">'+n+'</span><b>'+title+'</b>'+(opt?'<span class="small"> · optional</span>':'')+'<span class="tp-step-sum" id="tpSum'+n+'"></span></div><div class="tp-step-body">'+body
     +'<div class="tp-step-nav">'+(n>1?'<button type="button" onclick="tpWizGo('+(n-1)+')">‹ Zurück</button>':'')+(n<6?(opt?'<button type="button" onclick="tpWizGo('+(n+1)+',true)">Überspringen</button>':'')+'<button type="button" class="primary" onclick="tpWizNext('+n+')">Weiter ›</button>':'')+'</div></div></section>';
   return '<div class="card tp-wizard"><input id="tpEditId" type="hidden">'
-    +step(1,'Veranstaltungsname','<input id="tpName" type="text" placeholder="z. B. Turnier Hochwinkl" oninput="tpAutoDetectType()">')
+    +step(1,'Veranstaltungsname','<input id="tpName" type="text" oninput="tpAutoDetectType()">')
     +step(2,'Datum und Uhrzeit','<div class="tp-inline"><label>Datum<input id="tpDate" type="date"></label><label>Uhrzeit <span class="small">(optional)</span><select id="tpTime">'+tpTimeOptionsHtml('')+'</select></label></div>')
     +step(3,'Veranstaltungsart','<div class="tp-inline"><label>Art<select id="tpType" onchange="this.dataset.manual=\'1\';tpUpdateFormPlayerState();tpUpdateTwOption()">'+tpTypeOptionsHtml('')+'</select></label><button type="button" onclick="tpAddNewType()" style="align-self:flex-end">+ Neue Art</button></div>'
       +'<div id="tpContestRow" hidden><label>Wettkampfklasse<select id="tpContestClass" onchange="tpRefreshContestForm()"><option value="">– auswählen –</option></select></label></div>'
       +'<div id="tpTwOption" style="display:none;margin:8px 0;padding:8px;border:1px solid #a94455;border-radius:8px"><label><input type="checkbox" id="tpAddToTw"> Zur Turnierwirtschaftlichkeit hinzufügen</label><small>Nur bei „Turnier als Ausrichter“. Vorhandene Finanzdaten bleiben erhalten.</small></div>')
-    +step(4,'Veranstaltungsort','<input id="tpLocation" type="text" list="tpLocationList" placeholder="z. B. Waldkirchen Eishalle"><datalist id="tpLocationList">'+tpLocationOptionsHtml()+'</datalist>')
+    +step(4,'Veranstaltungsort','<input id="tpLocation" type="text" list="tpLocationList"><datalist id="tpLocationList">'+tpLocationOptionsHtml()+'</datalist>')
     +step(5,'Gemeldet von und Mitspieler','<div class="tp-inline"><label>Gemeldet von<select id="tpReportedBy" disabled>'+tpPlayerOptionsHtml('')+'</select></label></div>'
       +'<div class="tp-players tp-players-grid">'+[0,1,2,3].map(i=>'<label>Spieler '+(i+1)+'<select id="tpPlayer'+i+'" onchange="tpRefreshContestForm()" disabled>'+tpPlayerOptionsHtml('')+'</select></label>').join('')+'</div>'
       +'<div class="small">Kann auch später eingetragen werden.</div>',true)
@@ -7257,7 +7316,8 @@ function renderTpTournamentEvaluation(){
 /* ===== Ende Turnierplaner ===== */
 
 function tpAdminSubSection(sub){if(isWhiteboardUser()){showToast('Whiteboard: nur Spielerauswahl und Gemeldet von sind bearbeitbar.');return;}
- ['plan','cal','players','events'].forEach(k=>{
+ if(sub==='locs')setTimeout(tpRenderLocationAdmin,0);
+ ['plan','cal','players','events','locs'].forEach(k=>{
   const el=document.getElementById('tpSub-'+k);
   if(el){
    el.style.display=(k===sub?'':'none');
@@ -7480,10 +7540,12 @@ function adminSection(s){
     +'<button type="button" id="tpSubBtn-events" onclick="tpAdminSubSection(\'events\')">Vorhandene Veranstaltungen</button>'
     +'<button type="button" class="primary tp-save-top" onclick="this.disabled=true;Promise.resolve(saveAllTournamentPlannerChanges()).finally(()=>{this.disabled=false})">💾 Speichern</button>'
     +'<button type="button" id="tpSubBtn-cal" onclick="tpAdminSubSection(\'cal\')">Kalendereinstellungen</button>'
+    +'<button type="button" id="tpSubBtn-locs" onclick="tpAdminSubSection(\'locs\')">Veranstaltungsorte</button>'
    +'</div>'
    +'<div id="tpSub-plan">'+tpAdminFormHtml()+'</div>'
    +'<div id="tpSub-cal"><h3>Kalendereinstellungen</h3><div class="card"><label>Vereinsname (für Kalendereinträge)</label><input id="tpCalOrgName" type="text" value="'+esc((data.settings&&data.settings.tpCalendarOrgName)||'EC Wegscheid')+'" onchange="tpSaveCalendarSettings()"><label style="margin-top:8px">Standarddauer bei Veranstaltungen mit Uhrzeit (Stunden)</label><input id="tpCalDuration" type="number" min="1" max="24" value="'+esc(String((data.settings&&data.settings.tpCalendarDurationHours)||2))+'" onchange="tpSaveCalendarSettings()"><h4 style="margin-top:16px">Google Kalender</h4><label>Google Kalender-ID</label><input id="tpCalGoogleId" type="text" placeholder="primary oder abc123@group.calendar.google.com" value="'+esc((data.settings&&data.settings.tpGoogleCalendarId)||'')+'" onchange="tpSaveCalendarSettings()"><label style="margin-top:8px">Google Client-ID (OAuth, Web-Anwendung)</label><input id="tpCalGoogleClient" type="text" placeholder="1234567890-xxxx.apps.googleusercontent.com" value="'+esc((data.settings&&data.settings.tpGoogleClientId)||'')+'" onchange="tpSaveCalendarSettings()"><div class="row" style="margin-top:10px"><button type="button" onclick="tpSaveCalendarSettings(true)">In Firebase speichern</button><button type="button" onclick="tpSaveCalendarSettings(true);tpGoogleConnect()">Mit Google verbinden und abgleichen</button><button type="button" onclick="tpGooglePullLinkedChanges(true)">Jetzt abgleichen</button></div><div id="tpCalendarSaveStatus" class="small" role="status" style="margin-top:8px">'+esc(tpCalendarCentralStatus)+'</div><div id="tpGooglePullStatus" class="small" style="margin-top:8px">Google-Abgleich: Nur heutige und zukünftige Termine aus dem Programm werden geprüft. Bei Abweichungen wählst du die Übertragungsrichtung. Nach Ablauf der Google-Anmeldung bitte erneut verbinden.</div><div id="tpGoogleConflictList"></div><div class="small" style="margin-top:8px">Ist eine Client-ID eingetragen, trägt 📅 Exportieren den Termin direkt in den Google Kalender ein (Kalender-ID leer = Hauptkalender). Ohne Client-ID wird wie bisher eine .ics-Datei heruntergeladen. Einrichtung: In der Google Cloud Console die „Google Calendar API“ aktivieren, eine OAuth-Client-ID (Typ Web) anlegen und die Adresse dieser Seite als „Autorisierten JavaScript-Ursprung“ eintragen.</div><div class="small" style="margin-top:8px">Neue Termine werden beim Speichern automatisch in Google Kalender angelegt, sofern die Verbindung eingerichtet ist und keine mögliche Dublette gefunden wird. Bei einer Änderung eines bereits verknüpften Termins wird derselbe Kalendereintrag aktualisiert. Der automatische Rückabgleich berücksichtigt ausschließlich eindeutig mit Google verknüpfte Termine. Unverknüpfte ältere Exporte werden nicht automatisch geändert. Bei Konflikten oder gelöschten Google-Terminen werden keine Daten stillschweigend überschrieben oder gelöscht.</div></div></div>'
    +'<div id="tpSub-players"><h3>Spielerliste (Auswahl für Turniere/Meisterschaften)</h3><div class="card"><div class="row"><input id="tpNewPlayer" type="text" placeholder="Name, z. B. Mustermann Max" style="flex:1" onkeydown="if(event.key===\'Enter\')tpAddPlayer()"><button type="button" onclick="tpAddPlayer()">Hinzufügen</button></div><p id="tpPlayersLoadStatus" class="small" role="status"></p><div id="tpPlayersAdminList" style="margin-top:10px"></div></div></div>'
+   +'<div id="tpSub-locs"><h3>Veranstaltungsorte bearbeiten</h3><div class="card" id="tpLocAdmin"></div></div>'
    +'<div id="tpSub-events"><div class="tp-events-header"><h3>Vorhandene Veranstaltungen</h3><div class="tp-toolbar"><label for="tpAdminPeriodFilter">Zeitraum</label><select id="tpAdminPeriodFilter" onchange="renderTournamentPlannerAdminList()"></select></div></div><div id="tpAdminList"></div></div>';
   renderTpPlayersAdminList();
   renderTournamentPlannerAdminList();

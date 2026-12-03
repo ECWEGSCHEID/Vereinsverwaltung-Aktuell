@@ -198,7 +198,7 @@ function cssFor(d){
   const css='body{background-color:'+d.background+' !important;'
     +(bg?'background-image:url("'+bg+'") !important;':(d.colorOnly?'background-image:none !important;':''))
     +'background-position:center !important;background-size:cover !important;}'
-    +(bgOhne&&!d.colorOnly?'body.ecw-ohne-logo{background-image:url("'+bgOhne+'") !important;}':'')
+    +(bgOhne&&!d.colorOnly?'body.ecw-ohne-logo{background-image:url("'+bgOhne+'") !important;}.t-real-page{background-image:url("'+bgOhne+'") !important;}':'')
     +'#shStage{background-color:'+d.background+' !important;}'
     +startBackground
     +(d.colorOnly?'#shArt{background-image:none !important;background-color:'+d.background+' !important;}':'')
