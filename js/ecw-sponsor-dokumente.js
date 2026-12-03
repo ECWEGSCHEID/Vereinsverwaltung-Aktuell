@@ -364,20 +364,20 @@
     document.body.appendChild(m);
   }
 
-  // Rechnungsnummer: Jahr + Monat + im Jahr fortlaufende Nummer, z. B. 20261201, 20261202 …
+  // Rechnungsnummer: Jahr + Monat + im Monat fortlaufende Nummer (jeden Monat ab 01), z. B. 20261201, 20261202, 20270101
   const numOk = (no, year) => new RegExp('^' + year + '\\d{4,}$').test(String(no || ''));
   function invoiceNumber(s, d) {
     const year = d.slice(0, 4), ym = year + d.slice(5, 7);
     if (numOk(s.invoiceNo, year)) return s.invoiceNo;
     let max = 0;
     for (const x of (S.sponsors || [])) {
-      const m = String(x.invoiceNo || '').match(/^(\d{4})\d{2}(\d{2,})$/);
-      if (m && m[1] === year) max = Math.max(max, +m[2]);
+      const m = String(x.invoiceNo || '').match(/^(\d{6})(\d{2,})$/);
+      if (m && m[1] === ym) max = Math.max(max, +m[2]);
     }
     const seq = S.settings.invoiceSeq || {};
-    if (seq.year === year) max = Math.max(max, +seq.n || 0);
+    if (seq.month === ym) max = Math.max(max, +seq.n || 0);
     const n = max + 1;
-    S.settings.invoiceSeq = {year, n};
+    S.settings.invoiceSeq = {month: ym, n};
     s.invoiceNo = ym + String(n).padStart(2, '0');
     try { save(); } catch (e) {}
     return s.invoiceNo;
