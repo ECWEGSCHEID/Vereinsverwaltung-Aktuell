@@ -81,7 +81,7 @@
       page.drawImage(logo, {x: 595 - 50 - lw, y: 842 - 28 - h + (h - lh) / 2, width: lw, height: lh});
     } catch (e) { console.warn(e); }
     const d = s.invoiceDate || today(), year = d.slice(0, 4);
-    const no = s.invoiceNo || ('SP-' + year + '-' + String(s.id).padStart(4, '0'));
+    const no = s.invoiceNo || invoiceNumber(s, d);
     const ausland = s.invoiceRegion === 'eu';
     const klein = !ausland && iss.vatMode === 'klein';
     // Absender / Datum
@@ -271,6 +271,14 @@
     return root.name + '/' + sub.join('/') + '/' + name;
   }
 
+  // Auswahlliste der Zwecke (immer alle Einträge sichtbar; ein abweichender gespeicherter Wert bleibt erhalten)
+  function purposeOptions(opts, cur) {
+    const E = v => String(v ?? '').replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
+    const list = [...opts]; if (cur && !list.includes(cur)) list.unshift(cur);
+    return '<option value="">– bitte wählen –</option>' + list.map(o => '<option value="' + E(o) + '"' + (o === cur ? ' selected' : '') + '>' + E(o) + '</option>').join('');
+  }
+  window.ecwPurposeOptions = purposeOptions;
+
   // ---------------- E-Mail-Versand (prüfen, dann senden; Lesebestätigung, Kopie an den Verein) ----------------
   function b64(bytes) { let s = ''; for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000)); return btoa(s); }
   function mailCallable() {
@@ -356,11 +364,34 @@
     document.body.appendChild(m);
   }
 
+  // Rechnungsnummer: Jahr + Monat + im Monat fortlaufende Nummer (jeden Monat ab 01), z. B. 20261201, 20261202, 20270101
+  const numOk = (no, year) => new RegExp('^' + year + '\\d{4,}$').test(String(no || ''));
+  function invoiceNumber(s, d) {
+    const year = d.slice(0, 4), ym = year + d.slice(5, 7);
+    if (numOk(s.invoiceNo, year)) return s.invoiceNo;
+    let max = 0;
+    for (const x of (S.sponsors || [])) {
+      const m = String(x.invoiceNo || '').match(/^(\d{6})(\d{2,})$/);
+      if (m && m[1] === ym) max = Math.max(max, +m[2]);
+    }
+    const seq = S.settings.invoiceSeq || {};
+    if (seq.month === ym) max = Math.max(max, +seq.n || 0);
+    const n = max + 1;
+    S.settings.invoiceSeq = {month: ym, n};
+    s.invoiceNo = ym + String(n).padStart(2, '0');
+    try { save(); } catch (e) {}
+    return s.invoiceNo;
+  }
   async function openInvoice(id) {
     if (typeof ensureAdmin === 'function' && !ensureAdmin()) return;
     const s = (S.sponsors || []).find(x => +x.id === +id); if (!s) return;
     if (s.invoiceRegion === 'eu' && !s.vatId && !confirm('Für eine Rechnung ins Ausland fehlt die USt-IdNr. des Sponsors (unter „Sponsor bearbeiten“). Trotzdem erstellen?')) return;
     try {
+      const d = s.invoiceDate || today();
+      if (!numOk(s.invoiceNo, d.slice(0, 4))) {
+        const keep = s.invoiceNo && !/^SP-/.test(s.invoiceNo) && !confirm('Die eingetragene Rechnungsnummer „' + s.invoiceNo + '“ passt nicht zum Schema Jahr + Monat + Nummer. Neue Nummer vergeben?');
+        if (!keep) { s.invoiceNo = ''; invoiceNumber(s, d); }
+      }
       const r = await invoicePdf(s);
       showDoc('Rechnung', r.bytes, 'Rechnung_' + r.no + '_' + fileSafe(s.company) + '.pdf', ['Rechnungen', r.year], {...s, docNo: r.no});
     } catch (e) { alert('Rechnung konnte nicht erstellt werden: ' + (e.message || e)); }
@@ -383,11 +414,10 @@
       m.style.cssText = 'position:fixed;inset:0;z-index:9999;background:#000b;display:flex;align-items:center;justify-content:center';
       m.innerHTML = '<div style="background:#1d1a1c;color:#fff;border:1px solid #ffffff33;border-radius:12px;padding:18px;width:min(520px,94vw)"><h3 style="margin:0 0 12px">Spendenbestätigung – ' + String(s.company || '').replace(/</g, '&lt;') + '</h3>'
         + '<div class="field"><label>Tag der Zuwendung</label><input type="date" data-d></div>'
-        + '<div class="field" style="margin-top:8px"><label>Begünstigter Zweck</label><input data-p list="ecwPurposeAsk"><datalist id="ecwPurposeAsk">' + opts.map(o => '<option value="' + String(o).replace(/"/g, '&quot;') + '">').join('') + '</datalist></div>'
+        + '<div class="field" style="margin-top:8px"><label>Begünstigter Zweck</label><select data-p>' + purposeOptions(opts, s.receiptPurpose) + '</select></div>'
         + '<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px"><button class="btn" data-x>Abbrechen</button><button class="btn primary" data-ok>Spendenbestätigung erstellen</button></div></div>';
       m.querySelector('[data-d]').value = today();
-      m.querySelector('[data-p]').value = s.receiptPurpose || '';
-      const done = v => { m.remove(); resolve(v); };
+            const done = v => { m.remove(); resolve(v); };
       m.querySelector('[data-x]').onclick = () => done(false);
       m.querySelector('[data-ok]').onclick = () => {
         const d = m.querySelector('[data-d]').value, p = m.querySelector('[data-p]').value.trim();
@@ -430,11 +460,11 @@
       + '<div class="field"><label>Art</label><select data-k="type"><option value="geld"' + (x.type !== 'sach' ? ' selected' : '') + '>Geldspende</option><option value="sach"' + (x.type === 'sach' ? ' selected' : '') + '>Sachspende</option></select></div>'
       + '<div class="field"><label>Beschreibung (bei Sachspende: genaue Bezeichnung, Zustand)</label><input data-k="description" value="' + H(x.description || '') + '"></div>'
       + '<div class="field"><label>Wert (€)</label><input type="number" min="0" step="0.01" data-k="value" value="' + H(x.value ?? '') + '"></div>'
-      + '<div class="field"><label>Zweck</label><input data-k="purpose" list="gnPurposeList" value="' + H(x.purpose || '') + '"></div>'
+      + '<div class="field"><label>Zweck</label><select data-k="purpose">' + purposeOptions(opts, x.purpose) + '</select></div>'
       + '<button class="btn danger" title="Spende entfernen" onclick="goennerDonationRemove(' + i + ')">✕</button>'
       + '<div style="grid-column:1/-1;display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:-2px 0 6px"><label class="smallnote" style="display:' + (x.type === 'sach' ? 'flex' : 'none') + ';gap:5px;align-items:center" data-sach>Herkunft <select data-k="origin"><option value="privat"' + ((x.origin || 'privat') === 'privat' ? ' selected' : '') + '>Privatvermögen</option><option value="betrieb"' + (x.origin === 'betrieb' ? ' selected' : '') + '>Betriebsvermögen</option><option value="unbekannt"' + (x.origin === 'unbekannt' ? ' selected' : '') + '>keine Angabe</option></select></label>'
       + '<button class="btn" onclick="goennerReceipt(' + i + ')">📄 Spendenbestätigung</button></div>'
-      + (i === 0 ? '<datalist id="gnPurposeList">' + opts.map(o => '<option value="' + H(o) + '">').join('') + '</datalist>' : '') + '</div>';
+      + '</div>';
   }
   function readModal(g) {
     const m = document.getElementById('goennerModal'); if (!m) return;
