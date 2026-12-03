@@ -1,9 +1,9 @@
 {
-  "id": "./index.html?ziel=startseite",
+  "id": "./startseite.html",
   "name": "EC Wegscheid Startseite",
   "short_name": "ECW Startseite",
-  "start_url": "./index.html?ziel=startseite&login=1",
-  "scope": "./",
+  "start_url": "./startseite.html",
+  "scope": "./startseite.html",
   "display": "standalone",
   "background_color": "#111111",
   "theme_color": "#8d1515",

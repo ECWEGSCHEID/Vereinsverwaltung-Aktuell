@@ -264,7 +264,7 @@ main:has(#menu:not([hidden])){
 #invitation-prev{margin:0 0 10px;background:#302529;border-color:#6f626b}
 [hidden]{display:none!important}
 </style>
-<script src="ecw-site-base.js?v=3.1.165.031226"></script>
+<script src="ecw-site-base.js?v=3.1.166.031226"></script>
 <script src="ecw-cup-results.js?v=20261121-meine"></script>
 <script src="js/ecw-meine-ergebnisse.js?v=18-antippen"></script>
 <script src="js/ecw-mein-ueberblick.js?v=9-pyramide-damen"></script>
@@ -384,8 +384,8 @@ main:has(#menu:not([hidden])){
 </main>
 <style>
 #install-hint{position:relative;margin:0 0 18px;padding:12px 40px 12px 14px;border:1px solid #b8323e;border-radius:12px;background:rgba(184,50,62,.18);font-size:14px;line-height:1.4}
-#install-hint p{margin:6px 0 0}#install-close{position:absolute;top:6px;right:6px;width:32px;height:32px;padding:0;border:0;background:transparent;color:#fff;font-size:18px}
-#install-now{display:block;margin-top:8px;padding:8px 14px;border-radius:8px;border:0;background:#b8323e;color:#fff;font-weight:700}
+#install-hint p{margin:6px 0 0}#install-hint #install-close{position:absolute;top:4px;right:4px;display:grid;place-items:center;width:40px!important;min-width:0;height:40px;min-height:0!important;margin:0!important;padding:0!important;border:0;background:transparent;color:#fff;font-size:20px;z-index:2}
+#install-hint #install-now{display:block;width:auto!important;min-height:0!important;margin:8px 0 0!important;padding:8px 14px!important;border-radius:8px;border:0;background:#b8323e;color:#fff;font-weight:700}#install-hint #install-now[hidden]{display:none!important}
 </style>
 <script>
 /* V3.1.164: Hinweis zum Installieren – nur wenn nicht bereits als App geöffnet */
@@ -402,7 +402,9 @@ main:has(#menu:not([hidden])){
   :'Link in Chrome öffnen (in WhatsApp über ⋮ → „Im Browser öffnen“), dann ⋮ → „App installieren“ bzw. „Zum Startbildschirm hinzufügen“.';
  if(inApp)t.textContent='Du bist im WhatsApp-Browser. '+t.textContent;
  box.hidden=false;
- document.getElementById('install-close').onclick=function(){box.hidden=true;try{localStorage.setItem(key,'1')}catch(e){}};
+ var closeHint=function(e){if(e){e.preventDefault();e.stopPropagation();}box.hidden=true;box.style.display='none';try{localStorage.setItem(key,'1')}catch(x){}};
+ document.getElementById('install-close').addEventListener('click',closeHint);
+ box.addEventListener('click',function(e){if(e.target.closest&&e.target.closest('#install-close'))closeHint(e);});
  var deferred=null,btn=document.getElementById('install-now');
  window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();deferred=e;btn.hidden=false;});
  btn.onclick=async function(){if(!deferred)return;deferred.prompt();try{await deferred.userChoice}catch(e){}deferred=null;btn.hidden=true;box.hidden=true;};
