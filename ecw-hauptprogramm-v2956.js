@@ -1260,7 +1260,7 @@ function adminPreviewOpen(kind){
     openSoloPyramidePreview();
     return;
   }
-  const perm=(kind==='zr'?'t':kind==='docs'||kind==='ergebnisse'?'sh':kind);
+  const perm=(kind==='zr'?'t':kind==='docs'||kind==='ergebnisse'||kind==='ic'?'sh':kind);
   if(!canViewApp(perm)){showToast('Dieser Bereich ist für Sie nicht freigegeben.',4000);return;}
   if(kind==='ergebnisse'){ecwResults.preview();return;}
   if(kind==='t'){ openTournamentSection('tournaments'); window.__adminPreviewMode=true; }
@@ -1281,6 +1281,11 @@ function adminPreviewOpen(kind){
   else if(kind==='tv'){ window.__adminPreviewMode=true; showView('turnierverwaltung'); updateAdminPreviewBackButtons(); /* V3.1.130: kein Vollbildmodus mehr – wie alle anderen Bereiche */ }
   else if(kind==='mv'){ window.__adminPreviewMode=true; openMemberManagement(); }
   else if(kind==='zr'){ window.__adminPreviewMode=true; openTournamentSection('pressReports'); }
+  else if(kind==='ic'){
+    // V3.1.158: Vorschau wie auf der Startseite – Gruppe „Ergebnisse Turniere Intern“ geöffnet
+    const gi=(SH.buttons||[]).indexOf(shInternalGroup());
+    window.__adminPreviewMode=true;window.__ecwAdminHomeReturn=true;showView('startseite');shOpen=gi;shRender();shUpdateBack();
+  }
   updateAdminPreviewBackButtons();
 }
 let userSwitchPending=false;
@@ -3897,7 +3902,7 @@ function wbLiveMeldestand(x){
  const n=Array.isArray(x.entries)?x.entries.filter(e=>e&&!e.free).length:0,max=Number(x.maxMannschaften)||0;
  if(!max)return n?{text:n+' gemeldet',cls:'frei'}:null;
  const frei=max-n;
- return frei<=0?{text:'Ausgebucht',cls:'voll'}:{text:n+' von '+max+' gemeldet',cls:frei<=2?'knapp':'frei'};
+ return frei<=0?{text:'Voll',cls:'voll'}:{text:n+' von '+max+' gemeldet',cls:'frei'};
 }
 function wbLiveCardHtml(x){
  const when=[wbLiveDate(x.datum),x.uhrzeit?x.uhrzeit+' Uhr':''].filter(Boolean).join(' · ');
@@ -4019,14 +4024,17 @@ function wbLayoutLiveColumn(box){
 }
 // V3.1.144: Schrift je Wabe so weit verkleinern, dass Name, Datum und Meldestand innerhalb der Wabe bleiben
 function wbFitLiveTexts(btns,w,h){
- const maxH=h*0.66;
+ // V3.1.158: alle Waben bekommen dieselbe Schriftgröße (die kleinste nötige), Datum/Uhrzeit immer in einer Zeile
+ const maxH=h*0.66;let common=Math.min(24,Math.max(9,w*0.12));
  for(const b of btns){
-   const spans=[...b.children];let fs=Math.min(24,Math.max(9,w*0.12));
+   const spans=[...b.children];let fs=common;
    const fits=()=>{if(spans.some(sp=>sp.scrollWidth>sp.clientWidth+1))return false;
      let sum=0;spans.forEach(sp=>sum+=sp.offsetHeight);return sum+(spans.length-1)*fs*0.25<=maxH;};
    b.style.setProperty('font-size',fs+'px','important');
    while(fs>8&&!fits()){fs-=0.5;b.style.setProperty('font-size',fs+'px','important');}
+   common=Math.min(common,fs);
  }
+ btns.forEach(b=>b.style.setProperty('font-size',common+'px','important'));
 }
 function renderTournaments(){
  if(tCollection==='ownTournaments')return renderOwnTournaments();
