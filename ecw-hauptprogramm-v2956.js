@@ -5413,6 +5413,38 @@ function tpLocationOptionsHtml(){
  const seen=new Map();(data.tournamentPlanner||[]).forEach(x=>{const l=String(x&&x.location||'').trim().replace(/\s+/g,' ');if(l&&!seen.has(tpLocKey(l)))seen.set(tpLocKey(l),l)});
  return [...seen.values()].sort((a,b)=>a.localeCompare(b,'de')).map(l=>'<option value="'+esc(l)+'">').join('');
 }
+// V3.1.172: Infos je Veranstaltungsort (Anzahl Bahnen, Belag) – Firebase appSettings/veranstaltungsorte
+const TP_BELAEGE=['Eis','Asphalt','Kunststoff','Beton','Pflaster','Holz'];
+let tpLocInfo={},tpLocInfoLoaded=false;
+const TP_BELAG_FARBE={eis:'#2f7fb8',asphalt:'#6b6b6b',kunststoff:'#2f8a4e',beton:'#8a8a8a',pflaster:'#8a6a4a',holz:'#9a6a2e'};
+function tpLocInfoHtml(loc){
+ if(!tpLocInfoLoaded&&!tpLocInfoLoading){tpLocInfoLoading=true;tpLoadLocationInfo().then(()=>{if(Object.keys(tpLocInfo).length&&document.getElementById('tournamentPlanner')?.classList.contains('active'))renderTournamentPlanner()}).finally(()=>{tpLocInfoLoading=false});}
+ const i=tpLocInfo[tpLocKey(loc)];if(!i||!(i.bahnen||i.belag))return '';
+ const c=TP_BELAG_FARBE[String(i.belag||'').toLowerCase()]||'rgba(255,255,255,.28)';
+ return '<div class="tp-loc-info">'+(i.bahnen?'<span class="tp-chip">'+esc(i.bahnen)+' Bahnen</span>':'')+(i.belag?'<span class="tp-chip" style="background:'+c+'">'+esc(i.belag)+'</span>':'')+'</div>';
+}
+let tpLocInfoLoading=false;
+async function tpLoadLocationInfo(){
+ if(!firebaseReady||!firestoreDb)return;
+ try{const snap=await firestoreDb.collection('appSettings').doc('veranstaltungsorte').get({source:'server'});tpLocInfo=(snap.exists&&snap.data().orte)||{};tpLocInfoLoaded=true;}
+ catch(e){tpLocInfoLoaded=true;console.warn('Veranstaltungsorte:',e);}
+}
+async function tpSaveLocationInfo(){
+ const el=document.getElementById('tpLocAdmin');const list=el&&el._list;if(!list)return;
+ const st=document.getElementById('tpLocInfoStatus');
+ const next={...tpLocInfo};
+ list.forEach(([l],i)=>{
+  const b=String(document.getElementById('tpLocBahnen'+i)?.value||'').trim(),g=String(document.getElementById('tpLocBelag'+i)?.value||'').trim().slice(0,40);
+  const n=b?Math.max(1,Math.min(30,Math.round(Number(b))||0)):'';
+  const k=tpLocKey(l);
+  if(n||g)next[k]={name:l,bahnen:n||'',belag:g};else delete next[k];
+ });
+ if(!firebaseReady||!firestoreDb){showToast('Firebase ist nicht verbunden.');return;}
+ try{
+  await fbTimeout(firestoreDb.collection('appSettings').doc('veranstaltungsorte').set({orte:next,updatedAt:new Date().toISOString(),updatedBy:firebaseAuthUser?.email||''}),30000,'Veranstaltungsorte speichern');
+  tpLocInfo=next;if(st)st.textContent='Gespeichert.';showToast('Bahnen und Belag gespeichert.');
+ }catch(e){if(st)st.textContent='Speichern nicht möglich: '+(e.message||e);showToast('Speichern nicht möglich – Firestore-Regel für appSettings/veranstaltungsorte prüfen.',8000);}
+}
 // V3.1.171: Veranstaltungsorte bearbeiten – umbenennen bzw. doppelte zusammenführen (ändert alle Veranstaltungen mit diesem Ort)
 function tpRenderLocationAdmin(){
  const el=document.getElementById('tpLocAdmin');if(!el)return;
@@ -5424,10 +5456,15 @@ function tpRenderLocationAdmin(){
  const firstCount=new Map();list.forEach(([l])=>{const w=words(l);if(w)firstCount.set(w,(firstCount.get(w)||0)+1)});
  el.innerHTML='<p class="small">'+list.length+' Orte. Zum Zusammenführen einfach den Namen eines anderen Ortes eintragen (Vorschlagsliste) und „Übernehmen“ drücken – alle Veranstaltungen mit diesem Ort werden geändert. Gelb = gleiche Schreibweise bis auf Leerzeichen/Groß‑klein, hellgelb = gleicher Anfang.</p>'
   +'<datalist id="tpLocAdminList">'+list.map(([l])=>'<option value="'+esc(l)+'">').join('')+'</datalist>'
-  +'<table class="tp-loc-table"><tr><th>Ort</th><th style="width:70px">Anzahl</th><th>Neuer Name</th><th></th></tr>'
-  +list.map(([l,n],i)=>{const dup=groups.get(tpLocKey(l))>1,sim=!dup&&firstCount.get(words(l))>1;
-    return '<tr style="'+(dup?'background:#6a5a00':sim?'background:#3d3600':'')+'"><td>'+esc(l)+'</td><td>'+n+'</td><td><input id="tpLocNew'+i+'" list="tpLocAdminList" value="'+esc(l)+'" style="width:100%"></td><td><button type="button" onclick="tpRenameLocation('+i+')">Übernehmen</button></td></tr>'}).join('')
-  +'</table>';
+  +'<datalist id="tpBelagList">'+TP_BELAEGE.map(b=>'<option value="'+esc(b)+'">').join('')+'</datalist>'
+  +'<div class="row" style="justify-content:flex-end;margin:6px 0"><button type="button" class="primary" onclick="tpSaveLocationInfo()">💾 Bahnen und Belag speichern</button></div>'
+  +'<table class="tp-loc-table"><tr><th>Ort</th><th style="width:60px">Anzahl</th><th style="width:80px">Bahnen</th><th style="width:150px">Belag</th><th>Neuer Name</th><th></th></tr>'
+  +list.map(([l,n],i)=>{const dup=groups.get(tpLocKey(l))>1,sim=!dup&&firstCount.get(words(l))>1,info=tpLocInfo[tpLocKey(l)]||{};
+    return '<tr style="'+(dup?'background:#6a5a00':sim?'background:#3d3600':'')+'"><td>'+esc(l)+'</td><td>'+n+'</td>'
+     +'<td><input id="tpLocBahnen'+i+'" type="number" min="1" max="30" inputmode="numeric" value="'+esc(info.bahnen||'')+'"></td>'
+     +'<td><input id="tpLocBelag'+i+'" list="tpBelagList" maxlength="40" value="'+esc(info.belag||'')+'"></td>'
+     +'<td><input id="tpLocNew'+i+'" list="tpLocAdminList" value="'+esc(l)+'" style="width:100%"></td><td><button type="button" onclick="tpRenameLocation('+i+')">Übernehmen</button></td></tr>'}).join('')
+  +'</table><div class="row" style="justify-content:flex-end;margin:8px 0 0"><button type="button" class="primary" onclick="tpSaveLocationInfo()">💾 Bahnen und Belag speichern</button></div><p class="small" id="tpLocInfoStatus"></p>';
  el._list=list;
 }
 async function tpRenameLocation(i){
@@ -5439,6 +5476,8 @@ async function tpRenameLocation(i){
  if(!confirm('„'+oldName+'“ in „'+neu+'“ ändern?\n'+items.length+' Veranstaltung(en) werden angepasst.'))return;
  const now=new Date().toISOString(),errors=[];
  items.forEach(x=>{x.location=neu;x.updatedAt=now});
+ const ok=tpLocKey(oldName),nk=tpLocKey(neu);
+ if(tpLocInfo[ok]&&ok!==nk){const keep=tpLocInfo[nk];tpLocInfo[nk]={...tpLocInfo[ok],...(keep&&(keep.bahnen||keep.belag)?keep:{}),name:neu};delete tpLocInfo[ok];if(firebaseReady&&firestoreDb)firestoreDb.collection('appSettings').doc('veranstaltungsorte').set({orte:tpLocInfo,updatedAt:now},{merge:false}).catch(e=>console.warn(e));}
  try{if(typeof saveData==='function')saveData()}catch(e){}
  if(firebaseReady&&firestoreDb){
   for(const x of items){
@@ -5504,7 +5543,7 @@ function renderTournamentPlanner(){
       +'<div class="tp-meta">'
       +'<div class="tp-date"><div>'+(tpDayLabel(x.date)?esc(tpDayLabel(x.date))+' · ':'')+esc(tpFormatDate(x.date))+'</div>'+(x.time?'<div>'+esc(x.time)+' Uhr</div>':compact?'':'<div>&nbsp;</div>')+'</div>'
       +'<span class="tp-type-locked-value">'+esc(tpCanonicalType(x.type)||'– keine –')+(x.contestClass?' · '+esc(x.contestClass):'')+'</span>'
-      +(x.location?'<div class="tp-loc">📍 '+esc(x.location)+'</div>':'')
+      +(x.location?'<div class="tp-loc">📍 '+esc(x.location)+'</div>'+tpLocInfoHtml(x.location):'')
       +'</div>'
       +resultHtml
       +(allowsPlayers && compact
@@ -5513,8 +5552,8 @@ function renderTournamentPlanner(){
       +(allowsPlayers?('<div class="tp-fields">'
       +'<div class="tp-fields-row">'
       +(isWhiteboardUser()
-        ?'<div class="tp-row"><label>Gemeldet von</label><button type="button" class="tp-wb-player-btn" data-tp-field="reportedBy" data-tp-value="'+esc(x.reportedBy||'')+'" onclick="tpOpenWhiteboardPlayerPicker('+jsArg(x.id)+',\'reportedBy\',null,'+jsArg(x.reportedBy||'')+')">'+esc(x.reportedBy||'– auswählen –')+'</button></div>'
-        :'<div class="tp-row'+(playersDisabled?' tp-players-disabled':'')+'"><label>Gemeldet von</label><select data-tp-field="reportedBy" '+(playersDisabled?'disabled ':'')+'onchange="tpUpdateField('+jsArg(x.id)+',\'reportedBy\',null,this.value)">'+tpPlayerOptionsHtml(x.reportedBy)+'</select></div>')
+        ?'<div class="tp-row tp-row-rep"><label>Gemeldet von</label><button type="button" class="tp-wb-player-btn" data-tp-field="reportedBy" data-tp-value="'+esc(x.reportedBy||'')+'" onclick="tpOpenWhiteboardPlayerPicker('+jsArg(x.id)+',\'reportedBy\',null,'+jsArg(x.reportedBy||'')+')">'+esc(x.reportedBy||'– auswählen –')+'</button></div>'
+        :'<div class="tp-row tp-row-rep'+(playersDisabled?' tp-players-disabled':'')+'"><label>Gemeldet von</label><select data-tp-field="reportedBy" '+(playersDisabled?'disabled ':'')+'onchange="tpUpdateField('+jsArg(x.id)+',\'reportedBy\',null,this.value)">'+tpPlayerOptionsHtml(x.reportedBy)+'</select></div>')
       +playerFields
       +'</div>'
       +'</div>'):'')
@@ -7316,7 +7355,7 @@ function renderTpTournamentEvaluation(){
 /* ===== Ende Turnierplaner ===== */
 
 function tpAdminSubSection(sub){if(isWhiteboardUser()){showToast('Whiteboard: nur Spielerauswahl und Gemeldet von sind bearbeitbar.');return;}
- if(sub==='locs')setTimeout(tpRenderLocationAdmin,0);
+ if(sub==='locs'){setTimeout(tpRenderLocationAdmin,0);if(!tpLocInfoLoaded)tpLoadLocationInfo().then(()=>{if(document.getElementById('tpSub-locs')?.style.display!=='none')tpRenderLocationAdmin()});}
  ['plan','cal','players','events','locs'].forEach(k=>{
   const el=document.getElementById('tpSub-'+k);
   if(el){

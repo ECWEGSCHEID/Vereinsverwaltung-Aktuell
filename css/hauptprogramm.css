@@ -2367,3 +2367,18 @@ span.tp-result-open{cursor:default}
 .tp-loc-table th,.tp-loc-table td{padding:5px 8px;border-bottom:1px solid rgba(255,255,255,.15);text-align:left;vertical-align:middle}
 .tp-loc-table input{width:100%;box-sizing:border-box;margin:0}
 .tp-loc-table button{white-space:nowrap;margin:0}
+.tp-loc-table input[type=number]{width:70px}
+/* V3.1.173: Terminplaner – Bahnen/Belag unter dem Ort; Beschriftung über den Auswahlfeldern, Felder größer, Gesamtbreite gleich, immer nebeneinander */
+.tp-loc-info{display:flex;gap:6px;flex-wrap:wrap}
+.tp-chip{display:inline-block;padding:1px 8px;border-radius:10px;font-size:11px;font-weight:700;color:#fff;background:rgba(255,255,255,.16);white-space:nowrap}
+@media(min-width:1101px){
+ .tp-meta{grid-template-rows:auto auto auto}
+ .tp-meta .tp-date{grid-row:1 / span 3}
+ .tp-meta .tp-loc-info{grid-column:2;grid-row:3}
+ #tournamentPlanner .tp-fields{flex:1 1 0;min-width:0;max-width:1130px;margin-left:auto}
+ #tournamentPlanner .tp-fields-row{flex-wrap:nowrap;gap:0 clamp(6px,.55vw,10px);justify-content:flex-end}
+ #tournamentPlanner .tp-row{flex:1 1 0;min-width:0;max-width:212px;flex-direction:column;align-items:stretch;gap:2px}
+ #tournamentPlanner .tp-row label{font-size:12px;overflow:hidden;text-overflow:ellipsis}
+ #tournamentPlanner .tp-row select,#tournamentPlanner .tp-row .tp-wb-player-btn{width:100%;min-width:0;padding:clamp(4px,.36vw,7px) clamp(6px,.5vw,10px);font-size:clamp(12px,.84vw,16px)}
+ #tournamentPlanner .tp-row-rep{margin-right:clamp(16px,2.4vw,46px)}
+}
