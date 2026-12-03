@@ -5416,10 +5416,18 @@ function tpLocationOptionsHtml(){
 // V3.1.172: Infos je Veranstaltungsort (Anzahl Bahnen, Belag) – Firebase appSettings/veranstaltungsorte
 const TP_BELAEGE=['Eis','Asphalt','Kunststoff','Beton','Pflaster','Holz'];
 let tpLocInfo={},tpLocInfoLoaded=false;
+const TP_BELAG_FARBE={eis:'#2f7fb8',asphalt:'#6b6b6b',kunststoff:'#2f8a4e',beton:'#8a8a8a',pflaster:'#8a6a4a',holz:'#9a6a2e'};
+function tpLocInfoHtml(loc){
+ if(!tpLocInfoLoaded&&!tpLocInfoLoading){tpLocInfoLoading=true;tpLoadLocationInfo().then(()=>{if(Object.keys(tpLocInfo).length&&document.getElementById('tournamentPlanner')?.classList.contains('active'))renderTournamentPlanner()}).finally(()=>{tpLocInfoLoading=false});}
+ const i=tpLocInfo[tpLocKey(loc)];if(!i||!(i.bahnen||i.belag))return '';
+ const c=TP_BELAG_FARBE[String(i.belag||'').toLowerCase()]||'rgba(255,255,255,.28)';
+ return '<div class="tp-loc-info">'+(i.bahnen?'<span class="tp-chip">'+esc(i.bahnen)+' Bahnen</span>':'')+(i.belag?'<span class="tp-chip" style="background:'+c+'">'+esc(i.belag)+'</span>':'')+'</div>';
+}
+let tpLocInfoLoading=false;
 async function tpLoadLocationInfo(){
  if(!firebaseReady||!firestoreDb)return;
  try{const snap=await firestoreDb.collection('appSettings').doc('veranstaltungsorte').get({source:'server'});tpLocInfo=(snap.exists&&snap.data().orte)||{};tpLocInfoLoaded=true;}
- catch(e){console.warn('Veranstaltungsorte:',e);}
+ catch(e){tpLocInfoLoaded=true;console.warn('Veranstaltungsorte:',e);}
 }
 async function tpSaveLocationInfo(){
  const el=document.getElementById('tpLocAdmin');const list=el&&el._list;if(!list)return;
@@ -5535,7 +5543,7 @@ function renderTournamentPlanner(){
       +'<div class="tp-meta">'
       +'<div class="tp-date"><div>'+(tpDayLabel(x.date)?esc(tpDayLabel(x.date))+' · ':'')+esc(tpFormatDate(x.date))+'</div>'+(x.time?'<div>'+esc(x.time)+' Uhr</div>':compact?'':'<div>&nbsp;</div>')+'</div>'
       +'<span class="tp-type-locked-value">'+esc(tpCanonicalType(x.type)||'– keine –')+(x.contestClass?' · '+esc(x.contestClass):'')+'</span>'
-      +(x.location?'<div class="tp-loc">📍 '+esc(x.location)+'</div>':'')
+      +(x.location?'<div class="tp-loc">📍 '+esc(x.location)+'</div>'+tpLocInfoHtml(x.location):'')
       +'</div>'
       +resultHtml
       +(allowsPlayers && compact
@@ -5544,8 +5552,8 @@ function renderTournamentPlanner(){
       +(allowsPlayers?('<div class="tp-fields">'
       +'<div class="tp-fields-row">'
       +(isWhiteboardUser()
-        ?'<div class="tp-row"><label>Gemeldet von</label><button type="button" class="tp-wb-player-btn" data-tp-field="reportedBy" data-tp-value="'+esc(x.reportedBy||'')+'" onclick="tpOpenWhiteboardPlayerPicker('+jsArg(x.id)+',\'reportedBy\',null,'+jsArg(x.reportedBy||'')+')">'+esc(x.reportedBy||'– auswählen –')+'</button></div>'
-        :'<div class="tp-row'+(playersDisabled?' tp-players-disabled':'')+'"><label>Gemeldet von</label><select data-tp-field="reportedBy" '+(playersDisabled?'disabled ':'')+'onchange="tpUpdateField('+jsArg(x.id)+',\'reportedBy\',null,this.value)">'+tpPlayerOptionsHtml(x.reportedBy)+'</select></div>')
+        ?'<div class="tp-row tp-row-rep"><label>Gemeldet von</label><button type="button" class="tp-wb-player-btn" data-tp-field="reportedBy" data-tp-value="'+esc(x.reportedBy||'')+'" onclick="tpOpenWhiteboardPlayerPicker('+jsArg(x.id)+',\'reportedBy\',null,'+jsArg(x.reportedBy||'')+')">'+esc(x.reportedBy||'– auswählen –')+'</button></div>'
+        :'<div class="tp-row tp-row-rep'+(playersDisabled?' tp-players-disabled':'')+'"><label>Gemeldet von</label><select data-tp-field="reportedBy" '+(playersDisabled?'disabled ':'')+'onchange="tpUpdateField('+jsArg(x.id)+',\'reportedBy\',null,this.value)">'+tpPlayerOptionsHtml(x.reportedBy)+'</select></div>')
       +playerFields
       +'</div>'
       +'</div>'):'')
