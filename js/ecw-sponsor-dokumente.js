@@ -37,7 +37,7 @@
     return {
       name: c.invoiceIssuerName || 'Eis Club Wegscheid e.V.',
       short: 'EC Wegscheid',
-      address: c.invoiceIssuerStreet || 'Bahnhofstraße 27',
+      address: c.invoiceIssuerStreet || 'Kramerschlag 4',
       zipCity: c.invoiceIssuerZipCity || '94110 Wegscheid',
       vatId: c.invoiceVatId || 'DE358517420',
       vatMode: c.invoiceVatMode || 'regel',          // regel = 19 % / klein = § 19 UStG
@@ -143,8 +143,6 @@
     T(60, 130, 'Bankverbindung', {size: 11});
     page.drawLine({start: {x: 60, y: 128}, end: {x: 60 + f.widthOfTextAtSize('Bankverbindung', 11), y: 128}, thickness: .6, color: black});
     T(60, 112, iss.bankName); T(240, 112, 'BIC ' + iss.bic); T(360, 112, 'IBAN ' + iss.iban);
-    const own = 'Die Ware bleibt bis zur vollständigen Bezahlung unser Eigentum!';
-    T((595 - f.widthOfTextAtSize(own, 10.5)) / 2, 70, own, {size: 10.5});
     T(60, 40, iss.name + ' · ' + iss.address + ' · ' + iss.zipCity + ' · USt-IdNr. ' + iss.vatId, {size: 8, color: grey});
     return {bytes: await doc.save(), no, year};
   }
@@ -193,7 +191,7 @@
     check(L, y - 1, !useExempt);
     y = para(L + 14, y, 'Die Einhaltung der satzungsmäßigen Voraussetzungen nach den §§ 51, 59, 60 und 61 AO wurde vom Finanzamt ' + (c.sponsor60aOffice || '..........................') + ', StNr. ' + (c.sponsor60aTaxNumber || '..........') + ' mit Bescheid vom ' + (c.sponsor60aDate ? dateDE(c.sponsor60aDate) : '..........') + ' nach § 60a AO gesondert festgestellt. Wir fördern nach unserer Satzung (Angabe des begünstigten Zwecks / der begünstigten Zwecke) ' + (c.sponsorPurpose || '..........') + '.', W - 14, {size: 7.5, bold: true});
     y -= 18;
-    const purpose = s.receiptPurpose || s.invoiceText || c.sponsorPurpose || '';
+    const purpose = s.receiptPurpose || c.sponsorPurpose || '';
     const top = y;
     T(L + 4, y - 9, 'Es wird bestätigt, dass die Zuwendung nur zur Förderung (Angabe des begünstigten Zwecks / der begünstigten Zwecke)', {size: 7});
     para(L + 120, y - 28, purpose, W - 140, {size: 10});
