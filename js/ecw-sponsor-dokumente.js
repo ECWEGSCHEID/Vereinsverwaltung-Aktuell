@@ -285,7 +285,7 @@
       : (c.mailTextReceipt || '{gruss}\n\nherzlichen Dank für Ihre Spende an den EC Wegscheid. Anbei erhalten Sie die Zuwendungsbestätigung für Ihre Unterlagen.\n\nMit sportlichen Grüßen\nEC Wegscheid');
     return tpl.replace('{gruss}', gruss).replace('{nummer}', who.docNo || '');
   }
-  function mailDialog(title, bytes, fileName, who, status) {
+  function mailDialog(title, bytes, fileName, who, status, sub) {
     const H2 = t => String(t ?? '').replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
     const m = document.createElement('div');
     m.style.cssText = 'position:fixed;inset:0;z-index:10000;background:#000c;display:flex;align-items:center;justify-content:center';
@@ -296,6 +296,7 @@
       + '<p class="smallnote">Anhang: 📎 ' + H2(fileName) + '<br>Absender: info@ec-wegscheid.de</p>'
       + '<label class="smallnote" style="display:flex;gap:6px;align-items:center"><input type="checkbox" data-rr checked style="width:auto"> Lesebestätigung anfordern</label>'
       + '<label class="smallnote" style="display:flex;gap:6px;align-items:center"><input type="checkbox" data-cc checked style="width:auto"> Kopie an m.stadler@ec-wegscheid.de</label>'
+      + (sub ? '<label class="smallnote" style="display:flex;gap:6px;align-items:center"><input type="checkbox" data-od checked style="width:auto"> Zusätzlich im OneDrive-Ordner ablegen (' + H2(sub.join(' / ')) + ')</label>' : '')
       + '<p data-st class="smallnote" style="min-height:18px"></p>'
       + '<div style="display:flex;gap:8px;justify-content:flex-end"><button class="btn" data-x>Abbrechen</button><button class="btn primary" data-send>✉ Jetzt senden</button></div></div>';
     m.querySelector('[data-txt]').value = mailText(title, who);
@@ -305,13 +306,19 @@
       const to = m.querySelector('[data-to]').value.trim();
       if (!/^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test(to)) { st.textContent = 'Bitte eine gültige E-Mail-Adresse eingeben.'; return; }
       if (!confirm(title + ' jetzt an ' + to + ' senden?')) return;
-      const btn = m.querySelector('[data-send]'); btn.disabled = true; st.textContent = 'Wird gesendet …';
+      const btn = m.querySelector('[data-send]'); btn.disabled = true;
+      let saved = '';
+      if (m.querySelector('[data-od]')?.checked) {
+        try { st.textContent = 'Wird im OneDrive-Ordner abgelegt …'; saved = ' · ☁ abgelegt: ' + await saveToFolder(bytes, sub, fileName); }
+        catch (e) { saved = ' · OneDrive-Ablage fehlgeschlagen: ' + (e.name === 'AbortError' ? 'abgebrochen' : (e.message || e)); }
+      }
+      st.textContent = 'Wird gesendet …';
       try {
         await mailCallable()({to, subject: m.querySelector('[data-sub]').value.trim(), text: m.querySelector('[data-txt]').value, fileName, pdfBase64: b64(bytes), readReceipt: m.querySelector('[data-rr]').checked, copy: m.querySelector('[data-cc]').checked});
         m.remove();
-        if (status) status.textContent = '✓ E-Mail an ' + to + ' gesendet' + (m.querySelector('[data-cc]').checked ? ' (Kopie an m.stadler@ec-wegscheid.de)' : '') + '.';
+        if (status) status.textContent = '✓ E-Mail an ' + to + ' gesendet' + (m.querySelector('[data-cc]').checked ? ' (Kopie an m.stadler@ec-wegscheid.de)' : '') + saved + '.';
         try { const s = (S.sponsors || []).find(x => +x.id === +who.id); if (s) { (s.mailLog = s.mailLog || []).push({date: new Date().toISOString(), to, doc: fileName}); save(); } } catch (e) {}
-      } catch (e) { btn.disabled = false; st.textContent = 'Nicht gesendet: ' + (e.message || e); }
+      } catch (e) { btn.disabled = false; const od = m.querySelector('[data-od]'); if (saved.includes('abgelegt') && od) od.checked = false; st.textContent = 'Nicht gesendet: ' + (e.message || e) + saved; }
     };
     document.body.appendChild(m);
   }
@@ -344,7 +351,7 @@
       try { st.textContent = 'Wird gespeichert …'; const p = await saveToFolder(bytes, sub, fileName); st.textContent = '✓ Gespeichert: ' + p; }
       catch (e) { st.textContent = e.name === 'AbortError' ? 'Abgebrochen.' : (e.message || String(e)); }
     };
-    m.querySelector('[data-mail]')?.addEventListener('click', () => mailDialog(title, bytes, fileName, who, st));
+    m.querySelector('[data-mail]')?.addEventListener('click', () => mailDialog(title, bytes, fileName, who, st, sub));
     getFolder().then(h => { if (h) st.textContent = 'Ablage-Ordner: ' + h.name + ' (Unterordner ' + sub.join(' / ') + ')'; else st.textContent = 'Beim ersten Ablegen den OneDrive-Ordner des Vereins auswählen.'; });
     document.body.appendChild(m);
   }
