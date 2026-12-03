@@ -13,7 +13,8 @@ const db={doc:p=>ref(p),collection:c=>({doc:id=>ref(c+'/'+id),where:(f,op,v)=>({
 class HttpsError extends Error{constructor(code,msg){super(msg);this.code=code}}
 let handler;
 const mocks={'firebase-admin/app':{initializeApp(){}},'firebase-admin/firestore':{getFirestore:()=>db},
- 'firebase-functions/v2/https':{HttpsError,onCall:(o,f)=>{handler=f;return f}},
+ 'firebase-functions/v2/https':{HttpsError,onCall:(o,f)=>{handler=handler||f;return f}},
+ 'firebase-functions/params':{defineSecret:()=>({value:()=>''})},
 };
 const orig=Module._load;Module._load=function(r,...a){return mocks[r]??orig.call(this,r,...a)};
 require(path.join(__dirname,'..','index.js'));
