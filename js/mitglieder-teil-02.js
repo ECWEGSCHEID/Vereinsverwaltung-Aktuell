@@ -946,6 +946,8 @@ function serialToggleMember(key,checked){
 }
 function serialSelectAll(on){serialSelected=on?new Set(serialActiveMembers().map(serialMemberKey)):new Set();renderSerialMembers()}
 function serialOpen(){if(!ensureAdmin())return;serialSelected=new Set();$("serialSearch").value="";page("serial")}
+// Zurück in den Admin-Bereich der Mitgliederverwaltung (Reiter Serienbrief)
+function serialBack(){page("admin");try{adminSection("serial")}catch(e){}}
 async function serialPdfPages(file){
  if(!window.pdfjsLib)throw new Error("PDF-Bibliothek konnte nicht geladen werden. Bitte Internetverbindung prüfen.");
  window.pdfjsLib.GlobalWorkerOptions.workerSrc="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
