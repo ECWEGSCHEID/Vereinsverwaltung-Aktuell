@@ -1,0 +1,22 @@
+{
+  "id": "./smartphone-mitglieder.html",
+  "name": "EC Wegscheid Mitglieder",
+  "short_name": "ECW Mitglieder",
+  "start_url": "./smartphone-mitglieder.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#111111",
+  "theme_color": "#380507",
+  "icons": [
+    {
+      "src": "bilder/icon-mitglieder-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "bilder/icon-mitglieder-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}
