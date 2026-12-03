@@ -1025,7 +1025,13 @@ function isWhiteboardUser(){
    && appPermissions.shView===true && appPermissions.tp===true
    && !['tv','jm','t','o','n','p','sp','mv','m','lk','sh'].some(k=>appPermissions[k]===true);
 }
-function prefersPresentationStart(){return !!(firebaseAuthUser&&appPermissions.admin!==true&&canViewApp('sh'));}
+function prefersPresentationStart(){
+ // V3.1.160: Link „startseite.html“ → nach der Anmeldung Startseite, „verwaltung.html“ → Verwaltungsmenü (wenn berechtigt)
+ const z=window.ECW_ZIEL;
+ if(firebaseAuthUser&&z==='startseite'&&canViewApp('sh'))return true;
+ if(firebaseAuthUser&&z==='verwaltung'&&(appPermissions.admin===true||Object.keys(APP_PERMISSIONS).some(k=>!k.endsWith('View')&&hasAppPermission(k))))return false;
+ return !!(firebaseAuthUser&&appPermissions.admin!==true&&canViewApp('sh'));
+}
 function canViewApp(k){
  const editKey=k==='shView'?'sh':k;
  if(isPublicWhiteboardMode())return PRESENTATION_PERMISSIONS.includes(editKey);
