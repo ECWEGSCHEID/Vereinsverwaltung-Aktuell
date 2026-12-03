@@ -5410,7 +5410,8 @@ setTimeout(()=>{tpLoadCentralPlayerList();},2500);
 function tpLocKey(l){return String(l||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/ß/g,'ss').replace(/[^a-z0-9]+/g,'');}
 function tpLocationOptionsHtml(){
  // gleiche Orte in unterschiedlicher Schreibweise (Leerzeichen, Groß/klein) nur einmal vorschlagen
- const seen=new Map();(data.tournamentPlanner||[]).forEach(x=>{const l=String(x&&x.location||'').trim().replace(/\s+/g,' ');if(l&&!seen.has(tpLocKey(l)))seen.set(tpLocKey(l),l)});
+ if(!tpLocInfoLoaded&&!tpLocInfoLoading){tpLocInfoLoading=true;tpLoadLocationInfo().then(()=>{const dl=document.getElementById('tpLocationList');if(dl)dl.innerHTML=tpLocationOptionsHtml()}).finally(()=>{tpLocInfoLoading=false});}
+ const seen=new Map();(data.tournamentPlanner||[]).forEach(x=>{const l=String(x&&x.location||'').trim().replace(/\s+/g,' ');if(l&&!seen.has(tpLocKey(l))&&!tpLocInfo[tpLocKey(l)]?.hidden)seen.set(tpLocKey(l),l)});
  return [...seen.values()].sort((a,b)=>a.localeCompare(b,'de')).map(l=>'<option value="'+esc(l)+'">').join('');
 }
 // V3.1.172: Infos je Veranstaltungsort (Anzahl Bahnen, Belag) – Firebase appSettings/veranstaltungsorte
@@ -5423,7 +5424,7 @@ function tpLocInfoHtml(loc){
  const c=TP_BELAG_FARBE[String(i.belag||'').toLowerCase()]||'rgba(255,255,255,.28)';
  return '<div class="tp-loc-info">'+(i.art?'<span class="tp-chip" style="background:'+(i.art==='Halle'?'#6a4c93':'#3d8a3d')+'">'+esc(i.art)+'</span>':'')+(i.bahnen?'<span class="tp-chip">'+esc(i.bahnen)+' Bahnen</span>':'')+(i.belag?'<span class="tp-chip" style="background:'+c+'">'+esc(i.belag)+'</span>':'')+'</div>';
 }
-let tpLocInfoLoading=false;
+let tpLocInfoLoading=false,tpLocShowHidden=false;
 async function tpLoadLocationInfo(){
  if(!firebaseReady||!firestoreDb)return;
  try{const snap=await firestoreDb.collection('appSettings').doc('veranstaltungsorte').get({source:'server'});tpLocInfo=(snap.exists&&snap.data().orte)||{};tpLocInfoLoaded=true;}
@@ -5434,39 +5435,43 @@ async function tpSaveLocationInfo(){
  const st=document.getElementById('tpLocInfoStatus');
  const next={...tpLocInfo};
  list.forEach(([l],i)=>{
-  const art=String(document.getElementById('tpLocArt'+i)?.value||'');
+  const art=String(document.getElementById('tpLocArt'+i)?.value||''),hid=!!document.getElementById('tpLocHide'+i)?.checked;
   const b=String(document.getElementById('tpLocBahnen'+i)?.value||'').trim(),g=String(document.getElementById('tpLocBelag'+i)?.value||'').trim().slice(0,40);
   const n=b?Math.max(1,Math.min(30,Math.round(Number(b))||0)):'';
   const k=tpLocKey(l);
-  if(n||g||art)next[k]={name:l,art,bahnen:n||'',belag:g};else delete next[k];
+  if(n||g||art||hid)next[k]={name:l,art,bahnen:n||'',belag:g,...(hid?{hidden:true}:{})};else delete next[k];
  });
  if(!firebaseReady||!firestoreDb){showToast('Firebase ist nicht verbunden.');return;}
  try{
   await fbTimeout(firestoreDb.collection('appSettings').doc('veranstaltungsorte').set({orte:next,updatedAt:new Date().toISOString(),updatedBy:firebaseAuthUser?.email||''}),30000,'Veranstaltungsorte speichern');
-  tpLocInfo=next;if(st)st.textContent='Gespeichert.';showToast('Bahnen und Belag gespeichert.');
+  tpLocInfo=next;if(st)st.textContent='Gespeichert.';showToast('Veranstaltungsorte gespeichert.');tpRenderLocationAdmin();const dl=document.getElementById('tpLocationList');if(dl)dl.innerHTML=tpLocationOptionsHtml();
  }catch(e){if(st)st.textContent='Speichern nicht möglich: '+(e.message||e);showToast('Speichern nicht möglich – Firestore-Regel für appSettings/veranstaltungsorte prüfen.',8000);}
 }
 // V3.1.171: Veranstaltungsorte bearbeiten – umbenennen bzw. doppelte zusammenführen (ändert alle Veranstaltungen mit diesem Ort)
 function tpRenderLocationAdmin(){
  const el=document.getElementById('tpLocAdmin');if(!el)return;
  const m=new Map();(data.tournamentPlanner||[]).forEach(x=>{const l=String(x&&x.location||'');if(l.trim())m.set(l,(m.get(l)||0)+1)});
- const list=[...m.entries()].sort((a,b)=>a[0].localeCompare(b[0],'de'));
+ const all=[...m.entries()].sort((a,b)=>a[0].localeCompare(b[0],'de'));
+ const hiddenCount=all.filter(([l])=>tpLocInfo[tpLocKey(l)]?.hidden).length;
+ const list=tpLocShowHidden?all:all.filter(([l])=>!tpLocInfo[tpLocKey(l)]?.hidden);
  const groups=new Map();list.forEach(([l])=>{const k=tpLocKey(l);groups.set(k,(groups.get(k)||0)+1)});
  // ähnliche Orte (gleicher Anfang) markieren
  const words=l=>tpLocKey(String(l).split(/[\s,–-]+/)[0]||'');
  const firstCount=new Map();list.forEach(([l])=>{const w=words(l);if(w)firstCount.set(w,(firstCount.get(w)||0)+1)});
- el.innerHTML='<p class="small">'+list.length+' Orte. Halle / Freibahn, Bahnen und Belag eintragen und speichern. Zum Zusammenführen einfach den Namen eines anderen Ortes eintragen (Vorschlagsliste) und „Übernehmen“ drücken – alle Veranstaltungen mit diesem Ort werden geändert. Gelb = gleiche Schreibweise bis auf Leerzeichen/Groß‑klein, hellgelb = gleicher Anfang.</p>'
+ el.innerHTML='<label style="display:flex;align-items:center;gap:8px;margin:0 0 6px"><input type="checkbox" style="width:auto;margin:0"'+(tpLocShowHidden?' checked':'')+' onchange="tpLocShowHidden=this.checked;tpRenderLocationAdmin()"> Ausgeblendete Orte anzeigen ('+hiddenCount+')</label>'
+  +'<p class="small">'+list.length+' Orte. Einmalige Orte mit „Ausblenden“ markieren und speichern – sie erscheinen dann nicht mehr in dieser Liste und nicht mehr als Vorschlag. Halle / Freibahn, Bahnen und Belag eintragen und speichern. Zum Zusammenführen einfach den Namen eines anderen Ortes eintragen (Vorschlagsliste) und „Übernehmen“ drücken – alle Veranstaltungen mit diesem Ort werden geändert. Gelb = gleiche Schreibweise bis auf Leerzeichen/Groß‑klein, hellgelb = gleicher Anfang.</p>'
   +'<datalist id="tpLocAdminList">'+list.map(([l])=>'<option value="'+esc(l)+'">').join('')+'</datalist>'
   +'<datalist id="tpBelagList">'+TP_BELAEGE.map(b=>'<option value="'+esc(b)+'">').join('')+'</datalist>'
-  +'<div class="row" style="justify-content:flex-end;margin:6px 0"><button type="button" class="primary" onclick="tpSaveLocationInfo()">💾 Bahnen und Belag speichern</button></div>'
-  +'<table class="tp-loc-table"><tr><th>Ort</th><th style="width:60px">Anzahl</th><th style="width:80px">Bahnen</th><th style="width:150px">Belag</th><th style="width:110px">Halle / Freibahn</th><th>Neuer Name</th><th></th></tr>'
+  +'<div class="row" style="justify-content:flex-end;margin:6px 0"><button type="button" class="primary" onclick="tpSaveLocationInfo()">💾 Speichern</button></div>'
+  +'<table class="tp-loc-table"><tr><th>Ort</th><th style="width:60px">Anzahl</th><th style="width:80px">Bahnen</th><th style="width:150px">Belag</th><th style="width:110px">Halle / Freibahn</th><th style="width:80px">Ausblenden</th><th>Neuer Name</th><th></th></tr>'
   +list.map(([l,n],i)=>{const dup=groups.get(tpLocKey(l))>1,sim=!dup&&firstCount.get(words(l))>1,info=tpLocInfo[tpLocKey(l)]||{};
     return '<tr style="'+(dup?'background:#6a5a00':sim?'background:#3d3600':'')+'"><td>'+esc(l)+'</td><td>'+n+'</td>'
      +'<td><input id="tpLocBahnen'+i+'" type="number" min="1" max="30" inputmode="numeric" value="'+esc(info.bahnen||'')+'"></td>'
      +'<td><input id="tpLocBelag'+i+'" list="tpBelagList" maxlength="40" value="'+esc(info.belag||'')+'"></td>'
      +'<td><select id="tpLocArt'+i+'"><option value="">–</option>'+['Halle','Freibahn'].map(a=>'<option'+(info.art===a?' selected':'')+'>'+a+'</option>').join('')+'</select></td>'
+     +'<td style="text-align:center"><input id="tpLocHide'+i+'" type="checkbox" style="width:auto"'+(info.hidden?' checked':'')+'></td>'
      +'<td><input id="tpLocNew'+i+'" list="tpLocAdminList" value="'+esc(l)+'" style="width:100%"></td><td><button type="button" onclick="tpRenameLocation('+i+')">Übernehmen</button></td></tr>'}).join('')
-  +'</table><div class="row" style="justify-content:flex-end;margin:8px 0 0"><button type="button" class="primary" onclick="tpSaveLocationInfo()">💾 Bahnen und Belag speichern</button></div><p class="small" id="tpLocInfoStatus"></p>';
+  +'</table><div class="row" style="justify-content:flex-end;margin:8px 0 0"><button type="button" class="primary" onclick="tpSaveLocationInfo()">💾 Speichern</button></div><p class="small" id="tpLocInfoStatus"></p>';
  el._list=list;
 }
 async function tpRenameLocation(i){
