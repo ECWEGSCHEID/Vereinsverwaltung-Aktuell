@@ -2382,3 +2382,6 @@ span.tp-result-open{cursor:default}
  #tournamentPlanner .tp-row select,#tournamentPlanner .tp-row .tp-wb-player-btn{width:100%;min-width:0;padding:clamp(4px,.36vw,7px) clamp(6px,.5vw,10px);font-size:clamp(12px,.84vw,16px)}
  #tournamentPlanner .tp-row-rep{margin-right:clamp(16px,2.4vw,46px)}
 }
+/* V3.1.174: leere Spielerplätze (z. B. Duo) halten die Spalten bündig – nur in der breiten Ansicht */
+.tp-row-empty{display:none}
+@media(min-width:1101px){#tournamentPlanner .tp-row.tp-row-empty{display:flex;visibility:hidden}}
