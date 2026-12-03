@@ -32,6 +32,7 @@ jobs:
         run: |
           node --check functions/index.js
           node --check functions/booking.js
+          node --check functions/mail.js
           node functions/test/run.js
 
   deploy:
@@ -64,6 +65,17 @@ jobs:
       - name: Abhängigkeiten installieren
         if: steps.secret.outputs.ok == 'true'
         run: npm install --prefix functions --omit=dev --no-audit --no-fund
-      - name: ecwBahnreservierung bereitstellen
+      - name: Kennwort Vereins-Postfach als Secret hinterlegen
         if: steps.secret.outputs.ok == 'true'
-        run: npx --yes firebase-tools@14 deploy --only functions:ecwBahnreservierung --project ec-wegscheid-verwaltung-neu --non-interactive --force
+        env:
+          SMTP_PASSWORT: ${{ secrets.SMTP_PASSWORT }}
+        run: |
+          if [ -z "$SMTP_PASSWORT" ]; then
+            echo "Secret SMTP_PASSWORT fehlt – E-Mail-Versand bleibt ohne Kennwort." >> "$GITHUB_STEP_SUMMARY"
+          else
+            printf '%s' "$SMTP_PASSWORT" | npx --yes firebase-tools@14 functions:secrets:set SMTP_PASSWORT --data-file=- --project ec-wegscheid-verwaltung-neu --non-interactive --force \
+              || echo "Secret konnte nicht gesetzt werden (Berechtigung Secret Manager für das Dienstkonto prüfen)." >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - name: Server-Funktionen bereitstellen
+        if: steps.secret.outputs.ok == 'true'
+        run: npx --yes firebase-tools@14 deploy --only functions:ecwBahnreservierung,functions:ecwMailVersand --project ec-wegscheid-verwaltung-neu --non-interactive --force

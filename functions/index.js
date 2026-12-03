@@ -298,3 +298,6 @@ exports.ecwBahnreservierung = onCall({region: 'europe-west3', maxInstances: 2}, 
 
   throw new HttpsError('invalid-argument', 'Bitte eine gültige zukünftige Buchungszeit wählen.');
 });
+
+// E-Mail-Versand (Rechnungen / Spendenbestätigungen)
+exports.ecwMailVersand = require('./mail').ecwMailVersand;

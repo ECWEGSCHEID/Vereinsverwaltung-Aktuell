@@ -271,9 +271,54 @@
     return root.name + '/' + sub.join('/') + '/' + name;
   }
 
+  // ---------------- E-Mail-Versand (prüfen, dann senden; Lesebestätigung, Kopie an den Verein) ----------------
+  function b64(bytes) { let s = ''; for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000)); return btoa(s); }
+  function mailCallable() {
+    const fb = (window.parent && window.parent.firebase) || window.firebase;
+    if (!fb || !fb.app || !fb.app().functions) throw new Error('Server-Verbindung nicht verfügbar – bitte über die Vereinsverwaltung öffnen.');
+    return fb.app().functions('europe-west3').httpsCallable('ecwMailVersand');
+  }
+  function mailText(title, who) {
+    const c = settings(), name = who.contact || who.company || '';
+    const gruss = name ? 'Guten Tag ' + name + ',' : 'Guten Tag,';
+    const tpl = title === 'Rechnung' ? (c.mailTextInvoice || '{gruss}\n\nvielen Dank für Ihre Unterstützung des EC Wegscheid. Anbei erhalten Sie unsere Rechnung {nummer}.\n\nMit sportlichen Grüßen\nEC Wegscheid')
+      : (c.mailTextReceipt || '{gruss}\n\nherzlichen Dank für Ihre Spende an den EC Wegscheid. Anbei erhalten Sie die Zuwendungsbestätigung für Ihre Unterlagen.\n\nMit sportlichen Grüßen\nEC Wegscheid');
+    return tpl.replace('{gruss}', gruss).replace('{nummer}', who.docNo || '');
+  }
+  function mailDialog(title, bytes, fileName, who, status) {
+    const H2 = t => String(t ?? '').replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
+    const m = document.createElement('div');
+    m.style.cssText = 'position:fixed;inset:0;z-index:10000;background:#000c;display:flex;align-items:center;justify-content:center';
+    m.innerHTML = '<div style="background:#1d1a1c;color:#fff;border:1px solid #ffffff33;border-radius:12px;padding:18px;width:min(640px,95vw)"><h3 style="margin:0 0 10px">E-Mail prüfen und senden</h3>'
+      + '<div class="field"><label>An</label><input data-to type="email" value="' + H2(who.email || '') + '"></div>'
+      + '<div class="field"><label>Betreff</label><input data-sub value="' + H2((title === 'Rechnung' ? 'Rechnung ' + (who.docNo || '') : (title.includes('Sach') ? 'Bestätigung über Sachzuwendung' : 'Spendenbestätigung')) + ' – EC Wegscheid') + '"></div>'
+      + '<div class="field"><label>Text</label><textarea data-txt rows="8"></textarea></div>'
+      + '<p class="smallnote">Anhang: 📎 ' + H2(fileName) + '<br>Absender: info@ec-wegscheid.de</p>'
+      + '<label class="smallnote" style="display:flex;gap:6px;align-items:center"><input type="checkbox" data-rr checked style="width:auto"> Lesebestätigung anfordern</label>'
+      + '<label class="smallnote" style="display:flex;gap:6px;align-items:center"><input type="checkbox" data-cc checked style="width:auto"> Kopie an m.stadler@ec-wegscheid.de</label>'
+      + '<p data-st class="smallnote" style="min-height:18px"></p>'
+      + '<div style="display:flex;gap:8px;justify-content:flex-end"><button class="btn" data-x>Abbrechen</button><button class="btn primary" data-send>✉ Jetzt senden</button></div></div>';
+    m.querySelector('[data-txt]').value = mailText(title, who);
+    const st = m.querySelector('[data-st]');
+    m.querySelector('[data-x]').onclick = () => m.remove();
+    m.querySelector('[data-send]').onclick = async () => {
+      const to = m.querySelector('[data-to]').value.trim();
+      if (!/^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test(to)) { st.textContent = 'Bitte eine gültige E-Mail-Adresse eingeben.'; return; }
+      if (!confirm(title + ' jetzt an ' + to + ' senden?')) return;
+      const btn = m.querySelector('[data-send]'); btn.disabled = true; st.textContent = 'Wird gesendet …';
+      try {
+        await mailCallable()({to, subject: m.querySelector('[data-sub]').value.trim(), text: m.querySelector('[data-txt]').value, fileName, pdfBase64: b64(bytes), readReceipt: m.querySelector('[data-rr]').checked, copy: m.querySelector('[data-cc]').checked});
+        m.remove();
+        if (status) status.textContent = '✓ E-Mail an ' + to + ' gesendet' + (m.querySelector('[data-cc]').checked ? ' (Kopie an m.stadler@ec-wegscheid.de)' : '') + '.';
+        try { const s = (S.sponsors || []).find(x => +x.id === +who.id); if (s) { (s.mailLog = s.mailLog || []).push({date: new Date().toISOString(), to, doc: fileName}); save(); } } catch (e) {}
+      } catch (e) { btn.disabled = false; st.textContent = 'Nicht gesendet: ' + (e.message || e); }
+    };
+    document.body.appendChild(m);
+  }
+
   // ---------------- Vorschau-Dialog ----------------
   const fileSafe = t => clean(t).replace(/[^\wäöüÄÖÜß\-]+/g, '_').replace(/_+/g, '_').replace(/^_|_$/g, '').slice(0, 60) || 'Sponsor';
-  function showDoc(title, bytes, fileName, sub) {
+  function showDoc(title, bytes, fileName, sub, who) {
     document.getElementById('ecwDocModal')?.remove();
     const url = URL.createObjectURL(new Blob([bytes], {type: 'application/pdf'}));
     const m = document.createElement('div');
@@ -282,6 +327,7 @@
     m.innerHTML = '<div style="background:#1d1a1c;color:#fff;border:1px solid #ffffff33;border-radius:12px;width:min(980px,96vw);height:94vh;display:flex;flex-direction:column;overflow:hidden">'
       + '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:10px 12px;border-bottom:1px solid #ffffff22"><b style="flex:1;font-size:17px"></b>'
       + '<button class="btn primary" data-save>☁ In OneDrive ablegen</button><button class="btn" data-folder title="Anderen OneDrive-Ordner wählen">📁 Ordner</button>'
+      + (who ? '<button class="btn" data-mail' + (who.email ? '' : ' disabled title="Keine E-Mail-Adresse hinterlegt"') + '>✉ Senden</button>' : '')
       + '<a class="btn" data-dl>⬇ Herunterladen</a><button class="btn" data-print>🖨 Drucken</button><button class="btn" data-close>Schließen</button></div>'
       + '<p data-status style="margin:0;padding:6px 12px;font-size:13px;min-height:18px"></p>'
       + '<iframe style="flex:1;border:0;background:#525659" title="Vorschau"></iframe></div>';
@@ -298,6 +344,7 @@
       try { st.textContent = 'Wird gespeichert …'; const p = await saveToFolder(bytes, sub, fileName); st.textContent = '✓ Gespeichert: ' + p; }
       catch (e) { st.textContent = e.name === 'AbortError' ? 'Abgebrochen.' : (e.message || String(e)); }
     };
+    m.querySelector('[data-mail]')?.addEventListener('click', () => mailDialog(title, bytes, fileName, who, st));
     getFolder().then(h => { if (h) st.textContent = 'Ablage-Ordner: ' + h.name + ' (Unterordner ' + sub.join(' / ') + ')'; else st.textContent = 'Beim ersten Ablegen den OneDrive-Ordner des Vereins auswählen.'; });
     document.body.appendChild(m);
   }
@@ -308,7 +355,7 @@
     if (s.invoiceRegion === 'eu' && !s.vatId && !confirm('Für eine Rechnung ins Ausland fehlt die USt-IdNr. des Sponsors (unter „Sponsor bearbeiten“). Trotzdem erstellen?')) return;
     try {
       const r = await invoicePdf(s);
-      showDoc('Rechnung', r.bytes, 'Rechnung_' + r.no + '_' + fileSafe(s.company) + '.pdf', ['Rechnungen', r.year]);
+      showDoc('Rechnung', r.bytes, 'Rechnung_' + r.no + '_' + fileSafe(s.company) + '.pdf', ['Rechnungen', r.year], {...s, docNo: r.no});
     } catch (e) { alert('Rechnung konnte nicht erstellt werden: ' + (e.message || e)); }
   }
   async function openReceipt(id) {
@@ -318,7 +365,7 @@
     const ok = await receiptAsk(s); if (!ok) return;
     try {
       const r = await receiptPdf(s);
-      showDoc('Spendenbestätigung', r.bytes, 'Spendenbestaetigung_' + fileSafe(s.company) + '_' + (s.donationDate || s.invoiceDate || today()) + '.pdf', ['Spendenbestaetigungen', r.year]);
+      showDoc('Spendenbestätigung', r.bytes, 'Spendenbestaetigung_' + fileSafe(s.company) + '_' + (s.donationDate || s.invoiceDate || today()) + '.pdf', ['Spendenbestaetigungen', r.year], s);
     } catch (e) { alert('Spendenbestätigung konnte nicht erstellt werden: ' + (e.message || e)); }
   }
   // Abfrage vor der Spendenbestätigung: Tag der Zuwendung (heute voreingestellt) und begünstigter Zweck
