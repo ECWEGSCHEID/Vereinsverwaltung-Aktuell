@@ -165,55 +165,62 @@
     const box = (x, y, w, h) => page.drawRectangle({x, y, width: w, height: h, borderColor: black, borderWidth: .8});
     const check = (x, y, on) => { box(x, y, 7, 7); if (on) { page.drawLine({start: {x: x + 1, y: y + 1}, end: {x: x + 6, y: y + 6}, thickness: .8, color: black}); page.drawLine({start: {x: x + 1, y: y + 6}, end: {x: x + 6, y: y + 1}, thickness: .8, color: black}); } };
     const para = (x, y, text, w, o = {}) => { for (const l of wrap(text, o.bold ? fb : f, o.size || 8, w)) { T(x, y, l, o); y -= (o.size || 8) * 1.3; } return y; };
-    const L = 45, W = 505;
-    let y = 790;
-    T(L, y + 4, 'Aussteller (Bezeichnung und Anschrift der steuerbegünstigten Einrichtung)', {size: 7});
-    box(L, y - 46, W, 44);
-    [c.sponsorLegalName || iss.name, iss.address, iss.zipCity].forEach((l, i) => T(L + 30, y - 12 - i * 11, l, {size: 9.5}));
-    y -= 70;
-    T(L, y, 'Bestätigung über Geldzuwendungen/Mitgliedsbeitrag', {bold: true, size: 9.5});
-    y = para(L, y - 12, 'im Sinne des § 10b des Einkommensteuergesetzes an eine der in § 5 Abs. 1 Nr. 9 des Körperschaftsteuergesetzes bezeichneten Körperschaften, Personenvereinigungen oder Vermögensmassen', W, {size: 7.5});
-    y -= 10;
-    T(L, y, 'Name und Anschrift des Zuwendenden:', {size: 7});
-    box(L, y - 46, W, 42);
-    [s.company, s.contact && s.contact !== s.company ? s.contact : '', s.address, [s.zip, s.city].filter(Boolean).join(' ')].filter(Boolean).slice(0, 4).forEach((l, i) => T(L + 230, y - 12 - i * 10, l, {size: 9}));
-    y -= 62;
+    const L = 45, W = 505, red = rgb(.65, .1, .15);
+    let y = 795;
+    // Aussteller
+    T(L, y + 4, 'Aussteller (Bezeichnung und Anschrift der steuerbegünstigten Einrichtung)', {size: 7.5});
+    box(L, y - 52, W, 50);
+    [[c.sponsorLegalName || iss.name, true], [iss.address, false], [iss.zipCity, false]].forEach(([l, b], i) => T(L + 14, y - 16 - i * 14, l, {size: 11.5, bold: b}));
+    y -= 82;
+    T(L, y, 'Bestätigung über Geldzuwendungen/Mitgliedsbeitrag', {bold: true, size: 13});
+    page.drawLine({start: {x: L, y: y - 4}, end: {x: L + fb.widthOfTextAtSize('Bestätigung über Geldzuwendungen/Mitgliedsbeitrag', 13), y: y - 4}, thickness: 1.2, color: red});
+    y = para(L, y - 18, 'im Sinne des § 10b des Einkommensteuergesetzes an eine der in § 5 Abs. 1 Nr. 9 des Körperschaftsteuergesetzes bezeichneten Körperschaften, Personenvereinigungen oder Vermögensmassen', W, {size: 8});
+    y -= 14;
+    // Zuwendender
+    T(L, y, 'Name und Anschrift des Zuwendenden:', {size: 7.5});
+    box(L, y - 64, W, 60);
+    [s.company, s.contact && s.contact !== s.company ? s.contact : '', s.address, [s.zip, s.city].filter(Boolean).join(' ')].filter(Boolean).slice(0, 4).forEach((l, i) => T(L + 14, y - 18 - i * 14, l, {size: 11.5, bold: i === 0}));
+    y -= 84;
+    // Betrag – drei gleich breite Felder
     const amount = money(s.amountGross) || money(s.amountNet);
     let words = ''; try { words = window.numberToGermanWords ? numberToGermanWords(amount) : ''; } catch (e) {}
-    box(L, y - 34, 150, 34); box(L + 150, y - 34, 205, 34); box(L + 355, y - 34, 150, 34);
-    T(L + 4, y - 9, 'Betrag der Zuwendung - in Ziffern -', {size: 7}); T(L + 154, y - 9, '- in Buchstaben -', {size: 7}); T(L + 359, y - 9, 'Tag der Zuwendung:', {size: 7});
-    T(L + 30, y - 26, euro(amount), {size: 9.5});
-    T(L + 158, y - 26, '- ' + (words.charAt(0).toUpperCase() + words.slice(1)).replace(' Euro und 00 Cent', '') + ' -', {size: words.length > 40 ? 7.5 : 9});
-    T(L + 375, y - 26, dateDE(s.donationDate || s.invoiceDate || today()), {size: 9.5});
-    y -= 56;
-    T(L, y, 'Es handelt sich um den Verzicht auf Erstattung von Aufwendungen', {size: 7.5});
-    T(L + 345, y, 'Ja', {size: 7.5}); check(L + 357, y - 1, s.waiver === true);
-    T(L + 385, y, 'Nein', {size: 7.5}); check(L + 404, y - 1, s.waiver !== true);
+    words = (words.charAt(0).toUpperCase() + words.slice(1)).replace(' Euro und 00 Cent', ' Euro');
+    const cw = W / 3, bh = 44;
+    [['Betrag der Zuwendung – in Ziffern –', euro(amount)], ['– in Buchstaben –', words], ['Tag der Zuwendung', dateDE(s.donationDate || s.invoiceDate || today())]].forEach(([lab, val], i) => {
+      const x = L + i * cw; box(x, y - bh, cw, bh);
+      T(x + 6, y - 11, lab, {size: 7.5});
+      let sz = 12.5; while (sz > 7 && fb.widthOfTextAtSize(clean(val), sz) > cw - 14) sz -= .5;
+      T(x + (cw - fb.widthOfTextAtSize(clean(val), sz)) / 2, y - 32, val, {size: sz, bold: true});
+    });
+    y -= bh + 24;
+    T(L, y, 'Es handelt sich um den Verzicht auf Erstattung von Aufwendungen', {size: 8.5});
+    T(L + 350, y, 'Ja', {size: 8.5}); check(L + 364, y - 1, s.waiver === true);
+    T(L + 395, y, 'Nein', {size: 8.5}); check(L + 417, y - 1, s.waiver !== true);
     y -= 26;
+    // nur die zutreffende Voraussetzung
     const useExempt = !!(c.sponsorTaxOffice || c.sponsorTaxNumber) || !(c.sponsor60aOffice || c.sponsor60aTaxNumber);
-    check(L, y - 1, useExempt);
-    y = para(L + 14, y, 'Wir sind wegen Förderung nach dem Freistellungsbescheid bzw. nach der Anlage zum Körperschaftsteuerbescheid des Finanzamtes ' + (c.sponsorTaxOffice || '..........') + '  StNr. ' + (c.sponsorTaxNumber || '..........') + (c.sponsorExemptionDate ? ' vom ' + dateDE(c.sponsorExemptionDate) : '') + (c.sponsorAssessmentYear ? ' für den letzten Veranlagungszeitraum ' + c.sponsorAssessmentYear : '') + ' nach § 5 Abs. 1 Nr. 9 des Körperschaftsteuergesetzes von der Körperschaftsteuer und nach § 3 Nr. 6 des Gewerbesteuergesetzes von der Gewerbesteuer befreit.', W - 14, {size: 7.5});
-    y -= 12;
-    check(L, y - 1, !useExempt);
-    y = para(L + 14, y, 'Die Einhaltung der satzungsmäßigen Voraussetzungen nach den §§ 51, 59, 60 und 61 AO wurde vom Finanzamt ' + (c.sponsor60aOffice || '..........................') + ', StNr. ' + (c.sponsor60aTaxNumber || '..........') + ' mit Bescheid vom ' + (c.sponsor60aDate ? dateDE(c.sponsor60aDate) : '..........') + ' nach § 60a AO gesondert festgestellt. Wir fördern nach unserer Satzung (Angabe des begünstigten Zwecks / der begünstigten Zwecke) ' + (c.sponsorPurpose || '..........') + '.', W - 14, {size: 7.5, bold: true});
-    y -= 18;
+    check(L, y - 1, true);
+    if (useExempt) y = para(L + 14, y, 'Wir sind wegen Förderung ' + (c.sponsorPurpose ? '(' + c.sponsorPurpose + ') ' : '') + 'nach dem Freistellungsbescheid bzw. nach der Anlage zum Körperschaftsteuerbescheid des Finanzamtes ' + (c.sponsorTaxOffice || '..........') + ', StNr. ' + (c.sponsorTaxNumber || '..........') + (c.sponsorExemptionDate ? ', vom ' + dateDE(c.sponsorExemptionDate) : '') + (c.sponsorAssessmentYear ? ' für den letzten Veranlagungszeitraum ' + c.sponsorAssessmentYear : '') + ' nach § 5 Abs. 1 Nr. 9 des Körperschaftsteuergesetzes von der Körperschaftsteuer und nach § 3 Nr. 6 des Gewerbesteuergesetzes von der Gewerbesteuer befreit.', W - 14, {size: 8.5});
+    else y = para(L + 14, y, 'Die Einhaltung der satzungsmäßigen Voraussetzungen nach den §§ 51, 59, 60 und 61 AO wurde vom Finanzamt ' + (c.sponsor60aOffice || '..........') + ', StNr. ' + (c.sponsor60aTaxNumber || '..........') + ' mit Bescheid vom ' + (c.sponsor60aDate ? dateDE(c.sponsor60aDate) : '..........') + ' nach § 60a AO gesondert festgestellt. Wir fördern nach unserer Satzung ' + (c.sponsorPurpose || '..........') + '.', W - 14, {size: 8.5});
+    y -= 20;
+    // Zweck
     const purpose = s.receiptPurpose || c.sponsorPurpose || '';
-    const top = y;
-    T(L + 4, y - 9, 'Es wird bestätigt, dass die Zuwendung nur zur Förderung (Angabe des begünstigten Zwecks / der begünstigten Zwecke)', {size: 7});
-    para(L + 120, y - 28, purpose, W - 140, {size: 10});
-    T(L + 4, y - 56, 'verwendet wird.', {size: 7});
-    T(L + 4, y - 74, 'Nur für steuerbegünstigte Einrichtungen, bei denen die Mitgliedsbeiträge steuerlich nicht abziehbar sind:', {size: 7, bold: true});
-    check(L + 4, y - 86, true);
-    para(L + 16, y - 85, 'Es wird bestätigt, dass es sich nicht um einen Mitgliedsbeitrag handelt, dessen Abzug nach § 10b Abs. 1 des Einkommensteuergesetzes ausgeschlossen ist.', W - 24, {size: 7});
-    y = top - 106; box(L, y, W, top - y);
-    y -= 70;
-    T(L + 30, y + 4, 'Wegscheid am ' + dateDE(s.receiptDate || today()), {size: 9.5});
+    const top = y, bh2 = 112;
+    box(L, top - bh2, W, bh2);
+    T(L + 8, y - 12, 'Es wird bestätigt, dass die Zuwendung nur zur Förderung (Angabe des begünstigten Zwecks / der begünstigten Zwecke)', {size: 7.5});
+    let py = y - 34; for (const l of wrap(purpose, fb, 12.5, W - 60)) { T(L + (W - fb.widthOfTextAtSize(l, 12.5)) / 2, py, l, {size: 12.5, bold: true}); py -= 15; }
+    T(L + 8, y - 62, 'verwendet wird.', {size: 7.5});
+    T(L + 8, y - 80, 'Nur für steuerbegünstigte Einrichtungen, bei denen die Mitgliedsbeiträge steuerlich nicht abziehbar sind:', {size: 7.5, bold: true});
+    check(L + 8, y - 93, true);
+    para(L + 20, y - 92, 'Es wird bestätigt, dass es sich nicht um einen Mitgliedsbeitrag handelt, dessen Abzug nach § 10b Abs. 1 des Einkommensteuergesetzes ausgeschlossen ist.', W - 28, {size: 7.5});
+    y = top - bh2 - 70;
+    T(L + 14, y + 6, 'Wegscheid, am ' + dateDE(s.receiptDate || today()), {size: 11});
     page.drawLine({start: {x: L, y: y}, end: {x: L + W, y: y}, thickness: .6, color: black});
-    T(L, y - 10, '(Ort, Datum und Unterschrift des Zuwendungsempfängers)', {size: 7});
-    y -= 50;
-    T(L, y, 'Hinweis:', {size: 7, bold: true});
-    y = para(L, y - 10, 'Wer vorsätzlich oder grob fahrlässig eine unrichtige Zuwendungsbestätigung erstellt oder veranlasst, dass Zuwendungen nicht zu den in der Zuwendungsbestätigung angegebenen steuerbegünstigten Zwecken verwendet werden, haftet für die entgangene Steuer (§ 10b Abs. 4 EStG, § 9 Abs. 3 KStG, § 9 Nr. 5 GewStG).', W, {size: 7});
-    y -= 6;
+    T(L, y - 11, '(Ort, Datum und Unterschrift des Zuwendungsempfängers)', {size: 7.5});
+    y -= 46;
+    T(L, y, 'Hinweis:', {size: 7.5, bold: true});
+    y = para(L, y - 11, 'Wer vorsätzlich oder grob fahrlässig eine unrichtige Zuwendungsbestätigung erstellt oder veranlasst, dass Zuwendungen nicht zu den in der Zuwendungsbestätigung angegebenen steuerbegünstigten Zwecken verwendet werden, haftet für die entgangene Steuer (§ 10b Abs. 4 EStG, § 9 Abs. 3 KStG, § 9 Nr. 5 GewStG).', W, {size: 7});
+    y -= 5;
     para(L, y, 'Diese Bestätigung wird nicht als Nachweis für die steuerliche Berücksichtigung der Zuwendung anerkannt, wenn das Datum des Freistellungsbescheides länger als 5 Jahre bzw. das Datum der Feststellung der Einhaltung der satzungsmäßigen Voraussetzungen nach § 60a Abs. 1 AO länger als 3 Jahre seit Ausstellung des Bescheides zurückliegt (§ 63 Abs. 5 AO).', W, {size: 7});
     return {bytes: await doc.save(), year: (s.donationDate || s.invoiceDate || today()).slice(0, 4)};
   }
@@ -291,10 +298,36 @@
     if (typeof ensureAdmin === 'function' && !ensureAdmin()) return;
     const s = (S.sponsors || []).find(x => +x.id === +id); if (!s) return;
     if (typeof sponsorReceiptWarning === 'function' && !sponsorReceiptWarning(s)) return;
+    const ok = await receiptAsk(s); if (!ok) return;
     try {
       const r = await receiptPdf(s);
       showDoc('Spendenbestätigung', r.bytes, 'Spendenbestaetigung_' + fileSafe(s.company) + '_' + (s.donationDate || s.invoiceDate || today()) + '.pdf', ['Spendenbestaetigungen', r.year]);
     } catch (e) { alert('Spendenbestätigung konnte nicht erstellt werden: ' + (e.message || e)); }
+  }
+  // Abfrage vor der Spendenbestätigung: Tag der Zuwendung (heute voreingestellt) und begünstigter Zweck
+  function receiptAsk(s) {
+    return new Promise(resolve => {
+      const opts = typeof sponsorPurposeOptions === 'function' ? sponsorPurposeOptions() : [];
+      const m = document.createElement('div');
+      m.style.cssText = 'position:fixed;inset:0;z-index:9999;background:#000b;display:flex;align-items:center;justify-content:center';
+      m.innerHTML = '<div style="background:#1d1a1c;color:#fff;border:1px solid #ffffff33;border-radius:12px;padding:18px;width:min(520px,94vw)"><h3 style="margin:0 0 12px">Spendenbestätigung – ' + String(s.company || '').replace(/</g, '&lt;') + '</h3>'
+        + '<div class="field"><label>Tag der Zuwendung</label><input type="date" data-d></div>'
+        + '<div class="field" style="margin-top:8px"><label>Begünstigter Zweck</label><input data-p list="ecwPurposeAsk"><datalist id="ecwPurposeAsk">' + opts.map(o => '<option value="' + String(o).replace(/"/g, '&quot;') + '">').join('') + '</datalist></div>'
+        + '<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px"><button class="btn" data-x>Abbrechen</button><button class="btn primary" data-ok>Spendenbestätigung erstellen</button></div></div>';
+      m.querySelector('[data-d]').value = today();
+      m.querySelector('[data-p]').value = s.receiptPurpose || '';
+      const done = v => { m.remove(); resolve(v); };
+      m.querySelector('[data-x]').onclick = () => done(false);
+      m.querySelector('[data-ok]').onclick = () => {
+        const d = m.querySelector('[data-d]').value, p = m.querySelector('[data-p]').value.trim();
+        if (!d) { alert('Bitte den Tag der Zuwendung wählen.'); return; }
+        if (!p) { alert('Bitte den begünstigten Zweck auswählen oder eintragen.'); return; }
+        s.donationDate = d; s.receiptPurpose = p; s.receiptDate = today();
+        try { if (typeof save === 'function') save(); } catch (e) {}
+        done(true);
+      };
+      document.body.appendChild(m);
+    });
   }
   window.ECWSponsorDokumente = {invoicePdf, receiptPdf, openInvoice, openReceipt, chooseFolder};
   window.printSponsorInvoice = openInvoice;
