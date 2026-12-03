@@ -3902,7 +3902,7 @@ function wbLiveMeldestand(x){
  const n=Array.isArray(x.entries)?x.entries.filter(e=>e&&!e.free).length:0,max=Number(x.maxMannschaften)||0;
  if(!max)return n?{text:n+' gemeldet',cls:'frei'}:null;
  const frei=max-n;
- return frei<=0?{text:'Voll',cls:'voll'}:{text:n+' von '+max+' gemeldet',cls:frei<=2?'knapp':'frei'};
+ return frei<=0?{text:'Voll',cls:'voll'}:{text:n+' von '+max+' gemeldet',cls:'frei'};
 }
 function wbLiveCardHtml(x){
  const when=[wbLiveDate(x.datum),x.uhrzeit?x.uhrzeit+' Uhr':''].filter(Boolean).join(' · ');
