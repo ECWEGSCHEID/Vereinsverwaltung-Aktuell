@@ -2367,3 +2367,4 @@ span.tp-result-open{cursor:default}
 .tp-loc-table th,.tp-loc-table td{padding:5px 8px;border-bottom:1px solid rgba(255,255,255,.15);text-align:left;vertical-align:middle}
 .tp-loc-table input{width:100%;box-sizing:border-box;margin:0}
 .tp-loc-table button{white-space:nowrap;margin:0}
+.tp-loc-table input[type=number]{width:70px}
