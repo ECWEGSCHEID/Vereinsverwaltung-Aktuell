@@ -3335,6 +3335,16 @@ function ecwShouldRestoreAdminView(){
  }catch(e){return false}
 }
 function showView(id){
+ // V3.1.163: Link „verwaltung.html“ – ist ein Benutzer ohne Verwaltungsrechte angemeldet (z. B. Informationssystem),
+ // zuerst die Anmeldung für einen anderen Benutzer anzeigen statt der Startseite (einmalig; Abbrechen führt zur Startseite)
+ if(id==='startseite'&&window.ECW_ZIEL==='verwaltung'&&!window.__ecwZielPrompted&&firebaseAuthUser&&!isPublicWhiteboardMode()
+    &&!(appPermissions.admin===true||Object.keys(APP_PERMISSIONS).some(k=>!k.endsWith('View')&&hasAppPermission(k)))){
+   window.__ecwZielPrompted=true;userSwitchPending=true;window.__adminPreviewMode=false;loginPurpose='switch';
+   showView('login');
+   const st=document.getElementById('firebaseLoginStatus');if(st)st.textContent='Für das Verwaltungsmenü bitte mit einem Benutzer mit Verwaltungsrechten anmelden (angemeldet ist: '+(firebaseAuthUser.email||'')+').';
+   const em=document.getElementById('firebaseLoginEmail');if(em){em.value='';em.focus();}
+   return;
+ }
  if(id!=='externalPage')clearExternalPage();
  if(id==='userPassword'&&!canChangeOwnPassword()){showToast('Benutzerkennwort ändern ist für dieses Konto nicht verfügbar.');return;}
  if((id==='admin'||id==='home') && (isWhiteboardUser()||isPublicWhiteboardMode())){showView('startseite');return;}
