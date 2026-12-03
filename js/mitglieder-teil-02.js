@@ -737,7 +737,24 @@ function admin(){
  <div id="adminSectionSponsors" class="adminSection" style="display:none"></div>`;
 
  $("adminSectionSettings").innerHTML=`<div class="settings-sections"><div class="card settings-section"><h3>1 · Altersgrenzen Spielbetrieb</h3><p class="smallnote">Einteilung in die Altersklassen für Spielerpässe und Mannschaften.</p><div class="settings-grid"><div class="field"><label>U14 bis einschließlich</label><input id="ageU14Max" type="number" value="${c.ageU14Max}"></div><div class="field"><label>U16 bis einschließlich</label><input id="ageU16Max" type="number" value="${c.ageU16Max}"></div><div class="field"><label>U19 bis einschließlich</label><input id="ageU19Max" type="number" value="${c.ageU19Max}"></div><div class="field"><label>U23 bis einschließlich</label><input id="ageU23Max" type="number" value="${c.ageU23Max}"></div><div class="field"><label>Senioren ab Alter</label><input id="ageSeniorMin" type="number" value="${c.ageSeniorMin}"></div><div class="field"><label>Stichtag</label><input id="ageCutoff" type="text" inputmode="numeric" maxlength="5" placeholder="TT/MM" value="${(c.ageCutoff||"01-01").replace(/^(\d{4})-(\d{2})-(\d{2})$/,"$3/$2").replace(/^(\d{2})-(\d{2})$/,"$2/$1")}"><span class="smallnote">Nur Tag und Monat; Jahr automatisch aktuell.</span></div></div></div><div class="card settings-section"><h3>2 · Mitgliedsbeitrag</h3><div class="settings-grid"><div class="field"><label>Mitgliedsbeitrag (€)</label><input id="fee" type="number" min="0" step="0.01" value="${c.fee}"></div><div class="field"><label>Beitragsbefreiung bis Alter</label><input id="contributionFreeAge" type="number" min="0" max="99" value="${c.contributionFreeAge??18}"><span class="smallnote">Stichtag: 01/01 des jeweiligen Jahres.</span></div></div></div><div class="card settings-section"><h3>3 · Geburtstage</h3><p class="smallnote">Gilt für die beiden Geburtstagsbereiche auf der Übersichtsseite.</p><div class="settings-grid"><div class="field"><label>Runder Geburtstag ab Alter</label><input id="roundAge" type="number" value="${c.roundAge}"></div><div class="field"><label>Bevorstehende Geburtstage anzeigen</label><select id="birthdayUpcomingMonths"><option value="1" ${(+c.birthdayUpcomingMonths||1)===1?"selected":""}>1 Monat</option><option value="2" ${(+c.birthdayUpcomingMonths||1)===2?"selected":""}>2 Monate</option><option value="3" ${(+c.birthdayUpcomingMonths||1)===3?"selected":""}>3 Monate</option><option value="6" ${(+c.birthdayUpcomingMonths||1)===6?"selected":""}>6 Monate</option><option value="12" ${(+c.birthdayUpcomingMonths||1)===12?"selected":""}>12 Monate</option></select></div><div class="field"><label>Runde Geburtstage dieses Jahr</label><select id="roundBirthdayMode"><option value="future" ${(c.roundBirthdayMode||"future")==="future"?"selected":""}>Nur zukünftig liegende anzeigen</option><option value="all" ${(c.roundBirthdayMode||"future")==="all"?"selected":""}>Alle dieses Jahr anzeigen</option><option value="next6" ${c.roundBirthdayMode==="next6"?"selected":""}>Nächste 6 Monate</option><option value="firstHalf" ${c.roundBirthdayMode==="firstHalf"?"selected":""}>Januar bis Juni</option><option value="secondHalf" ${c.roundBirthdayMode==="secondHalf"?"selected":""}>Juli bis Dezember</option></select></div></div></div></div><button class="btn primary" style="margin-top:12px" onclick="saveSettings()">Einstellungen speichern</button>`;
- $("adminSectionImport").innerHTML=`<div class="card"><h3>Import & Export</h3><div class="checkline"><input id="exportMembers" type="checkbox" ${c.exportMembers?"checked":""}><label for="exportMembers">Mitglieder-CSV-Export erlauben</label></div><div class="checkline"><input id="importMembers" type="checkbox" ${c.importMembers?"checked":""}><label for="importMembers">Mitglieder-CSV-Import anzeigen</label></div><div class="checkline"><input id="importBank" type="checkbox" ${c.importBank?"checked":""}><label for="importBank">Bankdaten-Datei-Import anzeigen</label></div><div id="importAdminTools" style="margin-top:12px"></div><hr><h3>Beitrags-Exporte</h3><p class="smallnote">Die Exporte enthalten nur aktive Mitglieder. Beim Bankeinzug werden Mitgliedsname, Adresse und Bankdaten ausgegeben. Barzahler werden separat als CSV exportiert.</p><div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px"><button class="btn primary" onclick="exportDirectDebit()">Bankeinzug – Bankdaten exportieren</button><button class="btn" onclick="exportCashPayers()">Barzahler – CSV exportieren</button><button class="btn" onclick="exportContributionExempt()">Beitragsbefreite – CSV exportieren</button></div></div>`;
+ $("adminSectionImport").innerHTML=`<div class="settings-sections">
+ <div class="card settings-section"><h3>1 · Mitglieder</h3>
+  <div class="ie-grid">
+   <div class="ie-item"><b>Mitglieder exportieren</b><span class="smallnote">Alle Mitglieder als CSV-Datei (z. B. für Excel).</span><button class="btn" onclick="csv()">⬇ Mitglieder-CSV exportieren</button></div>
+   <div class="ie-item"><b>Mitgliederliste vergleichen</b><span class="smallnote">CSV-Datei prüfen: neue Mitglieder, mögliche Doppelte und geänderte Adressen, Telefon, E-Mail … Danach Auswahl übernehmen.</span><button class="btn primary" onclick="$('memberCompareFile').click()">🔍 CSV-Datei vergleichen</button><input id="memberCompareFile" type="file" accept=".csv,.txt" style="display:none" onchange="memberCompareFileLoad(this.files[0]);this.value=''"></div>
+   <div class="ie-item"><b>Mitglieder importieren</b><span class="smallnote">CSV-Datei direkt übernehmen (ohne Vorschau). Besser zuerst vergleichen.</span><button class="btn" onclick="$('memberFileAdmin').click()">⬆ Mitglieder-CSV importieren</button><input id="memberFileAdmin" type="file" accept=".csv,.txt" style="display:none" onchange="if(confirm('CSV-Datei ohne Vorschau übernehmen? Vorhandene Mitglieder werden aktualisiert.'))importMemberFile(this.files[0]);this.value=''"></div>
+  </div>
+  <div id="memberCompareResult"></div>
+ </div>
+ <div class="card settings-section"><h3>2 · Beitrag</h3><p class="smallnote">Die Exporte enthalten nur aktive Mitglieder.</p>
+  <div class="ie-grid">
+   <div class="ie-item"><b>Bankeinzug exportieren</b><span class="smallnote">Name, Adresse und Bankdaten aller Bankeinzug-Zahler.</span><button class="btn primary" onclick="exportDirectDebit()">⬇ Bankeinzug-Daten exportieren</button></div>
+   <div class="ie-item"><b>Bankeinzug importieren</b><span class="smallnote">Kontoinhaber, IBAN, BIC und Bank aus einer CSV-Datei bei den Mitgliedern eintragen.</span><button class="btn" onclick="$('bankFileAdmin').click()">⬆ Bankeinzug-Daten importieren</button><input id="bankFileAdmin" type="file" accept=".csv,.txt" style="display:none" onchange="importBankFile(this.files[0]);this.value=''"></div>
+   <div class="ie-item"><b>Beitragsbefreite exportieren</b><span class="smallnote">Mitglieder unter der Altersgrenze für die Beitragsbefreiung.</span><button class="btn" onclick="exportContributionExempt()">⬇ Beitragsbefreite exportieren</button></div>
+   <div class="ie-item"><b>Barzahler exportieren</b><span class="smallnote">Mitglieder, die bar bezahlen.</span><button class="btn" onclick="exportCashPayers()">⬇ Barzahler exportieren</button></div>
+  </div>
+ </div>
+</div>`;
  $("adminSectionDisplay").innerHTML=`<div class="card"><h3>Anzeigeeinstellungen</h3><p class="smallnote">Reihenfolge mit ▲/▼ ändern. Leere Spalten werden automatisch ausgeblendet. Mitgliedsnummer bleibt sichtbar; Vorname und Nachname können separat ein- oder ausgeblendet werden.</p><div id="displayOrder"></div><button class="btn primary" style="margin-top:10px" onclick="saveSettings()">Anzeige-Einstellungen speichern</button></div>`;
  $("adminSectionApplication").innerHTML=`<div class="card"><h3>Aufnahmeantrag EC Wegscheid</h3><p class="smallnote">Der Beitrag wird automatisch aus „Altersgrenzen & Beitrag“ übernommen. Der aktuelle PDF-Ausdruck wird aus der Originalvorlage des Vereins erstellt.</p><p><b>Aktueller Jahresbeitrag:</b> ${memberFeeEuro()}</p><div style="display:flex;flex-wrap:wrap;gap:10px;margin:12px 0 16px"><button class="btn primary" onclick="memberApplicationOpen()">PDF öffnen / drucken</button><button class="btn" onclick="memberApplicationDownload()">PDF herunterladen</button><button class="btn" onclick="memberApplicationRefresh()">Vorschau aktualisieren</button></div><p id="memberApplicationStatus" role="status" class="smallnote">Vorschau wird erstellt …</p><div style="border:1px solid #ffffff33;border-radius:10px;overflow:hidden;background:#fff"><iframe id="ecwMitgliedsantragVorschau" title="Aufnahmeantrag EC Wegscheid mit aktuellem Mitgliedsbeitrag" style="display:block;width:100%;height:76vh;min-height:540px;border:0"></iframe></div></div>`;
  $("adminSectionSerial").innerHTML=`<div class="card"><h3>Serienbrief</h3><p>Word- oder PDF-Dokumente mit den Adressdaten ausgewählter Mitglieder kombinieren.</p><button class="btn primary" onclick="serialOpen()">Serienbrief öffnen</button></div>`;
@@ -751,7 +768,7 @@ function admin(){
  $("adminSectionSponsors").innerHTML=sponsorSection;
  renderSponsors();
  application();
- const labels=memberDisplayLabels();let order=memberDisplayOrder();$("displayOrder").innerHTML=order.filter(k=>!memberSensitiveFields.has(k)||U?.bank).map(k=>`<div class="checkline" style="border-bottom:1px solid #ffffff22"><input id="sh_${k}" type="checkbox" ${memberFieldVisible(k)?"checked":""} onchange="memberDisplayToggle('${k}',this.checked)"><label for="sh_${k}" style="flex:1">${labels[k]}</label><button class="btn" onclick="moveDisplay('${k}',-1)">▲</button><button class="btn" onclick="moveDisplay('${k}',1)">▼</button></div>`).join(""); let it=$("importAdminTools"),z=""; if(c.importBank)z+='<button class="btn" onclick="document.getElementById("bankFileAdmin").click()">Bankdaten-Datei importieren</button><input id="bankFileAdmin" type="file" accept=".csv,.txt" style="display:none" onchange="importBankFile(this.files[0])"> '; if(c.importMembers)z+='<button class="btn" onclick="document.getElementById("memberFileAdmin").click()">Mitglieder-CSV importieren</button><input id="memberFileAdmin" type="file" accept=".csv,.txt" style="display:none" onchange="importMemberFile(this.files[0])"> '; if(c.exportMembers&&U.export)z+='<button class="btn" onclick="csv()">Mitglieder-CSV exportieren</button>'; it.innerHTML=z||'<span class="muted">Keine Import-/Export-Funktion aktiviert.</span>';
+ const labels=memberDisplayLabels();let order=memberDisplayOrder();$("displayOrder").innerHTML=order.filter(k=>!memberSensitiveFields.has(k)||U?.bank).map(k=>`<div class="checkline" style="border-bottom:1px solid #ffffff22"><input id="sh_${k}" type="checkbox" ${memberFieldVisible(k)?"checked":""} onchange="memberDisplayToggle('${k}',this.checked)"><label for="sh_${k}" style="flex:1">${labels[k]}</label><button class="btn" onclick="moveDisplay('${k}',-1)">▲</button><button class="btn" onclick="moveDisplay('${k}',1)">▼</button></div>`).join("");
  // Tabellenansicht bei Neuzeichnen erhalten: adminSection entfernt sonst ihre active-Klasse.
  if(!activeEmbeddedPage){
    const section=selectedSection&&!['members','passes','users'].includes(selectedSection)?selectedSection:'settings';
@@ -782,7 +799,7 @@ function saveSettings(){
  c.roundAge=Math.max(1,+$("roundAge").value||50);c.fee=Math.max(0,+$("fee").value||0);c.contributionFreeAge=Math.max(0,Math.min(99,+$("contributionFreeAge").value||18));
  c.ageU14Max=Math.max(1,+$("ageU14Max").value||13);c.ageU16Max=Math.max(c.ageU14Max+1,+$("ageU16Max").value||15);
  c.ageU19Max=Math.max(c.ageU16Max+1,+$("ageU19Max").value||18);c.ageU23Max=Math.max(c.ageU19Max+1,+$("ageU23Max").value||22);c.ageSeniorMin=Math.max(c.ageU19Max+1,+$("ageSeniorMin").value||19);let cutoffRaw=$("ageCutoff").value.trim();let cm=cutoffRaw.match(/^(\d{1,2})[.\/-](\d{1,2})\.?$/);if(!cm)return alert("Bitte den Stichtag als TT/MM eingeben, z. B. 01/10.");let cd=String(+cm[1]).padStart(2,"0"),cmo=String(+cm[2]).padStart(2,"0");let test=new Date(new Date().getFullYear(),+cm[2]-1,+cm[1]);if(test.getMonth()!==+cm[2]-1||test.getDate()!==+cm[1])return alert("Der Stichtag ist ungültig. Bitte einen gültigen Tag und Monat eingeben.");c.ageCutoff=cmo+"-"+cd;
- c.exportMembers=$("exportMembers").checked;c.importMembers=$("importMembers").checked;c.importBank=$("importBank").checked;
+ c.exportMembers=true;c.importMembers=true;c.importBank=true;
  // Einzelne Spalten werden über displayVisible gespeichert; alte Sammelschalter nicht mehr überschreiben.
  c.showAZ=c.showAZ;c.showBirthdayFilters=c.showBirthdayFilters;c.showBankButton=c.showBankButton;c.birthdayUpcomingMonths=Math.max(1,Math.min(12,+$("birthdayUpcomingMonths")?.value||1));c.roundBirthdayMode=["all","future","next6","firstHalf","secondHalf"].includes($("roundBirthdayMode")?.value)?$("roundBirthdayMode").value:"future";
  c.displayOrder=memberDisplayOrder();
@@ -796,7 +813,7 @@ all();admin();alert("Admin-Einstellungen gespeichert und Spielerpässe aktualisi
 
 function currentCalendar(){let y=new Date().getFullYear();$("cy").value=y;calendar();}
 function importMemberFile(file){
- if(!file||!S.settings.importMembers)return;
+ if(!file)return;
  let r=new FileReader();r.onload=()=>{
   let lines=r.result.replace(/^\uFEFF/,"").split(/\r?\n/).filter(x=>x.trim());if(lines.length<2)return alert("Keine Daten gefunden.");
   let sep=lines[0].includes(";")?";":",";let h=lines[0].split(sep).map(x=>x.replace(/^"|"$/g,"").trim().toLowerCase());
@@ -812,7 +829,68 @@ function importMemberFile(file){
   save();renderM();dashboard();alert(`${added} neue Mitglieder, ${updated} vorhandene Mitglieder aktualisiert.`);
  };r.readAsText(file,"utf-8");
 }
-function importBankFile(file){if(!file||!S.settings.importBank)return;if(!U.bank)return alert("Keine Berechtigung für Bankdaten.");let r=new FileReader();r.onload=()=>{let lines=r.result.replace(/^\uFEFF/,"").split(/\r?\n/).filter(x=>x.trim());if(lines.length<2)return alert("Keine Daten gefunden.");let sep=lines[0].includes(";")?";":",";let h=lines[0].split(sep).map(x=>x.replace(/^"|"$/g,"").trim().toLowerCase()),idx=n=>h.indexOf(n);let changed=0;lines.slice(1).forEach(line=>{let p=line.split(sep).map(x=>x.replace(/^"|"$/g,"").trim()),nr=p[idx("nr")]||p[idx("id")]||p[idx("mitgliedsnummer")],last=p[idx("nachname")]||p[idx("name")],first=p[idx("vorname")],m=S.members.find(x=>String(x.id)===String(nr)||(last&&first&&x.lastName.toLowerCase()===last.toLowerCase()&&x.firstName.toLowerCase()===first.toLowerCase()));if(m){let val=(names)=>{for(let n of names){let i=idx(n);if(i>=0&&p[i])return p[i]}return""};m.accountHolder=val(["kontoinhaber"])||m.accountHolder;m.iban=val(["iban"])||m.iban;m.bic=val(["bic"])||m.bic;m.bank=val(["bank","kreditinstitut"])||m.bank;normalizePaymentMethod(m);changed++}});save();renderM();alert(changed+" Mitglieder aktualisiert.")};r.readAsText(file,"utf-8")}
+// Mitgliederliste vergleichen: neue, mögliche Doppelte, geänderte Daten – Auswahl übernehmen
+const MC_FIELDS=[["birthDate","Geburtsdatum",["geburtsdatum","birthdate"]],["memberSince","Mitglied seit",["mitglied seit","mitgliedseit","membersince"]],["address","Adresse",["adresse","straße","strasse"]],["zip","PLZ",["plz"]],["city","Ort",["ort","stadt"]],["country","Land",["land"]],["phoneMobile","Mobil",["mobil","handy"]],["phoneFixed","Festnetz",["festnetz","telefon"]],["email","E-Mail",["email","e-mail"]]];
+let memberCompareRows=[];
+function memberCompareFileLoad(file){
+ if(!file||!ensureAdmin())return;
+ const r=new FileReader();r.onload=()=>{
+  const lines=r.result.replace(/^﻿/,"").split(/\r?\n/).filter(x=>x.trim());if(lines.length<2)return alert("Keine Daten gefunden.");
+  const sep=lines[0].includes(";")?";":",";const h=lines[0].split(sep).map(x=>x.replace(/^"|"$/g,"").trim().toLowerCase());
+  const val=(p,names)=>{for(const n of names){const i=h.indexOf(n);if(i>=0)return (p[i]||"").replace(/^"|"$/g,"").trim()}return""};
+  const norm=v=>String(v||"").trim().toLowerCase().replace(/\s+/g," ");
+  const seen=new Map();
+  memberCompareRows=lines.slice(1).map((line,idx)=>{
+   const p=line.split(sep),nr=val(p,["id","nr","mitgliedsnummer"]),last=val(p,["nachname","name"]),first=val(p,["vorname"]);
+   if(!last&&!first&&!nr)return null;
+   const data={lastName:last,firstName:first};MC_FIELDS.forEach(([k,,n])=>data[k]=val(p,n));
+   const key=norm(last)+"|"+norm(first);
+   const byNr=nr?S.members.filter(x=>String(x.id)===String(nr)):[];
+   const byName=S.members.filter(x=>norm(x.lastName)===norm(last)&&norm(x.firstName)===norm(first));
+   const m=byNr[0]||(byName.length===1?byName[0]:null);
+   let status,changes=[],note="";
+   if(seen.has(key)){status="doppelt";note="mehrfach in der Datei (Zeile "+(seen.get(key)+2)+")";}
+   else if(byName.length>1&&!byNr.length){status="doppelt";note=byName.length+" Mitglieder mit diesem Namen vorhanden";}
+   else if(!m){
+    const similar=S.members.find(x=>norm(x.lastName)===norm(last)&&data.birthDate&&x.birthDate===data.birthDate);
+    status=similar?"doppelt":"neu";if(similar)note="ähnlich: "+(similar.firstName||"")+" "+(similar.lastName||"")+" (gleiches Geburtsdatum)";
+   }else{
+    MC_FIELDS.forEach(([k,label])=>{const nv=data[k];if(nv&&norm(nv)!==norm(m[k]))changes.push({k,label,old:m[k]||"",neu:nv})});
+    status=changes.length?"geändert":"gleich";
+   }
+   seen.set(key,idx);
+   return {idx,nr,data,member:m,status,changes,note,apply:status==="neu"||status==="geändert"};
+  }).filter(Boolean);
+  memberCompareRender();
+ };r.readAsText(file,"utf-8");
+}
+function memberCompareRender(){
+ const el=$("memberCompareResult");if(!el)return;
+ const cnt=k=>memberCompareRows.filter(r=>r.status===k).length;
+ const lbl={neu:"🆕 Neu",geändert:"✏️ Geändert",doppelt:"⚠️ Möglich doppelt",gleich:"✔ Unverändert"};
+ const rows=memberCompareRows.filter(r=>r.status!=="gleich");
+ el.innerHTML='<div class="mc-box"><h4>Ergebnis des Vergleichs</h4><div class="mc-sum"><span class="mc-tag mc-neu">'+cnt("neu")+' neu</span><span class="mc-tag mc-geändert">'+cnt("geändert")+' geändert</span><span class="mc-tag mc-doppelt">'+cnt("doppelt")+' möglich doppelt</span><span class="mc-tag mc-gleich">'+cnt("gleich")+' unverändert</span></div>'
+  +(rows.length?'<div class="tablewrap"><table class="table"><thead><tr><th>Übernehmen</th><th>Status</th><th>Name</th><th>Unterschiede / Hinweis</th></tr></thead><tbody>'
+   +rows.map(r=>'<tr class="mc-row mc-'+r.status+'"><td style="text-align:center"><input type="checkbox" '+(r.apply?"checked":"")+' onchange="memberCompareRows['+memberCompareRows.indexOf(r)+'].apply=this.checked"></td><td>'+lbl[r.status]+'</td><td><b>'+esc((r.data.firstName||"")+" "+(r.data.lastName||""))+'</b>'+(r.nr?'<br><span class="smallnote">Nr. '+esc(r.nr)+'</span>':'')+'</td><td>'
+    +(r.changes.length?r.changes.map(c=>'<div><span class="smallnote">'+esc(c.label)+':</span> <s>'+esc(c.old||"–")+'</s> → <b>'+esc(c.neu)+'</b></div>').join(""):'')
+    +(r.status==="neu"?'<span class="smallnote">'+esc([r.data.address,[r.data.zip,r.data.city].filter(Boolean).join(" "),r.data.phoneMobile,r.data.email].filter(Boolean).join(" · "))+'</span>':'')
+    +(r.note?'<div class="smallnote">'+esc(r.note)+'</div>':'')+'</td></tr>').join("")+'</tbody></table></div>'
+   :'<p>Keine Unterschiede – die Liste stimmt mit den gespeicherten Mitgliedern überein.</p>')
+  +'<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">'+(rows.length?'<button class="btn primary" onclick="memberCompareApply()">Ausgewählte übernehmen</button>':'')+'<button class="btn" onclick="memberCompareRows=[];$(\'memberCompareResult\').innerHTML=\'\'">Schließen</button></div></div>';
+}
+function memberCompareApply(){
+ if(!ensureAdmin())return;
+ const sel=memberCompareRows.filter(r=>r.apply&&r.status!=="gleich");if(!sel.length)return alert("Keine Zeile ausgewählt.");
+ if(!confirm(sel.length+" Einträge übernehmen?"))return;
+ let added=0,updated=0;
+ sel.forEach(r=>{
+  if(r.member&&r.status!=="neu"){r.changes.forEach(c=>r.member[c.k]=c.neu);if(r.status==="doppelt"&&r.member){MC_FIELDS.forEach(([k])=>{if(r.data[k])r.member[k]=r.data[k]})}updated++;}
+  else{const m={id:Math.max(0,...S.members.map(x=>+x.id||0))+1,lastName:r.data.lastName,firstName:r.data.firstName};MC_FIELDS.forEach(([k])=>m[k]=r.data[k]||"");normalizePaymentMethod(m);S.members.push(m);added++;}
+ });
+ save();renderM();dashboard();memberCompareRows=[];$("memberCompareResult").innerHTML="";
+ alert(added+" neue Mitglieder angelegt, "+updated+" Mitglieder aktualisiert.");
+}
+function importBankFile(file){if(!file)return;if(!U.bank)return alert("Keine Berechtigung für Bankdaten.");let r=new FileReader();r.onload=()=>{let lines=r.result.replace(/^\uFEFF/,"").split(/\r?\n/).filter(x=>x.trim());if(lines.length<2)return alert("Keine Daten gefunden.");let sep=lines[0].includes(";")?";":",";let h=lines[0].split(sep).map(x=>x.replace(/^"|"$/g,"").trim().toLowerCase()),idx=n=>h.indexOf(n);let changed=0;lines.slice(1).forEach(line=>{let p=line.split(sep).map(x=>x.replace(/^"|"$/g,"").trim()),nr=p[idx("nr")]||p[idx("id")]||p[idx("mitgliedsnummer")],last=p[idx("nachname")]||p[idx("name")],first=p[idx("vorname")],m=S.members.find(x=>String(x.id)===String(nr)||(last&&first&&x.lastName.toLowerCase()===last.toLowerCase()&&x.firstName.toLowerCase()===first.toLowerCase()));if(m){let val=(names)=>{for(let n of names){let i=idx(n);if(i>=0&&p[i])return p[i]}return""};m.accountHolder=val(["kontoinhaber"])||m.accountHolder;m.iban=val(["iban"])||m.iban;m.bic=val(["bic"])||m.bic;m.bank=val(["bank","kreditinstitut"])||m.bank;normalizePaymentMethod(m);changed++}});save();renderM();alert(changed+" Mitglieder aktualisiert.")};r.readAsText(file,"utf-8")}
 
 // ==================== Sponsoren 2.5.2 ====================
 function ensureSponsors(){ if(!Array.isArray(S.sponsors)) S.sponsors=[]; return S.sponsors; }
@@ -1140,7 +1218,7 @@ function exportContributionExempt(){
   downloadCsv("EC_Wegscheid_Beitragsbefreite_Mitglieder.csv",headers,rows);
 }
 function csv(){
-  if(!U.export||!S.settings.exportMembers)return alert("Der Mitglieder-Export ist im Admin-Bereich deaktiviert.");
+  if(!U.export)return alert("Keine Berechtigung für den Mitglieder-Export.");
   let c=["id","lastName","firstName","birthDate","memberSince","address","country","zip","city","phoneMobile","phoneFixed","email","accountHolder","iban","bic","bank","notes","exitType","exitDate"];
   let now=new Date(),year=now.getFullYear(),exportDate=fmtDate(now);
   let rows=[[`Kalenderjahr ${year}`],[`Exportdatum: ${exportDate}`],[],c,...S.members.map(m=>c.map(k=>m[k]))];
