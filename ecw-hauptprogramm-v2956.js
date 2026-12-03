@@ -4811,16 +4811,31 @@ function tpSyncStatsAndPeriod(){
   const tf=document.getElementById('tpTypeFilter');if(tf&&tf.value!==t)tf.value=t;
   const pf=document.getElementById('tpPeriodFilter');if(pf&&pf.value!==p)pf.value=p;
 }
+// V3.1.169: Zahlen eines Kalenderjahres (für die Vorjahres-Anzeige)
+function tpYearCounts(year){
+  const items=(data.tournamentPlanner||[]).filter(Boolean).filter(x=>tpEventYear(x)===String(year));
+  const typeOf=x=>tpCanonicalType(x&&x.type),today=todayStr();
+  return {
+    veranstaltungen:items.length,
+    turniere:items.filter(x=>typeOf(x)==='Turnier').length,
+    interne:items.filter(x=>typeOf(x)==='Turnier intern').length,
+    ausgerichtete:items.filter(x=>typeOf(x)==='Turnier als Ausrichter').length,
+    meisterschaftenBesucht:items.filter(x=>{if(typeOf(x)!=='Meisterschaft')return false;const d=tpEventDateStr(x);return !!d&&d<today}).length
+  };
+}
 function tpRenderStats(){
   const el=document.getElementById('tpStats');if(!el)return;
   const s=tpStatsCounts(),y=s.year;
-  el.innerHTML='<div class="tp-stat">Veranstaltungen '+y+'<b>'+s.veranstaltungen+'</b><span id="tpListNote" class="small tp-list-note" style="display:block;margin-top:5px;opacity:.85">Angezeigt: –</span></div>'
-    +'<div class="tp-stat">Turniere gemeldet '+y+'<b>'+s.turniereGemeldet+'</b></div>'
+  // Die drei Vorjahre (rollierend: ab 2027 → 2026, 2025, 2024)
+  const prev=[1,2,3].map(d=>({y:Number(y)-d,c:tpYearCounts(Number(y)-d)}));
+  const pl=k=>'<span class="tp-prev">'+prev.map(p=>p.y+' · '+p.c[k]).join(' | ')+'</span>';
+  el.innerHTML='<div class="tp-stat">Veranstaltungen '+y+'<b>'+s.veranstaltungen+' <span id="tpListNote" class="tp-list-note">(–)</span></b>'+pl('veranstaltungen')+'</div>'
+    +'<div class="tp-stat">Turniere gemeldet '+y+'<b>'+s.turniereGemeldet+'</b>'+pl('turniere')+'</div>'
     +'<div class="tp-stat">Turniere besucht '+y+'<b>'+s.turniereBesucht+'</b></div>'
     +'<div class="tp-stat">Turniere offen '+y+'<b>'+s.turniereOffen+'</b></div>'
-    +'<div class="tp-stat">Ausgerichtete Turniere '+y+'<b>'+s.ausgerichteteTurniere+'</b></div>'
-    +'<div class="tp-stat">Interne Turniere '+y+'<b>'+s.interneTurniere+'</b></div>'
-    +'<div class="tp-stat">Meisterschaften besucht '+y+'<b>'+s.meisterschaftenBesucht+'</b></div>'
+    +'<div class="tp-stat">Ausgerichtete Turniere '+y+'<b>'+s.ausgerichteteTurniere+'</b>'+pl('ausgerichtete')+'</div>'
+    +'<div class="tp-stat">Interne Turniere '+y+'<b>'+s.interneTurniere+'</b>'+pl('interne')+'</div>'
+    +'<div class="tp-stat">Meisterschaften besucht '+y+'<b>'+s.meisterschaftenBesucht+'</b>'+pl('meisterschaftenBesucht')+'</div>'
     +'<div class="tp-stat">Meisterschaften offen '+y+'<b>'+s.meisterschaftenOffen+'</b></div>'
     +((n=>n?'<div class="tp-stat tp-stat-alert" title="Vergangene Meisterschaften ohne eingetragenes Ergebnis">Ergebnisse fehlen<b>'+n+'</b></div>':'')(window.ECWMeisterschaftErgebnis?ECWMeisterschaftErgebnis.openCount():0));
 }
@@ -5417,10 +5432,10 @@ function renderTournamentPlanner(){
   const filter=document.getElementById('tpPeriodFilter')?.value||'upcoming';
   const typeFilter=document.getElementById('tpTypeFilter')?.value||'all';
   let items=tpFilterByType(tpFilterByPeriod(tpSortedEvents(),filter),typeFilter);
-  if(!items.length){el.innerHTML='<div class="tp-empty">Keine Veranstaltungen in diesem Zeitraum.</div>';const ln=document.getElementById('tpListNote');if(ln)ln.textContent='Angezeigt: 0 Veranstaltungen';return}
+  if(!items.length){el.innerHTML='<div class="tp-empty">Keine Veranstaltungen in diesem Zeitraum.</div>';const ln=document.getElementById('tpListNote');if(ln)ln.textContent='(0 angezeigt)';return}
   const totalItems=items.length;
   const listNote=document.getElementById('tpListNote');
-  if(listNote)listNote.textContent='Angezeigt: '+totalItems+' Veranstaltungen';
+  if(listNote)listNote.textContent='('+totalItems+' angezeigt)';
   const today=todayStr();
   el.innerHTML=items.map(x=>{
     const players=(x.players&&x.players.length===4)?x.players:['','','',''];
