@@ -363,8 +363,8 @@ function renderM(){
  order.forEach(k=>{if(labels[k]&&memberFieldVisible(k)&&has(k)&&(!memberSensitiveFields.has(k)||U?.bank))cols.push([labels[k],k]);});
  if(a.some(m=>!m.exitType&&contributionExemptUntil(m)))cols.push(["Beitragsbefreit bis","exemptUntil"]);
  const canEditMembers=canEditMemberData();
- if(canEditMembers)cols.unshift(["Bearbeiten","act"]);
- $("memberTableArea").innerHTML=`<div style="display:grid;grid-template-columns:minmax(0,1fr) 34px;gap:7px;align-items:start"><div class="tablewrap" style="margin-top:10px"><table class="table memberTableStrong"><thead id="mh"></thead><tbody id="mb"></tbody></table></div><div id="letters" style="position:sticky;top:90px;display:flex;flex-direction:column;gap:2px"></div></div>`;
+ if(canEditMembers)cols.push(["Bearbeiten","act"]);   // Bearbeiten-Knöpfe rechts
+ $("memberTableArea").innerHTML=`<div style="display:grid;grid-template-columns:34px minmax(0,1fr);gap:7px;align-items:start"><div id="letters" style="position:sticky;top:90px;display:flex;flex-direction:column;gap:2px;margin-top:10px"></div><div class="tablewrap" style="margin-top:10px"><table class="table memberTableStrong"><thead id="mh"></thead><tbody id="mb"></tbody></table></div></div>`;   // Alphabetleiste links
  $("mh").innerHTML="<tr>"+cols.map(x=>`<th>${x[0]}</th>`).join("")+"</tr>";
  $("mb").innerHTML=a.map(m=>"<tr>"+cols.map(x=>{
    if(x[1]==="exitStatus")return `<td>${m.exitType==="deceased"?"Verstorben":m.exitType==="departed"?"Ausgetreten – auf eigenen Wunsch":"Aktiv"}${m.exitDate?`<br><span class="muted">${fd(m.exitDate)}</span>`:""}</td>`;
