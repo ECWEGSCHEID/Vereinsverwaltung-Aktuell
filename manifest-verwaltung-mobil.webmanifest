@@ -1,7 +1,7 @@
 {
   "id": "./mobile-zugang.html",
   "name": "EC Wegscheid Verwaltung mobil",
-  "short_name": "ECW Mobil",
+  "short_name": "Verw. Mobil",
   "start_url": "./mobile-zugang.html",
   "scope": "./mobile-zugang.html",
   "display": "standalone",

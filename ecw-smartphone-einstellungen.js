@@ -252,35 +252,29 @@
     qrHeading.textContent = 'QR-Codes zur Anmeldung';
     const qrGrid = document.createElement('div');
     qrGrid.style.cssText = 'display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px';
-    for (const group of Object.values(groups)) {
+    // V3.1.168: alle vier Apps einheitlich – Icon, gut lesbarer Link und QR-Code
+    for (const app of [
+      {file:'smartphone-mitglieder.html', icon:'mitglieder', title:'Mitglieder'},
+      {file:'mobile-zugang.html', icon:'verwaltung-mobil', title:'Verwaltung mobil'},
+      {file:'startseite.html', icon:'startseite', title:'Startseite'},
+      {file:'verwaltung.html', icon:'verwaltung', title:'Verwaltung'}
+    ]) {
       const card = document.createElement('div');
+      card.style.cssText = 'border:1px solid #ffffff33;border-radius:10px;padding:10px;background:#00000040';
       const label = document.createElement('h4');
-      label.textContent = group.title;
-      const frame = document.createElement('iframe');
-      frame.title = 'QR-Code · ' + group.title;
-      frame.src = 'mobile-zugang.html?qr=1&kompakt=1&zugang=' + group.qr;
-      frame.loading = 'lazy';
-      frame.style.cssText = 'display:block;border:0;width:100%;height:214px';
-      card.append(label, frame);
-      qrGrid.append(card);
-    }
-    // V3.1.167: Links der Apps Startseite und Verwaltung (Anmeldung erforderlich) mit Icon und QR-Code
-    for (const app of [{k:'startseite', title:'Startseite (App)'}, {k:'verwaltung', title:'Verwaltung (App)'}]) {
-      const card = document.createElement('div');
-      const label = document.createElement('h4');
-      label.style.cssText = 'display:flex;align-items:center;gap:8px';
+      label.style.cssText = 'display:flex;align-items:center;gap:8px;margin:0 0 8px';
       const icon = document.createElement('img');
-      icon.src = 'bilder/icon-' + app.k + '-192.png';
+      icon.src = 'bilder/icon-' + app.icon + '-192.png';
       icon.alt = '';
-      icon.width = icon.height = 32;
-      icon.style.borderRadius = '7px';
+      icon.width = icon.height = 36;
+      icon.style.borderRadius = '8px';
       label.append(icon, app.title);
-      const url = new URL(app.k + '.html', location.href).href;
+      const url = new URL(app.file, location.href).href;
       const link = document.createElement('a');
       link.href = url; link.textContent = url; link.target = '_blank'; link.rel = 'noopener';
-      link.style.cssText = 'display:block;overflow-wrap:anywhere;margin:4px 0 8px;font-size:13px';
+      link.style.cssText = 'display:block;overflow-wrap:anywhere;margin:0 0 8px;padding:6px 8px;border-radius:6px;background:#fff;color:#111;font:600 13px/1.35 ui-monospace,Consolas,monospace;text-decoration:none';
       const qrBox = document.createElement('div');
-      qrBox.style.cssText = 'background:#fff;border-radius:8px;padding:6px;width:150px';
+      qrBox.style.cssText = 'background:#fff;border-radius:8px;padding:6px;width:160px;margin:0 auto';
       try { const q = qrcode(0, 'M'); q.addData(url); q.make(); qrBox.innerHTML = q.createSvgTag({cellSize: 4, margin: 2, scalable: true}); qrBox.firstElementChild.style.cssText = 'display:block;width:100%;height:auto'; } catch { qrBox.textContent = 'QR-Code nicht verfügbar'; }
       card.append(label, link, qrBox);
       qrGrid.append(card);
