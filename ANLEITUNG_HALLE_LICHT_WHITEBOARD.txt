@@ -50,7 +50,9 @@ wird nachgefragt.
 Effekte (Einlauf, Siegerehrung, Spotlight, Welle, Atmen, Wechselspiel, Feierabend-Warnung)
 wahlweise für alle Leuchten oder nur für ausgewählte (im Hallenplan antippen).
 „Effekt stoppen“ stellt das Licht von vorher wieder her.
-Je Effekt zwei Lichtstärken einstellbar (z. B. Lauflicht / Hintergrund), gemerkt am Gerät. Sperrt sich nach 3 Minuten
+Je Effekt einstellbar: zwei Lichtstärken (z. B. Lauflicht / Hintergrund), Dauer eines
+Durchlaufs, Ablauf (wieder von vorne / hin und zurück) und Wiederholungen (1×–10× oder
+Endlos). Gemerkt am Gerät. Sperrt sich nach 3 Minuten
 ohne Bedienung. Bahn 1 links, Leuchte 1 vorne. Casambi-Namen: „Bahn 1 Leuchte 1“ … „Bahn 4 Leuchte 4“.
 Solange der Pi keinen aktuellen Zustand meldet, läuft die Seite als SIMULATION (Testcode 000000)
 und schaltet nichts.
@@ -80,6 +82,10 @@ Aufgaben des Programms auf dem Pi (Schnittstelle):
  d) Effekte: aktion "effekt" mit effekt = einlauf | siegerehrung | spotlight | welle | atmen |
     wechsel | feierabend und leuchten = [Casambi-Namen] (alle 16 oder die Auswahl).
     hoch / tief = die beiden am Whiteboard eingestellten Lichtstärken (10–100 %).
+    dauer = Sekunden je Durchlauf (1–30), ablauf = "vorne" (wieder von vorne) oder
+    "pingpong" (hin und zurück), wdh = Anzahl Durchläufe (0 = Endlosschleife).
+    Nach dem letzten Durchlauf: Schlussbild (Einlauf, Siegerehrung, Feierabend) bzw.
+    Licht von vorher wiederherstellen (Welle, Atmen, Wechselspiel). Spotlight bleibt bis Stopp.
     Die genauen Abläufe (Helligkeit je Leuchte und Dauer je Schritt) stehen in
     ecw-lichtsteuerung.html unter EFFEKTE und werden auf dem Pi genauso umgesetzt.
     Vor dem Start Zustand merken; aktion "effekt_stopp" → Effekt beenden und gemerkten

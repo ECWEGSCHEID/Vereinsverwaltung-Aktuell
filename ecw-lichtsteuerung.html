@@ -108,9 +108,13 @@ input[type=range]::-moz-range-thumb{width:42px;height:42px;border-radius:50%;bac
 .fxsethead select{min-height:50px;font-size:18px;font-weight:800;color:#fff;background:#6a0a14;border:2px solid var(--silver-dim);border-radius:10px;padding:0 12px;text-transform:none;letter-spacing:0}
 .fxsliders{display:grid;grid-template-columns:1fr 1fr;gap:24px;margin-top:6px}
 @media (max-width:800px){.fxsliders{grid-template-columns:1fr}}
-.fxsliders label{display:grid;grid-template-columns:1fr auto;align-items:baseline;font-size:16px;font-weight:700}
+.fxsliders label{display:grid;align-content:start;grid-template-columns:1fr auto;align-items:baseline;font-size:16px;font-weight:700}
 .fxsliders label b{font-size:24px;color:var(--light)}
 .fxsliders input{grid-column:1 / -1}
+.fxopts{display:flex;flex-direction:column;gap:10px;font-size:16px;font-weight:700}
+.fxopts>div{display:flex;flex-direction:column;gap:6px}
+.fxopts .seg{flex-wrap:wrap}
+.fxopts .seg button{min-height:52px;padding:0 16px;font-size:16px;flex:1}
 .lamp.sel{outline:4px dashed #fff;outline-offset:3px}
 .lamp.sel::after{content:"✓";position:absolute;top:2px;right:6px;font-size:16px;font-weight:900;color:#fff}
 
@@ -192,13 +196,21 @@ input[type=range]::-moz-range-thumb{width:42px;height:42px;border-radius:50%;bac
     </div>
     <div class="fxgrid" id="fxGrid"></div>
     <div class="fxset">
-      <div class="fxsethead"><span>Lichtstärken einstellen für</span>
+      <div class="fxsethead"><span>Einstellungen für</span>
         <select id="fxSelect" aria-label="Effekt für Einstellungen"></select>
         <button class="btn small" id="fxReset">Standard</button></div>
       <div class="fxsliders">
         <label><span id="lblHoch"></span><b id="valHoch"></b><input type="range" id="slHoch" min="10" max="100" step="5"></label>
         <label><span id="lblTief"></span><b id="valTief"></b><input type="range" id="slTief" min="10" max="100" step="5"></label>
       </div>
+      <div class="fxsliders" id="fxZeit">
+        <label><span id="lblDauer">Dauer eines Durchlaufs</span><b id="valDauer"></b><input type="range" id="slDauer" min="1" max="30" step="0.5"></label>
+        <div class="fxopts">
+          <div><span>Ablauf</span><div class="seg" id="segAblauf"><button data-ablauf="vorne">Wieder von vorne</button><button data-ablauf="pingpong">Hin und zurück</button></div></div>
+          <div><span>Wiederholen</span><div class="seg" id="segWdh"></div></div>
+        </div>
+      </div>
+      <div class="selinfo" id="fxZeitInfo" style="margin-top:8px"></div>
     </div>
     <div class="fxrun">
       <div class="st" id="fxState">Kein Effekt aktiv</div>
@@ -230,7 +242,7 @@ input[type=range]::-moz-range-thumb{width:42px;height:42px;border-radius:50%;bac
 </div>
 
 <script type="module">
-/* EC Wegscheid · Lichtsteuerung Halle · V1.5
+/* EC Wegscheid · Lichtsteuerung Halle · V1.6
    Bedienung am Whiteboard (auch ohne Anmeldung) und in „Aktivität Halle“.
    Befehle gehen als Dokument in die Sammlung „lichtBefehle“. Der Raspberry Pi in der Halle
    prüft den Code, schaltet die Casambi-Leuchten per Bluetooth und meldet den Zustand in
@@ -420,46 +432,70 @@ const rowsOf=keys=>[...new Set(keys.map(k=>+k.split('-')[1]))].sort((a,b)=>a-b);
 const lanesOf=keys=>[...new Set(keys.map(k=>+k.split('-')[0]))].sort((a,b)=>a-b);
 const L=k=>+k.split('-')[1], B=k=>+k.split('-')[0];
 const frame=(ms,keys,f)=>({ms,werte:Object.fromEntries(keys.map(k=>[k,f(k)]))});
-// w = {hoch, tief}: die beiden einstellbaren Lichtstärken des Effekts (in %)
+/* w = Einstellungen des Effekts:
+     hoch, tief  – die beiden Lichtstärken in %
+     dauer       – Sekunden für einen Durchlauf
+     ablauf      – 'vorne' (danach wieder von vorne) | 'pingpong' (hin und zurück)
+     wdh         – Anzahl Durchläufe, 0 = Endlosschleife
+   pass() liefert die Bilder EINES Durchlaufs (key → Helligkeit), ende() das Schlussbild
+   (null = nach dem letzten Durchlauf das Licht von vorher wiederherstellen). */
 const mitte=(w,t)=>Math.round((w.tief+(w.hoch-w.tief)*t)/5)*5;
+const bild=(keys,f)=>Object.fromEntries(keys.map(k=>[k,f(k)]));
+const MIN_SCHRITT=500;   // ms – schneller schafft Bluetooth nicht zuverlässig
 const EFFEKTE={
- einlauf:{name:'Einlauf / Eröffnung',info:'Bahn für Bahn von außen nach innen',loop:false,
-  werte:{hoch:['Bahnen hell',100],tief:['Start gedimmt',10]},frames(keys,w){
-  const lanes=lanesOf(keys),mid=(lanes[0]+lanes.at(-1))/2;
-  const stufen=[...new Set(lanes.map(b=>Math.abs(b-mid)))].sort((a,b)=>b-a);
-  const fr=[frame(1200,keys,()=>w.tief)];let hell=new Set();
-  for(const d of stufen){lanes.filter(b=>Math.abs(b-mid)===d).forEach(b=>hell.add(b));const h=new Set(hell);fr.push(frame(1000,keys,k=>h.has(B(k))?w.hoch:w.tief));}
-  return fr;}},
- siegerehrung:{name:'Siegerehrung',info:'Lauflicht hinten → vorne, 3 Durchgänge',loop:false,
-  werte:{hoch:['Lauflicht',100],tief:['Hintergrund',15]},frames(keys,w){
-  const rows=rowsOf(keys).reverse(),fr=[];
-  for(let i=0;i<3;i++)rows.forEach(r=>fr.push(frame(500,keys,k=>L(k)===r?w.hoch:w.tief)));
-  fr.push(frame(500,keys,()=>w.hoch));return fr;}},
- spotlight:{name:'Spotlight',info:'Auswahl hell, Rest gedimmt',loop:true,nurAuswahl:true,
-  werte:{hoch:['Auswahl',100],tief:['Rest der Halle',15]},frames(keys,w){
-  const alle=Object.keys(lamps),sel=new Set(keys);
-  return [frame(1000,alle,k=>sel.has(k)?w.hoch:w.tief)];}},
- welle:{name:'Welle',info:'Helligkeit wandert vor und zurück',loop:true,
-  werte:{hoch:['Wellenberg',100],tief:['Grundlicht',20]},frames(keys,w){
-  const rows=rowsOf(keys),seq=rows.concat(rows.slice(1,-1).reverse());
-  return seq.map(r=>frame(600,keys,k=>{const d=Math.abs(L(k)-r);return d===0?w.hoch:d===1?mitte(w,.5):w.tief;}));}},
- atmen:{name:'Atmen',info:'Langsam heller und dunkler',loop:true,
-  werte:{hoch:['Am hellsten',100],tief:['Am dunkelsten',30]},frames(keys,w){
-  return [0,.3,.6,.85,1,.85,.6,.3].map(t=>frame(700,keys,()=>mitte(w,t)));}},
- wechsel:{name:'Wechselspiel',info:'Außen und innen abwechselnd',loop:true,
-  werte:{hoch:['Hell',100],tief:['Gedimmt',20]},frames(keys,w){
-  let a=k=>B(k)===1||B(k)===4;                                  // außen
-  if(!keys.some(a)||keys.every(a))a=k=>L(k)%2===1;              // sonst: Reihen abwechselnd
-  return [frame(2500,keys,k=>a(k)?w.hoch:w.tief),frame(2500,keys,k=>a(k)?w.tief:w.hoch)];}},
- feierabend:{name:'Feierabend-Warnung',info:'2× kurz dunkler, dann gedimmt',loop:false,
-  werte:{hoch:['Danach gedimmt',40],tief:['Warnung (dunkel)',30]},frames(keys,w){
-  return [w.tief,100,w.tief,100,w.hoch].map((v,i)=>frame(i<4?600:500,keys,()=>v));}}
+ einlauf:{name:'Einlauf / Eröffnung',info:'Bahn für Bahn von außen nach innen',
+  werte:{hoch:['Bahnen hell',100],tief:['Start gedimmt',10]},std:{dauer:4,ablauf:'vorne',wdh:1},
+  pass(keys,w){
+   const lanes=lanesOf(keys),mid=(lanes[0]+lanes.at(-1))/2;
+   const stufen=[...new Set(lanes.map(b=>Math.abs(b-mid)))].sort((a,b)=>b-a);
+   const fr=[bild(keys,()=>w.tief)],hell=new Set();
+   for(const d of stufen){lanes.filter(b=>Math.abs(b-mid)===d).forEach(b=>hell.add(b));const h=new Set(hell);fr.push(bild(keys,k=>h.has(B(k))?w.hoch:w.tief));}
+   return fr;},
+  ende:(keys,w)=>bild(keys,()=>w.hoch)},
+ siegerehrung:{name:'Siegerehrung',info:'Lauflicht hinten → vorne',
+  werte:{hoch:['Lauflicht',100],tief:['Hintergrund',15]},std:{dauer:2,ablauf:'vorne',wdh:3},
+  pass:(keys,w)=>rowsOf(keys).reverse().map(r=>bild(keys,k=>L(k)===r?w.hoch:w.tief)),
+  ende:(keys,w)=>bild(keys,()=>w.hoch)},
+ spotlight:{name:'Spotlight',info:'Auswahl hell, Rest gedimmt',nurAuswahl:true,statisch:true,
+  werte:{hoch:['Auswahl',100],tief:['Rest der Halle',15]},std:{dauer:1,ablauf:'vorne',wdh:0},
+  pass(keys,w){const sel=new Set(keys);return [bild(Object.keys(lamps),k=>sel.has(k)?w.hoch:w.tief)];},
+  ende:null},
+ welle:{name:'Welle',info:'Helligkeit wandert durch die Halle',
+  werte:{hoch:['Wellenberg',100],tief:['Grundlicht',20]},std:{dauer:4,ablauf:'pingpong',wdh:0},
+  pass:(keys,w)=>rowsOf(keys).map(r=>bild(keys,k=>{const d=Math.abs(L(k)-r);return d===0?w.hoch:d===1?mitte(w,.5):w.tief;})),
+  ende:null},
+ atmen:{name:'Atmen',info:'Langsam heller und dunkler',
+  werte:{hoch:['Am hellsten',100],tief:['Am dunkelsten',30]},std:{dauer:6,ablauf:'pingpong',wdh:0},
+  pass:(keys,w)=>[0,.3,.6,.85,1].map(t=>bild(keys,()=>mitte(w,t))),
+  ende:null},
+ wechsel:{name:'Wechselspiel',info:'Außen und innen abwechselnd',
+  werte:{hoch:['Hell',100],tief:['Gedimmt',20]},std:{dauer:5,ablauf:'vorne',wdh:0},
+  pass(keys,w){
+   let a=k=>B(k)===1||B(k)===4;                                  // außen
+   if(!keys.some(a)||keys.every(a))a=k=>L(k)%2===1;              // sonst: Reihen abwechselnd
+   return [bild(keys,k=>a(k)?w.hoch:w.tief),bild(keys,k=>a(k)?w.tief:w.hoch)];},
+  ende:null},
+ feierabend:{name:'Feierabend-Warnung',info:'Kurz dunkler, dann gedimmt',
+  werte:{hoch:['Danach gedimmt',40],tief:['Warnung (dunkel)',30]},std:{dauer:1.2,ablauf:'vorne',wdh:2},
+  pass:(keys,w)=>[bild(keys,()=>w.tief),bild(keys,()=>100)],
+  ende:(keys,w)=>bild(keys,()=>w.hoch)}
 };
-// Eingestellte Lichtstärken je Effekt – auf diesem Gerät gemerkt
+// Bilderfolge eines Durchlaufs inkl. Richtung, Dauer je Bild
+function durchlauf(e,keys,w){
+ let fr=e.pass(keys,w);
+ if(w.ablauf==='pingpong'&&fr.length>2)fr=fr.concat(fr.slice(1,-1).reverse());
+ return {bilder:fr,ms:Math.max(MIN_SCHRITT,Math.round(w.dauer*1000/fr.length))};
+}
+// Eingestellte Werte je Effekt – auf diesem Gerät gemerkt
 const FX_KEY='ecw-licht-effektwerte-v1';
 let fxWerte={};try{fxWerte=JSON.parse(localStorage.getItem(FX_KEY))||{};}catch(_){}
-const wOf=id=>{const d=EFFEKTE[id].werte,v=fxWerte[id]||{};
- const z=(x,def)=>Number.isFinite(x)&&x>=10&&x<=100?x:def;return {hoch:z(v.hoch,d.hoch[1]),tief:z(v.tief,d.tief[1])};};
+const WDH=[1,2,3,5,10,0];
+const wOf=id=>{const e=EFFEKTE[id],v=fxWerte[id]||{};
+ const z=(x,lo,hi,def)=>Number.isFinite(x)&&x>=lo&&x<=hi?x:def;
+ return {hoch:z(v.hoch,10,100,e.werte.hoch[1]),tief:z(v.tief,10,100,e.werte.tief[1]),
+  dauer:z(v.dauer,1,30,e.std.dauer),ablauf:v.ablauf==='pingpong'||v.ablauf==='vorne'?v.ablauf:e.std.ablauf,
+  wdh:WDH.includes(v.wdh)?v.wdh:e.std.wdh};};
+function fxSpeichern(id,neu){fxWerte[id]={...wOf(id),...neu};try{localStorage.setItem(FX_KEY,JSON.stringify(fxWerte));}catch(_){}}
 let fxSel='einlauf';
 let scope='alle',selected=new Set(),fx=null;   // fx = {id,snapshot,timer}
 
@@ -482,6 +518,17 @@ function renderFx(){
  $('valHoch').textContent=w0.hoch+' %';$('valTief').textContent=w0.tief+' %';
  if(document.activeElement!==$('slHoch'))$('slHoch').value=w0.hoch;
  if(document.activeElement!==$('slTief'))$('slTief').value=w0.tief;
+ $('fxZeit').hidden=!!e0.statisch;
+ if(!$('segWdh').children.length)WDH.forEach(n=>{const b=document.createElement('button');b.dataset.wdh=n;b.textContent=n?n+'×':'Endlos';$('segWdh').appendChild(b);});
+ if(document.activeElement!==$('slDauer'))$('slDauer').value=w0.dauer;
+ const {bilder,ms}=durchlauf(e0,Object.keys(lamps),w0),pp=w0.ablauf==='pingpong'&&bilder.length>2;
+ $('lblDauer').textContent='Dauer eines Durchlaufs'+(pp?' (hin und zurück)':'');
+ $('valDauer').textContent=String(w0.dauer).replace('.',',')+' s';
+ $('segAblauf').querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.ablauf===w0.ablauf));
+ $('segWdh').querySelectorAll('button').forEach(b=>b.classList.toggle('on',+b.dataset.wdh===w0.wdh));
+ $('fxZeitInfo').textContent=e0.statisch?'Spotlight bleibt eingeschaltet, bis „Effekt stoppen“ gedrückt wird.'
+  :(ms*bilder.length>w0.dauer*1000+50?`Kürzer geht über Bluetooth nicht – ein Durchlauf dauert mindestens ${String(ms*bilder.length/1000).replace('.',',')} s. `:'')
+   +(w0.wdh?`Nach ${w0.wdh} Durchl${w0.wdh===1?'auf':'äufen'} `+(e0.ende?'bleibt das Schlusslicht.':'kommt das Licht von vorher zurück.'):'Läuft bis „Effekt stoppen“.');
  const liveFx=live()&&report?.effekt?EFFEKTE[report.effekt]?.name||report.effekt:null;
  const name=fx?EFFEKTE[fx.id].name:liveFx;
  $('fxState').textContent=name?'▶ Effekt läuft: '+name:'Kein Effekt aktiv';
@@ -489,16 +536,17 @@ function renderFx(){
 }
 $('fxSelect').onchange=e=>{fxSel=e.target.value;render();};
 let fxT=null;
-function fxWertGeaendert(){
- fxWerte[fxSel]={hoch:+$('slHoch').value,tief:+$('slTief').value};
- try{localStorage.setItem(FX_KEY,JSON.stringify(fxWerte));}catch(_){}
+function fxWertGeaendert(neu){
+ fxSpeichern(fxSel,neu||{hoch:+$('slHoch').value,tief:+$('slTief').value,dauer:+$('slDauer').value});
  render();resetIdle();
  clearTimeout(fxT);                      // läuft dieser Effekt gerade, mit neuen Werten weiter
  fxT=setTimeout(()=>{if(fx?.id===fxSel||(live()&&report?.effekt===fxSel))startFx(fxSel,true);},500);
 }
-$('slHoch').oninput=fxWertGeaendert;$('slTief').oninput=fxWertGeaendert;
+$('slHoch').oninput=$('slTief').oninput=$('slDauer').oninput=()=>fxWertGeaendert();
+$('segAblauf').onclick=e=>{const b=e.target.closest('button');if(b)fxWertGeaendert({ablauf:b.dataset.ablauf});};
+$('segWdh').onclick=e=>{const b=e.target.closest('button');if(b)fxWertGeaendert({wdh:+b.dataset.wdh});};
 $('fxReset').onclick=()=>{delete fxWerte[fxSel];try{localStorage.setItem(FX_KEY,JSON.stringify(fxWerte));}catch(_){}
- $('slHoch').blur();$('slTief').blur();render();if(fx?.id===fxSel)startFx(fxSel,true);};
+ $('slHoch').blur();$('slTief').blur();$('slDauer').blur();render();if(fx?.id===fxSel)startFx(fxSel,true);};
 $('scopeAll').onclick=()=>{scope='alle';render();};
 $('scopeSel').onclick=()=>{scope='auswahl';render();};
 $('selClear').onclick=()=>{selected.clear();render();};
@@ -511,7 +559,7 @@ async function startFx(id,neustart=false){
  stopFxLocal(false);resetIdle();
  if(live()){
   msg('Effekt wird gestartet …');
-  try{const r=await befehl({aktion:'effekt',effekt:id,leuchten:keys.map(keyName),hoch:w.hoch,tief:w.tief},code);
+  try{const r=await befehl({aktion:'effekt',effekt:id,leuchten:keys.map(keyName),hoch:w.hoch,tief:w.tief,dauer:w.dauer,ablauf:w.ablauf,wdh:e.statisch?0:w.wdh},code);
    if(r.status==='ausgefuehrt')msg('✓ Effekt '+e.name+' läuft','ok');
    else if(r.status==='abgelehnt')lock('Code nicht mehr gültig – bitte neu eingeben');
    else msg(r.detail||'Effekt konnte nicht gestartet werden','err');
@@ -519,16 +567,26 @@ async function startFx(id,neustart=false){
   return;
  }
  // Simulation: Bilder lokal abspielen
- let frames=e.frames(keys,w);
+ const {bilder,ms}=durchlauf(e,keys,w),wdh=e.statisch?0:w.wdh;
  fx={id,keys,snapshot:snap||JSON.parse(JSON.stringify(lamps)),timer:null};mode='whiteboard';
- let i=0;
+ const zeigen=b=>{for(const [k,v] of Object.entries(b)){lamps[k].on=v>0;if(v>0)lamps[k].level=v;}render();};
+ let i=0,runde=0;
  const step=()=>{
   if(!fx||fx.id!==id)return;
-  const f=frames[i];
-  for(const [k,v] of Object.entries(f.werte)){lamps[k].on=v>0;if(v>0)lamps[k].level=v;}
-  render();i++;
-  if(i>=frames.length){if(e.loop)i=0;else{fx=null;msg('Effekt '+e.name+' beendet','ok');render();return;}}
-  fx.timer=setTimeout(step,f.ms);
+  zeigen(bilder[i]);i++;
+  if(i>=bilder.length){
+   i=0;runde++;
+   if(e.statisch)return;                          // Spotlight: stehen lassen bis Stopp
+   if(wdh&&runde>=wdh){
+    fx.timer=setTimeout(()=>{
+     if(!fx||fx.id!==id)return;
+     if(e.ende){zeigen(e.ende(keys,w));fx=null;}else stopFxLocal(true);
+     fx=null;msg('Effekt '+e.name+' beendet','ok');render();
+    },ms);
+    return;
+   }
+  }
+  fx.timer=setTimeout(step,ms);
  };
  if(!neustart)msg('Simulation – Effekt '+e.name+' (keine Leuchte wird geschaltet)');step();
 }

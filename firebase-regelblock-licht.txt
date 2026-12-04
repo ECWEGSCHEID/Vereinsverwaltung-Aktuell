@@ -19,7 +19,7 @@ match /technik/lichtStatus {
 match /lichtBefehle/{id} {
   allow get: if true;
   allow list: if ecwPrintServer();
-  allow create: if request.resource.data.keys().hasOnly(['aktion','leuchten','an','helligkeit','effekt','hoch','tief','codeHash','status','erstellt'])
+  allow create: if request.resource.data.keys().hasOnly(['aktion','leuchten','an','helligkeit','effekt','hoch','tief','dauer','ablauf','wdh','codeHash','status','erstellt'])
     && request.resource.data.status == 'offen'
     && request.resource.data.erstellt == request.time
     && request.resource.data.codeHash is string && request.resource.data.codeHash.size() == 64
@@ -29,7 +29,10 @@ match /lichtBefehle/{id} {
             && request.resource.data.leuchten is list
             && request.resource.data.leuchten.size() >= 1 && request.resource.data.leuchten.size() <= 16
             && request.resource.data.hoch is int && request.resource.data.hoch >= 10 && request.resource.data.hoch <= 100
-            && request.resource.data.tief is int && request.resource.data.tief >= 10 && request.resource.data.tief <= 100)
+            && request.resource.data.tief is int && request.resource.data.tief >= 10 && request.resource.data.tief <= 100
+            && request.resource.data.dauer is number && request.resource.data.dauer >= 1 && request.resource.data.dauer <= 30
+            && request.resource.data.ablauf in ['vorne','pingpong']
+            && request.resource.data.wdh is int && request.resource.data.wdh >= 0 && request.resource.data.wdh <= 10)
         || (request.resource.data.aktion == 'schalten'
             && request.resource.data.leuchten is list
             && request.resource.data.leuchten.size() >= 1 && request.resource.data.leuchten.size() <= 16
