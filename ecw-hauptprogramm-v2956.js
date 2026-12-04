@@ -3293,7 +3293,7 @@ async function openExternalPage(value,title){
    page.classList.toggle('ecw-tournament-embed',isEcwInternalApp);
    // V2.9.16: Reservierung ist ein eingebetteter Fremdinhalt.
    // Der Zurueck-Button muss deshalb im Elternfenster sichtbar bleiben.
-   page.classList.toggle('ecw-reservation-embed',/(?:^|\/)ecw-reservierung-v2955\.html(?:[?#]|$)/i.test(url));
+   page.classList.toggle('ecw-reservation-embed',false /* alte Reservierung entfernt (V3.1.184) */);
  }
  const barTitle=document.getElementById('ecwExternalHomeTitle');
  if(barTitle)barTitle.textContent=isEcwInternalApp?'EC Wegscheid · '+String(title||(isSoloPyramide?'Solo Pyramide':'Turnierauswertung')).replace(/\n/g,' '):'EC Wegscheid Vereinsverwaltung';
@@ -3311,7 +3311,7 @@ async function openExternalPage(value,title){
  const active=document.querySelector('.view.active');
  if(active&&active.id!=='externalPage'){externalPreviousView=active.id;externalPreviousSubmenu=active.id==='startseite'?shOpen:-1;}
  setExternalReturnButton();
- const isReservationApp=/(?:^|\/)ecw-reservierung-v2955\.html(?:[?#]|$)/i.test(url);
+ const isReservationApp=false /* alte Reservierung entfernt (V3.1.184) */;
  document.getElementById('externalPrevious').hidden=isReservationApp||externalPreviousView==='admin'||(externalPreviousView==='startseite'&&externalPreviousSubmenu<0);
  document.getElementById('externalTitle').textContent=String(title||'Externe Webseite').replace(/\n/g,' ');
  let frameUrl=url;
