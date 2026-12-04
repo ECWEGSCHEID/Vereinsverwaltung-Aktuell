@@ -63,9 +63,26 @@ async function pyramidApp(){
   return getApps().find(a => a.name === 'soloPyramideCentral') || initializeApp(CENTRAL_FIREBASE_CONFIG, 'soloPyramideCentral');
 }
 
-async function isAdminAccount(app, uid){
+// Rolle eines Kontos der Vereinsverwaltung: 'admin', 'whiteboard' oder null.
+// Whiteboard-Erkennung wie in der Vereinsverwaltung (ecwVerifyResultUser).
+async function accountRole(app, uid){
   const {getFirestore, doc, getDoc} = await import(FIREBASE_SDK + 'firebase-firestore.js');
-  return (await getDoc(doc(getFirestore(app), 'users', uid))).data()?.admin === true;
+  const profile = (await getDoc(doc(getFirestore(app), 'users', uid))).data();
+  if(!profile) return null;
+  if(profile.admin === true) return 'admin';
+  const legacy = !Object.prototype.hasOwnProperty.call(profile, 'whiteboard')
+    && profile.shView === true && profile.tp === true
+    && !['tv','jm','t','o','n','p','sp','mv','m','lk','sh'].some(k => profile[k] === true);
+  if(profile.whiteboard === true || String(profile.role || '').trim().toLowerCase() === 'whiteboard' || legacy) return 'whiteboard';
+  return null;
+}
+
+// Sitzung zur Kontorolle: Whiteboard darf ohne weiteres Passwort spielen und speichern,
+// Administrator-Konto ergibt wie bisher den Infostand (nur Anzeige).
+function sessionForRole(role){
+  return role === 'whiteboard'
+    ? {type: 'whiteboard', name: null, adminAuth: true}
+    : {type: 'infosystem', name: null, adminAuth: true};
 }
 
 function waitForPyramidData(ms = 8000){
@@ -99,13 +116,14 @@ async function tryAutoLogin(){
   if(autoLoginTried) return;
   autoLoginTried = true;
   try{
-    // 1) Informationssystem: bestehende Administrator-Anmeldung auf diesem Gerät.
+    // 1) Informationssystem: bestehende Anmeldung (Whiteboard- oder Administrator-Konto) auf diesem Gerät.
     const app = await pyramidApp();
     const {getAuth} = await import(FIREBASE_SDK + 'firebase-auth.js');
     const auth = getAuth(app);
     await auth.authStateReady();
-    if(!currentSession && auth.currentUser && await isAdminAccount(app, auth.currentUser.uid)){
-      currentSession = {type: 'infosystem', name: null, adminAuth: true};
+    const role = !currentSession && auth.currentUser ? await accountRole(app, auth.currentUser.uid) : null;
+    if(!currentSession && role){
+      currentSession = sessionForRole(role);
       checkLoginOrRender();
       return;
     }
@@ -134,10 +152,6 @@ const MAX_VACATION_DAYS = 14;
 
 const defaultTitle = WOMEN_PYRAMID ? "Solo Pyramide Damen 2026/27" : "Solo Pyramide 2026";
 const defaultSubtitle = "EC Wegscheid";
-// Kein öffentlich bekanntes Admin-Standardpasswort mehr.
-const defaultPassword = null;
-// Kein öffentlich bekanntes Informationssystem-Standardpasswort mehr.
-const defaultInfoSystemPassword = null;
 const defaultPyramidSize = WOMEN_PYRAMID ? 15 : 28;
 
 const defaultRuleLockHoursAfterGame = 24; 
@@ -157,8 +171,6 @@ while(defaults.length < ABSOLUTE_MAX_PLAYERS) defaults.push('FREI');
 defaults.length = ABSOLUTE_MAX_PLAYERS;
 
 let players = [...defaults];
-let passwords = {};
-defaults.forEach(p => { if(p !== 'FREI') passwords[p] = "1234"; });
 
 let hist = [];
 let challengerLocks = {};
@@ -167,8 +179,6 @@ let fixedChallenges = [];
 let infoLines = [...defaultInfoText];
 let customTitle = defaultTitle;
 let customSubtitle = defaultSubtitle;
-let adminPassword = defaultPassword;
-let infoSystemPassword = defaultInfoSystemPassword;
 let currentMaxPlayers = defaultPyramidSize;
 let vacations = {};
 
@@ -221,7 +231,6 @@ function persistSession() {
 let dbRef = null;
 let useFirebase = false;
 let centralBackend = '';
-let centralSetDoc = null;
 let centralStateSeen = false;
 let legacyMigrationTried = false;
 
@@ -236,7 +245,7 @@ const CENTRAL_FIREBASE_CONFIG = {
 const CENTRAL_COLLECTION = 'soloPyramide';
 const CENTRAL_DOCUMENT = WOMEN_PYRAMID ? 'frauen' : 'state';
 // Status aktiv / nicht aktiv in einem eigenen Dokument (eigene Firestore-Regel,
-// siehe firebase-regelblock-solo-pyramide-status.txt). Nicht aktiv = noch nicht
+// siehe firebase-regelblock-solo-pyramide.txt). Nicht aktiv = noch nicht
 // gestartet: kein Platz unter "Meine Ergebnisse", kein Button im Smartphone-Menü.
 const STATUS_COLLECTION = 'smartphoneBetrieb';
 const STATUS_DOCUMENT = WOMEN_PYRAMID ? 'soloPyramideFrauen' : 'soloPyramide';
@@ -259,7 +268,6 @@ function setPyramidStatus(active, known, error){
   const banner = document.getElementById('soloStatusBanner');
   if(banner) banner.hidden = pyramidActive;
 }
-const LEGACY_RTDB_URL = 'https://solo-pyramide-wegscheid-2026-default-rtdb.europe-west1.firebasedatabase.app/pyramideData/state_v3.json';
 
 function applyData(data){
   if(data){
@@ -272,8 +280,6 @@ function applyData(data){
     if(Array.isArray(data.infoLines)) infoLines = data.infoLines;
     if(data.customTitle) customTitle = data.customTitle;
     if(data.customSubtitle) customSubtitle = data.customSubtitle;
-    if(data.adminPassword) adminPassword = data.adminPassword;
-    if(data.infoSystemPassword) infoSystemPassword = data.infoSystemPassword;
     if(data.currentMaxPlayers) currentMaxPlayers = data.currentMaxPlayers;
     if(data.vacations) vacations = data.vacations;
     if(data.ruleLockHoursAfterGame !== undefined) ruleLockHoursAfterGame = data.ruleLockHoursAfterGame;
@@ -287,7 +293,7 @@ function buildPayload(){
   // Admin- und Informationssystem-Passwörter werden bewusst NICHT im öffentlich lesbaren
   // zentralen Solo-Dokument gespeichert. Der Adminzugang läuft über die Vereinsverwaltung.
   return {
-    players, passwords: {}, hist, challengerLocks, opponentLocks, fixedChallenges,
+    players, hist, challengerLocks, opponentLocks, fixedChallenges,
     infoLines, customTitle, customSubtitle,
     currentMaxPlayers, vacations, ruleLockHoursAfterGame,
     ruleChallengeDays, ruleWithdrawHours,
@@ -300,41 +306,36 @@ const localFallback = localStorage.getItem(FALLBACK_KEY);
 if(localFallback){
   try { applyData(JSON.parse(localFallback)); } catch(e){}
 } else {
-  players.forEach(p => { if(p !== 'FREI' && !passwords[p]) passwords[p] = "1234"; });
   checkLoginOrRender();
 }
 
-async function tryLegacyMigration(){
-  if(WOMEN_PYRAMID) return false; // die Frauen-Pyramide hat keine Altdaten
-  if(legacyMigrationTried) return false;
-  legacyMigrationTried = true;
-  try{
-    const res = await fetch(LEGACY_RTDB_URL, {cache:'no-store'});
-    if(!res.ok) return false;
-    const data = await res.json();
-    if(!data || !Array.isArray(data.players)) return false;
-    applyData(data);
-    localStorage.setItem(FALLBACK_KEY, JSON.stringify(data));
-    try{
-      // Altdaten nur anzeigen; niemals ohne bestätigten Administrator-Import in Firestore überschreiben.
-    }catch(e){
-      console.warn('Altdaten konnten noch nicht in das zentrale Firebase geschrieben werden:', e);
-    }
-    return true;
-  }catch(e){
-    console.warn('Altes Solo-Pyramide-Firebase konnte nicht gelesen werden:', e);
-    return false;
-  }
-}
-
+// Gespeichert wird immer mit einer echten Anmeldung. Die Firestore-Regeln verlangen,
+// dass lastEditor dem angemeldeten Konto entspricht (Nachvollziehbarkeit, kein anonymes Schreiben).
 async function centralWrite(payload){
   if(!useFirebase || !dbRef) return false;
   if(centralBackend === 'parent-compat'){
-    await dbRef.set(parentPlain(payload));
+    const uid = window.parent.firebaseAuthUser?.uid;
+    if(!uid) throw new Error('nicht angemeldet');
+    await dbRef.set(parentPlain({...payload, lastEditor: uid}));
     return true;
   }
-  if(centralBackend === 'module' && centralSetDoc){
-    await centralSetDoc(dbRef, payload);
+  if(centralBackend === 'module'){
+    const {getFirestore, doc, setDoc} = await import(FIREBASE_SDK + 'firebase-firestore.js');
+    if(currentSession?.memberLogin){
+      // Spieler: Anmeldung aus dem Smartphone-Mitgliederbereich verwenden.
+      const {getMemberSession} = await import(new URL('ecw-smartphone-session.mjs', document.baseURI).href);
+      const {app, auth} = getMemberSession();
+      await auth.authStateReady();
+      if(!auth.currentUser) throw new Error('nicht angemeldet');
+      await setDoc(doc(getFirestore(app), CENTRAL_COLLECTION, CENTRAL_DOCUMENT), {...payload, lastEditor: auth.currentUser.uid});
+      return true;
+    }
+    // Whiteboard-/Administrator-Konto (Anmeldung Informationssystem).
+    const {getAuth} = await import(FIREBASE_SDK + 'firebase-auth.js');
+    const auth = getAuth(await pyramidApp());
+    await auth.authStateReady();
+    if(!auth.currentUser) throw new Error('nicht angemeldet');
+    await setDoc(dbRef, {...payload, lastEditor: auth.currentUser.uid});
     return true;
   }
   return false;
@@ -347,13 +348,9 @@ async function handleCentralSnapshot(exists, data){
     localStorage.setItem(FALLBACK_KEY, JSON.stringify(data));
     return;
   }
-  // Beim ersten Einsatz automatisch die vorhandenen Daten aus dem früheren
-  // Solo-Pyramide-Firebase übernehmen. Falls dort nichts liegt, bleibt der
-  // lokale/default Stand aktiv und wird beim nächsten Speichern zentral angelegt.
-  const migrated = await tryLegacyMigration();
   // Sicherheit: Ein leeres/zunächst nicht geladenes Dokument darf die bisherige
   // Pyramide niemals automatisch durch Standardspieler ersetzen.
-  if(!migrated) console.warn('Solo-Pyramide: Kein zentraler Stand gefunden. Vorhandene Daten bleiben unangetastet.');
+  console.warn('Solo-Pyramide: Kein zentraler Stand gefunden. Vorhandene Daten bleiben unangetastet.');
 }
 
 async function initCentralFirebase(){
@@ -374,24 +371,20 @@ async function initCentralFirebase(){
           useFirebase = true;
           dbRef.onSnapshot(
             snap => handleCentralSnapshot(snap.exists, snap.exists ? snap.data() : null),
-            err => {
-              console.error('Zentrales Firebase (Solo Pyramide):', err);
-              if(!centralStateSeen) tryLegacyMigration();
-            }
+            err => console.error('Zentrales Firebase (Solo Pyramide):', err)
           );
           return true;
         }
       }catch(e){}
     }
 
-    // Direkter Aufruf auf Smartphone/PC: gleiches zentrales Firebase-Projekt,
-    // ohne zusätzliche Firebase-Anmeldung. Die Spieleranmeldung bleibt wie bisher.
+    // Direkter Aufruf auf Smartphone/PC/Whiteboard: gleiches zentrales Firebase-Projekt.
+    // Lesen ohne Anmeldung, gespeichert wird mit der Anmeldung des Mitglieds bzw. des Whiteboard-Kontos.
     const { getFirestore, doc, onSnapshot, setDoc } = await import("https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js");
     const { getAuth, onAuthStateChanged } = await import("https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js");
     const app = await pyramidApp();
     const db = getFirestore(app);
     dbRef = doc(db, CENTRAL_COLLECTION, CENTRAL_DOCUMENT);
-    centralSetDoc = (ref,payload)=>setDoc(ref,payload);
     const statusRef = doc(db, STATUS_COLLECTION, STATUS_DOCUMENT);
     statusWrite = async value => setDoc(statusRef, value);
     onSnapshot(statusRef,
@@ -409,14 +402,12 @@ async function initCentralFirebase(){
       snap => handleCentralSnapshot(snap.exists(), snap.exists() ? snap.data() : null),
       err => { console.error('Solo-Pyramide: Firestore-Zugriff nicht möglich:', err);
         const el=document.getElementById('soloDataError');
-        if(el)el.textContent='Gespeicherte Pyramide nicht geladen. Bitte Administrator informieren. Nicht speichern.';
-        if(!centralStateSeen) tryLegacyMigration(); }
+        if(el)el.textContent='Gespeicherte Pyramide nicht geladen. Bitte Administrator informieren. Nicht speichern.'; }
     );
     return true;
   }catch(err){
     console.warn("Zentrales Firebase wurde blockiert/Netzwerkfehler. App läuft mit lokalem/Altdaten-Fallback.", err);
     useFirebase = false;
-    await tryLegacyMigration();
     return false;
   }
 }
@@ -432,6 +423,8 @@ window.save = function(){
   if(useFirebase && dbRef){
     centralWrite(payload).catch((error) => {
       console.error("Firebase Speicherfehler (Solo Pyramide): ", error);
+      const el = document.getElementById('soloDataError');
+      if(el) el.textContent = 'Nicht gespeichert – bitte im Mitgliederbereich bzw. am Whiteboard anmelden und erneut versuchen.';
     });
   }
 }
@@ -556,10 +549,10 @@ function showLoginScreen(){
 
     <div style="background:#141419; padding:12px; border-radius:8px; border:1px solid #444;">
       <h3 style="margin-top:0; font-size:14px; color:#81c784;">🖥️ Informationssystem (Vereins-Whiteboard)</h3>
-      <p style="font-size:12px; color:#ddd; margin:0 0 6px;">Mit E-Mail und Passwort eines Administrators der Vereinsverwaltung anmelden.</p>
-      <label style="font-size:12px;">Admin-E-Mail:</label>
+      <p style="font-size:12px; color:#ddd; margin:0 0 6px;">Einmalig mit dem Whiteboard-Konto der Vereinsverwaltung anmelden. Danach können alle Spieler am Whiteboard ohne Passwort fordern und Ergebnisse eintragen. Mit einem Administrator-Konto öffnet sich der Infostand (nur Anzeige).</p>
+      <label style="font-size:12px;">E-Mail:</label>
       <input type="email" id="loginInfoSystemEmail" class="adminInput" autocomplete="username" spellcheck="false" value="${escapeHtml(localStorage.getItem(INFO_EMAIL_KEY) || '')}">
-      <label style="font-size:12px;">Admin-Passwort:</label>
+      <label style="font-size:12px;">Passwort:</label>
       <input type="password" id="loginInfoSystemPw" class="adminInput" autocomplete="current-password" spellcheck="false">
       <button class="btn" id="loginInfoSystemBtn" style="background:#2e7d32; color:#fff;" onclick="submitInfoSystemLogin()">Als Informationssystem anmelden</button>
     </div>
@@ -572,20 +565,21 @@ window.submitInfoSystemLogin = async function(){
   const button = document.getElementById('loginInfoSystemBtn');
   if(!emailInput || !pwInput) return;
   const email = emailInput.value.trim(), pw = pwInput.value;
-  if(!email || !pw){ alert('Bitte Admin-E-Mail und Passwort eingeben.'); return; }
+  if(!email || !pw){ alert('Bitte E-Mail und Passwort eingeben.'); return; }
   if(button) button.disabled = true;
   try{
     const app = await pyramidApp();
     const {getAuth, signInWithEmailAndPassword, signOut} = await import(FIREBASE_SDK + 'firebase-auth.js');
     const auth = getAuth(app);
     const credential = await signInWithEmailAndPassword(auth, email, pw);
-    if(!(await isAdminAccount(app, credential.user.uid))){
+    const role = await accountRole(app, credential.user.uid);
+    if(!role){
       await signOut(auth);
-      alert('Dieses Konto ist kein Administrator der Vereinsverwaltung.');
+      alert('Dieses Konto ist weder das Whiteboard-Konto noch ein Administrator der Vereinsverwaltung.');
       return;
     }
     try{ localStorage.setItem(INFO_EMAIL_KEY, email); }catch(e){}
-    currentSession = { type: 'infosystem', name: null, adminAuth: true };
+    currentSession = sessionForRole(role);
     persistSession();
     checkLoginOrRender();
   }catch(error){
@@ -594,41 +588,6 @@ window.submitInfoSystemLogin = async function(){
       ? 'E-Mail oder Passwort falsch.' : 'Anmeldung nicht möglich: ' + (error?.code || error?.message || error));
   }finally{
     if(button) button.disabled = false;
-  }
-}
-
-window.submitPlayerLogin = function(){
-  const select = document.getElementById('loginPlayerSelect');
-  const pwInput = document.getElementById('loginPlayerPw');
-  if(!select || !pwInput) return;
-  
-  const name = select.value;
-  const pw = pwInput.value;
-
-  if(!passwords[name]) passwords[name] = "1234";
-
-  if(pw && passwords[name] === pw){
-    currentSession = { type: 'player', name: name };
-    persistSession();
-    checkLoginOrRender();
-  } else {
-    alert("Falsches Passwort!");
-  }
-}
-
-window.submitAdminLogin = function(){
-  if(INTEGRATED_HOSTED_MODE || !adminPassword){
-    alert('Den Admin-Modus bitte über die Vereinsverwaltung öffnen. Dort reicht die einmalige zentrale Admin-Anmeldung.');
-    return;
-  }
-  const pwInput = document.getElementById('loginAdminPw');
-  if(!pwInput) return;
-  if(pwInput.value === adminPassword){
-    currentSession = { type: 'admin', name: null };
-    persistSession();
-    checkLoginOrRender();
-  } else {
-    alert("Falsches Admin-Passwort!");
   }
 }
 
@@ -644,33 +603,6 @@ window.logoutUser = function(){
   persistSession();
   selected = null;
   pending = null;
-  checkLoginOrRender();
-}
-
-function showPasswordChangeModal(playerName, isFirstTime = false){
-  modal(`
-    <h2>Passwort ändern</h2>
-    <p class="hint">${isFirstTime ? '<b>Wichtig:</b> Da dein Passwort auf den Standard (1234) zurückgesetzt wurde, musst du jetzt ein neues persönliches Passwort vergeben.' : 'Gib dein neues Passwort ein.'}</p>
-    <label>Neues Passwort:</label>
-    <input type="password" id="newPlayerPw1" class="adminInput" autocomplete="new-password" spellcheck="false" placeholder="Neues Passwort">
-    <label>Neues Passwort wiederholen:</label>
-    <input type="password" id="newPlayerPw2" class="adminInput" autocomplete="new-password" spellcheck="false" placeholder="Passwort wiederholen">
-    <button class="btn" style="background:#d48806; color:#000;" onclick="saveNewPlayerPassword('${escapeHtml(playerName)}')">Passwort speichern</button>
-    ${!isFirstTime ? '<button class="btn" onclick="closeM(); render();">Abbrechen</button>' : ''}
-  `);
-}
-
-window.saveNewPlayerPassword = function(name){
-  const p1 = document.getElementById('newPlayerPw1').value;
-  const p2 = document.getElementById('newPlayerPw2').value;
-
-  if(!p1 || p1.length < 3){ alert('Das Passwort muss mindestens 3 Zeichen lang sein.'); return; }
-  if(p1 !== p2){ alert('Die Passwörter stimmen nicht überein.'); return; }
-  if(p1 === "1234"){ alert('Bitte wähle ein anderes Passwort als das Standard-Passwort.'); return; }
-
-  passwords[name] = p1;
-  window.save(); 
-  alert('Passwort erfolgreich geändert und in der Datenbank gespeichert!');
   checkLoginOrRender();
 }
 
@@ -750,21 +682,11 @@ function showStatistics() {
 }
 
 function openAdminMenu(activeTab = 'general'){
-  if(!currentSession || currentSession.type !== 'admin'){
-    const pw = prompt('Administrator-Passwort');
-    if(pw === null) return;
-    if(!adminPassword || pw !== adminPassword){ alert('Falsches Passwort'); return; }
-    currentSession = { type: 'admin', name: null };
-    persistSession();
-    sideNavEl.style.display = 'flex';
-    adminNavBtn.style.display = 'block';
-    if(infoSystemNavBadge) infoSystemNavBadge.style.display = 'none';
-  }
+  if(!currentSession || currentSession.type !== 'admin'){ alert('Nur für Administratoren – bitte die Solo Pyramide über die Vereinsverwaltung öffnen.'); return; }
   
   const currentText = infoLines.join('\n');
   let playerRowsHtml = '';
   let vacationRowsHtml = '';
-  let passwordRowsHtml = '';
   const todayStr = new Date().toISOString().split('T')[0];
 
   for(let i=0; i<ABSOLUTE_MAX_PLAYERS; i++){
@@ -779,18 +701,6 @@ function openAdminMenu(activeTab = 'general'){
     `;
 
     if(pName !== 'FREI'){
-      if(!passwords[pName]) passwords[pName] = "1234";
-
-      passwordRowsHtml += `
-        <div style="display:flex; align-items:center; justify-content:space-between; background:#141419; border:1px solid #444; padding:6px 10px; border-radius:6px; margin-bottom:6px; font-size:13px;">
-          <div><b>#${i+1} ${escapeHtml(pName)}</b></div>
-          <div style="display:flex; align-items:center; gap:6px;">
-            <span style="color:#aaa; font-size:12px;">Passwort wird aus Sicherheitsgründen nicht angezeigt</span>
-            <button class="btn" style="margin:0; padding:4px 8px; font-size:11px; background:#d48806; color:#000; width:auto;" onclick="resetPlayerPwToDefault('${escapeHtml(pName)}')">Auf 1234 zurücksetzen</button>
-          </div>
-        </div>
-      `;
-
       const vac = getPlayerVacationData(pName);
       if(vac.activeEnd && vac.activeEnd <= Date.now()){
         vac.activeStart = 0; vac.activeEnd = 0;
@@ -917,20 +827,6 @@ window.switchAdminTab = function(tabName){
   if(event && event.currentTarget) event.currentTarget.classList.add('active');
 }
 
-window.resetPlayerPwToDefault = function(name){
-  if(!confirm(`Passwort für ${name} auf Standard ("1234") zurücksetzen?`)) return;
-  passwords[name] = "1234";
-  
-  // Wenn der betroffene Spieler gerade aktiv eingeloggt ist, direkt abmelden / zur Neupasswort-Eingabe zwingen
-  if(currentSession && currentSession.type === 'player' && currentSession.name === name){
-    // Wird im nächsten checkLoginOrRender abgefangen
-  }
-
-  window.save();
-  alert(`Passwort für ${name} wurde auf 1234 zurückgesetzt. Der Spieler muss sich beim nächsten Mal neu anmelden und ein neues Passwort vergeben.`);
-  openAdminMenu('passwords');
-}
-
 window.setVacationAdminCustom = function(name, index){
   const startInput = document.getElementById('vacStart_' + index);
   const endInput = document.getElementById('vacEnd_' + index);
@@ -980,15 +876,10 @@ window.cancelVacationAdmin = function(name){
 
 window.resetAllData = function(){
   if(!confirm('Möchten Sie wirklich alles komplett auf 0 zurücksetzen?')) return;
-  if(!currentSession?.embeddedCentralAdmin){
-    const pw = prompt('Bitte Admin-Passwort zur Bestätigung eingeben:');
-    if(pw !== adminPassword){ alert('Falsches Passwort'); return; }
-  }
+  if(!currentSession?.embeddedCentralAdmin){ alert('Nur für Administratoren – bitte die Solo Pyramide über die Vereinsverwaltung öffnen.'); return; }
   
   localStorage.removeItem(FALLBACK_KEY);
   players = [...defaults];
-  passwords = {};
-  defaults.forEach(p => { if(p !== 'FREI') passwords[p] = "1234"; });
   hist = [];
   challengerLocks = {};
   opponentLocks = {};
@@ -996,8 +887,6 @@ window.resetAllData = function(){
   infoLines = [...defaultInfoText];
   customTitle = defaultTitle;
   customSubtitle = defaultSubtitle;
-  adminPassword = defaultPassword;
-  infoSystemPassword = defaultInfoSystemPassword;
   currentMaxPlayers = defaultPyramidSize;
   vacations = {};
   
@@ -1015,17 +904,12 @@ window.togglePyramidActive = function(){
   }).catch(error => {
     console.error('Solo-Pyramide: Status nicht gespeichert:', error);
     alert('Status wurde NICHT gespeichert: ' + (error?.code || error?.message || error) +
-      '\nBitte die Firestore-Regel aus ' + (WOMEN_PYRAMID ? 'firebase-regelblock-frauen-solo-pyramide.txt' : 'firebase-regelblock-solo-pyramide-status.txt') + ' einfügen und als Administrator angemeldet sein.');
+      '\nBitte die Firestore-Regel aus ' + 'firebase-regelblock-solo-pyramide.txt' + ' einfügen und als Administrator angemeldet sein.');
   }).finally(() => openAdminMenu('general'));
 };
 
 window.saveAdminSettings = function(){
   currentMaxPlayers = parseInt(document.getElementById('adminMaxPlayers').value, 10) || defaultPyramidSize;
-  const newPwEl = document.getElementById('adminNewPw');
-  if(newPwEl && newPwEl.value.trim()) adminPassword = newPwEl.value.trim();
-
-  const newInfoPwEl = document.getElementById('adminInfoSystemNewPw');
-  if(newInfoPwEl && newInfoPwEl.value.trim()) infoSystemPassword = newInfoPwEl.value.trim();
   
   customTitle = document.getElementById('adminTitle').value.trim() || defaultTitle;
   customSubtitle = document.getElementById('adminSubtitle').value.trim() || defaultSubtitle;
@@ -1049,14 +933,12 @@ window.saveAdminSettings = function(){
       const newName = inputEl.value.trim() ? inputEl.value.trim() : 'FREI';
       players[i] = newName;
       if(oldName !== newName && oldName !== 'FREI'){
-        if(passwords[oldName]){ passwords[newName] = passwords[oldName]; delete passwords[oldName]; }
         if(challengerLocks[oldName]){ challengerLocks[newName] = challengerLocks[oldName]; delete challengerLocks[oldName]; }
         if(vacations[oldName]){ vacations[newName] = vacations[oldName]; delete vacations[oldName]; }
         if(Array.isArray(fixedChallenges)){
           fixedChallenges = fixedChallenges.map(ch=>({ ...ch, challenger:ch.challenger===oldName?newName:ch.challenger, opponent:ch.opponent===oldName?newName:ch.opponent }));
         }
       }
-      if(newName !== 'FREI' && !passwords[newName]) passwords[newName] = "1234";
     }
   }
   
@@ -1137,24 +1019,19 @@ function cleanExpiredLocks(){
 }
 
 function editPlayerDirect(i){
-  if(!currentSession || (currentSession.type !== 'admin' && currentSession.type !== 'infosystem')){
-    const pw = prompt('Administrator-Passwort');
-    if(pw !== adminPassword) return;
-  }
+  if(!currentSession || (currentSession.type !== 'admin' && currentSession.type !== 'infosystem')){ alert('Nur für Administratoren – bitte die Solo Pyramide über die Vereinsverwaltung öffnen.'); return; }
   const old = players[i-1];
   const neu = prompt('Name für Platz ' + i, old==='FREI' ? '' : old);
   if(neu !== null){
     const name = neu.trim() ? neu.trim() : 'FREI';
     players[i-1] = name;
     if(old !== name){
-      if(passwords[old]){ passwords[name] = passwords[old]; delete passwords[old]; }
       if(challengerLocks[old]){ challengerLocks[name] = challengerLocks[old]; delete challengerLocks[old]; }
       if(vacations[old]){ vacations[name] = vacations[old]; delete vacations[old]; }
       if(Array.isArray(fixedChallenges)){
         fixedChallenges = fixedChallenges.map(ch=>({ ...ch, challenger:ch.challenger===old?name:ch.challenger, opponent:ch.opponent===old?name:ch.opponent }));
       }
     }
-    if(name !== 'FREI' && !passwords[name]) passwords[name] = "1234";
     window.save();
     render();
   }
@@ -1372,10 +1249,7 @@ window.enterFixedResult = function(id){
 }
 
 window.printHistory = function(){
-  if(!currentSession || (currentSession.type !== 'admin' && currentSession.type !== 'infosystem')){
-    const pw = prompt('Administrator-Passwort');
-    if(pw !== adminPassword) { if(pw!==null) alert('Falsches Passwort'); return; }
-  }
+  if(!currentSession || (currentSession.type !== 'admin' && currentSession.type !== 'infosystem')){ alert('Nur für Administratoren – bitte die Solo Pyramide über die Vereinsverwaltung öffnen.'); return; }
   if(!Array.isArray(hist)) hist = [];
   const entries = hist.length ? hist.map(x => '<li>'+escapeHtml(x)+'</li>').join('') : '<li>Keine Einträge</li>';
   const w = window.open('','_blank','width=800,height=600');
@@ -1385,10 +1259,7 @@ window.printHistory = function(){
 }
 
 window.clearHist = function(){
-  if(!currentSession || currentSession.type !== 'admin'){
-    const pw = prompt('Admin-Passwort');
-    if(pw !== adminPassword) { alert('Falsches Passwort'); return; }
-  }
+  if(!currentSession || currentSession.type !== 'admin'){ alert('Nur für Administratoren – bitte die Solo Pyramide über die Vereinsverwaltung öffnen.'); return; }
   if(confirm('Historie wirklich löschen?')){ hist = []; window.save(); showHistory(); }
 }
 
