@@ -1492,7 +1492,8 @@ function shEnsureSoloPyramide(d){
  return d;
 }
 function shSane(j){const d=JSON.parse(JSON.stringify(SH_DEF));j=j||{};
- if(Array.isArray(j.links))d.links=j.links.filter(x=>x&&typeof x.t==='string'&&typeof x.u==='string').slice(0,100).map(x=>({t:x.t.slice(0,150),u:x.u.slice(0,2048)}));
+ if(Array.isArray(j.links))d.links=j.links.filter(x=>x&&typeof x.t==='string'&&typeof x.u==='string').slice(0,100).map(x=>{const y={t:x.t.slice(0,150),u:x.u.slice(0,2048)};if(Number.isInteger(x.cell)&&x.cell>=0&&x.cell<200)y.cell=x.cell;return y;});
+ for(const k of ['linksRows','utilityRows'])if(Number.isInteger(+j[k])&&+j[k]>=1&&+j[k]<=24)d[k]=+j[k];
  if(typeof j.title==='string')d.title=j.title;
  if([2,3,4].includes(+j.cols))d.cols=+j.cols;
  if(typeof j.bg==='string'&&j.bg.startsWith('data:image/'))d.bg=j.bg;
@@ -1825,6 +1826,16 @@ function shSubRows(grp){return Math.max(+grp?.subRows||0,shSubUsedRows(grp));}
 function shSetSubRows(d){const g=shInternalGroup();if(!g||!hasAppPermission('sh'))return;shEnsureListCells(g.sub);const n=shSubRows(g)+d;
  if(n<shSubUsedRows(g)){showToast('Die letzte Reihe ist belegt – zuerst die Kacheln daraus verschieben.',6000);return;}
  if(n<1||n>8)return;g.subRows=n;shSave();shRender();window.ecwMarkDirty?.();const v=document.getElementById('icRowsVal');if(v)v.textContent=n;}
+// Bisherige (zentrierte) Anordnung eines Untermenüs in feste Plätze umrechnen – 4 pro Reihe, perPage Plätze je Seite
+function shStaggerToCell(row,col){const r=row-1,k=(col-(r%2?2:1))/2;return Number.isInteger(k)&&k>=0&&k<SH_SUB_PER_ROW?r*SH_SUB_PER_ROW+k:-1;}
+function shEnsureSubCells(list,perPage){
+ if(!list||!list.length)return;
+ if(!list.some(b=>Number.isInteger(b.cell))){
+  const per=perPage||1e9;
+  list.forEach((b,i)=>{const p=Math.floor(i/per),j=i-p*per,n=Math.min(per,list.length-p*per);const [r,c]=shStaggeredPosition(j,n,SH_SUB_PER_ROW);const cell=shStaggerToCell(r,c);b.cell=cell<0?-1:p*(perPage||0)+cell;});
+ }
+ shEnsureListCells(list);
+}
 function shSortListByCell(list){const order=new Map(list.map((b,i)=>[b,i]));list.sort((a,b)=>a.cell-b.cell||order.get(a)-order.get(b));}
 function shSortByCell(){const order=new Map(SH.buttons.map((b,i)=>[b,i]));SH.buttons.sort((a,b)=>a.cell-b.cell||order.get(a)-order.get(b));}
 function shRender(){
@@ -1865,17 +1876,18 @@ function shRender(){
    const x=document.createElement('a');x.className='shbtn app-disabled';x.href='#';x.textContent=String(b?.t||'Link');x.onclick=ev=>ev.preventDefault();els.push(x);
   }
  });
- const centeredSubmenu=!!grp && (
-  internalResults ||
-  documentMenu ||
-  /fotos|zeitungsberichte/i.test(label) ||
-  grp.sub.some(item=>/#(?:fotos|zeitungsberichte)$/i.test(item.u))
- );
+ // V3.1.182: alle Untermenüs als zentrierte Waben mit festen Plätzen
+ const centeredSubmenu=!!grp;
  const whiteboardLayout=!grp||centeredSubmenu;
  g.classList.toggle('sh-centered-submenu-hex',centeredSubmenu);
  g.classList.toggle('sh-whiteboard-hex',whiteboardLayout);
  if(internalGroup){
   shEnsureListCells(grp.sub);
+  g.style.setProperty('--centered-submenu-rows',shSubRows(grp));
+  els.forEach((tile,i)=>{const [row,column]=shSubCellPos(items[i].cell);tile.style.setProperty('--sh-tile-row',row);tile.style.setProperty('--sh-tile-column',column);});
+ }else if(grp){
+  // V3.1.182: alle Untermenüs mit festen Plätzen (frei bleibende Plätze bleiben frei)
+  shEnsureSubCells(grp.sub);
   g.style.setProperty('--centered-submenu-rows',shSubRows(grp));
   els.forEach((tile,i)=>{const [row,column]=shSubCellPos(items[i].cell);tile.style.setProperty('--sh-tile-row',row);tile.style.setProperty('--sh-tile-column',column);});
  }else if(centeredSubmenu){
@@ -1903,7 +1915,7 @@ function shRender(){
   });
   }
  }
- g.replaceChildren(...els);shScreenFill();shIcFill();shRenderExternalLinks();shUpdateBack();updateWhiteboardScreenControls()}
+ g.replaceChildren(...els);shScreenFill();shIcFill();shSubFill();shRenderExternalLinks();shUpdateBack();updateWhiteboardScreenControls()}
 // ---------- Interne Cups: aktiv / nicht aktiv ----------
 const ECW_INTERN_ITEMS=[['cup','Cup Ergebnisse'],['cupDuo','Duo Cup'],['cupFrauen','Frauencup'],['jahresmeisterschaft','Jahresmeisterschaft Ziel'],['auslosung','Turnierauslosung'],['stockdart','Stockdartauswertung'],['soloHerren','Solo Pyramide Herren'],['soloDamen','Solo Pyramide Damen'],['doppelko','Doppel KO System']];
 const ECW_PYR_STATUS={soloHerren:'soloPyramide',soloDamen:'soloPyramideFrauen'};
@@ -2025,7 +2037,8 @@ function renderStartseiteAdmin(){if(!hasAppPermission('sh')){showToast('Startsei
  +'<div id="shFirebaseStatus" class="small" style="margin:-4px 0 8px;font-weight:bold"></div>'
  +'<div class="card"><label>Text auf der Startseite</label><input type="text" value="'+esc(SH.title)+'" oninput="shSet(\'title\',this.value)">'
  +'<div class="row" style="margin-top:8px;align-items:center;gap:8px"><label class="sh-file">🖼 Hintergrundbild ändern<input type="file" accept="image/*" onchange="shBg(this)"></label><button onclick="shBgReset()">Originalbild wiederherstellen</button><span class="small">16:9, wird automatisch verkleinert</span></div></div>'
- +shDetails('shdLayout','Startbildschirm – Anordnung der Kacheln',shScreenHtml(),'auf freie Plätze ziehen')
+ +shDetails('shdLayout','Startbildschirm – Anordnung der Kacheln',shScreenHtml(),'verschieben und tauschen')
+ +shDetails('shdSubLayout','Untermenüs – Anordnung der Kacheln',shSubLayoutHtml(),'Nützliches, Links und alle Untermenüs')
  +shDetails('shdButtons','Buttons ('+SH.buttons.length+')',SH.buttons.map(shAdminRow).join('')+'<div class="row" style="margin:10px 0 0"><button class="primary" onclick="shAdd()">+ Button hinzufügen</button></div>','Namen, Links und Unterbuttons')
  +shDetails('shdUtility','Nützliches verwalten',window.ecwUtility?window.ecwUtility.adminHtml():'')
  +shDetails('shdExternal','Verbände, Regelwerk und Sonstiges',shExternalLinksAdminHtml())
@@ -2042,7 +2055,7 @@ function renderStartseiteAdmin(){if(!hasAppPermission('sh')){showToast('Startsei
  const h=links?.querySelector('h2');if(h)h.remove();
  // Innere Überschriften, die jetzt im Aufklappkopf stehen, entfernen
  ['#utilityItemsAdmin > h3','#shExternalLinksAdmin > h3'].forEach(q=>a.querySelector(q)?.remove());
- shScreenInit();
+ shScreenInit();shSubScreenInit();
 }
 // Vorschau: der ganze Startbildschirm (Hintergrund, Logos, Laufschrift) mit allen Plätzen.
 // Kacheln lassen sich nur auf FREIE Plätze ziehen.
@@ -2055,7 +2068,7 @@ function shScreenHtml(){
   +'<label style="display:flex;align-items:center;gap:8px;margin:0"><b>Kachelgröße:</b><input type="range" min="50" max="120" step="5" value="'+sc+'" style="width:180px" oninput="shSetTileScale(this.value)"><b id="shScaleVal">'+sc+' %</b></label>'
   +'<button type="button" onclick="shSetTileScale(100)">Standard</button></div>'
   +'<div class="sh-screen-wrap" id="shScreenWrap"><iframe id="shScreen" title="Vorschau Startbildschirm" tabindex="-1"></iframe></div>'
-  +'<p class="small" style="margin:6px 0 0">Eine Kachel auf einen <b>freien Platz</b> ziehen. Zum Tauschen zweier Kacheln zuerst eine davon auf einen freien Platz ziehen. Danach „Startseite speichern“.</p>';
+  +'<p class="small" style="margin:6px 0 0">Kachel auf einen <b>freien Platz</b> ziehen = verschieben, auf eine <b>andere Kachel</b> = tauschen. Am Whiteboard: erst Kachel antippen, dann Ziel antippen. Danach „Startseite speichern“.</p>';
 }
 function shScreenInit(){shFrameInit('shScreen','shScreenWrap',shScreenFill);}
 function shFrameInit(frId,wrapId,fill){
@@ -2078,20 +2091,38 @@ function shFrameInit(frId,wrapId,fill){
   +'#startseite #shGrid.sh-whiteboard-hex>.shbtn.sh-free::before{content:none!important}'
   +'#startseite #shGrid.sh-whiteboard-hex>.shbtn.sh-inactive{filter:grayscale(1) brightness(.75);opacity:.6}'
   +'#startseite #shGrid.sh-whiteboard-hex>.shbtn.sh-free.over{background:rgba(240,180,41,.75)!important;color:#000}'
-  +'#startseite #shGrid.sh-whiteboard-hex>.shbtn.dragging{opacity:.35}</style></head><body class="'+esc(document.body.className)+'">'+clone.outerHTML+'</body></html>';
+  +'#startseite #shGrid.sh-whiteboard-hex>.shbtn.dragging{opacity:.35}'
+  +'#startseite #shGrid.sh-whiteboard-hex>.shbtn.picked{outline:5px solid #f0b429;outline-offset:2px}'
+  +'#startseite #shGrid.sh-whiteboard-hex>.shbtn[data-sh-i].over{filter:brightness(1.35) sepia(.6)}</style></head><body class="'+esc(document.body.className)+'">'+clone.outerHTML+'</body></html>';
 }
 // Ziehen nur auf freie Plätze; list() liefert die Liste, deren .cell geändert wird
 function shBindFrameDrag(g,list,done){
- if(g.__shBound)return;g.__shBound=true;let from=null;
- g.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();},true);
- g.addEventListener('dragstart',e=>{const t=e.target.closest('[data-sh-i]');if(!t){e.preventDefault();return;}from=+t.dataset.shI;t.classList.add('dragging');try{e.dataTransfer.setData('text/plain',String(from));e.dataTransfer.effectAllowed='move'}catch(x){}});
- g.addEventListener('dragend',e=>{e.target.classList?.remove('dragging');from=null;});
- g.addEventListener('dragover',e=>{const f=e.target.closest('.sh-free');if(f&&from!==null){e.preventDefault();g.querySelectorAll('.over').forEach(x=>x!==f&&x.classList.remove('over'));f.classList.add('over');}});
- g.addEventListener('dragleave',e=>{const f=e.target.closest('.sh-free');if(f&&!f.contains(e.relatedTarget))f.classList.remove('over');});
- g.addEventListener('drop',e=>{e.preventDefault();const f=e.target.closest('.sh-free');g.querySelectorAll('.over').forEach(x=>x.classList.remove('over'));
-  if(from===null)return;const l=list(),b=l&&l[from];from=null;
-  if(!f){showToast('Bitte auf einen freien Platz ziehen. Zum Tauschen zuerst einen Button auf einen freien Platz ziehen.',6000);return;}
-  if(!hasAppPermission('sh')||!b)return;b.cell=+f.dataset.cell;shSortListByCell(l);shOpen=-1;shSave();shRender();done&&done();showToast('Kachel verschoben – bitte speichern');});
+ if(g.__shBound)return;g.__shBound=true;let from=null,picked=null;
+ const doc=g.ownerDocument;
+ const clearMarks=()=>g.querySelectorAll('.over,.picked').forEach(x=>x.classList.remove('over','picked'));
+ // V3.1.182: freier Platz = verschieben, andere Kachel = direkt tauschen
+ const apply=(i,target)=>{
+  const l=list(),b=l&&l[i];if(!hasAppPermission('sh')||!b||!target)return;
+  if(target.classList.contains('sh-free'))b.cell=+target.dataset.cell;
+  else if(target.dataset.shI!==undefined){const o=l[+target.dataset.shI];if(!o||o===b)return;const c=b.cell;b.cell=o.cell;o.cell=c;}
+  else return;
+  shSortListByCell(l);shOpen=-1;shSave();shRender();done&&done();window.ecwMarkDirty?.();
+  showToast(target.classList.contains('sh-free')?'Kachel verschoben – bitte speichern':'Kacheln getauscht – bitte speichern');
+ };
+ // Antippen (Whiteboard/Finger): 1. Kachel wählen, 2. Ziel antippen
+ g.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();
+  const t=e.target.closest('[data-sh-i],.sh-free');if(!t)return;
+  if(picked===null){if(t.dataset.shI!==undefined){picked=+t.dataset.shI;t.classList.add('picked');}return;}
+  const i=picked;picked=null;clearMarks();
+  if(t.dataset.shI!==undefined&&+t.dataset.shI===i)return;
+  apply(i,t);},true);
+ g.addEventListener('dragstart',e=>{const t=e.target.closest('[data-sh-i]');if(!t){e.preventDefault();return;}picked=null;clearMarks();from=+t.dataset.shI;t.classList.add('dragging');try{e.dataTransfer.setData('text/plain',String(from));e.dataTransfer.effectAllowed='move'}catch(x){}});
+ g.addEventListener('dragend',e=>{e.target.classList?.remove('dragging');from=null;clearMarks();});
+ g.addEventListener('dragover',e=>{const f=e.target.closest('.sh-free,[data-sh-i]');if(f&&from!==null&&+f.dataset.shI!==from){e.preventDefault();g.querySelectorAll('.over').forEach(x=>x!==f&&x.classList.remove('over'));f.classList.add('over');}});
+ g.addEventListener('dragleave',e=>{const f=e.target.closest('.sh-free,[data-sh-i]');if(f&&!f.contains(e.relatedTarget))f.classList.remove('over');});
+ g.addEventListener('drop',e=>{e.preventDefault();const f=e.target.closest('.sh-free,[data-sh-i]');clearMarks();if(from===null)return;const i=from;from=null;
+  if(!f){showToast('Auf einen freien Platz ziehen (verschieben) oder auf eine Kachel (tauschen).',6000);return;}
+  apply(i,f);});
 }
 function shScreenFill(){
  const fr=document.getElementById('shScreen');const doc=fr&&fr.contentDocument;const g=doc&&doc.getElementById('shGrid');if(!g)return;
@@ -2133,6 +2164,71 @@ function shIcFill(){
   const [r,col]=shSubCellPos(c);x.style.setProperty('--sh-tile-row',r);x.style.setProperty('--sh-tile-column',col);tiles.push(x);}
  g.replaceChildren(...tiles);
  shBindFrameDrag(g,()=>shInternalGroup()?.sub);
+}
+// ---------- V3.1.182: Untermenüs anordnen (Nützliches, Links, alle Gruppen-Untermenüs) ----------
+const SH_UTIL_PER_PAGE=12;   // Nützliches/Links: 3 Reihen à 4 Kacheln je Seite
+let shSubTarget='useful';
+function shSubTargets(){
+ const t=[['useful','Nützliches'],['links','Links']];
+ SH.buttons.forEach((b,i)=>{if(Array.isArray(b.sub)&&b.sub.length&&b!==shInternalGroup())t.push(['g'+i,String(b.t).replace(/\n/g,' ')]);});
+ return t;
+}
+function shSubList(){
+ if(shSubTarget==='useful')return SH.utilityItems||(SH.utilityItems=[]);
+ if(shSubTarget==='links')return SH.links||(SH.links=[]);
+ const g=SH.buttons[+shSubTarget.slice(1)];return g&&g.sub?g.sub:[];
+}
+function shSubIsPaged(){return shSubTarget==='useful'||shSubTarget==='links';}
+function shSubEnsure(){const l=shSubList();shEnsureSubCells(l,shSubIsPaged()?SH_UTIL_PER_PAGE:0);return l;}
+function shSubTargetRows(){
+ const l=shSubEnsure(),used=Math.max(1,...l.map(b=>Math.floor(b.cell/SH_SUB_PER_ROW)+1));
+ if(shSubIsPaged())return Math.max(+SH[shSubTarget==='useful'?'utilityRows':'linksRows']||3,used);
+ const g=SH.buttons[+shSubTarget.slice(1)];return Math.max(+g?.subRows||0,used);
+}
+function shSetSubTargetRows(d){
+ if(!hasAppPermission('sh'))return;const l=shSubEnsure(),used=Math.max(1,...l.map(b=>Math.floor(b.cell/SH_SUB_PER_ROW)+1)),n=shSubTargetRows()+d;
+ if(n<used){showToast('Die letzte Reihe ist belegt – zuerst die Kacheln daraus verschieben.',6000);return;}
+ if(n<1||n>(shSubIsPaged()?24:8))return;
+ if(shSubIsPaged())SH[shSubTarget==='useful'?'utilityRows':'linksRows']=n;else SH.buttons[+shSubTarget.slice(1)].subRows=n;
+ shSave();window.ecwMarkDirty?.();shSubScreenInit();
+}
+function shSubSelect(v){shSubTarget=v;shSubScreenInit();}
+function shSubLayoutHtml(){
+ const opts=shSubTargets().map(([k,t])=>'<option value="'+k+'"'+(k===shSubTarget?' selected':'')+'>'+esc(t)+'</option>').join('');
+ return '<div class="row" style="align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:8px">'
+  +'<label style="display:flex;align-items:center;gap:8px;margin:0"><b>Untermenü:</b><select id="shSubSel" onchange="shSubSelect(this.value)" style="width:auto">'+opts+'</select></label>'
+  +'<span><b>Reihen:</b> <button type="button" style="width:auto" onclick="shSetSubTargetRows(-1)" title="Reihe entfernen">−</button> <b id="shSubRowsVal"></b> <button type="button" style="width:auto" onclick="shSetSubTargetRows(1)" title="Reihe mit 4 freien Plätzen hinzufügen">+</button> <span class="small" id="shSubFreeVal"></span></span></div>'
+  +'<div class="sh-screen-wrap" id="shSubScreenWrap"><iframe id="shSubScreen" title="Vorschau Untermenü" tabindex="-1"></iframe></div>'
+  +'<p class="small" style="margin:6px 0 0">Kachel auf einen <b>freien Platz</b> ziehen = verschieben, auf eine <b>andere Kachel</b> = tauschen. Am Whiteboard: erst Kachel antippen, dann Ziel antippen. Bei Nützliches und Links sind je 3 Reihen eine Seite. Danach „Startseite speichern“.</p>';
+}
+function shSubScreenInit(){
+ const sel=document.getElementById('shSubSel');if(!sel)return;
+ if(!shSubTargets().some(([k])=>k===shSubTarget))shSubTarget='useful';sel.value=shSubTarget;
+ const fr=document.getElementById('shSubScreen');if(fr)fr.__filled=false;
+ shFrameInit('shSubScreen','shSubScreenWrap',shSubFill);
+}
+function shSubFill(){
+ const fr=document.getElementById('shSubScreen');const doc=fr&&fr.contentDocument;const g=doc&&doc.getElementById('shGrid');if(!g)return;
+ const l=shSubEnsure(),rows=shSubTargetRows(),paged=shSubIsPaged();
+ const label=(shSubTargets().find(([k])=>k===shSubTarget)||['',''])[1];
+ const st=doc.getElementById('startseite');st.classList.add('sh-submenu');
+ const art=doc.getElementById('shArt');if(art)art.style.backgroundImage='url("'+(SH.bg||SH_BG)+'")';
+ ['shTitle','shTitle2'].forEach(id=>{const h=doc.getElementById(id);if(h){h.textContent=label;h.classList.toggle('ecw-long-sh-title',label.length>22);}});
+ const back=doc.getElementById('shSubReturn');if(back)back.hidden=false;
+ g.className='sh-whiteboard-hex sh-centered-submenu-hex';
+ g.style.setProperty('--centered-submenu-rows',rows);
+ const used=new Set(l.map(b=>b.cell)),tiles=[],perPageRows=SH_UTIL_PER_PAGE/SH_SUB_PER_ROW;
+ const pageNote=c=>paged&&rows>perPageRows?' · S.'+(Math.floor(c/SH_UTIL_PER_PAGE)+1):'';
+ l.forEach((b,i)=>{const x=doc.createElement('a');x.className='shbtn';
+  let text=b.t;try{text=window.ecwTileLabel?.(b.t,shSubTarget==='useful'?'useful':'results')??b.t}catch(e){}
+  x.textContent=text;x.draggable=true;x.dataset.shI=i;x.title=String(b.t).replace(/\n/g,' ')+pageNote(b.cell);
+  const [r,c]=shSubCellPos(b.cell);x.style.setProperty('--sh-tile-row',r);x.style.setProperty('--sh-tile-column',c);tiles.push(x);});
+ for(let c=0;c<rows*SH_SUB_PER_ROW;c++){if(used.has(c))continue;const x=doc.createElement('div');x.className='shbtn sh-free';x.dataset.cell=c;x.textContent='frei'+pageNote(c);
+  const [r,col]=shSubCellPos(c);x.style.setProperty('--sh-tile-row',r);x.style.setProperty('--sh-tile-column',col);tiles.push(x);}
+ g.replaceChildren(...tiles);
+ shBindFrameDrag(g,()=>shSubList(),()=>{shSubFill();window.ecwUtility?.refreshOpen?.();});
+ const rv=document.getElementById('shSubRowsVal');if(rv)rv.textContent=rows;
+ const fv=document.getElementById('shSubFreeVal');if(fv)fv.textContent='('+(rows*SH_SUB_PER_ROW-l.length)+' frei'+(paged?' · '+Math.ceil(rows/perPageRows)+' Seite(n)':'')+')';
 }
 function shSetRows(d){if(!hasAppPermission('sh'))return;const n=shRows()+d;
  if(n<shUsedRows()){showToast('Die letzte Reihe ist belegt – zuerst die Kacheln daraus verschieben.',6000);return;}
@@ -2830,7 +2926,7 @@ function renderInternalCupAdmin(){
   +'</div></div>'
   +'<div style="margin-top:14px"></div>'
   +shDetails('icdActive','Auf der Startseite anzeigen','<div id="ecwInternActiveBody"><p class="small">Wird geladen …</p></div>','aktiv / nicht aktiv')
-  +shDetails('icdLayout','Buttonanordnung','<div class="row" style="justify-content:space-between;align-items:center;gap:8px"><p class="small" style="margin:0">Kacheln auf einen <b>freien Platz</b> ziehen (zum Tauschen zuerst eine auf einen freien Platz). Graue Kacheln sind nicht aktiv und werden auf der Startseite nicht angezeigt.</p><button class="primary" onclick="shSaveToFirebase()">💾 Anordnung speichern</button></div>'
+  +shDetails('icdLayout','Buttonanordnung','<div class="row" style="justify-content:space-between;align-items:center;gap:8px"><p class="small" style="margin:0">Kacheln auf einen <b>freien Platz</b> ziehen = verschieben, auf eine andere Kachel = tauschen (oder antippen: Kachel, dann Ziel). Graue Kacheln sind nicht aktiv und werden auf der Startseite nicht angezeigt.</p><button class="primary" onclick="shSaveToFirebase()">💾 Anordnung speichern</button></div>'
    +'<div style="margin-top:8px"><b>Reihen:</b> <button type="button" style="width:auto" onclick="shSetSubRows(-1)" title="Reihe entfernen">−</button> <b id="icRowsVal">'+(shInternalGroup()?shSubRows(shInternalGroup()):1)+'</b> <button type="button" style="width:auto" onclick="shSetSubRows(1)" title="Reihe mit 4 freien Plätzen hinzufügen">+</button> <span class="small">· die Vorschau entspricht genau der Startseite</span></div>'
    +'<div class="sh-screen-wrap" id="icScreenWrap" style="margin-top:8px"><iframe id="icScreen" title="Vorschau Interne Cups" tabindex="-1"></iframe></div>','Ansicht wie auf der Startseite – Kacheln verschieben')
   ;

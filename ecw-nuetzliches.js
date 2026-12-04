@@ -3,7 +3,7 @@
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const norm=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/\s+/g,' ').trim();
 function normalize(d,j){
- d.utilityItems=Array.isArray(j.utilityItems)?j.utilityItems.filter(x=>x&&typeof x.t==='string').slice(0,100).map(x=>({t:x.t.slice(0,250),u:String(x.u||'').slice(0,2048)})):[];
+ d.utilityItems=Array.isArray(j.utilityItems)?j.utilityItems.filter(x=>x&&typeof x.t==='string').slice(0,100).map(x=>{const y={t:x.t.slice(0,250),u:String(x.u||'').slice(0,2048)};if(Number.isInteger(x.cell)&&x.cell>=0&&x.cell<200)y.cell=x.cell;return y;}):[];
  if(j.utilityMenuInitialized!==true){
   const indices=[];
   d.buttons.forEach((b,i)=>{const name=norm(b.t);if((name==='links'||name==='nutzliches')&&!/#ecw-(?:nuetzliches-links|utility-links)$/.test(b.u))indices.push(i)});
@@ -39,15 +39,21 @@ function renderPage(){
  const d=dialog();
  const items=activeMenu==='links'?SH.links||[]:SH.utilityItems||[];
  const columns=utilityColumns.matches?2:4;
- const pageSize=columns*3;
- const pageCount=Math.max(1,Math.ceil(items.length/pageSize));
+ // V3.1.182: feste Plätze (wie in „Untermenüs – Anordnung“ eingestellt), 12 Plätze je Seite
+ if(typeof shEnsureSubCells==='function')shEnsureSubCells(items,12);
+ const cellMode=columns===4&&items.every(x=>Number.isInteger(x.cell));
+ const sorted=[...items].sort((a,b)=>(a.cell??0)-(b.cell??0));
+ const pageSize=cellMode?12:columns*3;
+ const rowsSetting=+(activeMenu==='links'?SH.linksRows:SH.utilityRows)||3;
+ const lastCell=cellMode?Math.max(-1,...items.map(x=>x.cell)):items.length-1;
+ const pageCount=Math.max(1,Math.ceil((lastCell+1)/pageSize),cellMode?Math.ceil(rowsSetting/3):1);
  page=Math.min(page,pageCount-1);
  const holder=d.querySelector('.utility-hex-grid');
  holder.style.setProperty('--utility-columns',columns);
  holder.replaceChildren();
- const visible=items.slice(page*pageSize,(page+1)*pageSize);
+ const visible=cellMode?sorted.filter(x=>Math.floor(x.cell/pageSize)===page):sorted.slice(page*pageSize,(page+1)*pageSize);
  visible.forEach((item,i)=>{
-  const [row,column]=shStaggeredPosition(i,visible.length,columns);
+  const [row,column]=cellMode?shSubCellPos(item.cell%pageSize):shStaggeredPosition(i,visible.length,columns);
   const b=shMakeBtn(item,-1);
   if(activeMenu==='useful')b.textContent=stockTvLabel(window.ecwTileLabel?.(item.t,'useful')??item.t);
   b.classList.add('utility-hex-tile');
@@ -103,5 +109,5 @@ function wlan(){
 (function(){if(document.getElementById('ecwWlanStyle'))return;const st=document.createElement('style');st.id='ecwWlanStyle';
  st.textContent='.ecw-wlan-dialog{border:2px solid #a51d29;border-radius:16px;background:#141416;color:#fff;padding:22px 26px;text-align:center;max-width:min(92vw,520px);font-family:inherit}.ecw-wlan-dialog::backdrop{background:rgba(0,0,0,.7)}.ecw-wlan-dialog h2{margin:0 0 8px;font-size:28px}.ecw-wlan-dialog .wlan-ssid{margin:0 0 10px;opacity:.85}.ecw-wlan-dialog .wlan-pass{font-size:clamp(30px,8vw,52px);font-weight:800;letter-spacing:.08em;font-variant-numeric:tabular-nums;background:#fff;color:#111;border-radius:10px;padding:8px 14px;margin:6px 0 14px;word-break:break-all}.ecw-wlan-dialog .wlan-qr{background:#fff;border-radius:10px;padding:10px;width:min(70vw,300px);margin:0 auto}.ecw-wlan-dialog .wlan-qr svg{display:block;width:100%;height:auto}.ecw-wlan-dialog .wlan-hint{font-size:13px;opacity:.8}.ecw-wlan-dialog button{margin-top:10px;padding:8px 22px;border-radius:8px;border:0;background:#a51d29;color:#fff;font-weight:700;font-size:16px;cursor:pointer}';
  document.head.append(st)})();
-window.ecwUtility={normalize,open,close,home,changePage,adminHtml,wlan,setWlan(k,v){if(!allowed()||!['ssid','pass'].includes(k))return;SH.wlan=SH.wlan||{ssid:'',pass:''};SH.wlan[k]=String(v).slice(0,k==='ssid'?32:63);shSave()},set(i,k,v){if(!allowed()||!['t','u'].includes(k)||!SH.utilityItems[i])return;SH.utilityItems[i][k]=String(v).slice(0,k==='t'?250:2048);shSave()},add(){if(!allowed())return;(SH.utilityItems=SH.utilityItems||[]).push({t:'Neuer Eintrag',u:''});refresh()},move(i,delta){if(!allowed()||![-1,1].includes(delta))return;const a=SH.utilityItems,j=i+delta;if(i<0||j<0||j>=a.length)return;[a[i],a[j]]=[a[j],a[i]];refresh()},remove(i){if(!allowed()||!SH.utilityItems[i]||!confirm('Eintrag „'+SH.utilityItems[i].t+'“ löschen?'))return;SH.utilityItems.splice(i,1);refresh()}};
+window.ecwUtility={normalize,open,close,home,changePage,adminHtml,wlan,refreshOpen(){if(document.getElementById('ecwUtilityDialog')?.open)renderPage()},setWlan(k,v){if(!allowed()||!['ssid','pass'].includes(k))return;SH.wlan=SH.wlan||{ssid:'',pass:''};SH.wlan[k]=String(v).slice(0,k==='ssid'?32:63);shSave()},set(i,k,v){if(!allowed()||!['t','u'].includes(k)||!SH.utilityItems[i])return;SH.utilityItems[i][k]=String(v).slice(0,k==='t'?250:2048);shSave()},add(){if(!allowed())return;(SH.utilityItems=SH.utilityItems||[]).push({t:'Neuer Eintrag',u:''});refresh()},move(i,delta){if(!allowed()||![-1,1].includes(delta))return;const a=SH.utilityItems,j=i+delta;if(i<0||j<0||j>=a.length)return;[a[i],a[j]]=[a[j],a[i]];refresh()},remove(i){if(!allowed()||!SH.utilityItems[i]||!confirm('Eintrag „'+SH.utilityItems[i].t+'“ löschen?'))return;SH.utilityItems.splice(i,1);refresh()}};
 })();
