@@ -9,6 +9,7 @@ const {getFirestore} = require('firebase-admin/firestore');
 
 const ANTHROPIC_API_KEY = defineSecret('ANTHROPIC_API_KEY');
 const MODEL = 'claude-sonnet-5-5';
+const PLATZHALTER = 'nicht-eingerichtet'; // vom Workflow gesetzt, solange kein echter Schlüssel hinterlegt ist
 const MAX_BILD = 4_000_000; // Base64-Zeichen (ca. 3 MB JPEG)
 
 const text = (v, max) => String(v ?? '').replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, max);
@@ -67,7 +68,7 @@ exports.ecwBelegLesen = onCall({region: 'europe-west3', maxInstances: 2, timeout
   await berechtigt(request);
   const e = eingabe(request.data);
   const key = ANTHROPIC_API_KEY.value();
-  if (!key) throw new HttpsError('failed-precondition', 'Die KI-Belegerkennung ist noch nicht eingerichtet (Secret ANTHROPIC_API_KEY fehlt).');
+  if (!key || key === PLATZHALTER) throw new HttpsError('failed-precondition', 'Die KI-Belegerkennung ist noch nicht eingerichtet (Secret ANTHROPIC_API_KEY fehlt).');
   const res = await fetch('https://api.anthropic.com/v1/messages', {
     method: 'POST',
     headers: {'content-type': 'application/json', 'x-api-key': key, 'anthropic-version': '2023-06-01'},
