@@ -43,8 +43,10 @@ Aufruf:
  - Whiteboard: als Link auf der Startseite anlegen (eingebettet öffnen):
      https://ecwegscheid.github.io/Vereinsverwaltung-Aktuell/ecw-lichtsteuerung.html
 Bedienung: 6-stelliger Code, danach Ganze Halle / Hälfte vorne (Leuchten 1+2) /
-Hälfte hinten (Leuchten 3+4) / Leuchten außen (Bahn 1+4) / Alles aus, einzelne Leuchten
-im Hallenplan, Helligkeit per Schieber (Grundeinstellung 80 %). Sperrt sich nach 3 Minuten
+Hälfte hinten (Leuchten 3+4) / Leuchten außen (Bahn 1+4) / Leuchten innen (Bahn 2+3) /
+Alles aus, einzelne Leuchten
+im Hallenplan, Helligkeit per Schieber (Grundeinstellung 80 %). Vor jedem Ausschalten
+wird nachgefragt. Sperrt sich nach 3 Minuten
 ohne Bedienung. Bahn 1 links, Leuchte 1 vorne. Casambi-Namen: „Bahn 1 Leuchte 1“ … „Bahn 4 Leuchte 4“.
 Solange der Pi keinen aktuellen Zustand meldet, läuft die Seite als SIMULATION (Testcode 000000)
 und schaltet nichts.

@@ -130,7 +130,8 @@ input[type=range]::-moz-range-thumb{width:42px;height:42px;border-radius:50%;bac
         <button class="sec" data-sec="vorne">Hälfte vorne<small>Leuchten 1 + 2</small></button>
         <button class="sec" data-sec="hinten">Hälfte hinten<small>Leuchten 3 + 4</small></button>
         <button class="sec" data-sec="aussen">Leuchten außen<small>Bahn 1 + Bahn 4</small></button>
-        <button class="sec dark" data-sec="aus">Alles aus<small>alle 16 Leuchten</small></button>
+        <button class="sec" data-sec="innen">Leuchten innen<small>Bahn 2 + Bahn 3</small></button>
+        <button class="sec wide dark" data-sec="aus">Alles aus<small>alle 16 Leuchten</small></button>
       </div>
 
       <div class="dimwrap">
@@ -152,6 +153,17 @@ input[type=range]::-moz-range-thumb{width:42px;height:42px;border-radius:50%;bac
   </div>
 </div>
 
+<div class="overlay hidden" id="askOverlay" style="z-index:20">
+  <div class="pinbox">
+    <h2>Licht ausschalten?</h2>
+    <p id="askText"></p>
+    <div class="row">
+      <button class="btn lock" id="askNo">Abbrechen</button>
+      <button class="btn" id="askYes">Ja, ausschalten</button>
+    </div>
+  </div>
+</div>
+
 <div class="overlay" id="pinOverlay">
   <div class="pinbox">
     <h2>Lichtsteuerung</h2>
@@ -164,7 +176,7 @@ input[type=range]::-moz-range-thumb{width:42px;height:42px;border-radius:50%;bac
 </div>
 
 <script type="module">
-/* EC Wegscheid · Lichtsteuerung Halle · V1.2
+/* EC Wegscheid · Lichtsteuerung Halle · V1.3
    Bedienung am Whiteboard (auch ohne Anmeldung) und in „Aktivität Halle“.
    Befehle gehen als Dokument in die Sammlung „lichtBefehle“. Der Raspberry Pi in der Halle
    prüft den Code, schaltet die Casambi-Leuchten per Bluetooth und meldet den Zustand in
@@ -193,7 +205,8 @@ const SEKTIONEN={
  alle:  {name:'Ganze Halle',    f:(b,l)=>true},
  vorne: {name:'Hälfte vorne',   f:(b,l)=>l<=2},
  hinten:{name:'Hälfte hinten',  f:(b,l)=>l>=3},
- aussen:{name:'Leuchten außen', f:(b,l)=>b===1||b===4}
+ aussen:{name:'Leuchten außen', f:(b,l)=>b===1||b===4},
+ innen: {name:'Leuchten innen', f:(b,l)=>b===2||b===3}
 };
 
 /* ---------- Zustand ---------- */
@@ -296,12 +309,31 @@ async function apply(keys,on,lv){
  }catch(e){msg(e.code==='permission-denied'?'Keine Berechtigung (Firebase-Regeln für Licht fehlen)':'Fehler: '+(e.code||e.message),'err');}
  keys.forEach((k,i)=>Object.assign(lamps[k],before[i]));render();   // Anzeige zurücksetzen, Pi-Meldung folgt
 }
-function toggleLamp(k){if(unlocked)apply([k],!lamps[k].on,level());}
-document.querySelectorAll('.sec').forEach(btn=>btn.onclick=()=>{
+// Vor jedem Ausschalten nachfragen – damit niemand plötzlich im Dunkeln steht
+function frageAus(text){
+ return new Promise(res=>{
+  $('askText').textContent=text;$('askOverlay').classList.remove('hidden');
+  const done=v=>{$('askOverlay').classList.add('hidden');$('askYes').onclick=$('askNo').onclick=null;resetIdle();res(v);};
+  $('askYes').onclick=()=>done(true);$('askNo').onclick=()=>done(false);
+ });
+}
+const anzahl=n=>n===1?'1 Leuchte':n+' Leuchten';
+async function toggleLamp(k){
+ if(!unlocked)return;
+ if(lamps[k].on&&!await frageAus('Leuchte '+keyName(k)+' ausschalten?'))return;
+ apply([k],!lamps[k].on,level());
+}
+document.querySelectorAll('.sec').forEach(btn=>btn.onclick=async()=>{
  if(!unlocked)return;
  const id=btn.dataset.sec;
- if(id==='aus'){lastSection=null;apply(Object.keys(lamps),false,level());return;}
+ if(id==='aus'){
+  const an=Object.keys(lamps).filter(k=>lamps[k].on);
+  if(!an.length){msg('Es ist bereits alles aus');return;}
+  if(!await frageAus('Alle '+anzahl(an.length)+' ausschalten? Die ganze Halle wird dunkel.'))return;
+  lastSection=null;apply(an,false,level());return;
+ }
  const keys=keysOf(id),allOn=keys.every(k=>lamps[k].on);
+ if(allOn&&!await frageAus(SEKTIONEN[id].name+' ausschalten ('+anzahl(keys.length)+')?'))return;
  lastSection=allOn?null:id;
  apply(keys,!allOn,level());
 });
