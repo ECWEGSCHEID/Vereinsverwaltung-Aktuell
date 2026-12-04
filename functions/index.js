@@ -302,3 +302,5 @@ exports.ecwBahnreservierung = onCall({region: 'europe-west3', maxInstances: 2}, 
 // E-Mail-Versand (Rechnungen / Spendenbestätigungen)
 exports.ecwMailVersand = require('./mail').ecwMailVersand;
 exports.ecwTurnierMail = require('./mail').ecwTurnierMail;
+// KI-Belegerkennung der Finanzverwaltung
+exports.ecwBelegLesen = require('./beleg').ecwBelegLesen;

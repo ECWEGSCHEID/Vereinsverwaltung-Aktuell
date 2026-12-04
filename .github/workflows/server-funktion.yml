@@ -33,6 +33,7 @@ jobs:
           node --check functions/index.js
           node --check functions/booking.js
           node --check functions/mail.js
+          node --check functions/beleg.js
           node functions/test/run.js
 
   deploy:
@@ -65,12 +66,13 @@ jobs:
       - name: Abhängigkeiten installieren
         if: steps.secret.outputs.ok == 'true'
         run: npm install --prefix functions --omit=dev --no-audit --no-fund
-      - name: Kennwörter der Vereins-Postfächer als Secrets hinterlegen
+      - name: Kennwörter der Vereins-Postfächer und KI-Schlüssel als Secrets hinterlegen
         id: mail
         if: steps.secret.outputs.ok == 'true'
         env:
           SMTP_PASSWORT: ${{ secrets.SMTP_PASSWORT }}
           SMTP_PASSWORT_TURNIER: ${{ secrets.SMTP_PASSWORT_TURNIER }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
         run: |
           # Eine Mail-Funktion wird nur bereitgestellt, wenn ihr Kennwort hinterlegt werden konnte –
           # sonst würde die gesamte Bereitstellung (auch die Reservierung) scheitern.
@@ -86,6 +88,8 @@ jobs:
           }
           setsecret SMTP_PASSWORT "$SMTP_PASSWORT" ecwMailVersand
           setsecret SMTP_PASSWORT_TURNIER "$SMTP_PASSWORT_TURNIER" ecwTurnierMail
+          # KI-Belegerkennung der Finanzverwaltung (Anthropic-API-Schlüssel)
+          setsecret ANTHROPIC_API_KEY "$ANTHROPIC_API_KEY" ecwBelegLesen
           echo "list=$list" >> "$GITHUB_OUTPUT"
       - name: Server-Funktionen bereitstellen
         if: steps.secret.outputs.ok == 'true'
