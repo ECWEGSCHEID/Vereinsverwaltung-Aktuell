@@ -78,7 +78,12 @@ jobs:
           # sonst würde die gesamte Bereitstellung (auch die Reservierung) scheitern.
           list="functions:ecwBahnreservierung"
           setsecret() {
-            if [ -z "$2" ]; then
+            if [ -z "$2" ] && [ "$1" = "ANTHROPIC_API_KEY" ]; then
+              # Firebase verlangt beim Bereitstellen einen Wert für jedes im Code deklarierte Secret.
+              # Platzhalter: die KI-Funktion meldet dann „noch nicht eingerichtet“ und wird nicht bereitgestellt.
+              echo "Secret $1 fehlt – $3 wird noch nicht bereitgestellt (Platzhalter gesetzt)." >> "$GITHUB_STEP_SUMMARY"
+              printf '%s' "nicht-eingerichtet" | npx --yes firebase-tools@14 functions:secrets:set "$1" --data-file=- --project ec-wegscheid-verwaltung-neu --non-interactive --force || true
+            elif [ -z "$2" ]; then
               echo "Secret $1 fehlt – $3 wird noch nicht bereitgestellt." >> "$GITHUB_STEP_SUMMARY"
             elif printf '%s' "$2" | npx --yes firebase-tools@14 functions:secrets:set "$1" --data-file=- --project ec-wegscheid-verwaltung-neu --non-interactive --force; then
               list="$list,functions:$3"

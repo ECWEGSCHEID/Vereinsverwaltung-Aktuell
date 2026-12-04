@@ -1046,13 +1046,13 @@ function applyAppPermissionsUI(){
   document.querySelectorAll('[data-global-admin]').forEach(el=>{el.hidden=appPermissions.admin!==true;el.disabled=appPermissions.admin!==true;});
   document.querySelectorAll('[data-hall-access]').forEach(el=>{const ok=appPermissions.admin===true||(appPermissions.heizung===true&&!isWhiteboardUser());el.hidden=!ok;el.disabled=!ok;});
   document.querySelectorAll('[data-app-perm]').forEach(el=>{
-    const k=el.dataset.appPerm, ok=hasAppPermission(k);
+    const k=el.dataset.appPerm, ok=k.split(' ').some(x=>hasAppPermission(x));
     el.disabled=!ok; el.classList.toggle('app-disabled',!ok); el.setAttribute('aria-disabled',String(!ok));
     if(!ok)el.title='Für diesen Benutzer nicht freigegeben';
   });
   const vsMenu=document.getElementById('vsAdminMenuRow');if(vsMenu)vsMenu.style.display=hasAppPermission('vs')&&!isWhiteboardUser()?'flex':'none';
   const twMenu=document.getElementById('twAdminMenuRow');if(twMenu)twMenu.style.display=hasAppPermission('tw')?'flex':'none';
-  const fiMenu=document.getElementById('fiAdminMenuRow');if(fiMenu)fiMenu.style.display=hasAppPermission('fi')&&!isWhiteboardUser()?'flex':'none';
+  const fiMenu=document.getElementById('fiAdminMenuRow');if(fiMenu)fiMenu.style.display=(hasAppPermission('fi')||hasAppPermission('fiPruef'))&&!isWhiteboardUser()?'flex':'none';
   updateHomeAdminButton();
   updateWhiteboardKioskUI();
   try{if(typeof shRender==='function')shRender()}catch(e){}
@@ -7657,7 +7657,7 @@ function renderHomepageAdmin(){
 function adminSection(s){
  if(isWhiteboardUser()){showToast('Bearbeitungsverwaltung für Whiteboard gesperrt.');return;}
  if(s==='password'){openUserPassword();return;}
- const permKey=(s==='zr'?'t':s==='docs'||s==='ergebnisse'||s==='homepage'?'sh':s==='players'?'tp':s);
+ const permKey=(s==='zr'?'t':s==='docs'||s==='ergebnisse'||s==='homepage'?'sh':s==='players'?'tp':s==='fi'&&!hasAppPermission('fi')?'fiPruef':s);
  const adminOnly=['u','backup','wb','solo','ic','sysconfig','reservadmin','checklists','ea'];
  if((adminOnly.includes(s) && appPermissions.admin!==true) || (!adminOnly.includes(s) && !hasAppPermission(permKey))){showToast('Dieser Bereich ist für Sie nicht freigegeben.',4000);return;}
  window.__adminBack=null;
