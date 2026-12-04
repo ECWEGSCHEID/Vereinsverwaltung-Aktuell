@@ -55,8 +55,8 @@ C) ABLAUF AM TERMIN
       Benutzer „administrator“) – Claude führt dich durch die Einstellungen.
 [C]   Pi im Netz finden, feste IP in der Fritzbox vorschlagen, SSH-Schlüssel vom Vereins-PC
       einrichten (danach keine Kennwort-Eingabe mehr nötig).
-[C]   Standort prüfen: Bluetooth-Reichweite zu den Bahnleuchten (python3 ecw_licht.py --scan)
-      und WLAN/LAN zu StockTVs und Whiteboard.
+[C]   Standort: Der Pi steht direkt neben einer Bahnleuchte – Bluetooth-Reichweite passt.
+      Kurz bestätigen mit python3 ecw_licht.py --scan; WLAN/LAN zu StockTVs und Whiteboard prüfen.
 [C]   Firebase-Zugang vom ECWDRUCKSERVER übernehmen (ecw_druckserver.py,
       ecw_temperatur_sender.py, Zugangsdatei mit chmod 600) und mit einem Lesetest prüfen.
 [DU]  Fritzbox: feste IP für den Pi bestätigen (Kennwort der Fritzbox gibst du selbst ein).
