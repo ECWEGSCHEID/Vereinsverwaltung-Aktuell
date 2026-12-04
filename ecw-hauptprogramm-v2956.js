@@ -3245,8 +3245,8 @@ async function ecwVerifyResultUser(){
  }catch(e){window.__ecwVerifiedWhiteboardUid=null;console.error('Ergebnis-Berechtigung:',e);return false;}
 }
 function isWhiteboardReservationLink(value){
- // Auch der angemeldete Administrator nutzt dieselbe zentrale Buchungsansicht.
- if(!(isWhiteboardUser()||isWhiteboardKioskAccount()||(firebaseAuthUser&&appPermissions.admin===true)))return false;
+ // V3.1.184: Alle Reservierungslinks öffnen das neue System (zentrale Buchungsansicht mit der
+ // Anmeldung der Vereinsverwaltung). Das alte Programm (eigenes, gesperrtes Firebase-Projekt) entfällt.
  const url=new URL(value,location.href);
  if(url.origin==='https://ecwegscheid.github.io' &&
     /^\/Reservierungssystem(?:\/index\.html|\/)?$/i.test(url.pathname))return true;
