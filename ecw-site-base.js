@@ -1,11 +1,11 @@
 /* Internal navigation follows the current repository path. */
 (function(){
 window.ECW_SITE_BASE=new URL('.',location.href).href;
-window.ecwLocalUrl=function(value){try{const u=new URL(value,location.href);if(u.hostname==='ecwegscheid.github.io'&&u.pathname.startsWith('/Vereinsverwaltung-Aktuell/'))return new URL(u.pathname.slice('/Vereinsverwaltung-Aktuell/'.length)+u.search+u.hash,window.ECW_SITE_BASE).href;if(u.hostname==='ecwegscheid.github.io'&&/^\/Reservierungssystem\/?$/.test(u.pathname))return new URL('ecw-reservierung-v2955.html'+u.search+u.hash,window.ECW_SITE_BASE).href;return u.href}catch{return value}};
+window.ecwLocalUrl=function(value){try{const u=new URL(value,location.href);if(u.hostname==='ecwegscheid.github.io'&&u.pathname.startsWith('/Vereinsverwaltung-Aktuell/'))return new URL(u.pathname.slice('/Vereinsverwaltung-Aktuell/'.length)+u.search+u.hash,window.ECW_SITE_BASE).href;if(u.hostname==='ecwegscheid.github.io'&&/^\/Reservierungssystem\/?$/.test(u.pathname))return new URL('reservierung-smartphone-test.html'+u.search+u.hash,window.ECW_SITE_BASE).href;return u.href}catch{return value}};
 })();
 
 /* Gemeinsamer Versionsstand der aktiven Vereinsverwaltung. version.json führt denselben Stand für den Update-Check. */
-window.ECW_APP_VERSION = '3.1.183.041226';
+window.ECW_APP_VERSION = '3.1.184.041226';
 (function () {
   const page = location.pathname.split('/').pop();
   if (/^START_VEREINSVERWALTUNG_|^ecw-versammlungen-v295[56]\.html$/.test(page)) return;
@@ -32,7 +32,7 @@ window.ECW_APP_VERSION = '3.1.183.041226';
     const badge = document.createElement('small');
     badge.textContent = label;
     badge.style.cssText = 'position:fixed;left:6px;bottom:4px;z-index:20;padding:2px 5px;border-radius:4px;background:#18181be6;color:#fff;font:11px system-ui,sans-serif;pointer-events:none';
-    if (/^(?:ecw-reservierung-v2955|reservierung-(?:smartphone-test|kalender(?:-test)?|pilot))\.html$/.test(page)) {
+    if (/^(?:reservierung-(?:smartphone-test|kalender(?:-test)?|pilot))\.html$/.test(page)) {
       const heading = document.querySelector('header h1, h1');
       if (heading) {
         badge.style.cssText = 'display:block;font:10px system-ui,sans-serif;opacity:.8;margin-top:2px';
