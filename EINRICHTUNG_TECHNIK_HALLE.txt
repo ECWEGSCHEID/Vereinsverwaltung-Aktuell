@@ -55,6 +55,9 @@ C) ABLAUF AM TERMIN
       Benutzer „administrator“) – Claude führt dich durch die Einstellungen.
 [C]   Pi im Netz finden, feste IP in der Fritzbox vorschlagen, SSH-Schlüssel vom Vereins-PC
       einrichten (danach keine Kennwort-Eingabe mehr nötig).
+[C]   Stromversorgung prüfen: vcgencmd get_throttled muss 0x0 ergeben (sonst Unterspannung,
+      v. a. unter Last mit Bluetooth + WLAN). Möglichst LAN-Kabel statt WLAN verwenden –
+      WLAN und Bluetooth teilen sich beim Pi 3B einen Funkchip und stören sich sonst.
 [C]   Standort: Der Pi steht direkt neben einer Bahnleuchte – Bluetooth-Reichweite passt.
       Kurz bestätigen mit python3 ecw_licht.py --scan; WLAN/LAN zu StockTVs und Whiteboard prüfen.
 [C]   Firebase-Zugang vom ECWDRUCKSERVER übernehmen (ecw_druckserver.py,
