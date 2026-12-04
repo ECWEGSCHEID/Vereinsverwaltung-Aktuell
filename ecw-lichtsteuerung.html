@@ -118,6 +118,64 @@ input[type=range]::-moz-range-thumb{width:42px;height:42px;border-radius:50%;bac
 .lamp.sel{outline:4px dashed #fff;outline-offset:3px}
 .lamp.sel::after{content:"✓";position:absolute;top:2px;right:6px;font-size:16px;font-weight:900;color:#fff}
 
+/* ===== Eine Bildschirmseite ohne Scrollen (Whiteboard, PC) ===== */
+@media (min-width:1100px) and (min-height:600px){
+ html,body{height:100%;overflow:hidden}
+ .app{height:100vh;min-height:0;padding:1.4vh 1.2vw;gap:1.4vh;max-width:none}
+ header{padding:1vh 1.4vw}
+ header h1{font-size:clamp(22px,3.2vh,32px)}
+ header small{font-size:clamp(10px,1.3vh,13px)}
+ .badge{padding:.6vh 14px;font-size:clamp(12px,1.6vh,17px)}
+ .main{flex:1;min-height:0;grid-template-columns:auto minmax(0,1fr) minmax(0,1.3fr);gap:1.2vw}
+ .card{display:flex;flex-direction:column;min-height:0;overflow:hidden;padding:1.4vh 1.1vw}
+ .card h2{margin:0 0 1.2vh;padding-bottom:.8vh;font-size:clamp(11px,1.4vh,14px)}
+ /* Hallenplan: Bahnhöhe aus der Fensterhöhe, Breite = Höhe / 4 */
+ .hall{gap:.6vh}
+ .hall .edge{font-size:clamp(11px,1.3vh,14px)}
+ .lanes{display:flex;gap:1vw;width:auto;max-width:none}
+ .lanecol{gap:.6vh}
+ .lanecol .lname{font-size:clamp(13px,1.7vh,17px)}
+ .lane{--h:calc(90vh - 230px);height:var(--h);width:calc(var(--h) / 4);aspect-ratio:auto}
+ .lamp .lbl{font-size:clamp(11px,1.5vh,16px)}
+ .lamp .pct{font-size:clamp(10px,1.2vh,13px)}
+ /* Bedienung */
+ .sections{gap:1vh}
+ .sec{min-height:clamp(46px,8vh,94px);font-size:clamp(15px,2.1vh,21px)}
+ .sec small{font-size:clamp(11px,1.3vh,14px)}
+ .sec.wide{min-height:clamp(42px,6.5vh,76px)}
+ .dimwrap{margin-top:1.6vh;padding-top:1.4vh}
+ .dimhead b{font-size:clamp(20px,3vh,32px)}
+ .dimtarget{font-size:clamp(11px,1.3vh,14px);margin-bottom:.4vh}
+ input[type=range]{height:clamp(36px,5vh,58px)}
+ .row{margin-top:1.2vh}
+ .btn{min-height:clamp(42px,5.6vh,62px);font-size:clamp(14px,1.7vh,17px)}
+ .msg-line{margin-top:1vh;font-size:clamp(12px,1.4vh,15px);min-height:1.6em}
+ .hint{font-size:clamp(11px,1.3vh,14px);margin-top:auto}
+ /* Effekte */
+ .fxtop{margin-bottom:1vh;gap:10px}
+ .fxtop .seg{width:100%}
+ .fxtop .seg button{flex:1;min-height:clamp(38px,5vh,56px);font-size:clamp(13px,1.6vh,17px);padding:0 10px}
+ .selinfo{font-size:clamp(11px,1.3vh,14px);min-width:0}
+ .fxgrid{grid-template-columns:repeat(3,1fr);gap:.9vh}
+ .fx{min-height:clamp(38px,5.4vh,64px);font-size:clamp(13px,1.6vh,18px);padding:2px 6px;line-height:1.15}
+ .fx small{display:none}
+ .fx.nur small{display:block;font-size:clamp(9px,1.1vh,12px)}
+ .fxset{margin-top:1.2vh;padding-top:1vh}
+ .fxsethead{font-size:clamp(11px,1.3vh,14px);gap:8px;flex-wrap:nowrap}
+ .fxsethead select{flex:1;min-width:0}
+ .fxsethead select{min-height:clamp(36px,4.6vh,50px);font-size:clamp(14px,1.7vh,18px)}
+ .fxsliders{grid-template-columns:1fr 1fr;gap:1vw;margin-top:.4vh}
+ .fxsliders label{font-size:clamp(12px,1.4vh,16px)}
+ .fxsliders label b{font-size:clamp(16px,2.2vh,24px)}
+ #fxZeit{grid-template-columns:1fr}
+ .fxopts{flex-direction:row;gap:1vw;font-size:clamp(12px,1.4vh,16px)}
+ .fxopts>div{flex:1;min-width:0}
+ .fxopts .seg button{min-height:clamp(34px,4.4vh,52px);font-size:clamp(12px,1.4vh,16px);padding:0 6px}
+ .fxrun{margin-top:auto;padding-top:1vh}
+ .fxrun .st{font-size:clamp(13px,1.7vh,17px)}
+ .btn.stop{min-width:0;font-size:clamp(15px,2vh,20px)}
+}
+
 /* Code-Eingabe */
 .overlay{position:fixed;inset:0;background:rgba(40,0,5,.78);display:flex;align-items:center;justify-content:center;z-index:10}
 .overlay.hidden{display:none}
@@ -177,15 +235,11 @@ input[type=range]::-moz-range-thumb{width:42px;height:42px;border-radius:50%;bac
         <button class="btn test" id="wallBtn" hidden>Test: Wandschalter betätigt</button>
       </div>
       <div class="msg-line" id="msgLine" role="status"></div>
-      <div class="hint">
-        Bereich antippen = einschalten, nochmal antippen = ausschalten. Einzelne Leuchte im Plan antippen = ein/aus.<br>
-        Sobald der Wandschalter betätigt wird, verfällt die Whiteboard-Einstellung. Nach 3 Minuten ohne Bedienung sperrt sich die Steuerung.
-      </div>
+      <div class="hint">Antippen = ein, nochmal = aus. Wandschalter hat Vorrang. Sperre nach 3 Min.</div>
     </section>
-  </div>
 
   <section class="card fxcard">
-    <h2>Effekte für Veranstaltungen</h2>
+    <h2>Effekte</h2>
     <div class="fxtop">
       <div class="seg" role="group" aria-label="Leuchten für Effekte">
         <button id="scopeAll" class="on">Alle Leuchten</button>
@@ -217,6 +271,7 @@ input[type=range]::-moz-range-thumb{width:42px;height:42px;border-radius:50%;bac
       <button class="btn stop" id="fxStop" hidden>■ Effekt stoppen</button>
     </div>
   </section>
+  </div>
 </div>
 
 <div class="overlay hidden" id="askOverlay" style="z-index:20">
@@ -242,7 +297,7 @@ input[type=range]::-moz-range-thumb{width:42px;height:42px;border-radius:50%;bac
 </div>
 
 <script type="module">
-/* EC Wegscheid · Lichtsteuerung Halle · V1.6
+/* EC Wegscheid · Lichtsteuerung Halle · V1.7
    Bedienung am Whiteboard (auch ohne Anmeldung) und in „Aktivität Halle“.
    Befehle gehen als Dokument in die Sammlung „lichtBefehle“. Der Raspberry Pi in der Halle
    prüft den Code, schaltet die Casambi-Leuchten per Bluetooth und meldet den Zustand in
@@ -508,6 +563,7 @@ function renderFx(){
  for(const [id,e] of Object.entries(EFFEKTE)){
   const b=document.createElement('button');b.className='sec fx'+(fx?.id===id?' running':'');
   b.innerHTML=`${e.name}<small>${e.nurAuswahl&&scope==='alle'?'nur mit ausgewählten Leuchten':e.info}</small>`;
+  if(e.nurAuswahl&&scope==='alle')b.classList.add('nur');
   b.disabled=!unlocked||(scope==='auswahl'&&!selected.size)||(e.nurAuswahl&&scope==='alle');
   b.onclick=()=>{fxSel=id;startFx(id);};g.appendChild(b);
  }
