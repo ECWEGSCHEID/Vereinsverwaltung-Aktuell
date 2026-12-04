@@ -37,6 +37,40 @@ Die Seite „Aktivität Halle“ zeigt diese Werte live an, sobald sie jünger a
 5 Minuten sind. Bis dahin erscheinen dort Testdaten (gekennzeichnet).
 Nur lesen – es werden keine Leuchten geschaltet.
 
+LICHTSTEUERUNG (ecw-lichtsteuerung.html) – Whiteboard und „Aktivität Halle“
+Aufruf:
+ - Admin: Aktivität Halle → Reiter „Lichtsteuerung“
+ - Whiteboard: als Link auf der Startseite anlegen (eingebettet öffnen):
+     https://ecwegscheid.github.io/Vereinsverwaltung-Aktuell/ecw-lichtsteuerung.html
+Bedienung: 6-stelliger Code, danach Ganze Halle / Hälfte vorne (Leuchten 1+2) /
+Hälfte hinten (Leuchten 3+4) / Leuchten außen (Bahn 1+4) / Alles aus, einzelne Leuchten
+im Hallenplan, Helligkeit per Schieber (Grundeinstellung 80 %). Sperrt sich nach 3 Minuten
+ohne Bedienung. Bahn 1 links, Leuchte 1 vorne. Casambi-Namen: „Bahn 1 Leuchte 1“ … „Bahn 4 Leuchte 4“.
+Solange der Pi keinen aktuellen Zustand meldet, läuft die Seite als SIMULATION (Testcode 000000)
+und schaltet nichts.
+
+Einrichtung:
+1. Firebase-Regeln aus firebase-regelblock-licht.txt einfügen und veröffentlichen.
+2. Code festlegen: NUR auf dem Pi in der geschützten Zugangsdatei (chmod 600) als
+   SHA-256-Hash von "ecw-licht|<Code>" ablegen. Der Code steht nie im Repository oder in Firebase.
+
+Aufgaben des Programms auf dem Pi (Schnittstelle):
+ a) technik/lichtStatus zusätzlich zu „gruppen“ mit Einzelzuständen schreiben – jede Minute
+    und sofort nach jeder Änderung:
+      leuchten: { "Bahn 1 Leuchte 1": { an: true, helligkeit: 80 }, … (alle 16) },
+      modus: "whiteboard" | "wandschalter"
+ b) Neue Dokumente in lichtBefehle mit status "offen" laufend abholen (alle 2–3 Sekunden):
+      { aktion: "pruefen" | "schalten", leuchten: [Casambi-Namen], an: bool,
+        helligkeit: 10–100, codeHash: <64 Zeichen>, status: "offen", erstellt: Serverzeit }
+    - Befehle älter als 2 Minuten → status "verworfen"
+    - codeHash falsch → status "abgelehnt"; nach 5 Fehlversuchen 15 Minuten alles ablehnen
+    - aktion "pruefen" und Code richtig → status "ausgefuehrt"
+    - aktion "schalten" → Leuchten per Casambi schalten/dimmen, modus = "whiteboard",
+      status "ausgefuehrt" (oder "fehler" mit detail)
+    - Beim Setzen des Status immer codeHash auf "" leeren (verlangt die Firebase-Regel).
+ c) Wandschalter betätigt (Schalter-Ereignis über Casambi) → modus = "wandschalter".
+    Die Whiteboard-Einstellung wird nicht wiederhergestellt.
+
 HEIZUNG (Homematic IP, Access Point) – Anbau, Küche, Toiletten
 Einmalig auf dem ECWDRUCKSERVER (als Benutzer administrator):
 1. Python-Version prüfen:  python3 --version

@@ -1,0 +1,38 @@
+// In die vorhandenen Firestore-Regeln unter match /databases/{database}/documents einfügen,
+// z. B. direkt nach dem Block aus firebase-regelblock-heizung.txt.
+// ecwPrintServer() stammt aus den bestehenden Projektregeln. Der Raspberry Pi in der Halle
+// meldet sich mit demselben Server-Zugang an wie der ECWDRUCKSERVER.
+
+// Lichtzustand der 16 Bahnleuchten: schreibt nur der Raspberry Pi.
+// Lesen auch ohne Anmeldung, weil das Whiteboard meist im Anzeigemodus läuft.
+// Enthält nur Ein/Aus und Helligkeit der Leuchten, keine Vereinsdaten.
+match /technik/lichtStatus {
+  allow read: if true;
+  allow write: if ecwPrintServer();
+}
+
+// Lichtbefehle aus ecw-lichtsteuerung.html (Whiteboard / Aktivität Halle).
+// Anlegen auch ohne Anmeldung – geschützt durch den 6-stelligen Code, den NUR der
+// Raspberry Pi prüft (codeHash). Nur gültige Felder und Werte.
+// Lesen nur einzeln per Dokument-ID (für die Rückmeldung), keine Listen.
+// Ausführen und Status setzen nur durch den Raspberry Pi; dabei wird codeHash geleert.
+match /lichtBefehle/{id} {
+  allow get: if true;
+  allow list: if ecwPrintServer();
+  allow create: if request.resource.data.keys().hasOnly(['aktion','leuchten','an','helligkeit','codeHash','status','erstellt'])
+    && request.resource.data.status == 'offen'
+    && request.resource.data.erstellt == request.time
+    && request.resource.data.codeHash is string && request.resource.data.codeHash.size() == 64
+    && (request.resource.data.aktion == 'pruefen'
+        || (request.resource.data.aktion == 'schalten'
+            && request.resource.data.leuchten is list
+            && request.resource.data.leuchten.size() >= 1 && request.resource.data.leuchten.size() <= 16
+            && request.resource.data.an is bool
+            && request.resource.data.helligkeit is int
+            && request.resource.data.helligkeit >= 10 && request.resource.data.helligkeit <= 100));
+  allow update: if ecwPrintServer()
+    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','detail','erledigt','codeHash'])
+    && request.resource.data.status in ['ausgefuehrt','abgelehnt','fehler','verworfen']
+    && request.resource.data.codeHash == '';
+  allow delete: if ecwPrintServer();
+}

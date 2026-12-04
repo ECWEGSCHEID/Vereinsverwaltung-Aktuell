@@ -1,0 +1,353 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ECW · Lichtsteuerung Halle</title>
+<style>
+:root{
+  --red:#c8202f; --red-dark:#7a0f19; --red-deep:#4a060d; --red-bright:#ff3b4c;
+  --silver:#d9dde2; --silver-dim:rgba(230,234,238,.38);
+  --text:#ffffff; --muted:#ffd2d6; --light:#ffd16e; --ok:#65db98; --warn:#ffe4a7;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;min-height:100%;color:var(--text);font-family:system-ui,"Segoe UI",Roboto,Arial,sans-serif;user-select:none}
+body{background:#8e0f19 url("assets/hintergrund-carbon-rot.jpg") center/cover fixed no-repeat}
+.app{max-width:1400px;margin:0 auto;padding:22px;display:flex;flex-direction:column;gap:18px;min-height:100vh}
+header{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;
+  background:linear-gradient(150deg,#e0303f,#8a111d 70%,#5e0a12);border:2px solid var(--silver-dim);border-radius:16px;
+  padding:16px 22px;box-shadow:0 10px 28px rgba(40,0,5,.55),inset 0 1px 0 rgba(255,255,255,.25)}
+header small{display:block;letter-spacing:.14em;text-transform:uppercase;font-weight:800;font-size:13px;color:#ffe1e4}
+header h1{font-size:32px;font-weight:800;margin:2px 0 0;letter-spacing:.02em;text-shadow:0 2px 6px rgba(0,0,0,.35)}
+.badges{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.badge{padding:10px 18px;border-radius:999px;font-size:17px;font-weight:800;border:2px solid;background:rgba(40,0,6,.45)}
+.badge.wb{color:var(--light);border-color:var(--light)}
+.badge.ws{color:#fff;border-color:var(--silver)}
+.badge.sim{color:var(--warn);border-color:var(--warn);border-style:dashed;font-size:14px}
+.badge.live{color:var(--ok);border-color:var(--ok);font-size:14px}
+
+.main{display:grid;grid-template-columns:1.25fr 1fr;gap:18px;flex:1}
+@media (max-width:1000px){.main{grid-template-columns:1fr}}
+.card{background:linear-gradient(160deg,rgba(150,14,28,.72),rgba(70,4,12,.82));border:2px solid var(--silver-dim);
+  border-radius:16px;padding:20px;box-shadow:0 14px 32px rgba(40,0,5,.5),inset 0 1px 0 rgba(255,255,255,.18);backdrop-filter:blur(2px)}
+.card h2{margin:0 0 16px;padding-bottom:10px;font-size:14px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;
+  color:#fff;border-bottom:2px solid var(--silver)}
+
+/* Hallenplan */
+.hall{display:flex;flex-direction:column;align-items:center;gap:8px}
+.hall .edge{font-size:14px;font-weight:800;color:#ffe1e4;letter-spacing:.16em}
+.lanes{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;width:100%}
+.lane{background:rgba(60,2,9,.55);border:1px solid rgba(255,255,255,.22);border-radius:12px;padding:12px 10px;
+  display:flex;flex-direction:column;gap:12px;align-items:center}
+.lane .lname{font-size:17px;font-weight:800;color:#fff}
+.lamp{width:100%;aspect-ratio:1.25;border-radius:10px;border:2px solid rgba(255,255,255,.25);background:rgba(25,0,4,.7);
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;cursor:pointer;color:#c98d93;
+  transition:background .25s,border-color .25s,box-shadow .25s}
+.lamp svg{width:42%;height:auto}
+.lamp .lbl{font-size:15px;font-weight:800}
+.lamp .pct{font-size:13px;min-height:16px}
+.lamp.on{color:#fff6d8;border-color:var(--light);background:rgba(255,209,110,calc(.12 + var(--lvl,.8)*.28));
+  box-shadow:0 0 calc(var(--lvl,.8)*30px) rgba(255,209,110,.6)}
+.lamp.locked{cursor:default}
+
+/* Bedienung */
+.sections{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.sec,.btn,.pad button{color:#fff;border:2px solid rgba(255,255,255,.28);cursor:pointer;
+  background:linear-gradient(160deg,#d42a39,#8f121e 60%,#6a0a14);box-shadow:inset 0 1px 0 rgba(255,255,255,.28),0 4px 12px rgba(40,0,5,.4);
+  transition:background .15s,border-color .15s,transform .1s}
+.sec{min-height:94px;border-radius:12px;font-size:21px;font-weight:800;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px}
+.sec small{font-size:14px;color:var(--muted);font-weight:600}
+.sec.active{background:linear-gradient(160deg,#ff4656,#c8202f 60%,#8f121e);border-color:var(--light);
+  box-shadow:0 0 18px rgba(255,209,110,.45),inset 0 1px 0 rgba(255,255,255,.4)}
+.sec.active small{color:#fff6d8}
+.sec.wide{grid-column:span 2;min-height:76px}
+.sec.dark{background:linear-gradient(160deg,#3a0b10,#1e0306);border-color:rgba(255,255,255,.3)}
+.sec:active,.btn:active,.pad button:active{transform:scale(.97)}
+.dimwrap{margin-top:20px;padding-top:18px;border-top:2px solid var(--silver-dim)}
+.dimhead{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:6px}
+.dimhead span{font-size:14px;font-weight:800;letter-spacing:.14em;text-transform:uppercase}
+.dimhead b{font-size:32px;color:var(--light)}
+.dimtarget{font-size:14px;color:var(--muted);margin-bottom:8px}
+input[type=range]{width:100%;height:58px;-webkit-appearance:none;appearance:none;background:transparent}
+input[type=range]::-webkit-slider-runnable-track{height:16px;border-radius:8px;background:linear-gradient(90deg,#2a0207,#c8202f,var(--light));border:1px solid rgba(255,255,255,.35)}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:48px;height:48px;border-radius:50%;background:linear-gradient(160deg,#fff,#c9ced4);margin-top:-17px;border:4px solid var(--red)}
+input[type=range]::-moz-range-track{height:16px;border-radius:8px;background:linear-gradient(90deg,#2a0207,#c8202f,var(--light))}
+input[type=range]::-moz-range-thumb{width:42px;height:42px;border-radius:50%;background:#fff;border:4px solid var(--red)}
+.row{display:flex;gap:12px;margin-top:14px;flex-wrap:wrap}
+.btn{flex:1;min-height:62px;border-radius:12px;font-size:17px;font-weight:800;padding:0 14px}
+.btn.lock{background:linear-gradient(160deg,#3a0b10,#1e0306)}
+.btn.test{border-style:dashed;border-color:var(--warn);color:var(--warn);background:rgba(40,0,6,.55)}
+.msg-line{min-height:22px;margin-top:12px;font-size:15px;font-weight:700}
+.msg-line.err{color:#ffb4b4}.msg-line.ok{color:var(--ok)}
+.hint{font-size:14px;color:var(--muted);margin-top:8px;line-height:1.5}
+
+/* Code-Eingabe */
+.overlay{position:fixed;inset:0;background:rgba(40,0,5,.78);display:flex;align-items:center;justify-content:center;z-index:10}
+.overlay.hidden{display:none}
+.pinbox{background:linear-gradient(160deg,rgba(170,18,32,.97),rgba(70,4,12,.98));border:2px solid var(--silver);
+  border-radius:18px;padding:30px;width:min(440px,92vw);text-align:center;box-shadow:0 20px 44px rgba(0,0,0,.55)}
+.pinbox h2{margin:0 0 6px;font-size:28px}
+.pinbox p{margin:0 0 18px;color:var(--muted);font-size:16px}
+.dots{display:flex;gap:14px;justify-content:center;margin-bottom:10px}
+.dot{width:22px;height:22px;border-radius:50%;border:2px solid #fff}
+.dot.f{background:var(--light);border-color:var(--light)}
+.pinmsg{min-height:24px;color:#ffe1e4;font-size:16px;font-weight:700;margin-bottom:10px}
+.pad{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.pad button{height:76px;border-radius:12px;font-size:30px;font-weight:800}
+.pad button.fn{font-size:17px;background:linear-gradient(160deg,#3a0b10,#1e0306)}
+.pad button:disabled{opacity:.45}
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div><small>EC Wegscheid · Aktivität Halle</small><h1>Lichtsteuerung</h1></div>
+    <div class="badges">
+      <span id="srcBadge" class="badge sim">Simulation</span>
+      <span id="modeBadge" class="badge ws">Gesteuert über Wandschalter</span>
+    </div>
+  </header>
+
+  <div class="main">
+    <section class="card">
+      <h2>Hallenplan</h2>
+      <div class="hall">
+        <div class="edge">HINTEN</div>
+        <div class="lanes" id="lanes"></div>
+        <div class="edge">VORNE</div>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>Bereiche schalten</h2>
+      <div class="sections">
+        <button class="sec wide" data-sec="alle">Ganze Halle<small>alle 16 Leuchten</small></button>
+        <button class="sec" data-sec="vorne">Hälfte vorne<small>Leuchten 1 + 2</small></button>
+        <button class="sec" data-sec="hinten">Hälfte hinten<small>Leuchten 3 + 4</small></button>
+        <button class="sec" data-sec="aussen">Leuchten außen<small>Bahn 1 + Bahn 4</small></button>
+        <button class="sec dark" data-sec="aus">Alles aus<small>alle 16 Leuchten</small></button>
+      </div>
+
+      <div class="dimwrap">
+        <div class="dimhead"><span>Helligkeit</span><b id="dimVal">80 %</b></div>
+        <div class="dimtarget" id="dimTarget">Gilt für: alle eingeschalteten Leuchten</div>
+        <input type="range" id="dim" min="10" max="100" step="5" value="80" aria-label="Helligkeit">
+      </div>
+
+      <div class="row">
+        <button class="btn lock" id="lockBtn">Steuerung sperren</button>
+        <button class="btn test" id="wallBtn" hidden>Test: Wandschalter betätigt</button>
+      </div>
+      <div class="msg-line" id="msgLine" role="status"></div>
+      <div class="hint">
+        Bereich antippen = einschalten, nochmal antippen = ausschalten. Einzelne Leuchte im Plan antippen = ein/aus.<br>
+        Sobald der Wandschalter betätigt wird, verfällt die Whiteboard-Einstellung. Nach 3 Minuten ohne Bedienung sperrt sich die Steuerung.
+      </div>
+    </section>
+  </div>
+</div>
+
+<div class="overlay" id="pinOverlay">
+  <div class="pinbox">
+    <h2>Lichtsteuerung</h2>
+    <p>Bitte 6-stelligen Code eingeben</p>
+    <div class="dots" id="dots"></div>
+    <div class="pinmsg" id="pinMsg"></div>
+    <div class="pad" id="pad"></div>
+    <p id="simHint" style="margin-top:16px;font-size:13px">Simulation – Testcode 000000</p>
+  </div>
+</div>
+
+<script type="module">
+/* EC Wegscheid · Lichtsteuerung Halle · V1.0
+   Bedienung am Whiteboard (auch ohne Anmeldung) und in „Aktivität Halle“.
+   Befehle gehen als Dokument in die Sammlung „lichtBefehle“. Der Raspberry Pi in der Halle
+   prüft den Code, schaltet die Casambi-Leuchten per Bluetooth und meldet den Zustand in
+   technik/lichtStatus. Solange der Pi keinen aktuellen Zustand meldet, läuft die Seite als
+   Simulation (Testcode 000000). Format: siehe ANLEITUNG_HALLE_LICHT_WHITEBOARD.txt */
+// Firebase dynamisch laden: ohne Internet läuft die Seite trotzdem (Simulation).
+let initializeApp,getFirestore,doc,collection,addDoc,onSnapshot,serverTimestamp;
+try{
+ ({initializeApp}=await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js"));
+ ({getFirestore,doc,collection,addDoc,onSnapshot,serverTimestamp}=await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js"));
+}catch(e){console.warn('Firebase konnte nicht geladen werden',e);}
+
+const firebaseConfig={
+ apiKey:"AIzaSyDmK54G30_JK8ma8tJ7YWyza-OrdrUC24I",
+ authDomain:"ec-wegscheid-verwaltung-neu.firebaseapp.com",
+ projectId:"ec-wegscheid-verwaltung-neu",
+ storageBucket:"ec-wegscheid-verwaltung-neu.firebasestorage.app",
+ messagingSenderId:"558472054725",
+ appId:"1:558472054725:web:10145e2d8d6f168b056dac"
+};
+
+/* ---------- Konfiguration ---------- */
+const BAHNEN=4, LEUCHTEN=4, STANDARD=80, SPERRE_MIN=3, PI_FRISCH=330000, ANTWORT_MS=20000;
+const casambiName=(b,l)=>`Bahn ${b} Leuchte ${l}`;          // Namen wie in der Casambi-App
+const SEKTIONEN={
+ alle:  {name:'Ganze Halle',    f:(b,l)=>true},
+ vorne: {name:'Hälfte vorne',   f:(b,l)=>l<=2},
+ hinten:{name:'Hälfte hinten',  f:(b,l)=>l>=3},
+ aussen:{name:'Leuchten außen', f:(b,l)=>b===1||b===4}
+};
+
+/* ---------- Zustand ---------- */
+const lamps={};
+for(let b=1;b<=BAHNEN;b++)for(let l=1;l<=LEUCHTEN;l++)lamps[`${b}-${l}`]={on:false,level:STANDARD};
+const keyName=k=>{const [b,l]=k.split('-').map(Number);return casambiName(b,l);};
+let mode='wandschalter', unlocked=false, lastSection=null, idleTimer=null, code=null;
+let report=null, reportCached=true;
+
+let db=null;
+try{if(initializeApp)db=getFirestore(initializeApp(firebaseConfig));}catch(e){console.warn('Firebase nicht verfügbar',e);}
+
+function live(){
+ const t=report?.updatedAt?.toMillis?.(),age=Date.now()-t;
+ return !!db&&Number.isFinite(t)&&age>=-60000&&age<=PI_FRISCH&&!reportCached&&report?.leuchten&&typeof report.leuchten==='object';
+}
+
+/* ---------- Live-Zustand vom Pi ---------- */
+if(db){
+ onSnapshot(doc(db,'technik','lichtStatus'),{includeMetadataChanges:true},snap=>{
+  report=snap.exists()?snap.data():null;reportCached=snap.metadata.fromCache;
+  if(live()){
+   for(const k of Object.keys(lamps)){
+    const s=report.leuchten[keyName(k)];
+    if(s){lamps[k].on=s.an===true;if(Number.isFinite(s.helligkeit))lamps[k].level=Math.round(s.helligkeit);}
+   }
+   mode=report.modus==='whiteboard'?'whiteboard':'wandschalter';
+  }
+  render();
+ },()=>{report=null;render();});
+ setInterval(render,60000);   // „frisch“ neu bewerten
+}
+
+/* ---------- Befehle ---------- */
+async function hash(c){
+ const buf=await crypto.subtle.digest('SHA-256',new TextEncoder().encode('ecw-licht|'+c));
+ return [...new Uint8Array(buf)].map(x=>x.toString(16).padStart(2,'0')).join('');
+}
+// Legt einen Befehl an und wartet auf die Antwort des Pi: 'ausgefuehrt' | 'abgelehnt' | 'fehler' | 'verworfen' | 'timeout'
+async function befehl(daten,c){
+ const ref=await addDoc(collection(db,'lichtBefehle'),{...daten,codeHash:await hash(c),status:'offen',erstellt:serverTimestamp()});
+ return new Promise(resolve=>{
+  let stop=()=>{};
+  const timer=setTimeout(()=>{stop();resolve({status:'timeout',detail:'Keine Rückmeldung vom Raspberry Pi'});},ANTWORT_MS);
+  stop=onSnapshot(ref,snap=>{const d=snap.data()||{};
+   if(d.status&&d.status!=='offen'){clearTimeout(timer);stop();resolve({status:d.status,detail:d.detail||''});}
+  },()=>{});
+ });
+}
+
+/* ---------- Darstellung ---------- */
+const bulbOff=`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2V16h5v-.1c0-.8.4-1.5 1-2A6 6 0 0 0 12 3z"/></svg>`;
+const bulbOn=`<svg viewBox="0 0 24 24" fill="none" stroke="#ffd16e" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6M10 21h4"/><path d="M12 6a4.5 4.5 0 0 0-2.6 8.2c.5.4.8 1 .8 1.6V16h3.6v-.2c0-.6.3-1.2.8-1.6A4.5 4.5 0 0 0 12 6z" fill="#ffd16e"/><path d="M12 1.5v1.8M4.6 4.6l1.3 1.3M19.4 4.6l-1.3 1.3M1.5 11h1.8M20.7 11h1.8"/></svg>`;
+const keysOf=id=>Object.keys(lamps).filter(k=>{const [b,l]=k.split('-').map(Number);return SEKTIONEN[id].f(b,l);});
+const $=id=>document.getElementById(id);
+
+function render(){
+ const lanes=$('lanes');lanes.innerHTML='';
+ for(let b=1;b<=BAHNEN;b++){
+  const lane=document.createElement('div');lane.className='lane';
+  lane.innerHTML=`<div class="lname">Bahn ${b}</div>`;
+  for(let l=LEUCHTEN;l>=1;l--){                       // hinten oben, vorne unten
+   const k=`${b}-${l}`,s=lamps[k],el=document.createElement('div');
+   el.className='lamp'+(s.on?' on':'')+(unlocked?'':' locked');
+   el.style.setProperty('--lvl',s.level/100);
+   el.innerHTML=(s.on?bulbOn:bulbOff)+`<div class="lbl">B${b}-${l}</div><div class="pct">${s.on?s.level+' %':'aus'}</div>`;
+   el.onclick=()=>toggleLamp(k);
+   lane.appendChild(el);
+  }
+  lanes.appendChild(lane);
+ }
+ document.querySelectorAll('.sec[data-sec]').forEach(btn=>{
+  const id=btn.dataset.sec;btn.classList.toggle('active',!!SEKTIONEN[id]&&keysOf(id).every(k=>lamps[k].on));
+ });
+ const m=$('modeBadge');m.className='badge '+(mode==='whiteboard'?'wb':'ws');
+ m.textContent=mode==='whiteboard'?'Gesteuert über Whiteboard':'Gesteuert über Wandschalter';
+ const isLive=live(),src=$('srcBadge');
+ src.className='badge '+(isLive?'live':'sim');src.textContent=isLive?'● Live':'Simulation – Raspberry Pi meldet sich nicht';
+ $('simHint').hidden=isLive;$('wallBtn').hidden=isLive;
+ $('dimTarget').textContent='Gilt für: '+(lastSection?SEKTIONEN[lastSection].name+' (eingeschaltete Leuchten)':'alle eingeschalteten Leuchten');
+}
+function msg(text,cls=''){const el=$('msgLine');el.textContent=text;el.className='msg-line '+cls;}
+
+/* ---------- Aktionen ---------- */
+const level=()=>Number($('dim').value);
+async function apply(keys,on,lv){
+ if(!unlocked||!keys.length)return;
+ resetIdle();
+ const before=keys.map(k=>({...lamps[k]}));
+ keys.forEach(k=>{lamps[k].on=on;if(on)lamps[k].level=lv;});   // sofort anzeigen
+ mode='whiteboard';render();
+ if(!live()){msg('Simulation – keine Leuchte wurde geschaltet','');return;}
+ msg('Wird übertragen …');
+ try{
+  const r=await befehl({aktion:'schalten',leuchten:keys.map(keyName),an:on,helligkeit:lv},code);
+  if(r.status==='ausgefuehrt'){msg('✓ '+(r.detail||'Geschaltet'),'ok');return;}
+  if(r.status==='abgelehnt'){lock('Code nicht mehr gültig – bitte neu eingeben');}
+  else msg(r.detail||'Schalten fehlgeschlagen','err');
+ }catch(e){msg(e.code==='permission-denied'?'Keine Berechtigung (Firebase-Regeln für Licht fehlen)':'Fehler: '+(e.code||e.message),'err');}
+ keys.forEach((k,i)=>Object.assign(lamps[k],before[i]));render();   // Anzeige zurücksetzen, Pi-Meldung folgt
+}
+function toggleLamp(k){if(unlocked)apply([k],!lamps[k].on,level());}
+document.querySelectorAll('.sec').forEach(btn=>btn.onclick=()=>{
+ if(!unlocked)return;
+ const id=btn.dataset.sec;
+ if(id==='aus'){lastSection=null;apply(Object.keys(lamps),false,level());return;}
+ const keys=keysOf(id),allOn=keys.every(k=>lamps[k].on);
+ lastSection=allOn?null:id;
+ apply(keys,!allOn,level());
+});
+let dimT=null;
+$('dim').oninput=()=>{
+ $('dimVal').textContent=$('dim').value+' %';resetIdle();
+ clearTimeout(dimT);
+ dimT=setTimeout(()=>{
+  const keys=(lastSection?keysOf(lastSection):Object.keys(lamps)).filter(k=>lamps[k].on);
+  if(keys.length)apply(keys,true,level());
+ },400);                                         // erst nach dem Loslassen/Stillhalten senden
+};
+// Nur Simulation: Wandschalter nachstellen (live meldet das der Pi über technik/lichtStatus)
+$('wallBtn').onclick=()=>{
+ const anyOn=Object.values(lamps).some(s=>s.on);
+ Object.values(lamps).forEach(s=>{s.on=!anyOn;s.level=STANDARD;});
+ mode='wandschalter';lastSection=null;$('dim').value=STANDARD;$('dimVal').textContent=STANDARD+' %';
+ msg('Simulation: Wandschalter betätigt – Whiteboard-Einstellung verworfen');render();
+};
+
+/* ---------- Code / Sperre ---------- */
+let pin='',fails=0,blockedUntil=0,checking=false;
+function drawDots(){$('dots').innerHTML=Array.from({length:6},(_,i)=>`<div class="dot${i<pin.length?' f':''}"></div>`).join('');}
+['1','2','3','4','5','6','7','8','9','C','0','⌫'].forEach(t=>{
+ const b=document.createElement('button');b.textContent=t==='C'?'Löschen':t;
+ if(t==='C'||t==='⌫')b.className='fn';
+ b.onclick=()=>pinKey(t);$('pad').appendChild(b);
+});
+async function pinKey(t){
+ if(checking||Date.now()<blockedUntil)return;
+ if(t==='C')pin='';else if(t==='⌫')pin=pin.slice(0,-1);else if(pin.length<6)pin+=t;
+ drawDots();
+ if(pin.length<6)return;
+ const c=pin;pin='';checking=true;$('pinMsg').textContent='Code wird geprüft …';drawDots();
+ let ok=false,text='Falscher Code';
+ try{
+  if(live()){const r=await befehl({aktion:'pruefen'},c);ok=r.status==='ausgefuehrt';if(!ok&&r.status!=='abgelehnt')text=r.detail||'Prüfung fehlgeschlagen';}
+  else ok=c==='000000';
+ }catch(e){text=e.code==='permission-denied'?'Keine Berechtigung (Firebase-Regeln für Licht fehlen)':'Fehler: '+(e.code||e.message);}
+ checking=false;
+ if(ok){fails=0;$('pinMsg').textContent='';code=c;unlocked=true;$('pinOverlay').classList.add('hidden');msg('');render();resetIdle();return;}
+ if(text==='Falscher Code'&&++fails>=3){
+  fails=0;blockedUntil=Date.now()+60000;$('pinMsg').textContent='3× falsch – 60 Sekunden gesperrt';
+  setTimeout(()=>{$('pinMsg').textContent='';},60000);
+ }else $('pinMsg').textContent=text;
+}
+function lock(text=''){unlocked=false;code=null;clearTimeout(idleTimer);$('pinMsg').textContent=text;$('pinOverlay').classList.remove('hidden');render();}
+function resetIdle(){clearTimeout(idleTimer);idleTimer=setTimeout(()=>lock(),SPERRE_MIN*60000);}
+$('lockBtn').onclick=()=>lock();
+document.addEventListener('pointerdown',()=>{if(unlocked)resetIdle();});
+
+drawDots();render();
+</script>
+</body>
+</html>
