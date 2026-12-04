@@ -36,18 +36,15 @@ header h1{font-size:32px;font-weight:800;margin:2px 0 0;letter-spacing:.02em;tex
 /* Hallenplan */
 .hall{display:flex;flex-direction:column;align-items:center;gap:8px}
 .hall .edge{font-size:14px;font-weight:800;color:#ffe1e4;letter-spacing:.16em}
-.lanes{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;width:100%;max-width:760px}
+.lanes{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;width:100%;max-width:640px}
 .lanecol{display:flex;flex-direction:column;align-items:center;gap:8px}
 .lanecol .lname{font-size:17px;font-weight:800;color:#fff}
-/* Bahn maßstäblich: doppelt so lang wie breit */
-.lane{width:100%;aspect-ratio:1/2;border-radius:6px;padding:4% 0;
+/* Bahnen lang gestreckt */
+.lane{width:100%;aspect-ratio:1/4;border-radius:6px;padding:4% 0;
   background:linear-gradient(180deg,rgba(255,255,255,.10),rgba(255,255,255,.04)),rgba(60,2,9,.6);
   border:2px solid rgba(255,255,255,.55);box-shadow:inset 0 0 0 3px rgba(60,2,9,.6),inset 0 0 0 4px rgba(255,255,255,.18);
   display:grid;grid-template-rows:repeat(4,1fr);justify-items:center;align-items:center;position:relative}
-/* Abtrennung der Halle (quer, zwischen Leuchte 2 und 3) */
-.lane::after{content:"";position:absolute;left:-10px;right:-10px;top:50%;height:0;border-top:3px dashed rgba(255,225,228,.8)}
-.lanecol:first-child .lane::after{left:0}.lanecol:last-child .lane::after{right:0}
-.lamp{width:80%;height:72%;border-radius:10px;border:2px solid rgba(255,255,255,.25);background:rgba(25,0,4,.75);
+.lamp{width:80%;aspect-ratio:1.5;border-radius:10px;border:2px solid rgba(255,255,255,.25);background:rgba(25,0,4,.75);
   display:flex;align-items:center;justify-content:center;gap:8%;cursor:pointer;color:#c98d93;position:relative;z-index:1;
   transition:background .25s,border-color .25s,box-shadow .25s}
 .lamp svg{height:62%;width:auto;flex:0 0 auto}
@@ -123,7 +120,6 @@ input[type=range]::-moz-range-thumb{width:42px;height:42px;border-radius:50%;bac
         <div class="edge">HINTEN</div>
         <div class="lanes" id="lanes"></div>
         <div class="edge">VORNE</div>
-        <div class="hint" style="margin:0">Gestrichelte Linie = Abtrennung der Halle</div>
       </div>
     </section>
 
@@ -168,7 +164,7 @@ input[type=range]::-moz-range-thumb{width:42px;height:42px;border-radius:50%;bac
 </div>
 
 <script type="module">
-/* EC Wegscheid · Lichtsteuerung Halle · V1.1
+/* EC Wegscheid · Lichtsteuerung Halle · V1.2
    Bedienung am Whiteboard (auch ohne Anmeldung) und in „Aktivität Halle“.
    Befehle gehen als Dokument in die Sammlung „lichtBefehle“. Der Raspberry Pi in der Halle
    prüft den Code, schaltet die Casambi-Leuchten per Bluetooth und meldet den Zustand in
