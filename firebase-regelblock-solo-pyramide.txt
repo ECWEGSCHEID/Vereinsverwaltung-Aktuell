@@ -1,0 +1,50 @@
+// Solo Pyramide (Herren „state“ und Damen „frauen“) – Firestore-Regeln, Stand V3.1.183
+// In die vorhandenen Firestore-Regeln unter match /databases/{database}/documents einfügen.
+// ERSETZT die bisherigen Blöcke „match /soloPyramide/state“, „match /soloPyramide/frauen“,
+// „match /smartphoneBetrieb/soloPyramide“ und „match /smartphoneBetrieb/soloPyramideFrauen“
+// (diese vorher löschen). isAdmin() stammt aus den bestehenden Projektregeln.
+//
+// Anmeldung:
+//  - Spieler: Anmeldung aus dem Smartphone-Mitgliederbereich (kein eigenes Pyramiden-Passwort)
+//  - Whiteboard: einmalige Anmeldung mit dem Whiteboard-Konto (Informationssystem), danach ohne Passwort
+//  - Administrator: über die Vereinsverwaltung
+// Lesen bleibt öffentlich (Anzeige ohne Anmeldung). Gespeichert wird nur noch mit Anmeldung;
+// lastEditor muss das angemeldete Konto sein. Passwörter dürfen nicht mehr gespeichert werden.
+
+    match /soloPyramide/{pyramide} {
+      allow read: if pyramide in ['state', 'frauen'];
+
+      allow create, delete: if request.auth != null && isAdmin();
+
+      // Administrator: alles. Angemeldete Spieler/Whiteboard: nur spielrelevante Felder.
+      allow update: if request.auth != null
+        && pyramide in ['state', 'frauen']
+        && (isAdmin() || (
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'players',
+            'hist',
+            'challengerLocks',
+            'opponentLocks',
+            'fixedChallenges',
+            'vacations',
+            'appVersion',
+            'updatedAt',
+            'lastEditor',
+            'passwords'   // nur zum Entfernen der alten Passwörter (siehe nächste Zeile)
+          ])
+          && request.resource.data.get('passwords', {}).size() == 0
+          && request.resource.data.lastEditor == request.auth.uid
+        ));
+    }
+
+    // Status aktiv / nicht aktiv (Herren und Damen).
+    // Lesen: für alle (Pyramiden-Seite und Smartphone lesen den Status auch ohne Anmeldung).
+    // Schreiben: nur Administratoren, nur die zwei Felder.
+    match /smartphoneBetrieb/{status} {
+      allow read: if status in ['soloPyramide', 'soloPyramideFrauen'];
+      allow write: if status in ['soloPyramide', 'soloPyramideFrauen']
+        && request.auth != null && isAdmin()
+        && request.resource.data.keys().hasOnly(['aktiv', 'geaendertAm'])
+        && request.resource.data.aktiv is bool
+        && request.resource.data.geaendertAm is string;
+    }

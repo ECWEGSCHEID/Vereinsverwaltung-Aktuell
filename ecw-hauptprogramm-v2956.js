@@ -1375,7 +1375,7 @@ function getStartseiteUrl(){
 const SH_BG='assets/startseite-standard.jpg';
 const SH_KEY='ecw-startseite-v1';
 const SH_B=new URL("",window.ECW_SITE_BASE||location.href).href;
-const SOLO_PYRAMIDE_PAGE=SH_B+'solo-pyramide.html?v=2.5.2';
+const SOLO_PYRAMIDE_PAGE=SH_B+'solo-pyramide.html?v=3.1.183';
 // V2.9.13: Die Verbands-/Regelwerk-Links werden zusammen mit der Startseite
 // im bereits vorhandenen Firebase-Dokument appSettings/startseite gespeichert.
 // Damit bleiben bestehende Firebase-Regeln und Whiteboard-Leserechte unveraendert.
@@ -2833,11 +2833,11 @@ function renderOverviewAdmin(){
 }
 function soloPyramideAdminUrl(women){
  const base=getBaseUrl();
- return new URL('solo-pyramide.html?v=2.9.32&mode=admin-embedded'+(women?'&pyramide=frauen':''),base).href;
+ return new URL('solo-pyramide.html?v=3.1.183&mode=admin-embedded'+(women?'&pyramide=frauen':''),base).href;
 }
 function soloPyramidePreviewUrl(){
  const base=getBaseUrl();
- return new URL('solo-pyramide.html?v=2.9.32&mode=whiteboard',base).href;
+ return new URL('solo-pyramide.html?v=3.1.183&mode=whiteboard',base).href;
 }
 function soloPyramideSetAdminReturnButton(){
  const b=document.querySelector('#ecwExternalHomeBar button');
