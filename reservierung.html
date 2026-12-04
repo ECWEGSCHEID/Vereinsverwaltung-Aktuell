@@ -1,0 +1,2422 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>EC Wegscheid Reservierungssystem</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Firebase SDKs über CDN einbinden -->
+    <script type="module">
+import {initializeApp} from 'https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js';
+import {initializeAuth,browserLocalPersistence,onAuthStateChanged} from 'https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js';
+import {getFirestore,doc,getDocFromServer} from 'https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js';
+const firebaseConfig={
+  apiKey:"AIzaSyDmK54G30_JK8ma8tJ7YWyza-OrdrUC24I",
+  authDomain:"ec-wegscheid-verwaltung-neu.firebaseapp.com",
+  projectId:"ec-wegscheid-verwaltung-neu",
+  storageBucket:"ec-wegscheid-verwaltung-neu.firebasestorage.app",
+  messagingSenderId:"558472054725",
+  appId:"1:558472054725:web:10145e2d8d6f168b056dac"
+};
+import {createRasterBooking} from './reservierung-raster-buchung.mjs?v=9-admin-serie';
+import {getMemberSession} from './ecw-smartphone-session.mjs?v=3.1.25.171126';
+const status=document.getElementById('shared-session-status');
+const params=new URLSearchParams(location.search);
+const games=params.get('ansicht')==='tag';
+const whiteboard=params.get('ansicht')==='whiteboard';
+// Das Whiteboard nutzt die Auth-Sitzung der Vereinsverwaltung im selben Origin.
+let parentAuth, bookingCall;
+if (whiteboard && window.parent !== window) {
+  try {
+    const host = window.parent;
+    if (host.location.origin === location.origin && host.firebaseAuth && host.firebase?.app) {
+      const functions = host.firebase.app().functions('europe-west3');
+      bookingCall = functions.httpsCallable('ecwBahnreservierung');
+      parentAuth = host.firebaseAuth;
+    }
+  } catch (error) {
+    console.warn('Whiteboard-Sitzung konnte nicht übernommen werden.', error);
+  }
+}
+const memberSession = whiteboard ? null : getMemberSession();
+const app = memberSession?.app ?? initializeApp(firebaseConfig);
+const auth = parentAuth ?? memberSession?.auth ?? initializeAuth(app,{persistence:browserLocalPersistence});
+const db = getFirestore(app);
+const source = doc(db,'reservierungMigration','buchungen_20261112');
+const raster=createRasterBooking(app,auth,{games,whiteboard,status,bookingCall,showRows:rows=>window.ecwShowReservationSnapshot(rows)});
+window.ecwRasterBuchung=raster;
+let version=0;
+const observeAuth = parentAuth ? callback => parentAuth.onAuthStateChanged(callback) : callback => onAuthStateChanged(auth,callback);
+const stopObserving = observeAuth(async user=>{
+  const request=++version;
+  raster.reset();
+  window.ecwShowReservationSnapshot([]);
+  if(!user){
+    status.textContent=whiteboard
+      ? 'Bitte in der Vereinsverwaltung als Informationssystem anmelden und Bahn Reservierung erneut öffnen.'
+      : 'Keine freigegebene Anmeldung aktiv.';
+    return;
+  }
+  status.textContent='Buchungen werden geladen …';
+  try{
+    if(whiteboard){
+      raster.setImported([]);
+      window.ecwShowReservationSnapshot([]);
+      return;
+    }
+    const initialPilot=user.uid==='n9MpiKXZNLap8wsbRcP4fVjrT4D2';
+    const permission=await getDocFromServer(doc(db,'smartphoneFreigaben',user.uid)).catch(error=>{
+      if(initialPilot && error.code==='permission-denied')return null;
+      throw error;
+    });
+    if(request!==version)return;
+    const registeredMember=initialPilot||/^ecw-mobile-[a-f0-9]{32}$/.test(user.uid);
+    const grants=permission?.data()||{};
+    const reservationAllowed=grants.reservierungenLesen??registeredMember;
+    const gamesAllowed=grants.spiele??reservationAllowed;
+    const dayView=new URLSearchParams(location.search).get('ansicht')==='tag';
+    if((dayView?gamesAllowed:reservationAllowed)!==true){
+      status.textContent='Für dieses Konto sind Reservierungen noch nicht zum Lesen freigegeben.';
+      return;
+    }
+    const snapshot=await getDocFromServer(source);
+    if(request!==version)return;
+    const rows=snapshot.data()?.list;
+    if(!Array.isArray(rows))throw Error('Kein Buchungsbestand');
+    const courts=new Set(['Bahn 1','Bahn 2','Bahn 3','Bahn 4','Vereinsheim']);
+    const time=/^(?:(?:[01]\d|2[0-3]):[0-5]\d|24:00)$/;
+    const text=value=>typeof value==='string'?value.trim():'';
+    const names=value=>Array.isArray(value)?value.map(text).filter(Boolean):[];
+    const safe=rows.flatMap((row,index)=>{
+      if(!courts.has(row?.resource)||typeof row.date!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(row.date)||
+         typeof row.timeFrom!=='string'||!time.test(row.timeFrom)||typeof row.timeTo!=='string'||!time.test(row.timeTo))return [];
+      return [{id:index+1,date:row.date,timeFrom:row.timeFrom,timeTo:row.timeTo,resource:row.resource,
+        mode:text(row.mode)||'Reserviert',bookedBy:text(row.bookedBy),homeTeam:names(row.homeTeam),guestTeam:names(row.guestTeam)}];
+    });
+    status.textContent=safe.length+' von '+rows.length+' importierten Buchungen geladen.';
+    raster.setImported(safe);
+    window.ecwShowReservationSnapshot(safe);
+  }catch(error){
+    if(request===version)status.textContent=error.code==='permission-denied'
+      ? 'Für dieses Konto sind Reservierungen noch nicht zum Lesen freigegeben.'
+      : 'Buchungen konnten mit dieser Anmeldung nicht geladen werden.';
+  }
+});
+window.addEventListener('pagehide', event => { if (!event.persisted) stopObserving(); });
+</script>
+
+    <style>
+        :root {
+            --ecw-red: #b91c1c;
+            --ecw-red-dark: #450a0a;
+            --ecw-gold: #f59e0b;
+        }
+
+        html, body { min-height: 100%; }
+        body {
+            background:
+                url("assets/reservierung-hintergrund.jpg") center center / cover fixed no-repeat !important;
+        }
+
+        /* Rote/anthrazitfarbene Glasoptik passend zum Vereins-Hintergrund */
+        header, nav {
+            background: rgba(20, 5, 5, 0.90) !important;
+            backdrop-filter: blur(5px);
+            -webkit-backdrop-filter: blur(5px);
+        }
+        main > div > div,
+        #tabMembers > div,
+        #tabAdmin > div {
+            background: rgba(24, 10, 10, 0.86) !important;
+            border-color: rgba(185, 28, 28, 0.48) !important;
+            box-shadow: 0 8px 28px rgba(0,0,0,.28);
+        }
+        #tabAdmin h3, #tabAdmin h4 { text-shadow: 0 1px 2px rgba(0,0,0,.6); }
+
+        .vertical-text {
+            writing-mode: vertical-lr;
+            transform: rotate(180deg);
+            text-align: center;
+            white-space: nowrap;
+        }
+
+        /* Wochenansicht: dünne vertikale Trennung jeder Bahn */
+        .week-lane-divider {
+            border-right: 1px solid rgba(226, 232, 240, 0.28) !important;
+        }
+        .week-day-divider {
+            border-right: 2px solid rgba(245, 158, 11, 0.55) !important;
+        }
+
+        /* Touch-Auswahl in der Wochenansicht */
+        .slot-lane-selected {
+            background-color: rgba(245, 158, 11, 0.10) !important;
+            box-shadow: inset 2px 0 0 rgba(245, 158, 11, 0.45), inset -2px 0 0 rgba(245, 158, 11, 0.45);
+        }
+        .slot-start-selected {
+            background-color: #fef3c7 !important;
+            color: #111827 !important;
+            font-weight: 800 !important;
+            box-shadow: inset 0 0 0 2px #f59e0b;
+        }
+
+        /* Historie/Statistik */
+        .stats-card {
+            background: linear-gradient(135deg, rgba(69,10,10,.92), rgba(24,10,10,.92));
+            border: 1px solid rgba(239,68,68,.38);
+            border-radius: .55rem;
+            padding: .6rem;
+            box-shadow: inset 0 1px 0 rgba(255,255,255,.04);
+        }
+        .stats-table th {
+            background: rgba(69,10,10,.82);
+            color: #fecaca;
+        }
+        .stats-table td, .stats-table th {
+            border-bottom: 1px solid rgba(255,255,255,.08);
+            padding: .35rem .45rem;
+        }
+        .stats-table tr:hover td { background: rgba(185,28,28,.10); }
+    
+        /* V1.9: Roter Hintergrund stärker sichtbar; normale Navigation aufgeräumt */
+        body::before { content:""; position:fixed; inset:0; pointer-events:none; z-index:-1; background:rgba(120,0,0,.06); }
+        header.bg-zinc-900 { background:rgba(24,24,27,.72) !important; backdrop-filter:blur(3px); }
+        nav.bg-zinc-900 { background:rgba(24,24,27,.60) !important; backdrop-filter:blur(3px); }
+        #tabBooking > .bg-zinc-800 { background:rgba(39,39,42,.58) !important; backdrop-filter:blur(2px); }
+        .navAdminOnly { display:none !important; }
+        body.adminMode .navAdminOnly { display:block !important; }
+
+        /* Fester Beenden-Button: unten rechts auf allen Ansichten */
+        #exitToStartButton {
+            position: fixed;
+            right: 18px;
+            bottom: 18px;
+            z-index: 99999;
+            display: block;
+            min-width: 190px;
+            padding: 10px 16px;
+            border: 2px solid rgba(255,255,255,.65);
+            border-radius: 9px;
+            background: linear-gradient(135deg, #334155 0%, #111827 100%);
+            color: #fff;
+            font-size: 14px;
+            font-weight: 700;
+            line-height: 1.2;
+            box-shadow: 0 5px 14px rgba(0,0,0,.55);
+            cursor: pointer;
+            touch-action: manipulation;
+        }
+        #exitToStartButton:active {
+            transform: translateY(1px);
+        }
+        @media (max-width: 600px) {
+            #exitToStartButton {
+                right: 10px;
+                bottom: 10px;
+                min-width: 165px;
+                padding: 9px 12px;
+                font-size: 13px;
+            }
+        }
+
+    </style>
+    <!-- App-Icon / Startbildschirm -->
+    <meta name="theme-color" content="#18181b">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+    <link rel="icon" type="image/png" sizes="512x512" href="icon-512.png">
+    <link rel="apple-touch-icon" sizes="192x192" href="icon-192.png">
+    <link rel="apple-touch-icon" sizes="512x512" href="icon-512.png">
+    <link rel="manifest" href="manifest.webmanifest">
+
+<!-- Extra back button only for the management iframe; never duplicate the host navigation. -->
+<style id="ecwReservationReturnVisibility">
+#exitToStartButton{display:none!important}
+html.ecw-reservation-admin-entry #exitToStartButton{display:block!important}
+</style><script>(function(){
+ const root=document.documentElement;
+ root.classList.remove('ecw-reservation-admin-entry');
+ if(window.self===window.top)return;
+ root.classList.add('ecw-in-iframe');
+ try{
+  const host=window.parent;
+  // The external viewer already supplies its own back button, including Whiteboard.
+  const external=host.document.getElementById('externalFrame');
+  if(external&&external.contentWindow===window)return;
+  const admin=host.document.getElementById('ecwReservationAdminFrame');
+  if(!admin||admin.contentWindow!==window)return;
+  if(typeof host.isWhiteboardUser==='function'&&host.isWhiteboardUser())return;
+  if(typeof host.isPublicWhiteboardMode==='function'&&host.isPublicWhiteboardMode())return;
+  root.classList.add('ecw-reservation-admin-entry');
+ }catch(e){/* Standalone/foreign hosts do not need an additional back button. */}
+})();</script>
+<style id="ecwReservationPhoneStyles">
+/* Smartphone: calendar must not collapse inside nested flex containers. */
+@media(max-width:768px){
+ #bookingModal,#bookingActionModal{height:100%;height:100dvh;box-sizing:border-box;overflow-y:auto;align-items:flex-start;padding:8px}
+ #bookingModal>div,#bookingActionModal>div{max-height:calc(100vh - 16px);max-height:calc(100dvh - 16px);overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;box-sizing:border-box;margin:auto}
+ #bookingModal input,#bookingModal select,#bookingModal textarea{font-size:16px!important;min-height:38px}
+ #bookingModal button{min-height:38px}
+ #exitToStartButton{position:static!important;display:block;margin:8px 8px max(8px,env(safe-area-inset-bottom));width:calc(100% - 16px);flex-shrink:0}
+}
+</style><style>
+#userLoginButton,#logoutBtn,[onclick^="openBookingModal("],button[onclick="openClubhouseModal()"],#navAdmin,#navMembers{display:none!important}
+</style><script src="ecw-site-base.js?v=3.1.186.041226"></script>
+<link rel="stylesheet" href="css/reservierung-layout.css?v=3.1.24.171126">
+</head>
+<body class="reservation-shared-session bg-gray-900 font-sans text-xs text-gray-100 h-screen flex flex-col overflow-hidden">
+
+    <div class="reservation-topbar">
+    <!-- Header und Kalenderbedienung -->
+    <header class="bg-zinc-900 border-b border-red-800 text-white shadow-sm shrink-0">
+        <div class="container mx-auto px-3 py-1.5 grid grid-cols-3 items-center">
+            <div class="flex items-center gap-2">
+                <button type="button" onclick="location.reload()" aria-label="Aktualisieren" class="bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-white px-2 py-1 rounded font-semibold transition cursor-pointer text-xs flex items-center gap-1"><span aria-hidden="true">🔄</span><span class="reservation-refresh-label">Aktualisieren</span></button>
+            </div>
+            <h1 class="text-sm font-bold tracking-wide text-center">
+                EC Wegscheid Reservierungssystem
+            </h1>
+            <div class="flex items-center justify-end gap-1.5">
+                <span id="ecwAdminBadge" class="hidden bg-red-950 border border-red-800 text-red-200 px-2.5 py-1 rounded font-bold text-xs" title="Angemeldet als Administrator der Vereinsverwaltung">⚙️ Administrator</span>
+                <button type="button" id="ecwAdminSeriesBtn" onclick="openSeriesReservationModal()" class="hidden bg-red-700 hover:bg-red-800 text-white px-2.5 py-1 rounded font-semibold transition cursor-pointer text-xs">📅 Serie anlegen</button>
+                <button type="button" id="userLoginButton" onclick="openLoginModal()" class="bg-red-700 hover:bg-red-800 text-white px-2.5 py-1 rounded font-semibold transition cursor-pointer text-xs">🔐 Login</button>
+                <button type="button" id="logoutButton" onclick="logoutUser()" class="hidden bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-zinc-300 px-2.5 py-1 rounded font-semibold transition cursor-pointer text-xs" title="Abmelden und anderen Benutzer wählen">🚪 Abmelden</button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Navigation & Wochenumschaltung -->
+    <nav class="bg-zinc-900 border-b border-zinc-800 shrink-0">
+        <div class="container mx-auto px-3 flex items-center text-xs py-1 gap-3">
+            <div id="reservationWeekNav" class="flex items-center bg-zinc-800/90 rounded border border-zinc-700 shadow-sm">
+                <button type="button" onclick="shiftWeek(-1)" class="bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-white px-1.5 py-0.5 rounded font-bold cursor-pointer" title="Vorherige Woche">◀</button>
+                <input type="date" id="calendarDate" onchange="renderSavedBookings()" class="bg-zinc-900 border border-zinc-700 text-white px-1 py-0.5 rounded text-xs">
+                <span id="kwDisplayBadge" class="font-bold text-red-400 px-1 text-xs">KW --</span>
+                <button type="button" onclick="shiftWeek(1)" class="bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-white px-1.5 py-0.5 rounded font-bold cursor-pointer" title="Nächste Woche">▶</button>
+                <button type="button" onclick="setWeekToToday()" class="bg-zinc-700 hover:bg-zinc-600 border border-zinc-600 text-zinc-200 px-2 py-0.5 rounded font-semibold cursor-pointer">Heute</button>
+            </div>
+            <div id="reservationViewChoice" class="grid grid-cols-2 gap-1 bg-zinc-900 p-0.5 rounded font-semibold text-center border border-zinc-700">
+                <button type="button" onclick="changeView('day')" id="btnDay" class="px-3 py-0.5 text-zinc-300 rounded hover:bg-zinc-700 cursor-pointer text-xs">Tag</button>
+                <button type="button" onclick="changeView('week')" id="btnWeek" class="px-3 py-0.5 bg-red-700 text-white rounded cursor-pointer text-xs">Woche</button>
+            </div>
+            <div id="reservationBookingActions" class="flex items-center gap-1.5">
+                <button type="button" onclick="openClubhouseModal()" class="bg-blue-700 hover:bg-blue-800 text-white px-3 py-1 rounded font-semibold cursor-pointer text-xs">🏠 Vereinsheim buchen</button>
+                <button type="button" onclick="openBookingModal('Bahn 1')" class="bg-red-700 hover:bg-red-800 text-white px-3 py-1 rounded font-semibold cursor-pointer text-xs">Bahn Buchen</button>
+                <span id="slotSelectionHint" class="hidden items-center gap-2 bg-amber-900/70 border border-amber-600 text-amber-100 px-2 py-1 rounded text-[10px] font-semibold">
+                    <span id="slotSelectionHintText"></span>
+                    <button type="button" onclick="resetSlotSelection()" class="underline cursor-pointer">✕ Abbrechen</button>
+                </span>
+            </div>
+            <div class="flex space-x-2 items-center ml-auto">
+                <button type="button" onclick="switchTab('booking')" id="navBooking" class="navAdminOnly py-1 border-b-2 border-red-600 font-semibold text-white cursor-pointer">📅 Reservierung</button>
+                <button type="button" onclick="switchTab('members')" id="navMembers" class="navAdminOnly py-1 border-b-2 border-transparent text-zinc-400 hover:text-white cursor-pointer">👥 Mitglieder (<span id="memberCount">0</span>)</button>
+                <button type="button" onclick="switchTab('admin')" id="navAdmin" class="py-1 border-b-2 border-transparent text-zinc-400 hover:text-white hidden cursor-pointer">⚙️ Admin</button>
+            </div>
+        </div>
+    </nav>
+    </div>
+    <p id="shared-session-status" role="status">Smartphone-Anmeldung wird geprüft …</p>
+
+    <main class="max-w-[99%] mx-auto px-1 py-1 space-y-1 flex-grow overflow-hidden flex flex-col w-full">
+        
+        <!-- ================= TAB 1 ================= -->
+        <div id="tabBooking" class="space-y-1 flex flex-col flex-grow overflow-hidden">
+            <div class="bg-zinc-800 p-2 rounded border border-zinc-700 flex flex-col flex-grow overflow-hidden">
+                <div id="savedBookingsContainer" class="space-y-2 overflow-y-auto flex-grow pr-1"></div>
+            </div>
+        </div>
+
+        <!-- ================= TAB 2: MITGLIEDER ================= -->
+        <div id="tabMembers" class="space-y-2 hidden overflow-y-auto flex-grow">
+            <div class="bg-zinc-800 p-3 rounded border border-zinc-700 space-y-2">
+                <div class="flex justify-between items-center flex-wrap gap-2">
+                    <h3 class="text-xs font-bold text-zinc-200">Mitgliederverzeichnis & Passwort-Änderung (Nachname, Vorname)</h3>
+                    
+                    <div id="membersAdminSaveSection" class="hidden">
+                        <button type="button" onclick="openSavePromptModal()" class="bg-red-700 hover:bg-red-800 text-white px-3 py-1 rounded font-bold text-xs shadow cursor-pointer">💾 Änderungen speichern</button>
+                    </div>
+
+                    <div id="addMemberSection" class="hidden flex gap-1.5">
+                        <input type="text" id="newMemberName" placeholder="Nachname Vorname" class="bg-zinc-900 border border-zinc-700 rounded p-1 text-white">
+                        <input type="password" id="newMemberPass" placeholder="Passwort" class="bg-zinc-900 border border-zinc-700 rounded p-1 w-20 text-white">
+                        <button type="button" onclick="addMember()" class="bg-red-700 hover:bg-red-800 text-white px-2 py-1 rounded font-semibold cursor-pointer">+ Hinzufügen</button>
+                    </div>
+                </div>
+                
+                <div id="ownPasswordChangeBox" class="bg-zinc-900 p-2.5 rounded border border-zinc-700 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2">
+                    <div>
+                        <span class="font-bold text-zinc-200">Mein eigenes Passwort ändern:</span>
+                        <p class="text-[11px] text-zinc-400">Geben Sie Ihr aktuelles und Ihr neues Wunschpasswort ein.</p>
+                    </div>
+                    <div class="flex flex-wrap gap-1.5 items-center">
+                        <input type="password" id="ownCurrentPassInput" placeholder="Aktuelles Passwort" class="bg-zinc-800 border border-zinc-700 rounded p-1 text-white text-xs">
+                        <input type="password" id="ownNewPassInput" placeholder="Neues Passwort" class="bg-zinc-800 border border-zinc-700 rounded p-1 text-white text-xs">
+                        <button type="button" onclick="changeOwnPassword()" class="bg-red-700 hover:bg-red-800 text-white px-2.5 py-1 rounded font-semibold cursor-pointer text-xs">Ändern</button>
+                    </div>
+                </div>
+
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse">
+                        <thead>
+                            <tr class="bg-zinc-900 border-b border-zinc-700 text-zinc-400 text-[11px]">
+                                <th class="p-1.5">Name (Nachname, Vorname)</th>
+                                <th class="p-1.5">Passwort</th>
+                                <th class="p-1.5">Status</th>
+                                <th class="p-1.5">Sonderrechte</th>
+                                <th id="adminActionHeader" class="p-1.5 hidden">Aktion</th>
+                            </tr>
+                        </thead>
+                        <tbody id="membersTableBody" class="divide-y divide-zinc-700 text-zinc-300"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- ================= TAB 3: ADMIN ================= -->
+        <div id="tabAdmin" class="space-y-2 hidden overflow-y-auto flex-grow">
+            <div class="bg-zinc-800 p-3 rounded border border-zinc-700 border-l-4 border-l-red-600 space-y-2.5">
+                <h3 class="text-xs font-bold text-red-200">⚙️ Admin-Bereich & Einstellungen</h3>
+                
+                <div class="bg-red-950/60 p-3 rounded border border-red-700 flex justify-between items-center">
+                    <div>
+                        <h4 class="font-bold text-red-200">Änderungen sichern</h4>
+                        <p class="text-[11px] text-red-300">Alle vorgenommenen Anpassungen durch Admin-Passwort bestätigen und speichern.</p>
+                    </div>
+                    <button type="button" onclick="openSavePromptModal()" class="bg-red-700 hover:bg-red-800 text-white px-4 py-2 rounded font-bold cursor-pointer text-xs shadow">💾 Änderungen speichern & zurück</button>
+                </div>
+
+                <div class="border-t border-zinc-700 pt-3 space-y-2">
+                    <div class="bg-zinc-900 rounded border border-red-800 p-2.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+                        <div>
+                            <h4 class="font-bold text-red-200">📅 Serienreservierung</h4>
+                            <p class="text-[11px] text-zinc-400">Nur der Administrator kann wiederkehrende wöchentliche Reservierungen anlegen.</p>
+                        </div>
+                        <button type="button" onclick="openSeriesReservationModal()" class="bg-red-700 hover:bg-red-800 text-white px-3 py-1.5 rounded font-bold cursor-pointer text-xs">+ Serie anlegen</button>
+                    </div>
+                </div>
+
+                <div class="border-t border-zinc-700 pt-2 space-y-1.5">
+                    <h4 class="font-bold text-zinc-300">Admin-Passwort ändern</h4>
+                    <div class="flex gap-1.5 max-w-sm">
+                        <input type="password" id="newAdminPassInput" placeholder="Neues Passwort" class="bg-zinc-900 border border-zinc-700 rounded p-1 flex-grow text-white">
+                        <button type="button" onclick="changeAdminPassword()" class="bg-zinc-700 hover:bg-zinc-600 text-white px-2.5 py-1 rounded font-semibold cursor-pointer">Vormerken</button>
+                    </div>
+                </div>
+
+                <div class="border-t border-red-900/70 pt-3 space-y-2">
+                    <div class="flex justify-between items-center flex-wrap gap-2">
+                        <div>
+                            <h4 class="font-bold text-red-200">📊 Reservierungs-Historie & Statistik</h4>
+                            <p class="text-[11px] text-zinc-400">Nur im Admin-Bereich sichtbar. Reservierungen und Stornierungen werden getrennt ausgewertet.</p>
+                        </div>
+                        <div class="flex gap-2">
+                            <button type="button" onclick="printStatistics()" class="bg-zinc-700 hover:bg-zinc-600 text-white px-2.5 py-1 rounded font-semibold cursor-pointer text-xs">🖨️ Ausdrucken</button>
+                            <button type="button" onclick="resetStatistics()" class="bg-red-900 hover:bg-red-800 text-white px-2.5 py-1 rounded font-semibold cursor-pointer text-xs">🗑️ Historie zurücksetzen</button>
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-2 bg-black/20 border border-red-900/50 rounded p-2">
+                        <label for="statsYearSelect" class="font-semibold text-zinc-300 text-xs">Auswertungsjahr:</label>
+                        <select id="statsYearSelect" onchange="renderAdminStats()" class="bg-zinc-900 border border-zinc-700 rounded p-1 text-white text-xs"></select>
+                    </div>
+                    <div id="adminStatsContainer" class="space-y-2 text-xs text-zinc-300"></div>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-3 border-t border-zinc-700 pt-2">
+                    <div>
+                        <h4 class="font-bold text-zinc-300 mb-1.5">Spielmodus-Vorlagen</h4>
+                        <div class="flex gap-1.5 mb-1.5 items-center">
+                            <input type="text" id="newTemplateName" placeholder="Neuer Modus..." class="bg-zinc-900 border border-zinc-700 rounded p-1 flex-grow text-white">
+                            <select id="newTemplatePlayers" class="bg-zinc-900 border border-zinc-700 rounded p-1 text-white">
+                                <option value="0">0 Spieler</option>
+                                <option value="1">1 Spieler</option>
+                                <option value="2">2 Spieler</option>
+                                <option value="3">3 Spieler</option>
+                                <option value="4" selected>4 Spieler</option>
+                            </select>
+                            <button type="button" onclick="addTemplate()" class="bg-zinc-700 hover:bg-zinc-600 text-white px-2 py-1 rounded font-semibold cursor-pointer">+ Hinzufügen</button>
+                        </div>
+                        <div id="templatesListContainer" class="space-y-1"></div>
+                    </div>
+
+                    <div>
+                        <h4 class="font-bold text-zinc-300 mb-1.5">Vereinsheim-Auswahl / Anlässe</h4>
+                        <div class="flex gap-1.5 mb-1.5">
+                            <input type="text" id="newClubhouseTemplateName" placeholder="Neuer Anlass..." class="bg-zinc-900 border border-zinc-700 rounded p-1 flex-grow text-white">
+                            <button type="button" onclick="addClubhouseTemplate()" class="bg-zinc-700 hover:bg-zinc-600 text-white px-2 py-1 rounded font-semibold cursor-pointer">+ Hinzufügen</button>
+                        </div>
+                        <div id="clubhouseTemplatesListContainer" class="space-y-1"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+    </main>
+
+    <!-- Modal Serienreservierung (nur Admin) -->
+    <div id="seriesReservationModal" class="fixed inset-0 bg-black bg-opacity-70 hidden flex justify-center items-center z-50 p-2">
+        <div class="bg-zinc-800 p-3 rounded-lg shadow-xl w-full max-w-2xl space-y-2.5 border border-red-700 max-h-[95vh] overflow-y-auto">
+            <div class="flex justify-between items-center border-b border-zinc-700 pb-1">
+                <h3 class="font-bold text-red-300 text-xs">📅 Serienreservierung – nur Administrator</h3>
+                <button type="button" onclick="closeSeriesReservationModal()" class="text-zinc-400 hover:text-white font-bold text-base cursor-pointer">✕</button>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <div><label class="block font-semibold text-zinc-300 text-xs">Beginn</label><input type="date" id="seriesStartDate" class="w-full bg-zinc-900 border border-zinc-700 rounded p-1.5 text-white text-xs"></div>
+                <div><label class="block font-semibold text-zinc-300 text-xs">Ende</label><input type="date" id="seriesEndDate" class="w-full bg-zinc-900 border border-zinc-700 rounded p-1.5 text-white text-xs"></div>
+                <div><label class="block font-semibold text-zinc-300 text-xs">Wochentag</label><select id="seriesWeekday" class="w-full bg-zinc-900 border border-zinc-700 rounded p-1.5 text-white text-xs"><option value="1">Montag</option><option value="2">Dienstag</option><option value="3">Mittwoch</option><option value="4">Donnerstag</option><option value="5">Freitag</option><option value="6">Samstag</option><option value="0">Sonntag</option></select></div>
+                <div><label class="block font-semibold text-zinc-300 text-xs">Bahn / Ressource</label><select id="seriesResource" onchange="onSeriesResourceChange()" class="w-full bg-zinc-900 border border-zinc-700 rounded p-1.5 text-white text-xs"><option>Bahn 1</option><option>Bahn 2</option><option>Bahn 3</option><option>Bahn 4</option><option>Vereinsheim</option></select></div>
+                <div><label class="block font-semibold text-zinc-300 text-xs">Von</label><select id="seriesTimeFrom" class="w-full bg-zinc-900 border border-zinc-700 rounded p-1.5 text-white text-xs"></select></div>
+                <div><label class="block font-semibold text-zinc-300 text-xs">Bis</label><select id="seriesTimeTo" class="w-full bg-zinc-900 border border-zinc-700 rounded p-1.5 text-white text-xs"></select></div>
+            </div>
+            <div id="seriesBookerSection" class="hidden"><label class="block font-semibold text-zinc-300 text-xs">Gebucht von</label><select id="seriesBooker" class="w-full bg-zinc-900 border border-zinc-700 rounded p-1.5 text-white text-xs"></select></div>
+            <div id="seriesNoteSection" class="hidden"><label class="block font-semibold text-zinc-300 text-xs">Name zum Anlass (optional)</label><input id="seriesNote" maxlength="60" class="w-full bg-zinc-900 border border-zinc-700 rounded p-1.5 text-white text-xs"></div>
+            <p id="seriesProgress" class="text-[11px] text-zinc-300"></p>
+            <div id="seriesModeSection">
+                <label class="block font-semibold text-zinc-300 text-xs">Spielmodus</label>
+                <select id="seriesTemplateSelect" onchange="onSeriesTemplateChange()" class="w-full bg-zinc-900 border border-zinc-700 rounded p-1.5 text-white text-xs"></select>
+            </div>
+            <div id="seriesPlayersSection" class="grid grid-cols-1 sm:grid-cols-2 gap-2"></div>
+            <div id="seriesClubhouseHint" class="hidden text-[11px] text-blue-300 bg-blue-950/40 border border-blue-800 rounded p-2">Beim Vereinsheim wird der gewählte Anlass für alle Termine übernommen.</div>
+            <div class="flex gap-2 pt-1">
+                <button type="button" onclick="handleSeriesReservation()" class="w-full bg-red-700 hover:bg-red-800 text-white py-1.5 rounded font-semibold cursor-pointer text-xs">Serie anlegen</button>
+                <button type="button" onclick="closeSeriesReservationModal()" class="w-full bg-zinc-700 hover:bg-zinc-600 text-white py-1.5 rounded font-semibold cursor-pointer text-xs">Abbrechen</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal Passwort-Bestätigung für Admin-Speichern -->
+    <div id="savePromptModal" class="fixed inset-0 bg-black bg-opacity-70 hidden flex justify-center items-center z-50 p-2">
+        <div class="bg-zinc-800 p-4 rounded-lg shadow-xl w-80 space-y-3 border border-red-700">
+            <h3 class="font-bold text-zinc-100 text-xs">🔐 Admin-Bestätigung erforderlich</h3>
+            <p class="text-[11px] text-zinc-300">Bitte geben Sie das Admin-Passwort ein, um alle Änderungen endgültig zu speichern:</p>
+            <input type="password" id="confirmAdminPassInput" placeholder="Admin-Passwort" class="w-full border border-zinc-700 rounded p-1.5 bg-zinc-900 text-white text-xs">
+            <div class="flex space-x-2">
+                <button type="button" onclick="executeAdminSave()" class="w-full bg-red-700 hover:bg-red-800 text-white py-1.5 rounded font-semibold transition cursor-pointer text-xs">Speichern & Zurück</button>
+                <button type="button" onclick="closeSavePromptModal()" class="w-full bg-zinc-700 hover:bg-zinc-600 text-white py-1.5 rounded font-semibold transition cursor-pointer text-xs">Abbrechen</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modals für Buchung, Vereinsheim, Login -->
+    <div id="bookingModal" class="fixed inset-0 bg-black bg-opacity-70 hidden flex justify-center items-center z-50 p-2">
+        <div class="bg-zinc-800 p-3 rounded-lg shadow-xl w-full max-w-2xl space-y-2.5 border border-red-700">
+            <div class="flex justify-between items-center border-b border-zinc-700 pb-1">
+                <h3 id="modalTitleHeading" class="font-bold text-zinc-100 text-xs">📝 Bahn reservieren</h3>
+                <button type="button" onclick="closeBookingModal()" class="text-zinc-400 hover:text-white font-bold text-base cursor-pointer">✕</button>
+            </div>
+            <form onsubmit="handleBooking(event)" class="space-y-2">
+                <!-- 1. DATUM UND ZEIT -->
+                <div class="bg-zinc-900/70 border border-zinc-700 rounded p-2">
+                    <div class="text-xs font-bold text-red-400 mb-1">1. Datum und Zeit</div>
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                        <div>
+                            <label class="block font-semibold text-zinc-300">Datum</label>
+                            <input type="date" id="modalBookDate" onchange="checkTimeAvailability()" required class="mt-0.5 w-full border border-zinc-700 rounded p-1 bg-zinc-900 text-white text-sm font-medium">
+                        </div>
+                        <div>
+                            <label class="block font-semibold text-zinc-300">Von</label>
+                            <select id="modalTimeFrom" onchange="checkTimeAvailability()" class="mt-0.5 w-full border border-zinc-700 rounded p-1 bg-zinc-900 text-white text-sm font-medium"></select>
+                        </div>
+                        <div>
+                            <label class="block font-semibold text-zinc-300">Bis</label>
+                            <select id="modalTimeTo" onchange="checkTimeAvailability()" class="mt-0.5 w-full border border-zinc-700 rounded p-1 bg-zinc-900 text-white text-sm font-medium"></select>
+                        </div>
+                    </div>
+                    <div class="mt-2">
+                        <label class="block font-semibold text-zinc-300">Ressource</label>
+                        <select id="modalSelectedResource" onchange="syncReservationResource();checkTimeAvailability()" class="mt-0.5 w-full border border-zinc-700 rounded p-1 bg-zinc-900 font-bold text-red-500">
+                            <option value="Bahn 1">Bahn 1</option><option value="Bahn 2">Bahn 2</option><option value="Bahn 3">Bahn 3</option><option value="Bahn 4">Bahn 4</option><option value="Vereinsheim">Vereinsheim</option>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- 2. SPIELMODUS -->
+                <div class="bg-zinc-900/70 border border-zinc-700 rounded p-2">
+                    <div class="text-xs font-bold text-red-400 mb-1">2. Spielmodus</div>
+                    <select id="modalTemplateSelect" onchange="onTemplateChange()" class="w-full border border-zinc-700 rounded p-1.5 bg-zinc-900 text-white text-sm font-medium">
+                    </select>
+                    <div id="gameModeHint" class="text-[10px] text-zinc-400 mt-1">Bitte Spielmodus auswählen.</div>
+                    <label id="clubhouseNoteField" class="hidden mt-2 block">
+                        <span class="block text-xs font-semibold text-zinc-300">Name (optional) – z. B. Geburtstagsfeier „Mustermann“</span>
+                        <input id="clubhouseNote" type="text" maxlength="60" autocomplete="off" placeholder="z. B. Mustermann" class="mt-0.5 w-full border border-zinc-700 rounded p-1.5 bg-zinc-900 text-white text-sm">
+                    </label>
+                    <div id="clubhouseBoardField" class="hidden mt-2">
+                        <span class="block text-xs font-semibold text-zinc-300">Teilnehmer (Vorstand) – erscheinen bei jedem in „Mein Überblick“</span>
+                        <div id="clubhouseBoardList" class="mt-1 grid grid-cols-2 gap-1 text-sm"></div>
+                    </div>
+                </div>
+
+                <!-- 3. SPIELERAUSWAHL - wird nach Modusauswahl eingeblendet -->
+                <div id="playerSelectionSection" class="bg-zinc-900/70 border border-red-800 rounded p-2 hidden">
+                    <div class="text-xs font-bold text-red-400 mb-1">3. Spielerauswahl</div>
+                    <div id="playerSelectionHint" class="text-[10px] text-zinc-400 mb-2">Bitte zuerst einen Spielmodus auswählen.</div>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div class="space-y-1">
+                            <label class="block font-bold text-zinc-200">Heimteam</label>
+                            <div class="player-field" id="field_homePlayer1"><select id="homePlayer1" class="member-select w-full border border-zinc-700 rounded p-1.5 bg-zinc-900 text-zinc-200 font-medium text-sm" onchange="updateMemberDropdowns(); checkTimeAvailability();"><option value="">-- Spieler 1 --</option></select></div>
+                            <div class="player-field" id="field_homePlayer2"><select id="homePlayer2" class="member-select w-full border border-zinc-700 rounded p-1.5 bg-zinc-900 text-zinc-300 font-medium text-sm" onchange="updateMemberDropdowns()"><option value="">-- Spieler 2 --</option></select></div>
+                            <div class="player-field" id="field_homePlayer3"><select id="homePlayer3" class="member-select w-full border border-zinc-700 rounded p-1.5 bg-zinc-900 text-zinc-300 font-medium text-sm" onchange="updateMemberDropdowns()"><option value="">-- Spieler 3 --</option></select></div>
+                            <div class="player-field" id="field_homePlayer4"><select id="homePlayer4" class="member-select w-full border border-zinc-700 rounded p-1.5 bg-zinc-900 text-zinc-300 font-medium text-sm" onchange="updateMemberDropdowns()"><option value="">-- Spieler 4 --</option></select></div>
+                        </div>
+                        <div class="space-y-1" id="guestTeamContainer">
+                            <label class="block font-bold text-zinc-200">Gegner / Gastteam</label>
+                            <div class="player-field" id="field_guestPlayer1"><select id="guestPlayer1" class="member-select w-full border border-zinc-700 rounded p-1.5 bg-zinc-900 text-zinc-300 font-medium text-sm" onchange="updateMemberDropdowns()"><option value="">-- Gegner 1 --</option></select></div>
+                            <div class="player-field" id="field_guestPlayer2"><select id="guestPlayer2" class="member-select w-full border border-zinc-700 rounded p-1.5 bg-zinc-900 text-zinc-300 font-medium text-sm" onchange="updateMemberDropdowns()"><option value="">-- Gegner 2 --</option></select></div>
+                            <div class="player-field" id="field_guestPlayer3"><select id="guestPlayer3" class="member-select w-full border border-zinc-700 rounded p-1.5 bg-zinc-900 text-zinc-300 font-medium text-sm" onchange="updateMemberDropdowns()"><option value="">-- Gegner 3 --</option></select></div>
+                            <div class="player-field" id="field_guestPlayer4"><select id="guestPlayer4" class="member-select w-full border border-zinc-700 rounded p-1.5 bg-zinc-900 text-zinc-300 font-medium text-sm" onchange="updateMemberDropdowns()"><option value="">-- Gegner 4 --</option></select></div>
+                        </div>
+                    </div>
+                </div>
+
+                <div id="availabilityWarning" class="p-1.5 bg-red-950 border border-red-700 rounded text-red-300 font-medium text-[11px] hidden">
+                    ⚠️ Achtung: In diesem Zeitraum ist diese Bahn bereits belegt!
+                </div>
+                <label id="whiteboard-booker" class="hidden">
+                    <span class="block font-semibold">Gebucht von</span>
+                    <select id="whiteboard-booker-name" class="w-full rounded border border-zinc-700 bg-zinc-900 p-2 text-white"></select>
+                </label>
+                <p id="raster-booking-message" role="status" class="text-zinc-200"></p>
+                <div class="flex gap-2 pt-1">
+                    <button type="submit" id="modalSubmitBtn" class="w-full bg-red-700 hover:bg-red-800 text-white py-1.5 rounded font-semibold transition cursor-pointer">Verbindlich buchen</button>
+                    <button type="button" onclick="closeBookingModal()" class="w-full bg-zinc-700 hover:bg-zinc-600 text-white py-1.5 rounded font-semibold transition cursor-pointer">Abbrechen</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Reservierungsaktionen für Touch/Desktop -->
+    <div id="bookingActionModal" class="fixed inset-0 bg-black bg-opacity-70 hidden flex justify-center items-center z-[60] p-3">
+        <div class="bg-zinc-800 p-4 rounded-lg shadow-xl w-full max-w-md border border-red-700">
+            <div class="flex justify-between items-center border-b border-zinc-700 pb-2 mb-3">
+                <h3 class="font-bold text-zinc-100 text-sm">📋 Reservierung</h3>
+                <button type="button" onclick="closeBookingActionModal()" class="text-zinc-400 hover:text-white font-bold text-lg">✕</button>
+            </div>
+            <div id="bookingActionInfo" class="text-xs text-zinc-300 space-y-1 mb-4"></div>
+            <div id="bookingActionButtons" class="grid grid-cols-1 sm:grid-cols-2 gap-2"></div>
+            <button type="button" onclick="closeBookingActionModal()" class="w-full mt-2 bg-zinc-700 hover:bg-zinc-600 text-white py-2 rounded font-semibold">Abbrechen</button>
+        </div>
+    </div>
+
+    <div id="clubhouseModal" class="fixed inset-0 bg-black bg-opacity-70 hidden flex justify-center items-center z-50 p-2">
+        <div class="bg-zinc-800 p-3 rounded-lg shadow-xl w-full max-w-md space-y-2.5 border border-blue-700">
+            <div class="flex justify-between items-center border-b border-zinc-700 pb-1">
+                <h3 class="font-bold text-blue-400 text-xs">🏠 Vereinsheim reservieren</h3>
+                <button type="button" onclick="closeClubhouseModal()" class="text-zinc-400 hover:text-white font-bold text-base cursor-pointer">✕</button>
+            </div>
+            <form onsubmit="handleClubhouseBooking(event)" class="space-y-2">
+                <div>
+                    <label class="block font-semibold text-zinc-300">Datum (TT.MM.JJJJ)</label>
+                    <input type="date" id="clubhouseDate" required class="mt-0.5 w-full border border-zinc-700 rounded p-1 bg-zinc-900 text-white text-sm font-medium">
+                </div>
+                <div class="grid grid-cols-2 gap-2">
+                    <div>
+                        <label class="block font-semibold text-zinc-300">Von</label>
+                        <select id="clubhouseTimeFrom" class="mt-0.5 w-full border border-zinc-700 rounded p-1 bg-zinc-900 text-white text-sm font-medium"></select>
+                    </div>
+                    <div>
+                        <label class="block font-semibold text-zinc-300">Bis</label>
+                        <select id="clubhouseTimeTo" class="mt-0.5 w-full border border-zinc-700 rounded p-1 bg-zinc-900 text-white text-sm font-medium"></select>
+                    </div>
+                </div>
+                <div>
+                    <label class="block font-semibold text-zinc-300">Anlass / Beschreibung</label>
+                    <select id="clubhouseTemplateSelect" class="mt-0.5 w-full border border-zinc-700 rounded p-1 bg-zinc-900 font-semibold text-blue-400 text-sm"></select>
+                </div>
+                <div class="flex gap-2 pt-1">
+                    <button type="submit" class="w-full bg-blue-700 hover:bg-blue-800 text-white py-1.5 rounded font-semibold transition cursor-pointer">Vereinsheim buchen</button>
+                    <button type="button" onclick="closeClubhouseModal()" class="w-full bg-zinc-700 hover:bg-zinc-600 text-white py-1.5 rounded font-semibold transition cursor-pointer">Abbrechen</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div id="loginModal" class="fixed inset-0 bg-black bg-opacity-70 hidden flex justify-center items-center z-50 p-2">
+        <div class="bg-zinc-800 p-3 rounded-lg shadow-lg w-72 space-y-2.5 border border-zinc-700">
+            <h3 class="text-xs font-bold text-zinc-100">Anmeldung</h3>
+            <div>
+                <label class="block font-semibold text-zinc-300">Benutzer wählen</label>
+                <select id="loginUserSelect" class="mt-0.5 w-full border border-zinc-700 rounded p-1 bg-zinc-900 text-white text-sm font-medium">
+                    <option value="admin">⚙️ Administrator</option>
+                </select>
+            </div>
+            <div>
+                <label class="block font-semibold text-zinc-300">Passwort</label>
+                <input type="password" id="loginPasswordInput" placeholder="Passwort" class="mt-0.5 w-full border border-zinc-700 rounded p-1 bg-zinc-900 text-white">
+            </div>
+            <div class="flex space-x-2">
+                <button type="button" onclick="verifyLogin()" class="w-full bg-red-700 hover:bg-red-800 text-white py-1.5 rounded font-semibold transition cursor-pointer">Einloggen</button>
+                <button type="button" onclick="closeLoginModal()" class="w-full bg-zinc-700 hover:bg-zinc-600 text-white py-1.5 rounded font-semibold transition cursor-pointer">Abbrechen</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal: verpflichtende Passwort-Änderung (kein Abbrechen möglich) -->
+    <div id="forcedPasswordModal" class="fixed inset-0 bg-black bg-opacity-80 hidden flex justify-center items-center z-[70] p-2">
+        <div class="bg-zinc-800 p-4 rounded-lg shadow-xl w-80 space-y-3 border border-amber-600">
+            <h3 class="font-bold text-amber-300 text-xs">🔑 Passwort ändern erforderlich</h3>
+            <p class="text-[11px] text-zinc-300">Sie verwenden noch ein Standard- bzw. vom Administrator vergebenes Passwort. Bitte legen Sie jetzt Ihr persönliches Passwort fest, um fortzufahren.</p>
+            <div>
+                <label class="block font-semibold text-zinc-300 text-xs">Neues Passwort</label>
+                <input type="password" id="forcedNewPassInput" placeholder="Neues Passwort" class="mt-0.5 w-full border border-zinc-700 rounded p-1.5 bg-zinc-900 text-white text-sm">
+            </div>
+            <div>
+                <label class="block font-semibold text-zinc-300 text-xs">Neues Passwort bestätigen</label>
+                <input type="password" id="forcedNewPassConfirm" placeholder="Passwort wiederholen" class="mt-0.5 w-full border border-zinc-700 rounded p-1.5 bg-zinc-900 text-white text-sm">
+            </div>
+            <button type="button" onclick="submitForcedPasswordChange()" class="w-full bg-amber-600 hover:bg-amber-700 text-white py-1.5 rounded font-semibold transition cursor-pointer text-xs">Passwort speichern &amp; fortfahren</button>
+        </div>
+    </div>
+
+    <!-- JavaScript Logik mit Fallback und garantierter Initialisierung -->
+    <script>
+        let currentUser={role:'guest',name:''};
+        let adminPassword=null;
+        let defaultMembersList=[];
+        let membersList=[];
+        let eventTemplates = [
+            { id: 1, name: "Freies Training (Standard)", players: 0 },
+            { id: 2, name: "Cup-Spiel", players: 4 },
+            { id: 3, name: "Solo Turnier", players: 1 },
+            { id: 4, name: "Duo Cup", players: 2 },
+            { id: 5, name: "Frauencup", players: 2 }
+        ];
+
+        let clubhouseTemplates = [
+            { id: 1, name: "Vereinsfeier" },
+            { id: 2, name: "Jahreshauptversammlung" },
+            { id: 3, name: "Vorstandssitzung" }
+        ];
+
+        let bookingsList = [];
+        let bookingHistory = [];
+        let currentView = 'week';
+        let editingBookingId = null;
+        let pendingSlotSelection = null;
+
+        document.addEventListener("keydown", function(e) {
+            if (e.key === "Escape" && pendingSlotSelection) {
+                resetSlotSelection();
+            }
+        });
+
+        // Beim Ändern die eigene Ausgangsbuchung nicht als Überschneidung werten.
+        window.ecwSetEditingBooking = function(id) { editingBookingId = id; checkTimeAvailability(); };
+        window.ecwShowReservationSnapshot = function(rows) {
+            bookingsList=rows;
+            if(!document.getElementById('calendarDate').value)
+                document.getElementById('calendarDate').value=getMonday(getTodayFormatted());
+            renderSavedBookings();
+        };
+        document.addEventListener("DOMContentLoaded",function(){
+            document.getElementById('calendarDate').value=getMonday(getTodayFormatted());
+            populateTimeDropdowns();
+            changeView(new URLSearchParams(location.search).get('ansicht')==='tag'?'day':'week');
+        });
+        async function saveDataToFirebase(){ throw new Error('Diese Ansicht ist schreibgeschützt.'); }
+        function readOnlyReservation(){alert('Diese Testansicht zeigt nur den Buchungsbestand.');}
+
+        function getTodayFormatted() {
+            let d = new Date();
+            let year = d.getFullYear();
+            let month = String(d.getMonth() + 1).padStart(2, '0');
+            let day = String(d.getDate()).padStart(2, '0');
+            return `${year}-${month}-${day}`;
+        }
+
+        function getCurrentTimeFormatted() {
+            let d = new Date();
+            let hours = String(d.getHours()).padStart(2, '0');
+            let minutes = String(d.getMinutes()).padStart(2, '0');
+            return `${hours}:${minutes}`;
+        }
+
+        function formatDateDE(dateStr) {
+            if(!dateStr) return '';
+            let parts = dateStr.split('-');
+            if(parts.length === 3) {
+                return `${parts[2]}.${parts[1]}.${parts[0]}`;
+            }
+            return dateStr;
+        }
+
+        function getWeekdayName(dateStr) {
+            let d = new Date(dateStr);
+            let options = { weekday: 'long', year: 'numeric', month: '2-digit', day: '2-digit' };
+            return d.toLocaleDateString('de-DE', options);
+        }
+
+        function getCalendarWeek(dateObj) {
+            let d = new Date(Date.UTC(dateObj.getFullYear(), dateObj.getMonth(), dateObj.getDate()));
+            let dayNum = d.getUTCDay() || 7;
+            d.setUTCDate(d.getUTCDate() + 4 - dayNum);
+            let yearStart = new Date(Date.UTC(d.getUTCFullYear(), 0, 1));
+            let weekNo = Math.ceil((((d - yearStart) / 86400000) + 1) / 7);
+            return weekNo;
+        }
+
+        function getMonday(dateStr) {
+            let d = new Date(dateStr);
+            let day = d.getDay();
+            let diff = d.getDate() - day + (day === 0 ? -6 : 1);
+            let monday = new Date(d.setDate(diff));
+            return monday.toISOString().split('T')[0];
+        }
+
+        function shiftWeek(direction) {
+            let dateInput = document.getElementById('calendarDate');
+            let currentMonday = new Date(dateInput.value);
+            currentMonday.setDate(currentMonday.getDate() + (direction * 7));
+            dateInput.value = currentMonday.toISOString().split('T')[0];
+            renderSavedBookings();
+        }
+
+        function setWeekToToday() {
+            document.getElementById('calendarDate').value = getMonday(getTodayFormatted());
+            renderSavedBookings();
+        }
+
+        function populateTimeDropdowns() {
+            const timeFrom = document.getElementById('modalTimeFrom');
+            const timeTo = document.getElementById('modalTimeTo');
+            const cbFrom = document.getElementById('clubhouseTimeFrom');
+            const cbTo = document.getElementById('clubhouseTimeTo');
+            
+            timeFrom.innerHTML = ''; timeTo.innerHTML = ''; cbFrom.innerHTML = ''; cbTo.innerHTML = '';
+
+            for (let h = 7; h <= 23; h++) {
+                let hourStr = h < 10 ? '0' + h : h;
+                for (let m of ['00', '30']) {
+                    let timeVal = `${hourStr}:${m}`;
+                    timeFrom.innerHTML += `<option value="${timeVal}">${timeVal}</option>`;
+                    timeTo.innerHTML += `<option value="${timeVal}">${timeVal}</option>`;
+                    cbFrom.innerHTML += `<option value="${timeVal}">${timeVal}</option>`;
+                    cbTo.innerHTML += `<option value="${timeVal}">${timeVal}</option>`;
+                }
+            }
+            timeFrom.value = "15:00"; timeTo.value = "17:00";
+            cbFrom.value = "18:00"; cbTo.value = "22:00";
+        }
+
+        function updateMemberCount() {
+            let activeCount = membersList.filter(m => m.active !== false).length;
+            document.getElementById('memberCount').innerText = activeCount + " aktiv";
+        }
+
+        function updateMemberDropdowns() {
+            const dropdowns = document.querySelectorAll('.member-select');
+            let selectedValues = [];
+            dropdowns.forEach(d => { if(d.value) selectedValues.push(d.value); });
+
+            dropdowns.forEach((dropdown, idx) => {
+                let currentValue = dropdown.value;
+                let ph = idx === 0 ? "-- Spieler 1 --" : (idx < 4 ? `-- Spieler ${idx+1} --` : `-- Gegner ${idx-3} --`);
+                dropdown.innerHTML = `<option value="">${ph}</option>`;
+
+                membersList.forEach(m => {
+                    if (m.hidden !== true) {
+                        if(m.name === currentValue || !selectedValues.includes(m.name)) {
+                            let opt = document.createElement('option');
+                            opt.value = m.name; opt.textContent = m.name + (m.active === false ? " (Inaktiv)" : "");
+                            if(m.name === currentValue) opt.selected = true;
+                            dropdown.appendChild(opt);
+                        }
+                    }
+                });
+            });
+        }
+
+        // Anlässe für das Vereinsheim (gleiche Liste wie in der Server-Funktion).
+        const clubhouseModes = ['Vereinsfeier', 'Gremlins Heimspiel', 'Geburtstagsfeier', 'Turnier', 'Vorstandssitzung', 'Vereinsveranstaltung'];
+        const isClubhouseMode = value => value === 'Vereinsheim' || clubhouseModes.includes(value);
+        // Vorstandssitzung: Vorstandsmitglieder automatisch als Teilnehmer auswählen (abwählbar).
+        const boardMembers = ['Hellauer Manfred', 'Allmannsberger Adi', 'Gottinger Klaus', 'Stadler Martin', 'Simml Lothar', 'Höglinger Heinz', 'Hellauer Herbert'];
+        const nameKey = value => String(value || '').toLocaleLowerCase('de').split(/\s+/).filter(Boolean).sort().join(' ');
+        function updateBoardField(selected) {
+            const field = document.getElementById('clubhouseBoardField'), list = document.getElementById('clubhouseBoardList');
+            if (!field || !list) return;
+            const show = document.getElementById('modalSelectedResource').value === 'Vereinsheim' && document.getElementById('modalTemplateSelect').value === 'Vorstandssitzung';
+            field.classList.toggle('hidden', !show);
+            if (!show) { list.replaceChildren(); return; }
+            const roster = new Map((membersList || []).map(m => [nameKey(m.name), m.name]));
+            const chosen = selected ? new Set(selected.map(nameKey)) : null;
+            if (!selected && list.childElementCount) return;
+            list.replaceChildren(...boardMembers.map(person => {
+                const name = roster.get(nameKey(person)), label = document.createElement('label');
+                label.className = 'flex items-center gap-1.5' + (name ? '' : ' opacity-50');
+                const box = document.createElement('input');
+                box.type = 'checkbox'; box.className = 'board-member'; box.value = name || person;
+                box.checked = !!name && (!chosen || chosen.has(nameKey(person)));
+                box.disabled = !name;
+                label.append(box, document.createTextNode(' ' + (name || person) + (name ? '' : ' (nicht in der Spielerliste)')));
+                return label;
+            }));
+        }
+        window.ecwBoardSelection = () => Array.from(document.querySelectorAll('#clubhouseBoardList .board-member:checked')).map(box => box.value);
+        window.ecwSetBoardSelection = names => updateBoardField(names || []);
+        function syncReservationResource() {
+            const resource = document.getElementById('modalSelectedResource').value;
+            const mode = document.getElementById('modalTemplateSelect');
+            document.getElementById('clubhouseNoteField')?.classList.toggle('hidden', resource !== 'Vereinsheim');
+            if (resource !== 'Vereinsheim' && document.getElementById('clubhouseNote')) document.getElementById('clubhouseNote').value = '';
+            if (resource === 'Vereinsheim') {
+                if (!isClubhouseMode(mode.value) || mode.options.length !== clubhouseModes.length) {
+                    mode.replaceChildren(...clubhouseModes.map(name => new Option(name, name)));
+                }
+                onTemplateChange();
+            } else if (!mode.options.length || isClubhouseMode(mode.value)) {
+                renderTemplatesUI();
+            }
+        }
+
+        let rasterBookingOwner = '';
+
+        function onTemplateChange() {
+            updateBoardField();
+            const select = document.getElementById('modalTemplateSelect');
+            const selectedTemplateName = select.value;
+            const found = isClubhouseMode(selectedTemplateName)
+                ? {name: selectedTemplateName, players: 0}
+                : eventTemplates.find(t => t.name === selectedTemplateName);
+            const hint = document.getElementById('gameModeHint');
+            if (found && found.players !== undefined) {
+                const section = document.getElementById('playerSelectionSection');
+                if (section) section.classList.remove('hidden');
+                applyPlayerCountToModal(found.players);
+                if (hint) {
+                    if (found.players === 0) {
+                        hint.innerText = 'Für diesen Modus werden keine Spieler ausgewählt.';
+                    } else if (found.name === 'Duo Cup') {
+                        hint.innerText = 'Duo Cup: Bitte 2 Spieler für das Heimteam und 2 Spieler für das Gegnerteam auswählen.';
+                    } else {
+                        hint.innerText = `${found.name}: ${found.players} Spieler pro Mannschaft auswählen.`;
+                    }
+                }
+            } else if (hint) {
+                hint.innerText = 'Bitte Spielmodus auswählen – anschließend werden die benötigten Spieler ausgewählt.';
+            }
+        }
+
+        function applyPlayerCountToModal(playerCount) {
+            const section = document.getElementById('playerSelectionSection');
+            const guestContainer = document.getElementById('guestTeamContainer');
+            const playerHint = document.getElementById('playerSelectionHint');
+
+            // Spielerauswahl nach Auswahl des Spielmodus sichtbar machen.
+            if (section) section.classList.toggle('hidden', playerCount === 0);
+            if (guestContainer) guestContainer.style.display = playerCount > 0 ? 'block' : 'none';
+
+            if (playerHint) {
+                playerHint.innerText = playerCount > 0
+                    ? `Bitte ${playerCount} Spieler pro Mannschaft auswählen.`
+                    : 'Für diesen Modus ist keine Spielerauswahl erforderlich.';
+            }
+
+            for (let i = 1; i <= 4; i++) {
+                const hp = document.getElementById(`homePlayer${i}`);
+                const gp = document.getElementById(`guestPlayer${i}`);
+                const hf = document.getElementById(`field_homePlayer${i}`);
+                const gf = document.getElementById(`field_guestPlayer${i}`);
+                const show = playerCount > 0 && i <= Number(playerCount);
+
+                if (hf) hf.style.display = show ? 'block' : 'none';
+                if (gf) gf.style.display = show ? 'block' : 'none';
+
+                if (!show) {
+                    if (hp) hp.value = '';
+                    if (gp) gp.value = '';
+                }
+            }
+
+            const firstPlayer = document.getElementById('homePlayer1');
+            if (playerCount > 0 && rasterBookingOwner && !firstPlayer.value &&
+                !Array.from(document.querySelectorAll('.member-select')).some(select => select.value === rasterBookingOwner)) {
+                firstPlayer.value = rasterBookingOwner;
+            }
+            updateMemberDropdowns();
+        }
+
+        function populateLoginDropdown() {
+            const select = document.getElementById('loginUserSelect');
+            select.innerHTML = '<option value="admin">⚙️ Administrator</option>';
+            membersList.forEach(m => {
+                let opt = document.createElement('option');
+                opt.value = m.name;
+                opt.textContent = "Mitglied: " + m.name + (m.active === false ? " (Inaktiv)" : "") + (m.hidden === true ? " (Ausgeblendet)" : "");
+                select.appendChild(opt);
+            });
+        }
+
+        function checkTimeAvailability() {
+            if((currentUser.role === 'admin' || isInformationssystemUser()) && editingBookingId !== null) {
+                document.getElementById('availabilityWarning').classList.add('hidden');
+                document.getElementById('modalSubmitBtn').disabled = false;
+                document.getElementById('modalSubmitBtn').classList.remove('opacity-50', 'cursor-not-allowed');
+                return;
+            }
+
+            let userObj = membersList.find(m => m.name === currentUser.name);
+            let hasSpecial = userObj && userObj.specialRights === true;
+
+            const resource = document.getElementById('modalSelectedResource').value;
+            const date = document.getElementById('modalBookDate').value;
+            const timeFrom = document.getElementById('modalTimeFrom').value;
+            const timeTo = document.getElementById('modalTimeTo').value;
+
+            let conflict = bookingsList.find(b => {
+                if(editingBookingId && b.id === editingBookingId) return false;
+                if(b.resource !== resource || b.date !== date) return false;
+                return (timeFrom < b.timeTo && timeTo > b.timeFrom);
+            });
+
+            let playerToCheck = currentUser.role === 'member' ? currentUser.name : null;
+            const homePlayer1Val = document.getElementById('homePlayer1').value;
+            if(homePlayer1Val) playerToCheck = homePlayer1Val;
+
+            let userConflict = null;
+            if (playerToCheck) {
+                userConflict = bookingsList.find(b => {
+                    if(editingBookingId && b.id === editingBookingId) return false;
+                    if(b.date !== date) return false;
+                    let isOverlapping = (timeFrom < b.timeTo && timeTo > b.timeFrom);
+                    if (!isOverlapping) return false;
+                    return (b.bookedBy === playerToCheck || (b.homeTeam && b.homeTeam.includes(playerToCheck)) || (b.guestTeam && b.guestTeam.includes(playerToCheck)));
+                });
+            }
+
+            const warningBox = document.getElementById('availabilityWarning');
+            const submitBtn = document.getElementById('modalSubmitBtn');
+
+            if((conflict || userConflict) && !hasSpecial && currentUser.role !== 'admin') {
+                warningBox.classList.remove('hidden');
+                if (userConflict) {
+                    warningBox.textContent = `⚠️ Achtung: Der Spieler (${playerToCheck}) hat zu dieser Zeit bereits eine andere Buchung (${userConflict.resource})!`;
+                } else {
+                    warningBox.innerHTML = "⚠️ Achtung: In diesem Zeitraum ist diese Bahn bereits belegt!";
+                }
+                submitBtn.disabled = true;
+                submitBtn.classList.add('opacity-50', 'cursor-not-allowed');
+            } else {
+                warningBox.classList.add('hidden');
+                submitBtn.disabled = false;
+                submitBtn.classList.remove('opacity-50', 'cursor-not-allowed');
+            }
+        }
+
+        function renderSavedBookings() {
+            resetSlotSelection();
+            const container = document.getElementById('savedBookingsContainer');
+            container.innerHTML = '';
+            let selectedDateInput = document.getElementById('calendarDate').value;
+            let mondayStr = getMonday(selectedDateInput);
+            const visibleDates = getWeekDates(mondayStr, currentView === 'day' ? 14 : 7);
+            window.ecwRasterBuchung?.update(visibleDates);
+            if(document.getElementById('calendarDate').value !== mondayStr) {
+                document.getElementById('calendarDate').value = mondayStr;
+            }
+
+            let mondayDateObj = new Date(mondayStr);
+            let kwNumber = getCalendarWeek(mondayDateObj);
+            document.getElementById('kwDisplayBadge').innerText = `KW ${kwNumber}`;
+
+            if (currentView === 'day') {
+                let todayStr = getTodayFormatted();
+                let currentTime = getCurrentTimeFormatted();
+
+                const visibleDateSet = new Set(visibleDates);
+                let filtered = bookingsList.filter(b => {
+                    if (!visibleDateSet.has(b.date)) return false;
+                    if (b.date > todayStr) return true;
+                    if (b.date === todayStr) { return b.timeTo >= currentTime; }
+                    return false;
+                }).sort((a,b) => a.date.localeCompare(b.date) || a.timeFrom.localeCompare(b.timeFrom));
+                
+                if(filtered.length === 0) {
+                    container.innerHTML = `<p class="text-zinc-500 italic text-center py-4">Keine anstehenden oder aktuellen Reservierungen vorhanden.</p>`;
+                    return;
+                }
+
+                let groupedByDate = {};
+                filtered.forEach(b => {
+                    if(!groupedByDate[b.date]) { groupedByDate[b.date] = []; }
+                    groupedByDate[b.date].push(b);
+                });
+
+                for(let dateStr in groupedByDate) {
+                    let prettyDateName = getWeekdayName(dateStr);
+                    let isTodayHeader = dateStr === todayStr;
+                    let headerBadgeClass = isTodayHeader ? "bg-red-950 text-red-300 border border-red-700" : "bg-zinc-800 text-zinc-300 border border-zinc-700";
+
+                    container.innerHTML += `
+                        <div class="space-y-1.5 mb-3">
+                            <div class="${headerBadgeClass} reservation-day-title px-3 py-1 rounded font-bold">
+                                📅 ${prettyDateName}
+                            </div>
+                            <div class="space-y-1 pl-1" id="day-group-${dateStr}"></div>
+                        </div>
+                    `;
+
+                    let groupContainer = document.getElementById(`day-group-${dateStr}`);
+
+                    groupedByDate[dateStr].forEach(b => {
+                        let homeStr = b.homeTeam && b.homeTeam.length > 0 ? b.homeTeam.join(', ') : '';
+                        let guestStr = b.guestTeam && b.guestTeam.length > 0 ? b.guestTeam.join(', ') : '';
+
+                        let teamsHtml = homeStr ? `<p class="text-zinc-300">🏠 Spieler/Team: ${escapeHtml(homeStr)}</p>` : '';
+                        if(guestStr) teamsHtml += `<p class="text-zinc-300">✈️ Gegner: ${escapeHtml(guestStr)}</p>`;
+
+                        let modeHtml = b.mode ? `<p class="text-zinc-400 italic">Modus/Anlass: ${escapeHtml(b.mode)}</p>` : '';
+                        let isClubhouse = b.resource === "Vereinsheim";
+                        let resIcon = isClubhouse ? "🏠" : "🏟️";
+                        
+                        let isCurrentLive = (b.date === todayStr && b.timeFrom <= currentTime && b.timeTo > currentTime);
+                        let liveBadge = isCurrentLive ? `<span class="bg-green-950 text-green-300 border border-green-700 px-2 py-0.5 rounded text-[10px] font-bold animate-pulse">🔴 AKTUELL LÄUFT</span>` : '';
+
+                        let canManageBooking = canManageReservation(b);
+                        let bookingActionHint = canManageBooking ? `<p class="text-[10px] text-zinc-500 pt-1">👆 Tippen für Ändern / Stornieren</p>` : '';
+
+                        groupContainer.innerHTML += `
+                            <div class="border ${isCurrentLive ? 'border-green-600 bg-zinc-900/90' : 'border-zinc-700 bg-zinc-900'} rounded p-2 space-y-1 ${canManageBooking ? 'cursor-pointer active:bg-zinc-700' : ''}" ${canManageBooking ? `onclick="showBookingActions(${b.id})" ondblclick="showBookingActions(${b.id})"` : ''}>
+                                <div class="flex justify-between items-center font-bold text-zinc-100">
+                                    <span class="${isClubhouse ? 'text-blue-400' : 'text-red-500'} flex items-center gap-1.5">${resIcon} ${b.resource}</span>
+                                    <div class="flex items-center gap-2">${liveBadge}<span>🕒 ${b.timeFrom} - ${b.timeTo} Uhr</span></div>
+                                </div>
+                                ${modeHtml} ${teamsHtml}
+                                <p class="text-[10px] text-zinc-400 pt-1 border-t border-zinc-800 flex justify-between">
+                                    <span>Reserviert von: <strong>${escapeHtml(b.bookedBy)}</strong></span>
+                                </p>
+                                ${bookingActionHint}
+                            </div>`;
+                    });
+                }
+
+            } else if (currentView === 'week') {
+                let weekDates = getWeekDates(mondayStr);
+                let dayNames = ["Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag", "Sonntag"];
+                
+                let times = [];
+                for (let h = 7; h <= 23; h++) {
+                    let hourStr = h < 10 ? '0' + h : h;
+                    times.push(`${hourStr}:00`);
+                    times.push(`${hourStr}:30`);
+                }
+
+                let hasClubhouseOnDay = {};
+                weekDates.forEach(dStr => {
+                    hasClubhouseOnDay[dStr] = window.ecwRasterBuchung?.canBookDay(dStr) || bookingsList.some(b => b.date === dStr && b.resource === "Vereinsheim");
+                });
+
+                let matrixHtml = `
+                    <div class="reservation-week-scroll overflow-auto w-full" role="region" aria-label="Wochenkalender" tabindex="0">
+                        <table class="reservation-week w-full border-collapse text-center">
+                            <thead>
+                                <tr class="bg-zinc-950 border-b border-zinc-700 text-zinc-300 font-bold">
+                                    <th class="p-1.5 border-r border-zinc-800 w-16 bg-zinc-950 sticky left-0 z-30">Uhrzeit</th>`;
+
+                weekDates.forEach((dateStr, dIndex) => {
+                    let isToday = dateStr === getTodayFormatted();
+                    let headerColor = isToday ? "bg-red-950 text-red-200 border-red-700" : "bg-zinc-900 text-zinc-200";
+                    let colspan = hasClubhouseOnDay[dateStr] ? 5 : 4;
+                    matrixHtml += `<th scope="colgroup" colspan="${colspan}" class="reservation-column-heading ${headerColor} border-r-2 border-zinc-600"><div class="reservation-heading-size"><div><span>${dayNames[dIndex]}</span><time datetime="${dateStr}">${formatDateDE(dateStr)}</time></div></div></th>`;
+                });
+
+                matrixHtml += `</tr>
+                                <tr class="bg-zinc-900 border-b border-zinc-700 text-zinc-400 font-semibold">
+                                    <th class="border-r border-zinc-800 bg-zinc-950 sticky left-0 z-30"></th>`;
+
+                weekDates.forEach((dateStr) => {
+                    let dayRes = ["Bahn 1", "Bahn 2", "Bahn 3", "Bahn 4"];
+                    if(hasClubhouseOnDay[dateStr]) dayRes.push("Vereinsheim");
+
+                    dayRes.forEach((res, rIndex) => {
+                        let borderClass = (rIndex === dayRes.length - 1) ? "week-day-divider" : "week-lane-divider";
+                        if (res === "Vereinsheim") {
+                            matrixHtml += `<th data-resource="${res}" data-date="${dateStr}" class="p-1 ${borderClass} text-blue-400 font-bold" title="Vereinsheim">Vereins<wbr>heim</th>`;
+                        } else {
+                            matrixHtml += `<th data-resource="${res}" data-date="${dateStr}" class="p-1 ${borderClass} text-red-400">${res}</th>`;
+                        }
+                    });
+                });
+
+                matrixHtml += `</tr></thead><tbody class="divide-y divide-zinc-700">`;
+
+                times.forEach(t => {
+                    let isCore = t >= "15:00" && t <= "23:00";
+                    let rowBg = isCore ? "bg-zinc-900/40" : "bg-zinc-950/20";
+                    let timeBg = isCore ? "bg-zinc-900 text-zinc-200 font-bold" : "bg-zinc-950 text-zinc-500";
+
+                    matrixHtml += `<tr data-time="${t}" class="${rowBg} hover:bg-zinc-800/40">`;
+                    matrixHtml += `<td class="p-1 border-r border-zinc-800 font-semibold ${timeBg} sticky left-0 z-10 text-[10px]">${t}</td>`;
+
+                    weekDates.forEach((dateStr) => {
+                        let dayBookings = bookingsList.filter(b => b.date === dateStr);
+                        let dayRes = ["Bahn 1", "Bahn 2", "Bahn 3", "Bahn 4"];
+                        if(hasClubhouseOnDay[dateStr]) dayRes.push("Vereinsheim");
+
+                        dayRes.forEach((res, rIndex) => {
+                            const slotEnd=t==='23:30'?'24:00':addMinutesToTime(t,30);
+                            let activeBooking = dayBookings.find(b => b.resource === res && b.timeFrom < slotEnd && b.timeTo > t);
+                            let borderClass = (rIndex === dayRes.length - 1) ? "week-day-divider" : "week-lane-divider";
+
+                            if(activeBooking) {
+                                let homeStr = activeBooking.homeTeam && activeBooking.homeTeam.length > 0 ? activeBooking.homeTeam.join(', ') : '';
+                                let guestStr = activeBooking.guestTeam && activeBooking.guestTeam.length > 0 ? ` | Gegner: ${activeBooking.guestTeam.join(', ')}` : '';
+                                let teamsText = homeStr ? `Spieler: ${homeStr}${guestStr}` : 'Keine Spieler eingetragen';
+                                let tooltipText = `Modus: ${activeBooking.mode || '-'}\nGebucht von: ${activeBooking.bookedBy}\n${teamsText}`;
+                                let canManageBooking = canManageReservation(activeBooking);
+                                let bookingClick = `onclick="showBookingActions(${activeBooking.id})"`;
+                                let cursorStyle = canManageBooking ? 'cursor-pointer hover:opacity-80 active:opacity-60' : 'cursor-pointer hover:opacity-90 active:opacity-70';
+                                let cellColorBg = res === "Vereinsheim" ? "bg-blue-700 text-white" : "bg-red-900/70 text-red-200";
+
+                                matrixHtml += `<td data-resource="${res}" data-date="${dateStr}" class="p-1 ${borderClass} ${cellColorBg} font-bold text-xs ${cursorStyle}" ${bookingClick}>✓</td>`;
+                            } else {
+                                const available=window.ecwRasterBuchung?.canBook(dateStr,res,t);
+                                const button=available ? `<button type="button" class="w-full rounded text-zinc-300 hover:bg-red-700 focus:bg-red-700" aria-label="${res} am ${formatDateDE(dateStr)} ab ${t} Uhr reservieren" onclick="ecwRasterBuchung.openSlot('${dateStr}','${res}','${t}')">+</button>` : '';
+                                matrixHtml += `<td data-resource="${res}" data-date="${dateStr}" class="p-1 ${borderClass}">${button}</td>`;
+                            }
+                        });
+                    });
+                    matrixHtml += `</tr>`;
+                });
+
+                matrixHtml += `</tbody></table></div>`;
+                container.innerHTML = matrixHtml;
+
+                requestAnimationFrame(() => {
+                    const viewport = container.querySelector('.reservation-week-scroll');
+                    const afternoon = viewport?.querySelector('[data-time="15:00"]');
+                    if (!afternoon) return;
+                    const table = afternoon.closest('table');
+                    viewport.scrollTop = afternoon.getBoundingClientRect().top - table.getBoundingClientRect().top - table.tHead.offsetHeight;
+                });
+            }
+        }
+
+        function getWeekDates(mondayStr, days = 7) {
+            let monday = new Date(mondayStr);
+            let week = [];
+            for (let i = 0; i < days; i++) {
+                let nextDay = new Date(monday);
+                nextDay.setUTCDate(monday.getUTCDate() + i);
+                week.push(nextDay.toISOString().split('T')[0]);
+            }
+            return week;
+        }
+
+        function changeView(view) {
+            currentView = view;
+            document.getElementById('btnDay').className = "px-3 py-0.5 text-zinc-300 rounded hover:bg-zinc-700 cursor-pointer text-xs";
+            document.getElementById('btnWeek').className = "px-3 py-0.5 text-zinc-300 rounded hover:bg-zinc-700 cursor-pointer text-xs";
+
+            if(view === 'day') document.getElementById('btnDay').className = "px-3 py-0.5 bg-red-700 text-white rounded font-semibold cursor-pointer text-xs";
+            else if(view === 'week') document.getElementById('btnWeek').className = "px-3 py-0.5 bg-red-700 text-white rounded font-semibold cursor-pointer text-xs";
+
+            renderSavedBookings();
+        }
+
+        function openBookingModal(resourceName) { return readOnlyReservation();
+            resetSlotSelection();
+            editingBookingId = null;
+            document.getElementById('modalTitleHeading').innerText = resourceName === "Vereinsheim" ? "Vereinsheim reservieren" : "📝 Bahn reservieren";
+            openBookingModalAtTime(resourceName, getTodayFormatted(), "15:00");
+        }
+
+        window.ecwOpenOriginalBookingForm = function(date, resource, time, options) {
+            rasterBookingOwner = options.chooseBooker ? '' : options.owner;
+            membersList=options.players.map(name=>({name,active:true}));
+            editingBookingId=null;
+            const timeTo=document.getElementById('modalTimeTo');
+            if(!Array.from(timeTo.options).some(option=>option.value==='24:00')){
+                timeTo.add(new Option('24:00','24:00'));
+            }
+            openBookingModalAtTime(resource,date,time,time==='23:30'?'24:00':addMinutesToTime(time,30));
+            onTemplateChange();
+            checkTimeAvailability();
+        };
+
+        function openBookingModalAtTime(resourceName, dateStr, timeStr, endTimeStr) {
+            if(!window.ecwRasterBuchung?.canBook(dateStr,resourceName,timeStr))return;
+            let todayStr = getTodayFormatted();
+            if (currentUser.role !== 'admin' && dateStr < todayStr) {
+                alert("Reservierungen in der Vergangenheit sind nicht möglich!");
+                return;
+            }
+
+            if(editingBookingId === null) {
+                document.getElementById('modalTitleHeading').innerText = resourceName === "Vereinsheim" ? "Vereinsheim reservieren" : "📝 Bahn reservieren";
+            }
+            document.getElementById('modalSelectedResource').value = resourceName;
+            syncReservationResource();
+            document.getElementById('modalBookDate').value = dateStr;
+            document.getElementById('modalTimeFrom').value = timeStr;
+
+            if (endTimeStr) {
+                document.getElementById('modalTimeTo').value = endTimeStr;
+            } else {
+                let [h, m] = timeStr.split(':').map(Number);
+                let endH = (h + 2) % 24;
+                let endHStr = endH < 10 ? '0' + endH : endH;
+                document.getElementById('modalTimeTo').value = `${endHStr}:${m < 10 ? '0' + m : m}`;
+            }
+
+            const selects = document.querySelectorAll('.member-select');
+            selects.forEach(sel => sel.value = "");
+            updateMemberDropdowns();
+
+            const p1Select = document.getElementById('homePlayer1');
+            if(currentUser.role === 'member') {
+                p1Select.value = currentUser.name;
+                updateMemberDropdowns();
+            }
+
+            onTemplateChange();
+            checkTimeAvailability();
+            document.getElementById('bookingModal').classList.remove('hidden');
+        }
+
+        function addMinutesToTime(timeStr, minsToAdd) {
+            let [h, m] = timeStr.split(':').map(Number);
+            let total = ((h * 60 + m + minsToAdd) % 1440 + 1440) % 1440;
+            let hh = Math.floor(total / 60);
+            let mm = total % 60;
+            return `${hh < 10 ? '0' + hh : hh}:${mm < 10 ? '0' + mm : mm}`;
+        }
+
+        function showSlotSelectionHint(text) {
+            let hint = document.getElementById('slotSelectionHint');
+            let hintText = document.getElementById('slotSelectionHintText');
+            if (hintText) hintText.innerText = text;
+            if (hint) { hint.classList.remove('hidden'); hint.classList.add('inline-flex'); }
+        }
+
+        function hideSlotSelectionHint() {
+            let hint = document.getElementById('slotSelectionHint');
+            if (hint) { hint.classList.add('hidden'); hint.classList.remove('inline-flex'); }
+        }
+
+        function resetSlotSelection() {
+            document.querySelectorAll('.slot-lane-selected').forEach(el => el.classList.remove('slot-lane-selected'));
+            document.querySelectorAll('.slot-start-selected').forEach(el => el.classList.remove('slot-start-selected'));
+
+            if (pendingSlotSelection && pendingSlotSelection.cell) {
+                let cell = pendingSlotSelection.cell;
+                cell.classList.remove('bg-amber-500/80', 'text-black', 'font-bold', 'slot-start-selected');
+                if (cell.classList.contains('slot-cell')) {
+                    cell.classList.add('text-zinc-700');
+                    cell.textContent = '+';
+                }
+            }
+            pendingSlotSelection = null;
+            hideSlotSelectionHint();
+        }
+
+        function handleSlotClick(event, res, dateStr, t) {
+            let todayStr = getTodayFormatted();
+            if (currentUser.role !== 'admin' && dateStr < todayStr) {
+                alert("Reservierungen in der Vergangenheit sind nicht möglich!");
+                return;
+            }
+
+            const cell = event.currentTarget;
+
+            // Kein Start markiert -> diese Zelle als Start setzen
+            if (!pendingSlotSelection) {
+                pendingSlotSelection = { resource: res, date: dateStr, start: t, cell: cell };
+
+                // Die komplette Bahn-Spalte hervorheben, damit auf Touch-Geräten
+                // sofort klar ist, auf welcher Bahn die Auswahl erfolgt.
+                document.querySelectorAll(`[data-resource="${res}"][data-date="${dateStr}"]`)
+                    .forEach(el => el.classList.add('slot-lane-selected'));
+
+                // Das zuerst angetippte Zeitfeld deutlich und hell markieren.
+                cell.classList.remove('text-zinc-700');
+                cell.classList.add('slot-start-selected');
+                cell.textContent = '●';
+                showSlotSelectionHint(`Start ${t} Uhr gewählt – jetzt Ende anklicken`);
+                return;
+            }
+
+            // Andere Bahn/anderer Tag angeklickt -> Auswahl dort neu starten
+            if (pendingSlotSelection.resource !== res || pendingSlotSelection.date !== dateStr) {
+                resetSlotSelection();
+                handleSlotClick(event, res, dateStr, t);
+                return;
+            }
+
+            let start = pendingSlotSelection.start;
+            let end;
+            if (t === start) {
+                // gleiche Zelle erneut angeklickt -> genau diese halbe Stunde buchen
+                end = addMinutesToTime(t, 30);
+            } else if (t > start) {
+                end = addMinutesToTime(t, 30);
+            } else {
+                end = addMinutesToTime(start, 30);
+                start = t;
+            }
+
+            resetSlotSelection();
+            openBookingModalAtTime(res, dateStr, start, end);
+        }
+
+        // Sonderrecht nur für den bereits angemeldeten Reservierungssystem-Benutzer
+        // „Informationssystem“; alle anderen Mitgliederrechte bleiben unverändert.
+        function isInformationssystemUser() {
+            return currentUser && currentUser.role === 'member' &&
+                String(currentUser.name || '').trim().toLocaleLowerCase('de-DE') === 'informationssystem';
+        }
+
+        function canManageReservation(booking) {
+            return Boolean(booking) && (currentUser.role === 'admin' ||
+                isInformationssystemUser() || booking.bookedBy === currentUser.name);
+        }
+
+        function showBookingActions(id) {
+            resetSlotSelection();
+            const b = bookingsList.find(item => item.id === id);
+            if(!b) return;
+
+            const canManage = canManageReservation(b);
+            const info = document.getElementById('bookingActionInfo');
+            const buttons = document.getElementById('bookingActionButtons');
+            if(!info || !buttons) return;
+
+            const home = b.homeTeam && b.homeTeam.length ? b.homeTeam.join(', ') : '-';
+            const opponent = b.guestTeam && b.guestTeam.length ? b.guestTeam.join(', ') : '-';
+            info.innerHTML = `
+                <div><strong>Datum:</strong> ${formatDateDE(b.date)}</div>
+                <div><strong>Zeit:</strong> ${b.timeFrom} - ${b.timeTo} Uhr</div>
+                <div><strong>Bahn:</strong> ${b.resource}</div>
+                <div><strong>Spielmodus:</strong> ${escapeHtml(b.mode || '-')}</div>
+                <div><strong>Spieler:</strong> ${escapeHtml(home)}</div>
+                <div><strong>Gegner:</strong> ${escapeHtml(opponent)}</div>
+                <div class="pt-1 border-t border-zinc-700"><strong>Reserviert von:</strong> ${escapeHtml(b.bookedBy || '-')}</div>`;
+
+            if((b.liveId || b.legacyKey) && b.own && window.ecwRasterBuchung) {
+                const adminMode=window.ecwRasterBuchung.isAdmin?.()===true;
+                const cancel=document.createElement('button');
+                cancel.type='button';
+                cancel.className='bg-red-700 hover:bg-red-800 text-white py-2 rounded font-semibold';
+                cancel.textContent=adminMode?'🗑️ Reservierung löschen':'Eigene Reservierung stornieren';
+                cancel.onclick=()=>{closeBookingActionModal();void window.ecwRasterBuchung.cancelBooking(b);};
+                if(adminMode){
+                    const edit=document.createElement('button');
+                    edit.type='button';
+                    edit.className='bg-blue-700 hover:bg-blue-800 text-white py-2 rounded font-semibold';
+                    edit.textContent='✏️ Reservierung ändern';
+                    edit.onclick=()=>{closeBookingActionModal();void window.ecwRasterBuchung.editBooking(b);};
+                    buttons.replaceChildren(edit,cancel);
+                } else buttons.replaceChildren(cancel);
+            } else if(canManage) {
+                buttons.innerHTML = `
+                    <button type="button" onclick="closeBookingActionModal(); editBooking(${id})" class="bg-blue-700 hover:bg-blue-800 text-white py-2 rounded font-semibold">✏️ Reservierung ändern</button>
+                    <button type="button" onclick="closeBookingActionModal(); deleteBooking(${id})" class="bg-red-700 hover:bg-red-800 text-white py-2 rounded font-semibold">🗑️ Reservierung stornieren</button>`;
+            } else {
+                buttons.innerHTML = `<div class="col-span-full text-center text-zinc-400 bg-zinc-900 rounded p-2">Nur die buchende Person, Informationssystem oder der Administrator darf diese Reservierung ändern oder stornieren.</div>`;
+            }
+            document.getElementById('bookingActionModal').classList.remove('hidden');
+        }
+
+        function closeBookingActionModal() {
+            const modal = document.getElementById('bookingActionModal');
+            if(modal) modal.classList.add('hidden');
+        }
+
+        function editBooking(id) { return readOnlyReservation();
+            let b = bookingsList.find(item => item.id === id);
+            if(!b) return;
+            if(!canManageReservation(b)) {
+                alert("Nur die buchende Person, Informationssystem oder der Administrator darf diese Reservierung ändern.");
+                return;
+            }
+            if(!b) return;
+
+            if(b.resource === "Vereinsheim") {
+                openClubhouseModal();
+                document.getElementById('clubhouseDate').value = b.date;
+                document.getElementById('clubhouseTimeFrom').value = b.timeFrom;
+                document.getElementById('clubhouseTimeTo').value = b.timeTo;
+                document.getElementById('clubhouseTemplateSelect').value = b.mode || "";
+                return;
+            }
+
+            editingBookingId = b.id;
+            document.getElementById('modalTitleHeading').innerText = "✏️ Reservierung ändern";
+            document.getElementById('modalSelectedResource').value = b.resource;
+            document.getElementById('modalBookDate').value = b.date;
+            document.getElementById('modalTimeFrom').value = b.timeFrom;
+            document.getElementById('modalTimeTo').value = b.timeTo;
+            document.getElementById('modalTemplateSelect').value = b.mode || "";
+
+            onTemplateChange();
+
+            const selects = document.querySelectorAll('.member-select');
+            selects.forEach(sel => sel.value = "");
+
+            if(b.homeTeam) b.homeTeam.forEach((name, idx) => { let el = document.getElementById(`homePlayer${idx+1}`); if(el) el.value = name; });
+            if(b.guestTeam) b.guestTeam.forEach((name, idx) => { let el = document.getElementById(`guestPlayer${idx+1}`); if(el) el.value = name; });
+
+            updateMemberDropdowns();
+            checkTimeAvailability();
+            document.getElementById('bookingModal').classList.remove('hidden');
+        }
+
+        async function deleteBooking(id) { return readOnlyReservation();
+            let b = bookingsList.find(item => item.id === id);
+            if(!b) return;
+            if(!canManageReservation(b)) {
+                alert("Nur die buchende Person, Informationssystem oder der Administrator darf diese Reservierung stornieren.");
+                return;
+            }
+            if(confirm("Möchten Sie diese Reservierung wirklich stornieren?")) {
+                const cancellationRecord = {
+                    ...b,
+                    action: "cancellation",
+                    cancellationId: `${Date.now()}-${Math.random().toString(36).slice(2,8)}`,
+                    cancelledBy: currentUser.name,
+                    cancelledAt: new Date().toISOString()
+                };
+                bookingsList = bookingsList.filter(item => item.id !== id);
+                bookingHistory.push(cancellationRecord);
+                await saveDataToFirebase();
+                renderSavedBookings();
+                renderAdminStats();
+                alert("Reservierung erfolgreich storniert.");
+            }
+        }
+
+        function closeBookingModal(force=false) {
+            if(!force&&window.ecwRasterBuchung?.isBusy())return; 
+            document.getElementById('bookingModal').classList.add('hidden'); 
+            editingBookingId = null;
+            window.ecwRasterBuchung?.stopEditing?.();
+        }
+
+        function openClubhouseModal() { return readOnlyReservation();
+            resetSlotSelection();
+            document.getElementById('clubhouseDate').value = getTodayFormatted();
+            document.getElementById('clubhouseModal').classList.remove('hidden');
+        }
+        function closeClubhouseModal() { document.getElementById('clubhouseModal').classList.add('hidden'); }
+
+        async function handleClubhouseBooking(event) { return readOnlyReservation();
+            event.preventDefault();
+            const date = document.getElementById('clubhouseDate').value;
+            const timeFrom = document.getElementById('clubhouseTimeFrom').value;
+            const timeTo = document.getElementById('clubhouseTimeTo').value;
+            const reason = document.getElementById('clubhouseTemplateSelect').value;
+
+            let todayStr = getTodayFormatted();
+            if(currentUser.role !== 'admin' && date < todayStr) {
+                alert("Reservierungen in der Vergangenheit sind nicht möglich!");
+                return;
+            }
+
+            let newBooking = {
+                id: Date.now(),
+                resource: "Vereinsheim",
+                date: date,
+                timeFrom: timeFrom,
+                timeTo: timeTo,
+                mode: reason,
+                bookedBy: currentUser.name,
+                homeTeam: [],
+                guestTeam: []
+            };
+
+            bookingsList.push(newBooking);
+            bookingHistory.push(newBooking);
+
+            await saveDataToFirebase();
+            renderSavedBookings();
+            renderAdminStats();
+            closeClubhouseModal();
+            alert("Vereinsheim erfolgreich gebucht!");
+        }
+
+        function renderTemplatesUI() {
+            const container = document.getElementById('templatesListContainer');
+            const select = document.getElementById('modalTemplateSelect');
+            if(!container || !select) return;
+            container.innerHTML = ''; select.innerHTML = '';
+
+            eventTemplates.forEach(t => {
+                let opt = document.createElement('option');
+                opt.value = t.name; opt.textContent = `${t.name} (${t.players} Spieler)`;
+                select.appendChild(opt);
+
+                container.innerHTML += `
+                    <div class="flex justify-between items-center bg-zinc-900 p-1.5 rounded border border-zinc-700">
+                        <span class="font-medium text-zinc-300">${t.name} <span class="text-xs text-red-400">(${t.players} Spieler)</span></span>
+                        <button type="button" onclick="deleteTemplate(${t.id})" class="text-red-500 hover:underline cursor-pointer">Löschen</button>
+                    </div>`;
+            });
+            onTemplateChange();
+        }
+
+        function renderClubhouseTemplatesUI() {
+            const container = document.getElementById('clubhouseTemplatesListContainer');
+            const select = document.getElementById('clubhouseTemplateSelect');
+            if(!container || !select) return;
+            container.innerHTML = ''; select.innerHTML = '';
+
+            clubhouseTemplates.forEach(t => {
+                let opt = document.createElement('option');
+                opt.value = t.name; opt.textContent = t.name;
+                select.appendChild(opt);
+
+                container.innerHTML += `
+                    <div class="flex justify-between items-center bg-zinc-900 p-1.5 rounded border border-zinc-700">
+                        <span class="font-medium text-zinc-300">${t.name}</span>
+                        <button type="button" onclick="deleteClubhouseTemplate(${t.id})" class="text-red-500 hover:underline cursor-pointer">Löschen</button>
+                    </div>`;
+            });
+        }
+
+        async function addTemplate() {
+            const name = document.getElementById('newTemplateName').value.trim();
+            const players = parseInt(document.getElementById('newTemplatePlayers').value);
+            if(name) {
+                eventTemplates.push({ id: Date.now(), name: name, players: players });
+                document.getElementById('newTemplateName').value = '';
+                renderTemplatesUI();
+                await saveDataToFirebase();
+            }
+        }
+
+        async function deleteTemplate(id) {
+            eventTemplates = eventTemplates.filter(t => t.id !== id);
+            renderTemplatesUI();
+            await saveDataToFirebase();
+        }
+
+        async function saveClubhouseTemplatesOnly() {
+            if(!window.firebaseReady) {
+                localStorage.setItem('ecw_clubhouseTemplates', JSON.stringify(clubhouseTemplates));
+                return true;
+            }
+            try {
+                await window.setDoc(window.doc(window.db, "appData", "clubhouseTemplates"), { list: clubhouseTemplates });
+                localStorage.setItem('ecw_clubhouseTemplates', JSON.stringify(clubhouseTemplates));
+                return true;
+            } catch(e) {
+                console.error("Vereinsheim-Anlässe konnten nicht gespeichert werden:", e);
+                localStorage.setItem('ecw_clubhouseTemplates', JSON.stringify(clubhouseTemplates));
+                alert("Der Anlass wurde lokal gespeichert, konnte aber nicht in Firebase gespeichert werden. Bitte Firebase-Berechtigungen prüfen.");
+                return false;
+            }
+        }
+
+        async function addClubhouseTemplate() {
+            if(currentUser.role !== 'admin') { alert('Nur der Administrator darf Vereinsheim-Anlässe verwalten.'); return; }
+            const name = document.getElementById('newClubhouseTemplateName').value.trim();
+            if(name) {
+                if(clubhouseTemplates.some(t => t.name.toLowerCase() === name.toLowerCase())) { alert('Dieser Anlass ist bereits vorhanden.'); return; }
+                clubhouseTemplates.push({ id: Date.now(), name: name });
+                document.getElementById('newClubhouseTemplateName').value = '';
+                renderClubhouseTemplatesUI();
+                await saveClubhouseTemplatesOnly();
+            }
+        }
+
+        async function deleteClubhouseTemplate(id) {
+            if(currentUser.role !== 'admin') { alert('Nur der Administrator darf Vereinsheim-Anlässe verwalten.'); return; }
+            clubhouseTemplates = clubhouseTemplates.filter(t => t.id !== id);
+            renderClubhouseTemplatesUI();
+            await saveClubhouseTemplatesOnly();
+        }
+
+        function populateSeriesTimeDropdowns() {
+            const from = document.getElementById('seriesTimeFrom');
+            const to = document.getElementById('seriesTimeTo');
+            if(!from || !to) return;
+            from.innerHTML = ''; to.innerHTML = '';
+            for(let h=6; h<=23; h++) {
+                for(let m of [0,30]) {
+                    if(h===23 && m===30) continue;
+                    const t = `${String(h).padStart(2,'0')}:${String(m).padStart(2,'0')}`;
+                    from.insertAdjacentHTML('beforeend', `<option value="${t}">${t}</option>`);
+                    to.insertAdjacentHTML('beforeend', `<option value="${t}">${t}</option>`);
+                }
+            }
+            from.value = '18:00'; to.value = '19:00';
+        }
+
+        // Administrator der Vereinsverwaltung (über die Server-Funktion erkannt) – Whiteboard-/Verwaltungsansicht
+        function ecwServerAdmin() { return window.ecwRasterBuchung?.isAdmin?.() === true; }
+        function seriesAllowed() { return currentUser.role === 'admin' || ecwServerAdmin(); }
+        window.ecwRasterAdminChanged = on => {
+            document.getElementById('ecwAdminBadge')?.classList.toggle('hidden', !on);
+            document.getElementById('ecwAdminSeriesBtn')?.classList.toggle('hidden', !on);
+            if (!on) closeSeriesReservationModal();
+        };
+        let seriesPlayerNames = null;
+
+        function populateSeriesMembers() {
+            const names = seriesPlayerNames || membersList.filter(m=>m.active!==false && !m.hidden).map(m=>m.name);
+            const box = document.getElementById('seriesPlayersSection');
+            if(!box) return;
+            box.innerHTML = '';
+            const groups = [ ['home','Spieler'], ['guest','Gegner'] ];
+            for(const [prefix,label] of groups) {
+                for(let i=1;i<=4;i++) {
+                    const wrap=document.createElement('div'); wrap.id=`series_${prefix}Wrap${i}`;
+                    wrap.innerHTML=`<label class="block font-semibold text-zinc-300 text-xs">${label} ${i}</label><select id="series_${prefix}${i}" class="w-full bg-zinc-900 border border-zinc-700 rounded p-1.5 text-white text-xs"><option value="">– nicht belegen –</option>${names.map(n=>`<option value="${escapeHtml(n)}">${escapeHtml(n)}</option>`).join('')}</select>`; box.appendChild(wrap);
+                }
+            }
+        }
+
+        async function openSeriesReservationModal() {
+            if(!seriesAllowed()) { alert('Serienreservierungen dürfen nur vom Administrator angelegt werden.'); return; }
+            const server = ecwServerAdmin();
+            seriesPlayerNames = null;
+            document.getElementById('seriesProgress').textContent = '';
+            document.getElementById('seriesBookerSection').classList.toggle('hidden', !server);
+            if (server) {
+                try { seriesPlayerNames = await window.ecwRasterBuchung.players(); }
+                catch (error) { alert('Spielerliste konnte nicht geladen werden: ' + (error.message || error)); return; }
+                const booker = document.getElementById('seriesBooker');
+                booker.innerHTML = '<option value="">Bitte Namen auswählen</option>' + seriesPlayerNames.map(n=>`<option value="${escapeHtml(n)}">${escapeHtml(n)}</option>`).join('');
+            }
+            const start=document.getElementById('seriesStartDate'); const end=document.getElementById('seriesEndDate');
+            start.value=getTodayFormatted(); end.value=getTodayFormatted();
+            populateSeriesTimeDropdowns(); populateSeriesMembers();
+            onSeriesResourceChange();
+            document.getElementById('seriesReservationModal').classList.remove('hidden');
+        }
+
+        function closeSeriesReservationModal() { const m=document.getElementById('seriesReservationModal'); if(m) m.classList.add('hidden'); }
+
+        function onSeriesResourceChange() {
+            const resource=document.getElementById('seriesResource').value;
+            const modeSelect=document.getElementById('seriesTemplateSelect');
+            const playerSection=document.getElementById('seriesPlayersSection');
+            const hint=document.getElementById('seriesClubhouseHint');
+            modeSelect.innerHTML='';
+            document.getElementById('seriesNoteSection').classList.toggle('hidden', !(resource==='Vereinsheim' && ecwServerAdmin()));
+            if(resource==='Vereinsheim') {
+                clubhouseTemplates.forEach(t=>modeSelect.insertAdjacentHTML('beforeend',`<option value="${String(t.name).replace(/"/g,'&quot;')}">${String(t.name).replace(/</g,'&lt;')}</option>`));
+                playerSection.classList.add('hidden'); hint.classList.remove('hidden');
+            } else {
+                eventTemplates.forEach(t=>modeSelect.insertAdjacentHTML('beforeend',`<option value="${String(t.name).replace(/"/g,'&quot;')}" data-players="${t.players||0}">${String(t.name).replace(/</g,'&lt;')} (${t.players||0} Spieler)</option>`));
+                playerSection.classList.remove('hidden'); hint.classList.add('hidden'); onSeriesTemplateChange();
+            }
+        }
+
+        function onSeriesTemplateChange() {
+            const resource=document.getElementById('seriesResource').value; if(resource==='Vereinsheim') return;
+            const opt=document.getElementById('seriesTemplateSelect').selectedOptions[0]; const count=parseInt(opt?.dataset.players||0);
+            for(const prefix of ['home','guest']) for(let i=1;i<=4;i++) { const w=document.getElementById(`series_${prefix}Wrap${i}`); if(w) w.classList.toggle('hidden', i>count); }
+        }
+
+        function addDaysLocal(dateStr, days) { const d=new Date(dateStr+'T12:00:00'); d.setDate(d.getDate()+days); return d.toISOString().slice(0,10); }
+
+        async function handleSeriesReservation() {
+            if(!seriesAllowed()) { alert('Nur der Administrator darf Serienreservierungen anlegen.'); return; }
+            const start=document.getElementById('seriesStartDate').value, end=document.getElementById('seriesEndDate').value;
+            const weekday=parseInt(document.getElementById('seriesWeekday').value);
+            const resource=document.getElementById('seriesResource').value;
+            const timeFrom=document.getElementById('seriesTimeFrom').value, timeTo=document.getElementById('seriesTimeTo').value;
+            const mode=document.getElementById('seriesTemplateSelect').value;
+            if(!start||!end||start>end) { alert('Bitte einen gültigen Zeitraum eingeben.'); return; }
+            if(!timeFrom||!timeTo||timeFrom>=timeTo) { alert('Die Endzeit muss nach der Startzeit liegen.'); return; }
+            let home=[],guest=[];
+            if(resource!=='Vereinsheim') {
+                const count=parseInt(document.getElementById('seriesTemplateSelect').selectedOptions[0]?.dataset.players||0);
+                for(let i=1;i<=count;i++) { const h=document.getElementById(`series_home${i}`)?.value; const g=document.getElementById(`series_guest${i}`)?.value; if(h) home.push(h); if(g) guest.push(g); }
+            }
+            if(ecwServerAdmin()) {
+                // Neues Reservierungssystem: jeder Termin wird über den Server gebucht (Belegung wird dort geprüft)
+                const bookedBy=document.getElementById('seriesBooker').value;
+                if(!bookedBy) { alert('Bitte unter „Gebucht von“ einen Namen auswählen.'); return; }
+                const dates=[]; for(let d=start; d<=end; d=addDaysLocal(d,1)) if(new Date(d+'T12:00:00').getDay()===weekday) dates.push(d);
+                if(!dates.length) { alert('In diesem Zeitraum gibt es keinen solchen Wochentag.'); return; }
+                if(dates.length>60) { alert('Bitte höchstens 60 Termine auf einmal anlegen.'); return; }
+                if(!confirm(`${dates.length} Termin(e) am ${document.getElementById('seriesWeekday').selectedOptions[0].text}, ${timeFrom}–${timeTo} Uhr, ${resource} für ${bookedBy} anlegen?`)) return;
+                const booking={resource,timeFrom,timeTo,mode,homeTeam:home,guestTeam:guest,bookedBy};
+                const note=(document.getElementById('seriesNote')?.value||'').trim(); if(resource==='Vereinsheim'&&note) booking.note=note;
+                const progress=document.getElementById('seriesProgress');
+                try {
+                    const r=await window.ecwRasterBuchung.bookSeries(dates,booking,(n,t)=>{progress.textContent=`Termin ${n+1} von ${t} wird gespeichert …`;});
+                    progress.textContent='';
+                    if(!r.created.length) { alert('Es wurde kein Termin angelegt.\n\n'+r.skipped.map(x=>formatDateDE(x.date)+': '+x.reason).join('\n')); return; }
+                    closeSeriesReservationModal();
+                    alert(`Serienreservierung angelegt: ${r.created.length} Termin(e).${r.skipped.length ? '\n\nNicht angelegt:\n'+r.skipped.map(x=>formatDateDE(x.date)+': '+x.reason).join('\n') : ''}`);
+                } catch(error) { progress.textContent=''; alert(error.message||'Serienreservierung fehlgeschlagen.'); }
+                return;
+            }
+            let created=0, skipped=[];
+            for(let d=start; d<=end; d=addDaysLocal(d,1)) {
+                const jsDay=new Date(d+'T12:00:00').getDay(); if(jsDay!==weekday) continue;
+                const conflict=bookingsList.some(b=>b.date===d && b.resource===resource && b.timeFrom<timeTo && b.timeTo>timeFrom);
+                if(conflict) { skipped.push(formatDateDE(d)); continue; }
+                const booking={id:Date.now()+created, resource, date:d, timeFrom, timeTo, mode, bookedBy:currentUser.name, homeTeam:[...home], guestTeam:[...guest], series:true};
+                bookingsList.push(booking); bookingHistory.push(booking); created++;
+            }
+            if(created===0) { alert('Es wurde kein Termin angelegt. Prüfen Sie Zeitraum, Wochentag und vorhandene Reservierungen.'); return; }
+            await saveDataToFirebase(); renderSavedBookings(); renderAdminStats(); closeSeriesReservationModal();
+            alert(`Serienreservierung angelegt: ${created} Termin(e).${skipped.length ? '\n\nÜbersprungen wegen Belegung: '+skipped.join(', ') : ''}`);
+        }
+
+        function escapeHtml(value) {
+            return String(value ?? '').replace(/[&<>"']/g, ch => ({
+                '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'
+            }[ch]));
+        }
+
+        function getHistoryReservationRecords() {
+            return bookingHistory.filter(b => b && b.action !== "cancellation");
+        }
+
+        function getHistoryCancellationRecords() {
+            return bookingHistory.filter(b => b && b.action === "cancellation");
+        }
+
+        function ensureStatsYearSelect() {
+            const select = document.getElementById('statsYearSelect');
+            if(!select) return;
+            const years = new Set();
+            [...getHistoryReservationRecords(), ...getHistoryCancellationRecords()].forEach(b => {
+                if(b.date && /^\d{4}-\d{2}-\d{2}$/.test(b.date)) years.add(parseInt(b.date.slice(0,4)));
+            });
+            years.add(new Date().getFullYear());
+            const sorted = [...years].sort((a,b)=>b-a);
+            const old = select.value;
+            select.innerHTML = sorted.map(y => `<option value="${y}">${y}</option>`).join('');
+            select.value = sorted.includes(parseInt(old)) ? old : String(new Date().getFullYear());
+        }
+
+        function renderAdminStats() {
+            const container = document.getElementById('adminStatsContainer');
+            if(!container) return;
+            if(currentUser.role !== 'admin') {
+                container.innerHTML = '';
+                return;
+            }
+
+            ensureStatsYearSelect();
+            const selectedYear = parseInt(document.getElementById('statsYearSelect')?.value || new Date().getFullYear());
+            const reservations = getHistoryReservationRecords();
+            const cancellations = getHistoryCancellationRecords();
+
+            const reservationsByMember = {};
+            const cancellationsByMember = {};
+            membersList.forEach(m => {
+                reservationsByMember[m.name] = 0;
+                cancellationsByMember[m.name] = 0;
+            });
+
+            reservations.forEach(b => {
+                const name = b.bookedBy || 'Unbekannt';
+                reservationsByMember[name] = (reservationsByMember[name] || 0) + 1;
+            });
+            cancellations.forEach(b => {
+                const name = b.cancelledBy || b.bookedBy || 'Unbekannt';
+                cancellationsByMember[name] = (cancellationsByMember[name] || 0) + 1;
+            });
+
+            const monthly = Array.from({length:12}, (_,i) => ({
+                month: i,
+                reservations: 0,
+                cancellations: 0
+            }));
+            reservations.forEach(b => {
+                if(b.date?.startsWith(`${selectedYear}-`)) {
+                    const m = parseInt(b.date.slice(5,7)) - 1;
+                    if(m >= 0 && m < 12) monthly[m].reservations++;
+                }
+            });
+            cancellations.forEach(b => {
+                if(b.date?.startsWith(`${selectedYear}-`)) {
+                    const m = parseInt(b.date.slice(5,7)) - 1;
+                    if(m >= 0 && m < 12) monthly[m].cancellations++;
+                }
+            });
+
+            const years = new Set([...reservations, ...cancellations].map(b => b.date?.slice(0,4)).filter(Boolean));
+            years.add(String(selectedYear));
+            const yearly = [...years].sort((a,b)=>b.localeCompare(a)).map(year => ({
+                year,
+                reservations: reservations.filter(b => b.date?.startsWith(`${year}-`)).length,
+                cancellations: cancellations.filter(b => b.date?.startsWith(`${year}-`)).length
+            }));
+
+            const memberNames = new Set([...Object.keys(reservationsByMember), ...Object.keys(cancellationsByMember)]);
+            const memberRows = [...memberNames]
+                .sort((a,b)=>a.localeCompare(b,'de'))
+                .map(name => `
+                    <tr>
+                        <td>${escapeHtml(name)}</td>
+                        <td class="text-center font-bold text-red-300">${reservationsByMember[name] || 0}</td>
+                        <td class="text-center font-bold text-amber-300">${cancellationsByMember[name] || 0}</td>
+                    </tr>`).join('');
+
+            const monthNames = ['Januar','Februar','März','April','Mai','Juni','Juli','August','September','Oktober','November','Dezember'];
+            const monthRows = monthly.map((m,i) => `
+                <tr>
+                    <td>${monthNames[i]}</td>
+                    <td class="text-center font-bold text-red-300">${m.reservations}</td>
+                    <td class="text-center font-bold text-amber-300">${m.cancellations}</td>
+                </tr>`).join('');
+
+            const yearRows = yearly.map(y => `
+                <tr>
+                    <td>${y.year}</td>
+                    <td class="text-center font-bold text-red-300">${y.reservations}</td>
+                    <td class="text-center font-bold text-amber-300">${y.cancellations}</td>
+                </tr>`).join('');
+
+            const recent = [...bookingHistory]
+                .sort((a,b) => {
+                    const da = a.cancelledAt || `${a.date || ''}T${a.timeFrom || ''}`;
+                    const db = b.cancelledAt || `${b.date || ''}T${b.timeFrom || ''}`;
+                    return db.localeCompare(da);
+                })
+                .slice(0, 25);
+
+            const recentRows = recent.length ? recent.map(b => {
+                const cancelled = b.action === "cancellation";
+                const actor = cancelled ? (b.cancelledBy || 'Unbekannt') : (b.bookedBy || 'Unbekannt');
+                const when = cancelled && b.cancelledAt
+                    ? new Date(b.cancelledAt).toLocaleString('de-DE')
+                    : `${formatDateDE(b.date)} ${b.timeFrom || ''}`;
+                return `
+                    <tr>
+                        <td>${cancelled ? '🗑️ Storniert' : '📅 Reserviert'}</td>
+                        <td>${escapeHtml(actor)}</td>
+                        <td>${formatDateDE(b.date)} ${b.timeFrom || ''}-${b.timeTo || ''}</td>
+                        <td>${escapeHtml(b.resource || '')}</td>
+                        <td>${escapeHtml(when)}</td>
+                    </tr>`;
+            }).join('') : `<tr><td colspan="5" class="text-center text-zinc-500 py-3">Noch keine Historieneinträge vorhanden.</td></tr>`;
+
+            const yearReservations = reservations.filter(b => b.date?.startsWith(`${selectedYear}-`)).length;
+            const yearCancellations = cancellations.filter(b => b.date?.startsWith(`${selectedYear}-`)).length;
+
+            container.innerHTML = `
+                <div class="grid grid-cols-2 lg:grid-cols-4 gap-2">
+                    <div class="stats-card"><div class="text-[10px] text-zinc-400">Reservierungen gesamt</div><div class="text-xl font-black text-red-300">${reservations.length}</div></div>
+                    <div class="stats-card"><div class="text-[10px] text-zinc-400">Stornierungen gesamt</div><div class="text-xl font-black text-amber-300">${cancellations.length}</div></div>
+                    <div class="stats-card"><div class="text-[10px] text-zinc-400">Reservierungen ${selectedYear}</div><div class="text-xl font-black text-red-300">${yearReservations}</div></div>
+                    <div class="stats-card"><div class="text-[10px] text-zinc-400">Stornierungen ${selectedYear}</div><div class="text-xl font-black text-amber-300">${yearCancellations}</div></div>
+                </div>
+
+                <div class="grid grid-cols-1 xl:grid-cols-2 gap-2">
+                    <div class="stats-card overflow-x-auto">
+                        <h5 class="font-bold text-red-200 mb-1.5">👤 Auswertung pro Spieler</h5>
+                        <table class="stats-table w-full text-left">
+                            <thead><tr><th>Spieler / Benutzer</th><th class="text-center">Reserviert</th><th class="text-center">Storniert</th></tr></thead>
+                            <tbody>${memberRows || '<tr><td colspan="3" class="text-center text-zinc-500 py-2">Keine Daten</td></tr>'}</tbody>
+                        </table>
+                    </div>
+                    <div class="stats-card overflow-x-auto">
+                        <h5 class="font-bold text-red-200 mb-1.5">📅 Monatsübersicht ${selectedYear}</h5>
+                        <table class="stats-table w-full text-left">
+                            <thead><tr><th>Monat</th><th class="text-center">Reservierungen</th><th class="text-center">Stornierungen</th></tr></thead>
+                            <tbody>${monthRows}</tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 xl:grid-cols-2 gap-2">
+                    <div class="stats-card overflow-x-auto">
+                        <h5 class="font-bold text-red-200 mb-1.5">📈 Jahresübersicht</h5>
+                        <table class="stats-table w-full text-left">
+                            <thead><tr><th>Jahr</th><th class="text-center">Reservierungen</th><th class="text-center">Stornierungen</th></tr></thead>
+                            <tbody>${yearRows}</tbody>
+                        </table>
+                    </div>
+                    <div class="stats-card overflow-x-auto">
+                        <h5 class="font-bold text-red-200 mb-1.5">🕘 Letzte 25 Aktionen</h5>
+                        <table class="stats-table w-full text-left">
+                            <thead><tr><th>Aktion</th><th>Durchgeführt von</th><th>Termin</th><th>Ressource</th><th>Zeitpunkt</th></tr></thead>
+                            <tbody>${recentRows}</tbody>
+                        </table>
+                    </div>
+                </div>`;
+        }
+
+        async function resetStatistics() {
+            if(currentUser.role !== 'admin') { alert("Nur der Administrator darf die Historie zurücksetzen."); return; }
+            if(confirm("Möchten Sie die gesamte Reservierungs-Historie wirklich zurücksetzen? Die aktuellen Reservierungen bleiben erhalten.")) {
+                bookingHistory = [];
+                await saveDataToFirebase();
+                renderAdminStats();
+                alert("Reservierungs-Historie wurde erfolgreich zurückgesetzt.");
+            }
+        }
+
+        function printStatistics() {
+            if(currentUser.role !== 'admin') { alert("Nur der Administrator darf die Statistik ausdrucken."); return; }
+            const reservations = getHistoryReservationRecords();
+            const cancellations = getHistoryCancellationRecords();
+            const selectedYear = parseInt(document.getElementById('statsYearSelect')?.value || new Date().getFullYear());
+            const monthNames = ['Januar','Februar','März','April','Mai','Juni','Juli','August','September','Oktober','November','Dezember'];
+
+            let byMember = {};
+            [...membersList].forEach(m => byMember[m.name] = {r:0,c:0});
+            reservations.forEach(b => { byMember[b.bookedBy || 'Unbekannt'] ??= {r:0,c:0}; byMember[b.bookedBy || 'Unbekannt'].r++; });
+            cancellations.forEach(b => { const n=b.cancelledBy || b.bookedBy || 'Unbekannt'; byMember[n] ??= {r:0,c:0}; byMember[n].c++; });
+
+            let content = `<html><head><meta charset="utf-8"><title>EC Wegscheid - Reservierungs-Historie</title>
+                <style>body{font-family:Arial,sans-serif;padding:24px;color:#222}h1,h2{color:#8b0000}table{width:100%;border-collapse:collapse;margin:12px 0 24px}th,td{border:1px solid #bbb;padding:7px;text-align:left;font-size:12px}th{background:#f3d7d7}td.num{text-align:center;font-weight:bold}</style></head><body>`;
+            content += `<h1>EC Wegscheid – Reservierungs-Historie & Statistik</h1>`;
+            content += `<h2>Spieler-Auswertung</h2><table><tr><th>Spieler / Benutzer</th><th>Reservierungen</th><th>Stornierungen</th></tr>`;
+            Object.keys(byMember).sort((a,b)=>a.localeCompare(b,'de')).forEach(n => content += `<tr><td>${escapeHtml(n)}</td><td class="num">${byMember[n].r}</td><td class="num">${byMember[n].c}</td></tr>`);
+            content += `</table><h2>Monatsübersicht ${selectedYear}</h2><table><tr><th>Monat</th><th>Reservierungen</th><th>Stornierungen</th></tr>`;
+            for(let i=0;i<12;i++){
+                const r=reservations.filter(b=>b.date?.startsWith(`${selectedYear}-${String(i+1).padStart(2,'0')}-`)).length;
+                const c=cancellations.filter(b=>b.date?.startsWith(`${selectedYear}-${String(i+1).padStart(2,'0')}-`)).length;
+                content += `<tr><td>${monthNames[i]}</td><td class="num">${r}</td><td class="num">${c}</td></tr>`;
+            }
+            content += `</table><h2>Jahresübersicht</h2><table><tr><th>Jahr</th><th>Reservierungen</th><th>Stornierungen</th></tr>`;
+            const years = [...new Set([...reservations,...cancellations].map(b=>b.date?.slice(0,4)).filter(Boolean))].sort((a,b)=>b.localeCompare(a));
+            years.forEach(y => content += `<tr><td>${y}</td><td class="num">${reservations.filter(b=>b.date?.startsWith(`${y}-`)).length}</td><td class="num">${cancellations.filter(b=>b.date?.startsWith(`${y}-`)).length}</td></tr>`);
+            content += `</table><h2>Letzte Aktionen</h2><table><tr><th>Aktion</th><th>Durchgeführt von</th><th>Termin</th><th>Ressource</th><th>Zeitpunkt</th></tr>`;
+            [...bookingHistory].slice().reverse().slice(0,100).forEach(b => {
+                const cancelled=b.action==="cancellation";
+                const actor=cancelled ? (b.cancelledBy || b.bookedBy || 'Unbekannt') : (b.bookedBy || 'Unbekannt');
+                const when=cancelled && b.cancelledAt ? new Date(b.cancelledAt).toLocaleString('de-DE') : `${formatDateDE(b.date)} ${b.timeFrom||''}`;
+                content += `<tr><td>${cancelled?'Storniert':'Reserviert'}</td><td>${escapeHtml(actor)}</td><td>${formatDateDE(b.date)} ${b.timeFrom||''}-${b.timeTo||''}</td><td>${escapeHtml(b.resource||'')}</td><td>${escapeHtml(when)}</td></tr>`;
+            });
+            content += `</table>
+</body></html>`;
+            const printWindow = window.open('', '_blank');
+            if(!printWindow) { alert("Das Druckfenster wurde vom Browser blockiert."); return; }
+            printWindow.document.write(content);
+            printWindow.document.close();
+            printWindow.focus();
+            printWindow.print();
+        }
+
+        function renderMembersTable() {
+            const tbody = document.getElementById('membersTableBody');
+            const headerAction = document.getElementById('adminActionHeader');
+            const addSec = document.getElementById('addMemberSection');
+            const membersAdminSaveSec = document.getElementById('membersAdminSaveSection');
+            const ownPassBox = document.getElementById('ownPasswordChangeBox');
+            if(!tbody) return;
+            tbody.innerHTML = '';
+
+            if(currentUser.role === 'member' || currentUser.role === 'admin') ownPassBox.classList.remove('hidden');
+            else ownPassBox.classList.add('hidden');
+
+            if(currentUser.role === 'admin') {
+                headerAction.classList.remove('hidden');
+                addSec.classList.remove('hidden');
+                membersAdminSaveSec.classList.remove('hidden');
+            } else {
+                headerAction.classList.add('hidden');
+                addSec.classList.add('hidden');
+                membersAdminSaveSec.classList.add('hidden');
+            }
+
+            membersList.forEach((m, index) => {
+                let isActive = m.active !== false;
+                let isHidden = m.hidden === true;
+                let hasSpecial = m.specialRights === true;
+
+                let nameDisplay = currentUser.role === 'admin' ? 
+                    `<input type="text" value="${m.name}" onchange="updateMemberName(${index}, this.value)" class="bg-zinc-800 border border-zinc-700 rounded px-1.5 py-0.5 text-zinc-200 font-medium w-full max-w-[200px]" placeholder="Nachname Vorname">` : 
+                    `<span class="font-medium text-zinc-200">${m.name}</span>`;
+
+                let passDisplay = currentUser.role === 'admin' ? 
+                    `<input type="text" value="" placeholder="Neues Passwort setzen" onchange="updateMemberPassword(${index}, this.value); this.value='';" class="bg-zinc-800 border border-zinc-700 rounded px-1.5 py-0.5 w-32 font-mono text-zinc-200" title="Passwort für dieses Mitglied zurücksetzen (wird gehasht gespeichert)">
+                     <div class="text-[9px] mt-0.5 ${m.mustChangePassword ? 'text-amber-400' : 'text-zinc-500'}">${m.mustChangePassword ? '🔑 muss Passwort ändern' : '🔒 gesichert'}</div>` : `••••`;
+
+                let statusBadge = isActive ? 
+                    `<span class="bg-green-950 text-green-300 border border-green-800 px-2 py-0.5 rounded text-[10px]">Aktiv</span>` : 
+                    `<span class="bg-red-950 text-red-300 border border-red-800 px-2 py-0.5 rounded text-[10px]">Inaktiv</span>`;
+
+                let specialCheckbox = currentUser.role === 'admin' ?
+                    `<input type="checkbox" ${hasSpecial ? 'checked' : ''} onchange="toggleSpecialRights(${index})" class="cursor-pointer accent-red-600 w-4 h-4">` :
+                    (hasSpecial ? `<span class="text-red-400 font-bold">Ja</span>` : `Nein`);
+
+                let adminActionTd = currentUser.role === 'admin' ? `
+                    <td class="p-1.5 flex flex-wrap gap-1.5 items-center">
+                        <button type="button" onclick="toggleMemberActive(${index})" class="bg-zinc-700 hover:bg-zinc-600 text-white px-2 py-0.5 rounded text-[10px] cursor-pointer">
+                            ${isActive ? 'Deaktivieren' : 'Aktivieren'}
+                        </button>
+                        <button type="button" onclick="toggleMemberHidden(${index})" class="bg-zinc-700 hover:bg-zinc-600 text-white px-2 py-0.5 rounded text-[10px] cursor-pointer">
+                            ${isHidden ? 'Einblenden' : 'Ausblenden'}
+                        </button>
+                        <button type="button" onclick="deleteMember(${index})" class="text-red-500 hover:underline text-[10px] cursor-pointer">Löschen</button>
+                    </td>` : '';
+
+                tbody.innerHTML += `
+                    <tr class="border-b border-zinc-700 ${!isActive ? 'opacity-50' : ''} ${isHidden ? 'bg-zinc-950/40' : ''}">
+                        <td class="p-1.5">${nameDisplay} ${isHidden ? '<span class="text-[9px] text-yellow-500 italic">(Ausgeblendet)</span>' : ''}</td>
+                        <td class="p-1.5 font-mono">${passDisplay}</td>
+                        <td class="p-1.5">${statusBadge}</td>
+                        <td class="p-1.5">${specialCheckbox}</td>
+                        ${adminActionTd}
+                    </tr>`;
+            });
+        }
+
+        function openSavePromptModal() {
+            document.getElementById('confirmAdminPassInput').value = '';
+            document.getElementById('savePromptModal').classList.remove('hidden');
+        }
+
+        function closeSavePromptModal() {
+            document.getElementById('savePromptModal').classList.add('hidden');
+        }
+
+        async function executeAdminSave() {
+            const pass = document.getElementById('confirmAdminPassInput').value;
+            if(pass === adminPassword) {
+                membersList.sort((a, b) => a.name.localeCompare(b.name, 'de'));
+                
+                await saveDataToFirebase();
+
+                updateMemberCount();
+                updateMemberDropdowns();
+                populateLoginDropdown();
+                renderMembersTable();
+                
+                closeSavePromptModal();
+                alert("Alle Admin-Änderungen wurden erfolgreich gespeichert!");
+                switchTab('booking');
+            } else {
+                alert("Falsches Admin-Passwort! Änderungen wurden nicht gespeichert.");
+            }
+        }
+
+        function updateMemberName(index, newName) {
+            let trimmed = newName.trim();
+            if(trimmed) { membersList[index].name = trimmed; }
+        }
+
+        function toggleMemberHidden(index) {
+            membersList[index].hidden = !membersList[index].hidden;
+            renderMembersTable();
+            updateMemberDropdowns();
+            populateLoginDropdown();
+        }
+
+        function toggleSpecialRights(index) {
+            membersList[index].specialRights = !membersList[index].specialRights;
+        }
+
+        async function changeOwnPassword() { return readOnlyReservation();
+            const currentPassInput = document.getElementById('ownCurrentPassInput').value.trim();
+            const newPass = document.getElementById('ownNewPassInput').value.trim();
+
+            if(!currentPassInput || !newPass) {
+                alert("Bitte sowohl das aktuelle als auch das neue Passwort eingeben.");
+                return;
+            }
+
+            if(currentUser.role === 'admin') {
+                if(currentPassInput === adminPassword) {
+                    adminPassword = newPass;
+                    alert("Admin-Passwort erfolgreich geändert!");
+                    document.getElementById('ownCurrentPassInput').value = '';
+                    document.getElementById('ownNewPassInput').value = '';
+                } else { alert("Das eingegebene aktuelle Admin-Passwort ist falsch!"); }
+            } else {
+                let member = membersList.find(m => m.name === currentUser.name);
+                if(member) {
+                    let currentOk = false;
+                    if(member.passHash) {
+                        currentOk = (await hashMemberPassword(member.name, currentPassInput)) === member.passHash;
+                    } else if(member.pass !== undefined) {
+                        currentOk = (member.pass === currentPassInput);
+                    }
+                    if(currentOk) {
+                        member.passHash = await hashMemberPassword(member.name, newPass);
+                        delete member.pass;
+                        member.mustChangePassword = false;
+                        await saveDataToFirebase();
+                        alert(`Passwort für ${member.name} erfolgreich geändert und gespeichert!`);
+                        document.getElementById('ownCurrentPassInput').value = '';
+                        document.getElementById('ownNewPassInput').value = '';
+                    } else { alert("Das eingegebene aktuelle Passwort ist falsch!"); }
+                }
+            }
+            renderMembersTable();
+        }
+
+        async function addMember() { return readOnlyReservation();
+            const name = document.getElementById('newMemberName').value.trim();
+            const pass = document.getElementById('newMemberPass').value.trim();
+            if(name && pass) {
+                const passHash = await hashMemberPassword(name, pass);
+                membersList.push({ name: name, passHash: passHash, active: true, hidden: false, specialRights: false, mustChangePassword: true });
+                membersList.sort((a, b) => a.name.localeCompare(b.name, 'de'));
+                await saveDataToFirebase();
+                document.getElementById('newMemberName').value = '';
+                document.getElementById('newMemberPass').value = '';
+                updateMemberCount(); updateMemberDropdowns(); populateLoginDropdown(); renderMembersTable();
+                alert(`Mitglied ${name} hinzugefügt!`);
+            }
+        }
+
+        async function toggleMemberActive(index) {
+            membersList[index].active = membersList[index].active === false ? true : false;
+            await saveDataToFirebase();
+            renderMembersTable();
+            updateMemberCount();
+            updateMemberDropdowns();
+            populateLoginDropdown();
+        }
+
+        async function deleteMember(index) {
+            membersList.splice(index, 1);
+            await saveDataToFirebase();
+            renderMembersTable();
+        }
+
+        async function updateMemberPassword(index, newPass) {
+            if(!newPass) return;
+            const member = membersList[index];
+            member.passHash = await hashMemberPassword(member.name, newPass);
+            delete member.pass;
+            // Ein vom Admin gesetztes Passwort gilt als neues Startpasswort:
+            // Das Mitglied muss es beim nächsten Login selbst ändern.
+            member.mustChangePassword = true;
+            renderMembersTable();
+        }
+
+        function changeAdminPassword() { return readOnlyReservation();
+            const newPass = document.getElementById('newAdminPassInput').value.trim();
+            if(newPass) {
+                adminPassword = newPass;
+                document.getElementById('newAdminPassInput').value = '';
+                alert("Admin-Passwort vorgemerkt! Bitte klicken Sie auf 'Änderungen speichern & zurück'.");
+            }
+        }
+
+        function switchTab(tab) {
+            document.getElementById('tabBooking').classList.add('hidden');
+            document.getElementById('tabMembers').classList.add('hidden');
+            document.getElementById('tabAdmin').classList.add('hidden');
+            
+            document.getElementById('navBooking').className = "navAdminOnly py-1 border-b-2 border-transparent text-zinc-400 hover:text-white font-semibold cursor-pointer";
+            document.getElementById('navMembers').className = "navAdminOnly py-1 border-b-2 border-transparent text-zinc-400 hover:text-white font-semibold cursor-pointer";
+            document.getElementById('navAdmin').className = "py-1 border-b-2 border-transparent text-zinc-400 hover:text-white font-semibold hidden cursor-pointer";
+
+            if(currentUser.role === 'admin') document.getElementById('navAdmin').classList.remove('hidden');
+
+            if(tab === 'members' && currentUser.role !== 'admin') return;
+
+            if(tab === 'booking') {
+                document.getElementById('tabBooking').classList.remove('hidden');
+                document.getElementById('navBooking').className = "navAdminOnly py-1 border-b-2 border-red-600 font-semibold text-white cursor-pointer";
+            } else if(tab === 'members') {
+                document.getElementById('tabMembers').classList.remove('hidden');
+                document.getElementById('navMembers').className = "navAdminOnly py-1 border-b-2 border-red-600 font-semibold text-white cursor-pointer";
+            } else if(tab === 'admin' && currentUser.role === 'admin') {
+                document.getElementById('tabAdmin').classList.remove('hidden');
+                document.getElementById('navAdmin').className = "py-1 border-b-2 border-red-600 font-semibold text-white cursor-pointer";
+                renderAdminStats();
+            }
+        }
+
+        function updateUserStatusUI() {
+            document.body.classList.toggle('adminMode', currentUser && currentUser.role === 'admin');
+            const btn = document.getElementById('userLoginButton');
+            const logoutBtn = document.getElementById('logoutButton');
+            if (currentUser.role === 'admin') {
+                btn.innerText = "⚙️ Administrator";
+                btn.className = "bg-red-950 hover:bg-red-900 border border-red-800 text-red-200 px-2.5 py-1 rounded font-bold transition cursor-pointer text-xs";
+                document.getElementById('navAdmin').classList.remove('hidden');
+                logoutBtn.classList.remove('hidden');
+            } else if (currentUser.role === 'member') {
+                btn.innerText = `👤 ${currentUser.name}`;
+                btn.className = "bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-zinc-200 px-2.5 py-1 rounded font-semibold transition cursor-pointer text-xs";
+                document.getElementById('navAdmin').classList.add('hidden');
+                logoutBtn.classList.remove('hidden');
+            } else {
+                btn.innerText = "🔐 Login";
+                btn.className = "bg-red-700 hover:bg-red-800 text-white px-2.5 py-1 rounded font-semibold transition cursor-pointer text-xs";
+                document.getElementById('navAdmin').classList.add('hidden');
+                logoutBtn.classList.add('hidden');
+            }
+            renderMembersTable();
+        }
+
+        // Meldet den aktuellen Benutzer ab und öffnet direkt die Anmeldung,
+        // damit z. B. beim Testen oder bei einem Geräte-/Vereinsheim-Tablet
+        // problemlos ein anderer Name ausgewählt werden kann.
+        function logoutUser() { return readOnlyReservation();
+            currentUser = { role: 'guest', name: '' };
+            localStorage.removeItem('ecw_currentUser');
+            editingBookingId = null;
+            updateUserStatusUI();
+            renderSavedBookings();
+            switchTab('booking');
+            openLoginModal();
+        }
+
+        function openLoginModal() { return readOnlyReservation(); 
+            document.getElementById('loginModal').classList.remove('hidden'); 
+            document.getElementById('loginPasswordInput').value = '';
+        }
+        function closeLoginModal() { document.getElementById('loginModal').classList.add('hidden'); }
+
+        async function verifyLogin() { return readOnlyReservation();
+            const selectedVal = document.getElementById('loginUserSelect').value;
+            const pass = document.getElementById('loginPasswordInput').value;
+
+            if(selectedVal === 'admin') {
+                if(pass === adminPassword) {
+                    currentUser = { role: 'admin', name: 'Administrator' };
+                    localStorage.setItem('ecw_currentUser', JSON.stringify(currentUser));
+                    updateUserStatusUI();
+                    closeLoginModal(); 
+                    switchTab('admin'); 
+                } else { 
+                    alert("Falsches Admin-Passwort!"); 
+                }
+            } else {
+                let member = membersList.find(m => m.name === selectedVal);
+                if(!member) { alert("Falsches Passwort!"); return; }
+
+                let loginOk = false;
+                if(member.passHash) {
+                    const inputHash = await hashMemberPassword(member.name, pass);
+                    loginOk = (inputHash === member.passHash);
+                } else if(member.pass !== undefined) {
+                    // Alt-Datensatz mit Klartext-Passwort (z. B. aus einer früheren
+                    // Version): einmalig prüfen und danach sofort auf Hash umstellen.
+                    if(member.pass === pass) {
+                        loginOk = true;
+                        member.passHash = await hashMemberPassword(member.name, pass);
+                        delete member.pass;
+                        await saveDataToFirebase();
+                    }
+                }
+
+                if(loginOk) {
+                    currentUser = { role: 'member', name: member.name };
+                    localStorage.setItem('ecw_currentUser', JSON.stringify(currentUser));
+                    updateUserStatusUI();
+                    closeLoginModal();
+                    if (member.mustChangePassword) {
+                        openForcedPasswordModal();
+                    } else {
+                        switchTab('booking');
+                    }
+                } else { 
+                    alert("Falsches Passwort!"); 
+                }
+            }
+        }
+
+        // Verpflichtende Passwort-Änderung (z. B. beim ersten Login mit dem
+        // Standardpasswort 1234, oder nachdem der Administrator ein Passwort
+        // zurückgesetzt hat). Dieses Modal hat bewusst keinen Abbrechen-Button.
+        function openForcedPasswordModal() { return readOnlyReservation();
+            document.getElementById('forcedNewPassInput').value = '';
+            document.getElementById('forcedNewPassConfirm').value = '';
+            document.getElementById('forcedPasswordModal').classList.remove('hidden');
+        }
+
+        async function submitForcedPasswordChange() { return readOnlyReservation();
+            const newPass = document.getElementById('forcedNewPassInput').value.trim();
+            const confirmPass = document.getElementById('forcedNewPassConfirm').value.trim();
+
+            if(!newPass || !confirmPass) {
+                alert("Bitte das neue Passwort in beiden Feldern eingeben.");
+                return;
+            }
+            if(newPass === '1234') {
+                alert("Bitte ein anderes Passwort als das Standardpasswort 1234 wählen.");
+                return;
+            }
+            if(newPass !== confirmPass) {
+                alert("Die beiden Passwörter stimmen nicht überein.");
+                return;
+            }
+
+            let member = membersList.find(m => m.name === currentUser.name);
+            if(member) {
+                member.passHash = await hashMemberPassword(member.name, newPass);
+                delete member.pass;
+                member.mustChangePassword = false;
+                await saveDataToFirebase();
+                renderMembersTable();
+            }
+            document.getElementById('forcedPasswordModal').classList.add('hidden');
+            alert("Passwort erfolgreich geändert!");
+            switchTab('booking');
+        }
+
+        async function handleBooking(event) {
+            event.preventDefault();
+            await window.ecwRasterBuchung?.submit(event);
+        }
+
+        function exitToStartPage() {
+            const home = 'https://ecwegscheid.github.io/Vereinsverwaltung-Aktuell/index.html#startseite';
+            if (window.self !== window.top) {
+                try {
+                    const host = window.parent;
+                    const external = host.document.getElementById('externalFrame');
+                    const admin = host.document.getElementById('ecwReservationAdminFrame');
+                    if (external && external.contentWindow === window && typeof host.closeExternalPage === 'function') {
+                        host.closeExternalPage();
+                        return;
+                    }
+                    if (admin && admin.contentWindow === window && typeof host.renderAdminMenuLanding === 'function') {
+                        host.renderAdminMenuLanding();
+                        return;
+                    }
+                } catch (e) {
+                    // The host's existing return button remains usable across origins.
+                }
+                const msg = document.getElementById('exitMessage');
+                if (msg) msg.style.display = 'flex';
+                return;
+            }
+            // Use a defined destination; no logout, window closing or browser-history guess.
+            window.location.assign(home);
+        }
+
+        function closeExitMessage() {
+            const msg = document.getElementById('exitMessage');
+            if (msg) msg.style.display = 'none';
+        }
+
+</script>
+
+    <div id="exitMessage" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.78);z-index:100000;align-items:center;justify-content:center;padding:24px;">
+        <div style="max-width:520px;width:100%;background:#18181b;color:#fff;border:2px solid #b91c1c;border-radius:16px;padding:24px;text-align:center;box-shadow:0 10px 40px rgba(0,0,0,.7);">
+            <div style="font-size:42px;margin-bottom:10px;">⚠️</div>
+            <div style="font-size:22px;font-weight:800;margin-bottom:10px;">Zurück zur Vereinsverwaltung</div>
+            <div style="font-size:16px;line-height:1.5;margin-bottom:20px;">
+                Bitte den Zurück-Button der übergeordneten Vereinsverwaltung verwenden. Die Reservierung ist hier in einem getrennten Fensterbereich eingebettet.
+            </div>
+            <button type="button" onclick="closeExitMessage()" style="padding:12px 20px;border-radius:10px;border:0;background:#b91c1c;color:white;font-weight:800;font-size:16px;">
+                Zurück zum Programm
+            </button>
+        </div>
+    </div>
+
+    <button id="exitToStartButton" type="button" onclick="exitToStartPage()" aria-label="Zurück zur Vereinsverwaltung">
+        ↩️ Zurück zur Vereinsverwaltung
+    </button>
+<script>
+/* The local and GitHub-hosted reservation modules share the parent origin. */
+(function(){
+ if(window.self===window.top)return;
+ try{
+  const host=window.parent.document;
+  if(host.getElementById('ecwReservationMobileLayout'))return;
+  const style=host.createElement('style');style.id='ecwReservationMobileLayout';
+  style.textContent=`@media(max-width:768px){
+   #externalPage.ecw-reservation-embed.active{height:100vh!important;height:100dvh!important;min-height:0!important;overflow:hidden!important;padding:0!important;display:flex!important;flex-direction:column!important}
+   #externalPage.ecw-reservation-embed .external-toolbar,#externalPage.ecw-reservation-embed .external-note,#externalPage.ecw-reservation-embed .menu-return,#externalPage.ecw-reservation-embed .external-bottom-space{display:none!important}
+   #externalPage.ecw-reservation-embed #ecwExternalHomeBar{position:static!important;display:flex!important;flex:0 0 auto!important;width:100%!important;max-width:none!important;box-sizing:border-box!important;padding:6px!important;margin:0!important;border-radius:0!important;gap:8px!important}
+   #externalPage.ecw-reservation-embed #ecwExternalHomeBar strong{display:none!important}
+   #externalPage.ecw-reservation-embed #externalFrame{display:block!important;flex:1 1 0!important;height:0!important;min-height:0!important;width:100%!important}
+   #ecwReservationAdminFrame{min-height:70vh!important}
+  }`;
+  host.head.appendChild(style);
+ }catch(e){/* Cross-origin hosts retain their own layout. */}
+})();
+</script></body>
+</html>

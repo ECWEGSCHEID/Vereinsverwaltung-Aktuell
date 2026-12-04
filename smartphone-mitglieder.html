@@ -264,7 +264,7 @@ main:has(#menu:not([hidden])){
 #invitation-prev{margin:0 0 10px;background:#302529;border-color:#6f626b}
 [hidden]{display:none!important}
 </style>
-<script src="ecw-site-base.js?v=3.1.185.041226"></script>
+<script src="ecw-site-base.js?v=3.1.186.041226"></script>
 <script src="ecw-cup-results.js?v=20261121-meine"></script>
 <script src="js/ecw-meine-ergebnisse.js?v=18-antippen"></script>
 <script src="js/ecw-mein-ueberblick.js?v=9-pyramide-damen"></script>
@@ -420,7 +420,6 @@ const {app, auth} = getMemberSession();
 const pageParams = new URLSearchParams(location.search);
 const reservationTest = pageParams.get('reservierungTest') === '1';
 const namePilot = reservationTest && pageParams.get('namenTest') === '1';
-const bookingPilot = reservationTest && pageParams.get('buchung') === '1';
 // V3.1.164: Anmeldung mit Mitgliederauswahl und persönlichem Passwort ist Standard (E-Mail-Anmeldung nur mit ?email=1)
 const nameDefault = pageParams.get('email') !== '1';
 let nameLoginEnabled = nameDefault || namePilot;
@@ -498,15 +497,6 @@ function plannerEventCard(event) {
   }
   card.append(date, title, fields);
   return card;
-}
-
-async function readBookingOperation() {
-  try {
-    const {getFirestore, doc, getDocFromServer} = await import(firestoreSdkUrl);
-    return (await getDocFromServer(doc(getFirestore(app), 'smartphoneBetrieb', 'reservierung'))).data() || {};
-  } catch {
-    return {};
-  }
 }
 
 async function readMemberPermissions(uid) {
@@ -991,11 +981,10 @@ const moduleBack = document.getElementById('module-back');
 // Das alte Programm (ecwegscheid.github.io/Reservierungssystem, eigenes Projekt mit Name/Passwort)
 // wird nicht mehr geöffnet – Whiteboard und Verwaltung nutzen ebenfalls das neue System.
 function reservationAddress(games = false) {
-  const url = new URL('reservierung-smartphone-test.html?v=3.1.183', location.href);
+  const url = new URL('reservierung.html?v=3.1.186', location.href);
   if (games) url.searchParams.set('ansicht', 'tag');
   return url;
 }
-let bookingOperationActive = false;
 const administrationUrl = new URL('./', location.href);
 const soloUrl = new URL('solo-pyramide.html?v=3.1.183&mode=whiteboard', administrationUrl);
 const soloWomenUrl = new URL('solo-pyramide.html?v=3.1.183&mode=whiteboard&pyramide=frauen', administrationUrl);
@@ -1374,11 +1363,8 @@ async function refreshMemberMenuNow() {
   const revision = authRevision;
   const stillCurrent = () => revision === authRevision && auth.currentUser?.uid === user.uid;
   try {
-    const operationReady = readBookingOperation().then(operation => {
-      if (!stillCurrent()) return;
-      bookingOperationActive = operation.reservierungAktiv === true;
-      nameLoginEnabled = nameDefault || namePilot || operation.namensloginAktiv === true;
-    });
+    // V3.1.186: Kein Reservierungs-Schalter mehr (immer neues System).
+    const operationReady = Promise.resolve();
     await refreshMemberMenu(user, stillCurrent, operationReady);
   } finally {
     menuRefreshRunning = false;
@@ -1392,11 +1378,7 @@ onAuthStateChanged(auth, async user => {
   const revision = ++authRevision;
   const stillCurrent = () => revision === authRevision &&
     (auth.currentUser?.uid ?? null) === (user?.uid ?? null);
-  const operationReady = readBookingOperation().then(operation => {
-    if (!stillCurrent()) return;
-    bookingOperationActive = operation.reservierungAktiv === true;
-    nameLoginEnabled = nameDefault || namePilot || operation.namensloginAktiv === true;
-  });
+  const operationReady = Promise.resolve();
   if (user) {
     if (!(await refreshMemberMenu(user, stillCurrent, operationReady))) return;
     login.hidden = true;
@@ -1516,9 +1498,9 @@ form.addEventListener('submit', async event => {
   }
 });
 
-if (reservationTest) {
-  // Custom menu links can also be named Reservierungssystem.
-  // In the pilot, open the calendar in this signed-in portal in both cases.
+{
+  // Auch eigene Menü-Links mit dem Namen „Reservierungssystem“ öffnen das neue System
+  // in diesem angemeldeten Mitgliederbereich (bisher nur im Pilotbetrieb).
   menu.querySelector('nav').addEventListener('click', event => {
     const button = event.target.closest('button');
     const isCustomReservation = button?.hasAttribute('data-smartphone-custom')

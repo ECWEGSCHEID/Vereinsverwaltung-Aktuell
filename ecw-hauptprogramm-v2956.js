@@ -3251,7 +3251,7 @@ function isWhiteboardReservationLink(value){
  if(url.origin==='https://ecwegscheid.github.io' &&
     /^\/Reservierungssystem(?:\/index\.html|\/)?$/i.test(url.pathname))return true;
  return url.origin===location.origin &&
-   /\/(?:ecw-reservierung-v\d+\.html|reservierung-smartphone-test\.html|verwaltung\/reservierungssystem(?:\/index\.html|\/)?)$/i.test(url.pathname);
+   /\/(?:ecw-reservierung-v\d+\.html|reservierung(?:-smartphone-test)?\.html|verwaltung\/reservierungssystem(?:\/index\.html|\/)?)$/i.test(url.pathname);
 }
 
 async function openExternalPage(value,title){
@@ -3321,7 +3321,7 @@ async function openExternalPage(value,title){
    frameUrl=reservationUrl.href;
  }
  if (isWhiteboardReservationLink(url)) {
-   frameUrl = new URL('reservierung-smartphone-test.html?v='+encodeURIComponent(APP_RELEASE)+'&ansicht=whiteboard', location.href).href;
+   frameUrl = new URL('reservierung.html?v='+encodeURIComponent(APP_RELEASE)+'&ansicht=whiteboard', location.href).href;
    page?.classList.add('ecw-reservation-embed');
  }
  // V2.5.2: Ein zentraler Aufruf fuer Startseite UND Verwaltung.
@@ -8977,7 +8977,7 @@ function ecwReservationCompareView(){
 }
 function ecwReservationAdminUrl(){
  // Neues System (Bestand seit 12.11. + Live-Buchungen) mit der Sitzung der Vereinsverwaltung.
- const u=new URL('reservierung-smartphone-test.html',location.href);
+ const u=new URL('reservierung.html',location.href);
  u.searchParams.set('v',APP_RELEASE);u.searchParams.set('ansicht','whiteboard');
  return u.href;
 }
