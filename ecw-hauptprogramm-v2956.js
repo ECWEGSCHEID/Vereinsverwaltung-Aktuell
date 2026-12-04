@@ -1052,11 +1052,12 @@ function applyAppPermissionsUI(){
   });
   const vsMenu=document.getElementById('vsAdminMenuRow');if(vsMenu)vsMenu.style.display=hasAppPermission('vs')&&!isWhiteboardUser()?'flex':'none';
   const twMenu=document.getElementById('twAdminMenuRow');if(twMenu)twMenu.style.display=hasAppPermission('tw')?'flex':'none';
+  const fiMenu=document.getElementById('fiAdminMenuRow');if(fiMenu)fiMenu.style.display=hasAppPermission('fi')&&!isWhiteboardUser()?'flex':'none';
   updateHomeAdminButton();
   updateWhiteboardKioskUI();
   try{if(typeof shRender==='function')shRender()}catch(e){}
 }
-const APP_BACKUP_COLLECTIONS=['users','tournamentPlanner','tournamentInvitations','ownTournamentInvitations','pressReports','news','photos','sponsorPhotos','teams','turniere','vereine','meldungen','einstellungen','ecw','linkPreferences','appSettings','soloPyramide','liveStartlisten','turnierauswertung','turnierWirtschaftlichkeit','turnierWirtschaftlichkeitSicherungen'];
+const APP_BACKUP_COLLECTIONS=['users','tournamentPlanner','tournamentInvitations','ownTournamentInvitations','pressReports','news','photos','sponsorPhotos','teams','turniere','vereine','meldungen','einstellungen','ecw','linkPreferences','appSettings','soloPyramide','liveStartlisten','turnierauswertung','turnierWirtschaftlichkeit','turnierWirtschaftlichkeitSicherungen','finanzen'];
 let appBackupBusy=false;
 function backupDateLabel(){return new Intl.DateTimeFormat('de-DE',{timeZone:'Europe/Berlin',day:'2-digit',month:'2-digit',year:'numeric'}).format(new Date()).replace(/\./g,'_');}
 function backupEncode(value){
@@ -1152,7 +1153,7 @@ async function exportAppBackup(){
    }catch(collectionError){
      const reason=collectionError?.message||String(collectionError);
      const code=collectionError?.code||'unbekannter Fehler';
-     if(['turnierWirtschaftlichkeit','turnierWirtschaftlichkeitSicherungen'].includes(name) && (code==='permission-denied'||/missing or insufficient permissions/i.test(reason))){
+     if(['turnierWirtschaftlichkeit','turnierWirtschaftlichkeitSicherungen','finanzen'].includes(name) && (code==='permission-denied'||/missing or insufficient permissions/i.test(reason))){
        skippedCollections.push(name);counts[name]='NICHT GESICHERT (Firebase-Berechtigung fehlt)';continue;
      }
      throw new Error('Firestore-Zugriff bei „'+name+'“ fehlgeschlagen ('+code+'): '+reason);
@@ -7618,6 +7619,18 @@ function renderTurnierWirtschaftlichkeitAdmin(){
     +'loading="eager" referrerpolicy="same-origin"></iframe>';
 }
 
+function renderFinanzverwaltungAdmin(){
+  // V3.1.187: Finanzverwaltung (Kassabuch, Abschläge, Jahresabschluss). Die Seite prüft Anmeldung und Berechtigung selbst.
+  const a=document.getElementById('adminMain');
+  if(!a)return;
+  a.innerHTML='<div class="row" style="align-items:center;justify-content:space-between;gap:12px;margin-bottom:10px;flex-wrap:wrap">'
+    +'<h2 style="margin:0">Finanzverwaltung</h2>'
+    +'<button type="button" onclick="renderAdminMenuLanding()">← Zurück zur Verwaltung</button></div>'
+    +'<iframe id="fiAdminFrame" title="Finanzverwaltung EC Wegscheid" src="finanzverwaltung.html?v='+encodeURIComponent((document.getElementById('appVersion')?.textContent.match(/\d[\d.]*/)||['1'])[0])+'" '
+    +'style="width:100%;height:calc(100vh - 185px);min-height:690px;border:1px solid rgba(255,255,255,.28);border-radius:12px;background:#16080b" '
+    +'loading="eager" referrerpolicy="same-origin" allow="clipboard-write"></iframe>';
+}
+
 const ECW_HOMEPAGE_EDITOR='https://www.ec-wegscheid.de/homepage-pflege';
 function openHomepageEditor(area=''){
  const url=new URL(ECW_HOMEPAGE_EDITOR);
@@ -7665,6 +7678,7 @@ function adminSection(s){
  if(s==='ic'){renderInternalCupAdmin();return}
  if(s==='vs'){renderVersammlungenAdmin();return}
  if(s==='tw'){renderTurnierWirtschaftlichkeitAdmin();return}
+ if(s==='fi'){renderFinanzverwaltungAdmin();return}
  if(s==='mv'){renderMemberAdmin();return}
  if(s==='ov'){renderOverviewAdmin();return}
  if(s==='tv'){ // V3.1.131: wie alle anderen Bereiche rechts neben dem Menü, kein Vollbild

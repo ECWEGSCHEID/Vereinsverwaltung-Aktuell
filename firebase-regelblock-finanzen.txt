@@ -1,0 +1,19 @@
+// Finanzverwaltung (Kassabuch, Abschläge, Jahresabschluss) – Firestore-Regeln, Stand V3.1.187
+// In die vorhandenen Firestore-Regeln unter match /databases/{database}/documents einfügen.
+// isAdmin(), canEdit() und isWhiteboard() stammen aus den bestehenden Projektregeln.
+// Zugriff: Administratoren oder Benutzer mit der Berechtigung „Finanzverwaltung“ (users/{uid}.fi), nie das Whiteboard.
+// Belegfotos liegen NICHT in Firebase, sondern im OneDrive-Ordner des Vereins.
+
+    match /finanzen/{id} {
+      allow read, write: if id == 'state'
+        && (isAdmin() || (canEdit('fi') && !isWhiteboard()));
+    }
+
+// Zusätzlich in der bestehenden Funktion safeNewProfile(uid) die Liste bei
+// request.resource.data.keys().hasOnly([...]) um 'heizung', 'jm' und 'fi' ergänzen
+// und darunter ergänzen:
+//        && request.resource.data.get('heizung', false) == false
+//        && request.resource.data.get('jm', false) == false
+//        && request.resource.data.get('fi', false) == false
+// Sonst scheitert das automatische Anlegen eines neuen Benutzerprofils, weil die
+// Vereinsverwaltung alle Berechtigungen (auch diese drei) mit false anlegt.

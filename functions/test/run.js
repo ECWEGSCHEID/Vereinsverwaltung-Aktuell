@@ -67,5 +67,22 @@ store.set('reservierungBuchungstage/'+D(1),{list:[live]});
  // Teilnehmer der Sitzung können zur selben Zeit eine Bahn haben (keine Spieler-Kollision mit dem Vereinsheim)
  store.set('reservierungZugaenge/MEMBER2',{reservieren:true,spielerName:'Resch Michael'});store.set('smartphoneFreigaben/MEMBER2',{reservierungenLesen:true});store.set('users/MEMBER2',{admin:false});
  await call('MEMBER2',{action:'book',date:D(8),resource:'Bahn 1',timeFrom:'19:00',timeTo:'20:00',requestId:'f1111111-2222-3333-4444-555555555555',mode:'Freies Training (Standard)'});
+ // Finanzverwaltung: KI-Belegerkennung nur für Admin / Berechtigung „fi“, nie Whiteboard, Eingaben geprüft
+ const beleg=require(path.join(__dirname,'..','index.js')).ecwBelegLesen;
+ const bcall=(uid,data)=>beleg({auth:uid?{uid,token:{}}:undefined,data});
+ const ok={bild:'QUJD',kategorien:[{id:'a1',art:'A',name:'Strom'}],konten:[{id:'spk',name:'Sparkasse'}],heute:'2026-12-04'};
+ store.set('users/FI',{admin:false,fi:true});store.set('users/FIWB',{admin:false,fi:true,whiteboard:true});
+ await assert.rejects(bcall(null,ok),e=>e.code==='unauthenticated');
+ await assert.rejects(bcall('MEMBER',ok),e=>e.code==='permission-denied');
+ await assert.rejects(bcall('FIWB',ok),e=>e.code==='permission-denied');
+ await assert.rejects(bcall('FI',{...ok,bild:'<script>'}),e=>e.code==='invalid-argument');
+ await assert.rejects(bcall('FI',{...ok,bild:'A'.repeat(4000001)}),e=>e.code==='invalid-argument');
+ await assert.rejects(bcall('FI',{...ok,kategorien:[]}),e=>e.code==='invalid-argument');
+ await assert.rejects(bcall('FI',ok),e=>e.code==='failed-precondition');
+ await assert.rejects(bcall('ADMIN',ok),e=>e.code==='failed-precondition');
+ const be=require(path.join(__dirname,'..','beleg.js'));
+ const ein=be._eingabe({...ok,kategorien:[{id:'a1',art:'A',name:'X\nY'},{id:'z',art:'Q',name:'falsch'}]});
+ assert.strictEqual(ein.kategorien.length,1);assert(!ein.kategorien[0].name.includes('\n'));
+ assert(be._prompt(ein).includes('a1 | A | X Y'));
  console.log('SERVER TESTS OK');
 })().catch(e=>{console.error(e);process.exit(1)});
