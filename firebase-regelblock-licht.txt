@@ -19,11 +19,15 @@ match /technik/lichtStatus {
 match /lichtBefehle/{id} {
   allow get: if true;
   allow list: if ecwPrintServer();
-  allow create: if request.resource.data.keys().hasOnly(['aktion','leuchten','an','helligkeit','codeHash','status','erstellt'])
+  allow create: if request.resource.data.keys().hasOnly(['aktion','leuchten','an','helligkeit','effekt','codeHash','status','erstellt'])
     && request.resource.data.status == 'offen'
     && request.resource.data.erstellt == request.time
     && request.resource.data.codeHash is string && request.resource.data.codeHash.size() == 64
-    && (request.resource.data.aktion == 'pruefen'
+    && (request.resource.data.aktion in ['pruefen','effekt_stopp']
+        || (request.resource.data.aktion == 'effekt'
+            && request.resource.data.effekt in ['einlauf','siegerehrung','spotlight','welle','atmen','wechsel','feierabend']
+            && request.resource.data.leuchten is list
+            && request.resource.data.leuchten.size() >= 1 && request.resource.data.leuchten.size() <= 16)
         || (request.resource.data.aktion == 'schalten'
             && request.resource.data.leuchten is list
             && request.resource.data.leuchten.size() >= 1 && request.resource.data.leuchten.size() <= 16

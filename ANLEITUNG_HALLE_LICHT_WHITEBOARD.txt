@@ -46,7 +46,10 @@ Bedienung: 6-stelliger Code, danach Ganze Halle / Hälfte vorne (Leuchten 1+2) /
 Hälfte hinten (Leuchten 3+4) / Leuchten außen (Bahn 1+4) / Leuchten innen (Bahn 2+3) /
 Alles aus, einzelne Leuchten
 im Hallenplan, Helligkeit per Schieber (Grundeinstellung 80 %). Vor jedem Ausschalten
-wird nachgefragt. Sperrt sich nach 3 Minuten
+wird nachgefragt.
+Effekte (Einlauf, Siegerehrung, Spotlight, Welle, Atmen, Wechselspiel, Feierabend-Warnung)
+wahlweise für alle Leuchten oder nur für ausgewählte (im Hallenplan antippen).
+„Effekt stoppen“ stellt das Licht von vorher wieder her. Sperrt sich nach 3 Minuten
 ohne Bedienung. Bahn 1 links, Leuchte 1 vorne. Casambi-Namen: „Bahn 1 Leuchte 1“ … „Bahn 4 Leuchte 4“.
 Solange der Pi keinen aktuellen Zustand meldet, läuft die Seite als SIMULATION (Testcode 000000)
 und schaltet nichts.
@@ -72,6 +75,15 @@ Aufgaben des Programms auf dem Pi (Schnittstelle):
     - Beim Setzen des Status immer codeHash auf "" leeren (verlangt die Firebase-Regel).
  c) Wandschalter betätigt (Schalter-Ereignis über Casambi) → modus = "wandschalter".
     Die Whiteboard-Einstellung wird nicht wiederhergestellt.
+    Ein laufender Effekt wird dabei sofort abgebrochen.
+ d) Effekte: aktion "effekt" mit effekt = einlauf | siegerehrung | spotlight | welle | atmen |
+    wechsel | feierabend und leuchten = [Casambi-Namen] (alle 16 oder die Auswahl).
+    Die genauen Abläufe (Helligkeit je Leuchte und Dauer je Schritt) stehen in
+    ecw-lichtsteuerung.html unter EFFEKTE und werden auf dem Pi genauso umgesetzt.
+    Vor dem Start Zustand merken; aktion "effekt_stopp" → Effekt beenden und gemerkten
+    Zustand wiederherstellen. Während ein Effekt läuft, in technik/lichtStatus
+    effekt = "<name>" schreiben, sonst effekt = null. Ein normaler Schaltbefehl beendet
+    einen laufenden Effekt (ohne Wiederherstellen). Schritte nicht schneller als 0,5 s.
 
 HEIZUNG (Homematic IP, Access Point) – Anbau, Küche, Toiletten
 Einmalig auf dem ECWDRUCKSERVER (als Benutzer administrator):
