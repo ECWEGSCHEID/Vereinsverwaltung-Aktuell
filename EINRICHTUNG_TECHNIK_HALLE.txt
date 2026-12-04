@@ -56,8 +56,9 @@ C) ABLAUF AM TERMIN
 [C]   Pi im Netz finden, feste IP in der Fritzbox vorschlagen, SSH-Schlüssel vom Vereins-PC
       einrichten (danach keine Kennwort-Eingabe mehr nötig).
 [C]   Stromversorgung prüfen: vcgencmd get_throttled muss 0x0 ergeben (sonst Unterspannung,
-      v. a. unter Last mit Bluetooth + WLAN). Möglichst LAN-Kabel statt WLAN verwenden –
-      WLAN und Bluetooth teilen sich beim Pi 3B einen Funkchip und stören sich sonst.
+      v. a. unter Last mit Bluetooth). Der Pi hängt fest per LAN am Router → WLAN abschalten
+      (dtoverlay=disable-wifi in /boot/firmware/config.txt), damit Bluetooth den Funkchip
+      allein nutzt und der Pi weniger Strom braucht.
 [C]   Standort: Der Pi steht direkt neben einer Bahnleuchte – Bluetooth-Reichweite passt.
       Kurz bestätigen mit python3 ecw_licht.py --scan; WLAN/LAN zu StockTVs und Whiteboard prüfen.
 [C]   Firebase-Zugang vom ECWDRUCKSERVER übernehmen (ecw_druckserver.py,
