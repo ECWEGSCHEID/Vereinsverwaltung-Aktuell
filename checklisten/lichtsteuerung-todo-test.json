@@ -1,0 +1,106 @@
+{
+ "topics": [
+  {
+   "title": "Licht: Netzteil für Raspberry Pi 3B besorgen",
+   "description": "Offizielles Netzteil Micro-USB 5,1 V / 2,5 A. Voraussetzung für die Casambi-Anbindung.",
+   "status": 0
+  },
+  {
+   "title": "Licht: Raspberry Pi in der Halle einrichten",
+   "description": "Aktuelles Raspberry Pi OS (Imager: WLAN, SSH, Benutzer). Pi in Bluetooth-Reichweite einer Leuchte aufstellen, IP-Adresse in der Fritzbox fest vergeben.",
+   "status": 0
+  },
+  {
+   "title": "Licht: Casambi-Verbindung testen",
+   "description": "Prüfen, ob sich der Pi mit dem Casambi-Netzwerk (Evolution) verbindet und alle 16 Leuchten „Bahn 1 Leuchte 1“ … „Bahn 4 Leuchte 4“ findet. Zugangsdaten nur auf dem Pi (chmod 600).",
+   "status": 0
+  },
+  {
+   "title": "Licht: Pi-Programm für Status, Befehle und Effekte",
+   "description": "Schreibt technik/lichtStatus (Einzelleuchten, modus, effekt), verarbeitet lichtBefehle (pruefen, schalten, effekt, effekt_stopp), prüft den Code, Sperre nach 5 Fehlversuchen. Schnittstelle: ANLEITUNG_HALLE_LICHT_WHITEBOARD.txt.",
+   "status": 0
+  },
+  {
+   "title": "Licht: Firebase-Regeln veröffentlichen",
+   "description": "Block aus firebase-regelblock-licht.txt in die Firestore-Regeln einfügen und veröffentlichen (erst wenn der Pi läuft).",
+   "status": 0
+  },
+  {
+   "title": "Licht: 6-stelligen Code festlegen",
+   "description": "Code nur auf dem Pi als SHA-256 von „ecw-licht|<Code>“ hinterlegen. Nicht im Chat, nicht in GitHub, nicht in Firebase.",
+   "status": 0
+  },
+  {
+   "title": "Licht: Link am Whiteboard anlegen",
+   "description": "Startseite → Link „Lichtsteuerung“ auf https://ecwegscheid.github.io/Vereinsverwaltung-Aktuell/ecw-lichtsteuerung.html, eingebettet öffnen.",
+   "status": 0
+  },
+  {
+   "title": "Licht: Gangleuchten klären",
+   "description": "Gangleuchten sind keine Casambi-Geräte. Entscheidung offen: Shelly-Modul hinter den Gangschalter (Elektriker, Neutralleiter nötig) oder weglassen.",
+   "status": 0
+  }
+ ],
+ "tests": [
+  {
+   "title": "Licht: Simulation am Whiteboard",
+   "description": "Lichtsteuerung am Whiteboard öffnen, Code 000000, alle Knöpfe durchprobieren. Oben muss „Simulation“ stehen, es darf nichts geschaltet werden.",
+   "status": 0
+  },
+  {
+   "title": "Licht: Live-Anzeige",
+   "description": "Nach Start des Pi: oben „● Live“. Leuchten per Wandschalter/App schalten – der Hallenplan zeigt nach spätestens 1 Minute den richtigen Zustand (Bahn 1 links, Leuchte 1 vorne).",
+   "status": 0
+  },
+  {
+   "title": "Licht: Code-Abfrage",
+   "description": "Falscher Code wird abgelehnt, nach 3 Fehlversuchen 60 s Sperre am Whiteboard, nach 5 Fehlversuchen 15 min Sperre am Pi. Richtiger Code öffnet. Nach 3 Minuten ohne Bedienung sperrt sich die Steuerung.",
+   "status": 0
+  },
+  {
+   "title": "Licht: Bereiche schalten",
+   "description": "Ganze Halle, Hälfte vorne (Leuchten 1+2), Hälfte hinten (3+4), Leuchten außen (Bahn 1+4), Leuchten innen (Bahn 2+3): jeweils ein- und ausschalten und in der Halle prüfen, ob die richtigen Leuchten reagieren.",
+   "status": 0
+  },
+  {
+   "title": "Licht: Nachfrage vor dem Ausschalten",
+   "description": "Alles aus, Bereich aus und Einzelleuchte aus fragen vorher nach. Abbrechen ändert nichts, „Ja, ausschalten“ schaltet aus.",
+   "status": 0
+  },
+  {
+   "title": "Licht: Einzelleuchten und Dimmer",
+   "description": "Jede der 16 Leuchten einzeln schalten (richtige Leuchte?). Helligkeit-Schieber: Grundeinstellung 80 %, dimmt den zuletzt gewählten Bereich bzw. alle eingeschalteten Leuchten.",
+   "status": 0
+  },
+  {
+   "title": "Licht: Wandschalter hat Vorrang",
+   "description": "Am Whiteboard etwas einstellen, dann Wandschalter betätigen: Anzeige wechselt auf „Gesteuert über Wandschalter“, Whiteboard-Einstellung verfällt, laufender Effekt bricht ab.",
+   "status": 0
+  },
+  {
+   "title": "Licht: Effekte mit allen Leuchten",
+   "description": "Einlauf, Siegerehrung, Welle, Atmen, Wechselspiel, Feierabend-Warnung starten. Ablauf in der Halle prüfen; „Effekt stoppen“ stellt das Licht von vorher wieder her. Reaktionszeit über Bluetooth beobachten.",
+   "status": 0
+  },
+  {
+   "title": "Licht: Effekte mit ausgewählten Leuchten",
+   "description": "„Nur ausgewählte Leuchten“, z. B. Bahn 2+3 antippen; Spotlight und andere Effekte laufen nur über die Auswahl (Spotlight: Rest gedimmt).",
+   "status": 0
+  },
+  {
+   "title": "Licht: Effekt-Einstellungen",
+   "description": "Je Effekt beide Lichtstärken, Dauer, Ablauf (von vorne / hin und zurück) und Wiederholen (1×–10×, Endlos) ändern. Änderungen wirken bei laufendem Effekt sofort und bleiben am Whiteboard gespeichert; „Standard“ setzt zurück.",
+   "status": 0
+  },
+  {
+   "title": "Licht: Aktivität Halle",
+   "description": "Admin → Aktivität Halle → Reiter „Lichtsteuerung“ öffnet dieselbe Steuerung. Live-Übersicht zeigt die Bahnbeleuchtung live statt Testdaten.",
+   "status": 0
+  },
+  {
+   "title": "Licht: Leuchten-Treiber beobachten",
+   "description": "Nach den ersten Veranstaltungen mit Effekten prüfen, ob Leuchten flackern oder ausfallen; ggf. Effekte langsamer stellen.",
+   "status": 0
+  }
+ ]
+}
