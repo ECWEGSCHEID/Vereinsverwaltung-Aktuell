@@ -15,7 +15,7 @@
       }
     })();
   </script>
-  <script src="ecw-site-base.js?v=3.1.184.041226"></script>
+  <script src="ecw-site-base.js?v=3.1.185.041226"></script>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title>EC Wegscheid Turnierauswertung – Version 2.9.27 · Vereinsverwaltung</title>
@@ -745,7 +745,7 @@ html.embedded-admin .btn-section-start-fixed {right:22px!important;bottom:82px!i
 }
 </style>
 
-  <script type="module" src="ecw-auswertung-firebase-transfer.js?v=3.1.25.171126"></script>
+  <script type="module" src="ecw-auswertung-firebase-transfer.js?v=3.1.185"></script>
 
   <style id="ecw-cup-optik-3-1-128">
     /* Gruppenseite: sechseckige Buttons wie auf der Startseite */
@@ -775,55 +775,6 @@ html.embedded-admin .btn-section-start-fixed {right:22px!important;bottom:82px!i
       <div id="loginError" class="login-error"></div>
     </div>
   </div>
-
-  <div id="legacyMigrationOverlay" class="login-overlay" style="display:none">
-    <div class="login-card" style="width:min(620px,96vw);max-height:90vh;overflow:auto">
-      <h2>Turnierauswertung übernehmen</h2>
-      <p style="color:#ddd;font-size:.9rem;line-height:1.45;margin-bottom:10px">
-        Einmalige Übernahme aus dem bisherigen Firebase-Projekt
-        <b>turnierauswertung-a36fe</b> in die zentrale Vereinsverwaltung.
-      </p>
-
-      <div id="legacyMigrationStatus"
-           style="display:block;color:#fff;background:rgba(255,255,255,.10);
-                  padding:12px;border-radius:8px;min-height:48px;margin:10px 0;
-                  border:1px solid rgba(255,255,255,.22);font-weight:700">
-        Bereit zur Datenübernahme.
-      </div>
-
-      <div id="legacyMigrationProgressWrap"
-           style="display:none;margin:10px 0 14px;padding:12px;border-radius:8px;
-                  background:rgba(0,0,0,.28);border:1px solid rgba(255,255,255,.18)">
-        <div style="display:flex;align-items:center;gap:10px;margin-bottom:8px">
-          <span id="legacyMigrationSpinner"
-                style="display:inline-block;width:18px;height:18px;border:3px solid rgba(255,255,255,.25);
-                       border-top-color:#fff;border-radius:50%;animation:ecwMigSpin .8s linear infinite"></span>
-          <b id="legacyMigrationCurrentStep">Vorbereitung …</b>
-        </div>
-        <div style="height:9px;border-radius:999px;background:rgba(255,255,255,.16);overflow:hidden">
-          <div id="legacyMigrationProgressBar"
-               style="height:100%;width:0%;background:#22c55e;transition:width .25s ease"></div>
-        </div>
-        <div id="legacyMigrationPercent" style="font-size:.78rem;color:#ddd;margin-top:5px">0 %</div>
-        <div id="legacyMigrationLog"
-             style="margin-top:10px;max-height:180px;overflow:auto;font-size:.78rem;
-                    line-height:1.45;color:#ddd;font-family:Consolas,monospace;
-                    background:rgba(0,0,0,.20);padding:8px;border-radius:6px"></div>
-      </div>
-
-      <input id="legacyMigrationEmail" type="email" autocomplete="username"
-             placeholder="E-Mail der bisherigen Turnierauswertung">
-      <input id="legacyMigrationPassword" type="password" autocomplete="current-password"
-             placeholder="Passwort der bisherigen Turnierauswertung">
-
-      <button id="legacyMigrationRunBtn" type="button">Daten jetzt übernehmen</button>
-      <button id="legacyMigrationCancelBtn" onclick="closeLegacyMigration()" style="background:#444">Abbrechen</button>
-    </div>
-  </div>
-
-  <style>
-    @keyframes ecwMigSpin{to{transform:rotate(360deg)}}
-  </style>
 
   <a id="ecwStandaloneReturn" href="index.html#startseite" class="btn-startmenu-fixed" style="display:none;text-decoration:none;right:20px;bottom:20px;">⌂ Zurück zur Vereinsverwaltung</a>
   <script>if(window.self===window.top)document.getElementById('ecwStandaloneReturn').style.display='block';</script>
@@ -1279,7 +1230,7 @@ html.embedded-admin .btn-section-start-fixed {right:22px!important;bottom:82px!i
   <script src="ecw-auslosung-cup-skmr.js?v=cup-skmr-4"></script>
   <script src="js/auswertung-teil-04.js?v=2.9.29"></script>
   <script src="js/auswertung-teil-05.js?v=jm-20261124-zeit"></script>
-  <script src="js/auswertung-teil-06.js?v=3.1.31.171126"></script>
+  <script src="js/auswertung-teil-06.js?v=3.1.185"></script>
   <script src="js/cup-finale-siegerliste.js?v=2.9.29"></script>
   <script src="js/cup-einzeln.js?v=7"></script>
 

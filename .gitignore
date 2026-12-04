@@ -1,0 +1,9 @@
+# Python-Zwischendateien
+__pycache__/
+*.pyc
+# Node-Abhängigkeiten der Server-Funktion
+node_modules/
+# Betriebssystem-Dateien
+.DS_Store
+Thumbs.db
+desktop.ini

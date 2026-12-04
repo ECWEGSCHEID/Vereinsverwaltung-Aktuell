@@ -232,7 +232,6 @@ let dbRef = null;
 let useFirebase = false;
 let centralBackend = '';
 let centralStateSeen = false;
-let legacyMigrationTried = false;
 
 const CENTRAL_FIREBASE_CONFIG = {
   apiKey: "AIzaSyDmK54G30_JK8ma8tJ7YWyza-OrdrUC24I",
