@@ -1,8 +1,9 @@
 EC Wegscheid · Einrichtungstermin „Technik Halle“ (StockTV, Licht, Heizung)
 ============================================================================
-Ziel: An einem Termin am Vereins-PC alles einbinden – auf EINEM Raspberry Pi 3B in der Halle.
-Der Pi übernimmt Licht (Casambi/Bluetooth), StockTV-Status und Heizung (Homematic IP über
-das Internet). Er meldet sich bei Firebase mit demselben Server-Zugang wie der ECWDRUCKSERVER an. Claude ist über die Claude-Desktop-App
+Ziel: An einem Termin am Vereins-PC alles einbinden – auf EINEM Raspberry Pi 3B in der Halle:
+dem ECWDRUCKSERVER. Er läuft bereits (Druck, Temperaturen, StockTV-Status, Heizung), steht
+direkt neben einer Bahnleuchte und hängt per LAN am Router. Das Licht (Casambi/Bluetooth)
+kommt als weiterer Dienst dazu. WLAN bleibt eingeschaltet (Drucker und Sensoren brauchen es). Claude ist über die Claude-Desktop-App
 mit dem Vereins-PC verbunden und führt die Befehle selbst aus (CMD/PowerShell, SSH zum
 Raspberry Pi bzw. ECWDRUCKSERVER, Firebase CLI, GitHub). Du machst nur, was Claude nicht
 darf: Kennwörter eingeben, Anmeldungen, Freigaben bestätigen und in der Halle nachsehen.
@@ -46,28 +47,26 @@ C) ABLAUF AM TERMIN
 [C]   Netzwerk prüfen: ECWDRUCKSERVER, Raspberry Pi, 4 StockTVs, Whiteboard erreichbar?
 [C]   Per SSH auf ECWDRUCKSERVER: laufende Dienste (Druck, Temperatur, StockTV, Homematic),
       Logs, Python-Version, Bluetooth vorhanden?
-[C]   Festhalten, welche Dienste bisher auf dem ECWDRUCKSERVER laufen. StockTV-Status und
-      Homematic ziehen auf den Hallen-Pi um und werden danach auf dem ECWDRUCKSERVER
-      abgeschaltet (sonst laufen sie doppelt). Druck und Temperaturen bleiben, wo sie sind.
+[C]   Sicherung: Dienste, Programme und Zugangsdateien des ECWDRUCKSERVER auflisten und
+      die Programmdateien in C:\ECW-Technik sichern (Zugangsdateien bleiben auf dem Pi).
 
-2. Raspberry Pi 3B in der Halle (ein Pi für alles)
-[DU]  Netzteil anstecken. SD-Karte mit Raspberry Pi Imager (Raspberry Pi OS Lite, WLAN, SSH,
-      Benutzer „administrator“) – Claude führt dich durch die Einstellungen.
-[C]   Pi im Netz finden, feste IP in der Fritzbox vorschlagen, SSH-Schlüssel vom Vereins-PC
-      einrichten (danach keine Kennwort-Eingabe mehr nötig).
+2. Raspberry Pi 3B = ECWDRUCKSERVER (ein Pi für alles)
+[DU]  Original-Netzteil (5,1 V / 2,5 A) anstecken.
+[C]   SSH-Schlüssel vom Vereins-PC einrichten (danach keine Kennwort-Eingabe mehr nötig),
+      feste IP in der Fritzbox prüfen.
 [C]   Stromversorgung prüfen: vcgencmd get_throttled muss 0x0 ergeben (sonst Unterspannung,
-      v. a. unter Last mit Bluetooth). Der Pi hängt fest per LAN am Router → WLAN abschalten
-      (dtoverlay=disable-wifi in /boot/firmware/config.txt), damit Bluetooth den Funkchip
-      allein nutzt und der Pi weniger Strom braucht.
+      v. a. unter Last, wenn Bluetooth und WLAN gleichzeitig arbeiten).
+      WLAN bleibt an (Drucker, Sensoren). WLAN und Bluetooth teilen sich beim Pi 3B einen
+      Funkchip: Läuft Casambi im Test nicht stabil, kommt ein USB-Bluetooth-Stick dazu
+      (ca. 10 €), den ecw_licht.py dann nutzt.
 [C]   Standort: Der Pi steht direkt neben einer Bahnleuchte – Bluetooth-Reichweite passt.
       Kurz bestätigen mit python3 ecw_licht.py --scan; WLAN/LAN zu StockTVs und Whiteboard prüfen.
-[C]   Firebase-Zugang vom ECWDRUCKSERVER übernehmen (ecw_druckserver.py,
-      ecw_temperatur_sender.py, Zugangsdatei mit chmod 600) und mit einem Lesetest prüfen.
+[C]   Prüfen, dass Temperatur-Sensoren und Druck weiterlaufen, während Casambi verbunden ist
+      (Bluetooth und WLAN gleichzeitig).
 [DU]  Fritzbox: feste IP für den Pi bestätigen (Kennwort der Fritzbox gibst du selbst ein).
 
 3. StockTV
-[C]   ecw_stocktv_status.py + Dienst auf den Pi übertragen, starten, Meldung in Firebase prüfen,
-      dann den Dienst auf dem ECWDRUCKSERVER abschalten.
+[C]   Dienst ecw-stocktv-status prüfen (läuft bereits auf dem Pi, meldet die 4 StockTVs).
 [BEIDE] Klären, was zusätzlich eingebunden werden soll (z. B. Ein/Aus schalten, Anzeige im
       Whiteboard, Laufzeiten). Danach umsetzen.
 [DU]  Whiteboard-IP in der Fritzbox fest vergeben.
@@ -94,9 +93,7 @@ C) ABLAUF AM TERMIN
       Browser prüfen, dass Heizungs-, Whiteboard- und Lichtstatus lesbar sind.
 
 6. Heizung (Homematic IP)
-[C]   Bibliothek homematicip installieren, Zugang (config.ini) vom ECWDRUCKSERVER übernehmen
-      (chmod 600), ecw_homematic.py --dry-run testen, Dienst ecw-homematic auf dem Pi starten,
-      danach auf dem ECWDRUCKSERVER abschalten.
+[C]   Dienst ecw-homematic prüfen (Logs, ecw_homematic.py --dry-run, letzter Status in Firebase).
 [C]   Aktivität Halle → Temperaturen: Räume, Türkontakte, Gerätezustand werden live angezeigt.
 [BEIDE] Test: Boost Küche ein → im Homematic-App prüfen → Boost aus. Soll-Temperatur
       einmal ändern und zurückstellen.
