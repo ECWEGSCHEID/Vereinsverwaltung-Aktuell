@@ -1,0 +1,17 @@
+[Unit]
+Description=EC Wegscheid Licht Halle (Casambi Bluetooth, Status und Befehle)
+Wants=network-online.target bluetooth.target
+After=network-online.target bluetooth.target
+
+[Service]
+Type=simple
+User=administrator
+WorkingDirectory=/home/administrator
+ExecStart=/usr/bin/python3 /home/administrator/ecw_licht.py --run
+Restart=always
+RestartSec=20
+UMask=0077
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

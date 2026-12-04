@@ -6,8 +6,11 @@ function ecwHeizungErlaubt() {
     || get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('heizung', false) == true);
 }
 
-// Homematic-Status: schreibt nur der ECWDRUCKSERVER. Lesen über die bestehende Regel für „technik“.
+// Homematic-Status: schreibt nur der ECWDRUCKSERVER.
+// Lesen: angemeldete Benutzer (Aktivität Halle). Ohne diese Zeile meldet Firebase
+// „Missing or insufficient permissions“ – eine allgemeine Leseregel für „technik“ gibt es nicht.
 match /technik/homematicStatus {
+  allow read: if request.auth != null;
   allow write: if ecwPrintServer();
 }
 
