@@ -103,6 +103,14 @@ input[type=range]::-moz-range-thumb{width:42px;height:42px;border-radius:50%;bac
 .fxrun .st{flex:1;font-size:17px;font-weight:800;color:var(--light);min-width:200px}
 .btn.stop{flex:0 0 auto;min-width:220px;background:linear-gradient(160deg,#ffffff,#c9ced4);color:#7a0f19;border-color:#fff;font-size:20px}
 .btn.small{flex:0 0 auto;min-height:48px;font-size:15px}
+.fxset{margin-top:16px;padding-top:14px;border-top:2px solid var(--silver-dim)}
+.fxsethead{display:flex;align-items:center;gap:12px;flex-wrap:wrap;font-size:14px;font-weight:800;letter-spacing:.1em;text-transform:uppercase}
+.fxsethead select{min-height:50px;font-size:18px;font-weight:800;color:#fff;background:#6a0a14;border:2px solid var(--silver-dim);border-radius:10px;padding:0 12px;text-transform:none;letter-spacing:0}
+.fxsliders{display:grid;grid-template-columns:1fr 1fr;gap:24px;margin-top:6px}
+@media (max-width:800px){.fxsliders{grid-template-columns:1fr}}
+.fxsliders label{display:grid;grid-template-columns:1fr auto;align-items:baseline;font-size:16px;font-weight:700}
+.fxsliders label b{font-size:24px;color:var(--light)}
+.fxsliders input{grid-column:1 / -1}
 .lamp.sel{outline:4px dashed #fff;outline-offset:3px}
 .lamp.sel::after{content:"✓";position:absolute;top:2px;right:6px;font-size:16px;font-weight:900;color:#fff}
 
@@ -183,6 +191,15 @@ input[type=range]::-moz-range-thumb{width:42px;height:42px;border-radius:50%;bac
       <button class="btn small" id="selClear" hidden>Auswahl löschen</button>
     </div>
     <div class="fxgrid" id="fxGrid"></div>
+    <div class="fxset">
+      <div class="fxsethead"><span>Lichtstärken einstellen für</span>
+        <select id="fxSelect" aria-label="Effekt für Einstellungen"></select>
+        <button class="btn small" id="fxReset">Standard</button></div>
+      <div class="fxsliders">
+        <label><span id="lblHoch"></span><b id="valHoch"></b><input type="range" id="slHoch" min="10" max="100" step="5"></label>
+        <label><span id="lblTief"></span><b id="valTief"></b><input type="range" id="slTief" min="10" max="100" step="5"></label>
+      </div>
+    </div>
     <div class="fxrun">
       <div class="st" id="fxState">Kein Effekt aktiv</div>
       <button class="btn stop" id="fxStop" hidden>■ Effekt stoppen</button>
@@ -213,7 +230,7 @@ input[type=range]::-moz-range-thumb{width:42px;height:42px;border-radius:50%;bac
 </div>
 
 <script type="module">
-/* EC Wegscheid · Lichtsteuerung Halle · V1.4
+/* EC Wegscheid · Lichtsteuerung Halle · V1.5
    Bedienung am Whiteboard (auch ohne Anmeldung) und in „Aktivität Halle“.
    Befehle gehen als Dokument in die Sammlung „lichtBefehle“. Der Raspberry Pi in der Halle
    prüft den Code, schaltet die Casambi-Leuchten per Bluetooth und meldet den Zustand in
@@ -403,33 +420,47 @@ const rowsOf=keys=>[...new Set(keys.map(k=>+k.split('-')[1]))].sort((a,b)=>a-b);
 const lanesOf=keys=>[...new Set(keys.map(k=>+k.split('-')[0]))].sort((a,b)=>a-b);
 const L=k=>+k.split('-')[1], B=k=>+k.split('-')[0];
 const frame=(ms,keys,f)=>({ms,werte:Object.fromEntries(keys.map(k=>[k,f(k)]))});
+// w = {hoch, tief}: die beiden einstellbaren Lichtstärken des Effekts (in %)
+const mitte=(w,t)=>Math.round((w.tief+(w.hoch-w.tief)*t)/5)*5;
 const EFFEKTE={
- einlauf:{name:'Einlauf / Eröffnung',info:'Bahn für Bahn von außen nach innen',loop:false,frames(keys){
+ einlauf:{name:'Einlauf / Eröffnung',info:'Bahn für Bahn von außen nach innen',loop:false,
+  werte:{hoch:['Bahnen hell',100],tief:['Start gedimmt',10]},frames(keys,w){
   const lanes=lanesOf(keys),mid=(lanes[0]+lanes.at(-1))/2;
   const stufen=[...new Set(lanes.map(b=>Math.abs(b-mid)))].sort((a,b)=>b-a);
-  const fr=[frame(1200,keys,()=>10)];let hell=new Set();
-  for(const d of stufen){lanes.filter(b=>Math.abs(b-mid)===d).forEach(b=>hell.add(b));const h=new Set(hell);fr.push(frame(1000,keys,k=>h.has(B(k))?100:10));}
+  const fr=[frame(1200,keys,()=>w.tief)];let hell=new Set();
+  for(const d of stufen){lanes.filter(b=>Math.abs(b-mid)===d).forEach(b=>hell.add(b));const h=new Set(hell);fr.push(frame(1000,keys,k=>h.has(B(k))?w.hoch:w.tief));}
   return fr;}},
- siegerehrung:{name:'Siegerehrung',info:'Lauflicht hinten → vorne, 3 Durchgänge',loop:false,frames(keys){
+ siegerehrung:{name:'Siegerehrung',info:'Lauflicht hinten → vorne, 3 Durchgänge',loop:false,
+  werte:{hoch:['Lauflicht',100],tief:['Hintergrund',15]},frames(keys,w){
   const rows=rowsOf(keys).reverse(),fr=[];
-  for(let i=0;i<3;i++)rows.forEach(r=>fr.push(frame(500,keys,k=>L(k)===r?100:15)));
-  fr.push(frame(500,keys,()=>100));return fr;}},
- spotlight:{name:'Spotlight',info:'Auswahl hell, Rest gedimmt',loop:true,nurAuswahl:true,frames(keys){
+  for(let i=0;i<3;i++)rows.forEach(r=>fr.push(frame(500,keys,k=>L(k)===r?w.hoch:w.tief)));
+  fr.push(frame(500,keys,()=>w.hoch));return fr;}},
+ spotlight:{name:'Spotlight',info:'Auswahl hell, Rest gedimmt',loop:true,nurAuswahl:true,
+  werte:{hoch:['Auswahl',100],tief:['Rest der Halle',15]},frames(keys,w){
   const alle=Object.keys(lamps),sel=new Set(keys);
-  return [frame(1000,alle,k=>sel.has(k)?100:15)];}},
- welle:{name:'Welle',info:'Helligkeit wandert vor und zurück',loop:true,frames(keys){
+  return [frame(1000,alle,k=>sel.has(k)?w.hoch:w.tief)];}},
+ welle:{name:'Welle',info:'Helligkeit wandert vor und zurück',loop:true,
+  werte:{hoch:['Wellenberg',100],tief:['Grundlicht',20]},frames(keys,w){
   const rows=rowsOf(keys),seq=rows.concat(rows.slice(1,-1).reverse());
-  return seq.map(r=>frame(600,keys,k=>{const d=Math.abs(L(k)-r);return d===0?100:d===1?50:20;}));}},
- atmen:{name:'Atmen',info:'Langsam heller und dunkler',loop:true,frames(keys){
-  return [30,50,70,90,100,90,70,50].map(v=>frame(700,keys,()=>v));}},
- wechsel:{name:'Wechselspiel',info:'Außen und innen abwechselnd',loop:true,frames(keys){
-  const lanes=lanesOf(keys);
+  return seq.map(r=>frame(600,keys,k=>{const d=Math.abs(L(k)-r);return d===0?w.hoch:d===1?mitte(w,.5):w.tief;}));}},
+ atmen:{name:'Atmen',info:'Langsam heller und dunkler',loop:true,
+  werte:{hoch:['Am hellsten',100],tief:['Am dunkelsten',30]},frames(keys,w){
+  return [0,.3,.6,.85,1,.85,.6,.3].map(t=>frame(700,keys,()=>mitte(w,t)));}},
+ wechsel:{name:'Wechselspiel',info:'Außen und innen abwechselnd',loop:true,
+  werte:{hoch:['Hell',100],tief:['Gedimmt',20]},frames(keys,w){
   let a=k=>B(k)===1||B(k)===4;                                  // außen
   if(!keys.some(a)||keys.every(a))a=k=>L(k)%2===1;              // sonst: Reihen abwechselnd
-  return [frame(2500,keys,k=>a(k)?100:20),frame(2500,keys,k=>a(k)?20:100)];}},
- feierabend:{name:'Feierabend-Warnung',info:'2× kurz dunkler, dann gedimmt',loop:false,frames(keys){
-  return [30,100,30,100,40].map((v,i)=>frame(i<4?600:500,keys,()=>v));}}
+  return [frame(2500,keys,k=>a(k)?w.hoch:w.tief),frame(2500,keys,k=>a(k)?w.tief:w.hoch)];}},
+ feierabend:{name:'Feierabend-Warnung',info:'2× kurz dunkler, dann gedimmt',loop:false,
+  werte:{hoch:['Danach gedimmt',40],tief:['Warnung (dunkel)',30]},frames(keys,w){
+  return [w.tief,100,w.tief,100,w.hoch].map((v,i)=>frame(i<4?600:500,keys,()=>v));}}
 };
+// Eingestellte Lichtstärken je Effekt – auf diesem Gerät gemerkt
+const FX_KEY='ecw-licht-effektwerte-v1';
+let fxWerte={};try{fxWerte=JSON.parse(localStorage.getItem(FX_KEY))||{};}catch(_){}
+const wOf=id=>{const d=EFFEKTE[id].werte,v=fxWerte[id]||{};
+ const z=(x,def)=>Number.isFinite(x)&&x>=10&&x<=100?x:def;return {hoch:z(v.hoch,d.hoch[1]),tief:z(v.tief,d.tief[1])};};
+let fxSel='einlauf';
 let scope='alle',selected=new Set(),fx=null;   // fx = {id,snapshot,timer}
 
 function renderFx(){
@@ -442,25 +473,45 @@ function renderFx(){
   const b=document.createElement('button');b.className='sec fx'+(fx?.id===id?' running':'');
   b.innerHTML=`${e.name}<small>${e.nurAuswahl&&scope==='alle'?'nur mit ausgewählten Leuchten':e.info}</small>`;
   b.disabled=!unlocked||(scope==='auswahl'&&!selected.size)||(e.nurAuswahl&&scope==='alle');
-  b.onclick=()=>startFx(id);g.appendChild(b);
+  b.onclick=()=>{fxSel=id;startFx(id);};g.appendChild(b);
  }
+ const sel=$('fxSelect');
+ if(!sel.options.length)Object.entries(EFFEKTE).forEach(([id,e])=>sel.add(new Option(e.name,id)));
+ sel.value=fxSel;const e0=EFFEKTE[fxSel],w0=wOf(fxSel);
+ $('lblHoch').textContent=e0.werte.hoch[0];$('lblTief').textContent=e0.werte.tief[0];
+ $('valHoch').textContent=w0.hoch+' %';$('valTief').textContent=w0.tief+' %';
+ if(document.activeElement!==$('slHoch'))$('slHoch').value=w0.hoch;
+ if(document.activeElement!==$('slTief'))$('slTief').value=w0.tief;
  const liveFx=live()&&report?.effekt?EFFEKTE[report.effekt]?.name||report.effekt:null;
  const name=fx?EFFEKTE[fx.id].name:liveFx;
  $('fxState').textContent=name?'▶ Effekt läuft: '+name:'Kein Effekt aktiv';
  $('fxStop').hidden=!name||!unlocked;
 }
+$('fxSelect').onchange=e=>{fxSel=e.target.value;render();};
+let fxT=null;
+function fxWertGeaendert(){
+ fxWerte[fxSel]={hoch:+$('slHoch').value,tief:+$('slTief').value};
+ try{localStorage.setItem(FX_KEY,JSON.stringify(fxWerte));}catch(_){}
+ render();resetIdle();
+ clearTimeout(fxT);                      // läuft dieser Effekt gerade, mit neuen Werten weiter
+ fxT=setTimeout(()=>{if(fx?.id===fxSel||(live()&&report?.effekt===fxSel))startFx(fxSel,true);},500);
+}
+$('slHoch').oninput=fxWertGeaendert;$('slTief').oninput=fxWertGeaendert;
+$('fxReset').onclick=()=>{delete fxWerte[fxSel];try{localStorage.setItem(FX_KEY,JSON.stringify(fxWerte));}catch(_){}
+ $('slHoch').blur();$('slTief').blur();render();if(fx?.id===fxSel)startFx(fxSel,true);};
 $('scopeAll').onclick=()=>{scope='alle';render();};
 $('scopeSel').onclick=()=>{scope='auswahl';render();};
 $('selClear').onclick=()=>{selected.clear();render();};
 
 function fxKeys(){return scope==='alle'?Object.keys(lamps):[...selected];}
-async function startFx(id){
+async function startFx(id,neustart=false){
  if(!unlocked)return;
- const e=EFFEKTE[id],keys=fxKeys();if(!keys.length)return;
+ const e=EFFEKTE[id],keys=neustart&&fx?.keys||fxKeys(),w=wOf(id);if(!keys.length)return;
+ const snap=neustart&&fx?.snapshot;
  stopFxLocal(false);resetIdle();
  if(live()){
   msg('Effekt wird gestartet …');
-  try{const r=await befehl({aktion:'effekt',effekt:id,leuchten:keys.map(keyName)},code);
+  try{const r=await befehl({aktion:'effekt',effekt:id,leuchten:keys.map(keyName),hoch:w.hoch,tief:w.tief},code);
    if(r.status==='ausgefuehrt')msg('✓ Effekt '+e.name+' läuft','ok');
    else if(r.status==='abgelehnt')lock('Code nicht mehr gültig – bitte neu eingeben');
    else msg(r.detail||'Effekt konnte nicht gestartet werden','err');
@@ -468,8 +519,8 @@ async function startFx(id){
   return;
  }
  // Simulation: Bilder lokal abspielen
- const frames=e.frames(keys);
- fx={id,snapshot:JSON.parse(JSON.stringify(lamps)),timer:null};mode='whiteboard';
+ let frames=e.frames(keys,w);
+ fx={id,keys,snapshot:snap||JSON.parse(JSON.stringify(lamps)),timer:null};mode='whiteboard';
  let i=0;
  const step=()=>{
   if(!fx||fx.id!==id)return;
@@ -479,7 +530,7 @@ async function startFx(id){
   if(i>=frames.length){if(e.loop)i=0;else{fx=null;msg('Effekt '+e.name+' beendet','ok');render();return;}}
   fx.timer=setTimeout(step,f.ms);
  };
- msg('Simulation – Effekt '+e.name+' (keine Leuchte wird geschaltet)');step();
+ if(!neustart)msg('Simulation – Effekt '+e.name+' (keine Leuchte wird geschaltet)');step();
 }
 function stopFxLocal(restore=true){
  if(!fx)return;clearTimeout(fx.timer);
