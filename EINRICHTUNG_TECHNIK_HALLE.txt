@@ -1,0 +1,114 @@
+EC Wegscheid · Einrichtungstermin „Technik Halle“ (StockTV, Licht, Heizung)
+============================================================================
+Ziel: An einem Termin am Vereins-PC alles einbinden. Claude ist über die Claude-Desktop-App
+mit dem Vereins-PC verbunden und führt die Befehle selbst aus (CMD/PowerShell, SSH zum
+Raspberry Pi bzw. ECWDRUCKSERVER, Firebase CLI, GitHub). Du machst nur, was Claude nicht
+darf: Kennwörter eingeben, Anmeldungen, Freigaben bestätigen und in der Halle nachsehen.
+
+Zeichen:  [C] = macht Claude   [DU] = machst du   [BEIDE] = gemeinsam prüfen
+
+
+A) VORHER ERLEDIGEN (ohne Claude, ca. 30 Minuten)
+-------------------------------------------------
+[DU] 1. Netzteil für den Raspberry Pi 3B: offizielles Micro-USB 5,1 V / 2,5 A.
+[DU] 2. Vereins-PC: Claude-Desktop-App installieren (https://claude.ai/download) und mit
+        DEINEM Claude-Konto anmelden.
+[DU] 3. Arbeitsordner anlegen:  C:\ECW-Technik
+[DU] 4. Programme auf dem Vereins-PC (falls noch nicht da):
+        - Git für Windows        https://git-scm.com/download/win
+        - Node.js (LTS)          https://nodejs.org   (für die Firebase CLI)
+        - OpenSSH-Client ist in Windows 10/11 dabei (Test in CMD: ssh -V)
+[DU] 5. Bereitlegen (NICHT an Claude schicken, nur selbst eintippen, wenn gefragt):
+        - Benutzer/Kennwort des Raspberry Pi bzw. ECWDRUCKSERVER
+        - Passwort des Casambi-Netzwerks (Casambi-App → Netzwerk → Einstellungen)
+        - deinen gewünschten 6-stelligen Code für die Lichtsteuerung
+        - Google-Konto, mit dem Firebase verwaltet wird
+[DU] 6. Pull-Anfrage #179 (Lichtsteuerung) in GitHub zusammenführen:
+        Pull-Anfragen → #179 → „Pull-Anfrage zusammenführen“.
+
+
+B) VERBINDUNG HERSTELLEN (am Termin, 5 Minuten)
+------------------------------------------------
+[DU] 7. Am Vereins-PC die Claude-Desktop-App öffnen und DIESE Unterhaltung im Projekt
+        „Vereinsverwaltung Überprüfen“ aufrufen.
+[DU] 8. Im Eingabefeld auf „+“ → „Ordner hinzufügen“ → C:\ECW-Technik auswählen.
+        Damit kann Claude auf dem Vereins-PC Befehle ausführen.
+[DU] 9. Schreib „Verbunden – los geht's“. Claude prüft dann selbst, was installiert ist
+        und welche Geräte im Netz erreichbar sind.
+        Freigabe-Abfragen (z. B. „Claude möchte … ausführen“) bestätigst du.
+
+
+C) ABLAUF AM TERMIN
+--------------------
+1. Bestandsaufnahme
+[C]   Netzwerk prüfen: ECWDRUCKSERVER, Raspberry Pi, 4 StockTVs, Whiteboard erreichbar?
+[C]   Per SSH auf ECWDRUCKSERVER: laufende Dienste (Druck, Temperatur, StockTV, Homematic),
+      Logs, Python-Version, Bluetooth vorhanden?
+[BEIDE] Klären: Ist der ECWDRUCKSERVER selbst der Raspberry Pi 3B? Hat er Bluetooth-Reichweite
+      zu einer Bahnleuchte? Dann kann das Licht dort mitlaufen und der zweite Pi entfällt.
+
+2. Raspberry Pi für das Licht (nur falls eigener Pi nötig)
+[DU]  Netzteil anstecken. SD-Karte mit Raspberry Pi Imager (Raspberry Pi OS Lite, WLAN, SSH,
+      Benutzer „administrator“) – Claude führt dich durch die Einstellungen.
+[C]   Pi im Netz finden, feste IP in der Fritzbox vorschlagen, SSH-Schlüssel vom Vereins-PC
+      einrichten (danach keine Kennwort-Eingabe mehr nötig).
+[DU]  Fritzbox: feste IP für den Pi bestätigen (Kennwort der Fritzbox gibst du selbst ein).
+
+3. StockTV
+[C]   Status-Dienst ecw-stocktv-status prüfen (läuft bereits, meldet die 4 StockTVs).
+[BEIDE] Klären, was zusätzlich eingebunden werden soll (z. B. Ein/Aus schalten, Anzeige im
+      Whiteboard, Laufzeiten). Danach umsetzen.
+[DU]  Whiteboard-IP in der Fritzbox fest vergeben.
+[C]   WHITEBOARD_IP in ecw_stocktv_status.py eintragen, auf ECWDRUCKSERVER ersetzen, testen.
+
+4. Licht (Casambi)
+[C]   Python-Bibliothek installieren:  pip install --user --break-system-packages casambi-bt
+[C]   ecw_licht.py, ecw_druckserver.py, ecw_temperatur_sender.py auf den Pi kopieren.
+[C]   python3 ecw_licht.py --scan   → Adresse des Casambi-Netzwerks ermitteln.
+[DU]  Zugangsdatei ~/.ecw-licht.json am Pi selbst ausfüllen (Claude öffnet sie im Editor):
+      Casambi-Passwort und Code-Hash. Den Code tippst du nur in die Hash-Abfrage
+      (verdeckte Eingabe) – er erscheint nirgends im Klartext.
+[C]   chmod 600 setzen, python3 ecw_licht.py --list  → alle 16 Leuchten müssen erscheinen,
+      Zustände mit der Casambi-App vergleichen.
+[C]   Dienst ecw-licht.service einrichten und starten, Logs prüfen.
+
+5. Firebase-Regeln
+[DU]  In CMD:  firebase login   (Anmeldung im Browser mit dem Google-Konto)
+[C]   Aktuelle Firestore-Regeln sichern (Kopie in C:\ECW-Technik), Regelblöcke einfügen:
+      firebase-regelblock-licht.txt, firebase-regelblock-heizung.txt (mit Leseregel),
+      firebase-regelblock-whiteboard-status.txt (mit Leseregel).
+[DU]  Die geänderten Regeln kurz ansehen und freigeben.
+[C]   Veröffentlichen (firebase deploy --only firestore:rules) und mit dem Admin-Konto im
+      Browser prüfen, dass Heizungs-, Whiteboard- und Lichtstatus lesbar sind.
+
+6. Heizung (Homematic IP)
+[C]   Dienst ecw-homematic prüfen (Logs, letzter Status in Firebase).
+[C]   Aktivität Halle → Temperaturen: Räume, Türkontakte, Gerätezustand werden live angezeigt.
+[BEIDE] Test: Boost Küche ein → im Homematic-App prüfen → Boost aus. Soll-Temperatur
+      einmal ändern und zurückstellen.
+
+7. Licht testen
+[DU]  Link „Lichtsteuerung“ am Whiteboard anlegen (Startseite → Links, eingebettet öffnen):
+      https://ecwegscheid.github.io/Vereinsverwaltung-Aktuell/ecw-lichtsteuerung.html
+[BEIDE] Testliste „Licht: …“ in der Vereinsverwaltung abarbeiten. Claude hakt ab, was
+      bestanden ist, und behebt Fehler direkt in GitHub.
+
+8. Abschluss
+[C]   Alles in GitHub dokumentieren (Anleitungen, Versionen), To-do „Technik Halle einbinden“
+      auf „Fertig“ setzen, offene Punkte neu eintragen.
+[DU]  Gangleuchten: Shelly ja/nein entscheiden.
+
+
+WAS CLAUDE NICHT MACHT
+----------------------
+- Keine Kennwörter, Codes oder Zugangsschlüssel eintippen oder im Chat anzeigen.
+- Keine Fritzbox- oder Router-Einstellungen ändern, ohne dass du es bestätigst.
+- Firebase-Regeln werden erst veröffentlicht, nachdem du die Änderung gesehen hast.
+- Vorher wird immer eine Sicherung der aktuellen Regeln bzw. Dateien angelegt.
+
+VORBEREITET (in GitHub, Zweig claude/lichtsteuerung-whiteboard / PR #179)
+-------------------------------------------------------------------------
+- ecw-lichtsteuerung.html, Reiter in ecw-aktivitaet-halle.html
+- ecw_licht.py + ecw-licht.service   (ENTWURF – wird am Termin mit den echten Leuchten getestet)
+- firebase-regelblock-licht.txt, -heizung.txt, -whiteboard-status.txt (Leseregeln ergänzt)
+- ANLEITUNG_HALLE_LICHT_WHITEBOARD.txt, checklisten/lichtsteuerung-todo-test.json

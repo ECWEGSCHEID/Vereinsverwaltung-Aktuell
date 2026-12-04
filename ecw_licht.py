@@ -1,0 +1,334 @@
+#!/usr/bin/env python3
+"""EC Wegscheid · Licht Halle (Casambi über Bluetooth) – ENTWURF, beim Einrichten testen.
+
+Läuft dauerhaft auf dem Raspberry Pi in der Halle (Dienst ecw-licht.service):
+  * verbindet sich per Bluetooth mit dem Casambi-Netzwerk (Bibliothek casambi-bt)
+  * schreibt technik/lichtStatus (jede Minute und nach jeder Änderung)
+  * verarbeitet lichtBefehle aus ecw-lichtsteuerung.html (pruefen, schalten, effekt, effekt_stopp)
+  * erkennt Bedienung am Wandschalter (Zustand ändert sich ohne eigenen Befehl) → modus "wandschalter"
+
+Aufruf:
+  python3 ecw_licht.py --scan        Casambi-Netzwerke in Reichweite anzeigen
+  python3 ecw_licht.py --list        verbinden und alle Leuchten mit Zustand anzeigen (ändert nichts)
+  python3 ecw_licht.py --run         Dienstbetrieb (Firebase lesen/schreiben, Leuchten schalten)
+
+Zugangsdaten NIE ins Repository. Datei ~/.ecw-licht.json (chmod 600):
+  {"casambi_adresse": "AA:BB:CC:DD:EE:FF",      # aus --scan
+   "casambi_passwort": "…",                      # Netzwerk-Passwort aus der Casambi-App
+   "code_hash": "<sha256 von 'ecw-licht|<6-stelliger Code>'>"}
+Code-Hash erzeugen:  python3 -c "import hashlib,getpass;print(hashlib.sha256(('ecw-licht|'+getpass.getpass('Code: ')).encode()).hexdigest())"
+Firebase-Anmeldung: wie ECWDRUCKSERVER (ecw_druckserver.py + ecw_temperatur_sender.py im selben Ordner).
+"""
+import argparse
+import asyncio
+import json
+import sys
+import time
+from pathlib import Path
+
+KONFIG = Path.home() / '.ecw-licht.json'
+BAHNEN, LEUCHTEN = 4, 4
+NAMEN = [f'Bahn {b} Leuchte {l}' for b in range(1, BAHNEN + 1) for l in range(1, LEUCHTEN + 1)]
+STATUS_ALLE = 60          # s – Status spätestens jede Minute
+BEFEHLE_ALLE = 2          # s – Befehle abholen
+BEFEHL_MAX_ALTER = 120    # s – ältere Befehle verwerfen
+MIN_SCHRITT = 0.5         # s – schneller nicht über Bluetooth
+FEHLVERSUCHE, SPERRE = 5, 15 * 60
+EFFEKTE = ('einlauf', 'siegerehrung', 'spotlight', 'welle', 'atmen', 'wechsel', 'feierabend')
+
+
+def konfig():
+    if not KONFIG.is_file() or KONFIG.stat().st_mode & 0o077:
+        sys.exit(f'{KONFIG} fehlt oder ist nicht geschützt (chmod 600)')
+    k = json.loads(KONFIG.read_text(encoding='utf-8'))
+    for f in ('casambi_adresse', 'casambi_passwort', 'code_hash'):
+        if not k.get(f):
+            sys.exit(f'{KONFIG}: Feld {f} fehlt')
+    return k
+
+
+# ---------------- Effekte (gleiche Abläufe wie EFFEKTE in ecw-lichtsteuerung.html) ----------------
+def _b(n): return int(n.split()[1])
+def _l(n): return int(n.split()[3])
+def _mitte(w, t): return int(round((w['tief'] + (w['hoch'] - w['tief']) * t) / 5) * 5)
+def _bild(keys, f): return {k: f(k) for k in keys}
+
+
+def effekt_pass(eid, keys, w):
+    rows = sorted({_l(k) for k in keys})
+    lanes = sorted({_b(k) for k in keys})
+    if eid == 'einlauf':
+        mid = (lanes[0] + lanes[-1]) / 2
+        stufen = sorted({abs(b - mid) for b in lanes}, reverse=True)
+        fr, hell = [_bild(keys, lambda k: w['tief'])], set()
+        for d in stufen:
+            hell |= {b for b in lanes if abs(b - mid) == d}
+            h = set(hell)
+            fr.append(_bild(keys, lambda k, h=h: w['hoch'] if _b(k) in h else w['tief']))
+        return fr
+    if eid == 'siegerehrung':
+        return [_bild(keys, lambda k, r=r: w['hoch'] if _l(k) == r else w['tief']) for r in reversed(rows)]
+    if eid == 'spotlight':
+        sel = set(keys)
+        return [_bild(NAMEN, lambda k: w['hoch'] if k in sel else w['tief'])]
+    if eid == 'welle':
+        def lv(k, r):
+            d = abs(_l(k) - r)
+            return w['hoch'] if d == 0 else _mitte(w, .5) if d == 1 else w['tief']
+        return [_bild(keys, lambda k, r=r: lv(k, r)) for r in rows]
+    if eid == 'atmen':
+        return [_bild(keys, lambda k, t=t: _mitte(w, t)) for t in (0, .3, .6, .85, 1)]
+    if eid == 'wechsel':
+        a = lambda k: _b(k) in (1, 4)
+        if not any(a(k) for k in keys) or all(a(k) for k in keys):
+            a = lambda k: _l(k) % 2 == 1
+        return [_bild(keys, lambda k: w['hoch'] if a(k) else w['tief']),
+                _bild(keys, lambda k: w['tief'] if a(k) else w['hoch'])]
+    if eid == 'feierabend':
+        return [_bild(keys, lambda k: w['tief']), _bild(keys, lambda k: 100)]
+    raise ValueError(eid)
+
+
+def effekt_ende(eid, keys, w):
+    if eid in ('einlauf', 'siegerehrung', 'feierabend'):
+        return _bild(keys, lambda k: w['hoch'])
+    return None   # Licht von vorher wiederherstellen
+
+
+# ---------------- Casambi ----------------
+class Licht:
+    def __init__(self, k):
+        self.k, self.casa, self.units = k, None, {}
+        self.erwartet = {}          # name -> (an, helligkeit) nach eigenem Befehl
+        self.modus = 'wandschalter'
+        self.geaendert = asyncio.Event()
+
+    async def verbinden(self):
+        from CasambiBt import Casambi, discover
+        geraete = await discover()
+        dev = next((d for d in geraete if d.address.upper() == self.k['casambi_adresse'].upper()), None)
+        if dev is None:
+            raise RuntimeError('Casambi-Netzwerk nicht in Reichweite: ' + self.k['casambi_adresse'])
+        self.casa = Casambi()
+        await self.casa.connect(dev, self.k['casambi_passwort'])
+        self.units = {u.name: u for u in self.casa.units}
+        fehlt = [n for n in NAMEN if n not in self.units]
+        if fehlt:
+            print('WARNUNG – in Casambi nicht gefunden:', ', '.join(fehlt))
+        self.casa.registerUnitChangedHandler(self._geaendert)
+
+    def _geaendert(self, unit):
+        z = self.zustand(unit.name)
+        soll = self.erwartet.get(unit.name)
+        if soll is not None and (z['an'] != soll[0] or (z['an'] and abs(z['helligkeit'] - soll[1]) > 3)):
+            self.modus = 'wandschalter'      # nicht von uns → Wandschalter / App
+            self.erwartet.clear()
+            if hasattr(self, 'on_fremd'):
+                self.on_fremd()
+        self.geaendert.set()
+
+    def zustand(self, name):
+        u = self.units.get(name)
+        if u is None or not getattr(u, 'online', True):
+            return {'an': False, 'helligkeit': 0, 'erreichbar': False}
+        dim = getattr(getattr(u, 'state', None), 'dimmer', None)
+        pct = round((dim or 0) * 100 / 255)
+        return {'an': bool(getattr(u, 'is_on', pct > 0)), 'helligkeit': pct, 'erreichbar': True}
+
+    async def setzen(self, werte):
+        """werte: name -> Helligkeit in % (0 = aus)."""
+        for name, pct in werte.items():
+            u = self.units.get(name)
+            if u is None:
+                continue
+            self.erwartet[name] = (pct > 0, pct)
+            await self.casa.setLevel(u, round(max(0, min(100, pct)) * 255 / 100))
+        self.modus = 'whiteboard'
+
+    async def trennen(self):
+        if self.casa:
+            await self.casa.disconnect()
+
+
+# ---------------- Firebase (über die Druckserver-Anmeldung) ----------------
+def fs():
+    import ecw_druckserver as ds
+    return ds
+
+
+def status_schreiben(token, licht, effekt):
+    from ecw_homematic import fs_wert
+    ds = fs()
+    leuchten = {n: licht.zustand(n) for n in NAMEN}
+    gruppen = {}
+    for b in range(1, BAHNEN + 1):
+        namen = [n for n in NAMEN if _b(n) == b]
+        gruppen[f'licht{b}'] = {'an': sum(leuchten[n]['an'] for n in namen), 'gesamt': len(namen)}
+    daten = {'leuchten': leuchten, 'gruppen': gruppen, 'modus': licht.modus, 'effekt': effekt}
+    name = f'projects/{ds.fb.PROJECT}/databases/(default)/documents/technik/lichtStatus'
+    ds.rest('POST', ':commit', token, {'writes': [{
+        'update': {'name': name, 'fields': {k: fs_wert(v) for k, v in daten.items()}},
+        'updateTransforms': [{'fieldPath': 'updatedAt', 'setToServerValue': 'REQUEST_TIME'}]}]})
+
+
+def offene_befehle(token):
+    ds = fs()
+    q = {'structuredQuery': {'from': [{'collectionId': 'lichtBefehle'}],
+         'where': {'fieldFilter': {'field': {'fieldPath': 'status'}, 'op': 'EQUAL', 'value': {'stringValue': 'offen'}}},
+         'limit': 20}}
+    return [x['document'] for x in ds.rest('POST', ':runQuery', token, q) if 'document' in x]
+
+
+def befehl_status(token, d, status, detail):
+    ds = fs()
+    ds.rest('POST', ':commit', token, {'writes': [{
+        'update': {'name': d['name'], 'fields': {'status': {'stringValue': status},
+                                                   'detail': {'stringValue': detail[:200]},
+                                                   'codeHash': {'stringValue': ''}}},
+        'updateMask': {'fieldPaths': ['status', 'detail', 'codeHash']},
+        'updateTransforms': [{'fieldPath': 'erledigt', 'setToServerValue': 'REQUEST_TIME'}],
+        'currentDocument': {'updateTime': d['updateTime']}}]})
+
+
+# ---------------- Dienst ----------------
+class Dienst:
+    def __init__(self, k, licht):
+        self.k, self.licht = k, licht
+        self.fehl, self.gesperrt_bis = [], 0
+        self.effekt, self.effekt_task, self.vorher = None, None, None
+        self.token, self.token_zeit = None, 0
+        licht.on_fremd = self.effekt_abbrechen
+
+    def tok(self):
+        if time.time() - self.token_zeit > 45 * 60:
+            self.token, self.token_zeit = fs().auth_token(), time.time()
+        return self.token
+
+    def code_ok(self, h):
+        if time.time() < self.gesperrt_bis:
+            return False
+        if h and h == self.k['code_hash']:
+            self.fehl = []
+            return True
+        self.fehl = [t for t in self.fehl if time.time() - t < SPERRE] + [time.time()]
+        if len(self.fehl) >= FEHLVERSUCHE:
+            self.gesperrt_bis, self.fehl = time.time() + SPERRE, []
+        return False
+
+    def effekt_abbrechen(self):
+        if self.effekt_task:
+            self.effekt_task.cancel()
+        self.effekt_task, self.effekt = None, None
+
+    async def effekt_lauf(self, eid, keys, w):
+        fr = effekt_pass(eid, keys, w)
+        if w['ablauf'] == 'pingpong' and len(fr) > 2:
+            fr = fr + fr[1:-1][::-1]
+        schritt = max(MIN_SCHRITT, w['dauer'] / len(fr))
+        runde = 0
+        try:
+            while True:
+                for b in fr:
+                    await self.licht.setzen(b)
+                    await asyncio.sleep(schritt)
+                runde += 1
+                if eid == 'spotlight':
+                    await asyncio.Event().wait()          # stehen lassen bis Stopp
+                if w['wdh'] and runde >= w['wdh']:
+                    break
+            ende = effekt_ende(eid, keys, w)
+            await self.licht.setzen(ende if ende is not None else self.vorher)
+        finally:
+            self.effekt, self.effekt_task = None, None
+            self.licht.geaendert.set()
+
+    async def ausfuehren(self, f, alter):
+        if alter > BEFEHL_MAX_ALTER:
+            return 'verworfen', 'Befehl zu alt'
+        if not self.code_ok(f.get('codeHash', '')):
+            return 'abgelehnt', 'Code falsch oder gesperrt'
+        a = f.get('aktion')
+        if a == 'pruefen':
+            return 'ausgefuehrt', 'Code richtig'
+        namen = [n for n in (f.get('leuchten') or []) if n in NAMEN]
+        if a == 'schalten':
+            if not namen:
+                return 'fehler', 'Keine bekannten Leuchten'
+            self.effekt_abbrechen()
+            pct = int(f.get('helligkeit') or 80) if f.get('an') else 0
+            await self.licht.setzen({n: pct for n in namen})
+            return 'ausgefuehrt', f'{len(namen)} Leuchte(n) ' + (f'auf {pct} %' if pct else 'aus')
+        if a == 'effekt':
+            eid = f.get('effekt')
+            if eid not in EFFEKTE or not namen:
+                return 'fehler', 'Effekt unbekannt'
+            w = {'hoch': int(f.get('hoch', 100)), 'tief': int(f.get('tief', 20)),
+                 'dauer': float(f.get('dauer', 4)), 'ablauf': f.get('ablauf', 'vorne'), 'wdh': int(f.get('wdh', 0))}
+            if not self.effekt:
+                self.vorher = {n: (z['helligkeit'] if z['an'] else 0)
+                               for n, z in ((n, self.licht.zustand(n)) for n in NAMEN)}
+            self.effekt_abbrechen()
+            self.effekt = eid
+            self.effekt_task = asyncio.create_task(self.effekt_lauf(eid, namen, w))
+            return 'ausgefuehrt', 'Effekt gestartet'
+        if a == 'effekt_stopp':
+            lief = self.effekt
+            self.effekt_abbrechen()
+            if lief and self.vorher:
+                await self.licht.setzen(self.vorher)
+            return 'ausgefuehrt', 'Effekt gestoppt'
+        return 'fehler', 'Befehl unbekannt'
+
+    async def lauf(self):
+        from ecw_homematic import zeit_sekunden
+        letzter_status = 0
+        while True:
+            try:
+                for d in offene_befehle(self.tok()):
+                    f = {k: fs().field(v) for k, v in d.get('fields', {}).items()}
+                    try:
+                        st, det = await self.ausfuehren(f, time.time() - zeit_sekunden(d['createTime']))
+                    except Exception as exc:
+                        st, det = 'fehler', 'Casambi: ' + str(exc)
+                    befehl_status(self.tok(), d, st, det)
+                    print(f"Befehl {f.get('aktion')}: {st} – {det}", flush=True)
+                if self.licht.geaendert.is_set() or time.time() - letzter_status > STATUS_ALLE:
+                    self.licht.geaendert.clear()
+                    status_schreiben(self.tok(), self.licht, self.effekt)
+                    letzter_status = time.time()
+            except Exception as exc:          # Netzwerk-/Firebase-Fehler: weiterlaufen
+                print('Fehler:', exc, flush=True)
+                self.token_zeit = 0
+            await asyncio.sleep(BEFEHLE_ALLE)
+
+
+async def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    m = ap.add_mutually_exclusive_group(required=True)
+    m.add_argument('--scan', action='store_true')
+    m.add_argument('--list', action='store_true')
+    m.add_argument('--run', action='store_true')
+    args = ap.parse_args()
+    if args.scan:
+        from CasambiBt import discover
+        for d in await discover():
+            print(d.address, getattr(d, 'name', ''))
+        return
+    k = konfig()
+    licht = Licht(k)
+    await licht.verbinden()
+    try:
+        if args.list:
+            for n in NAMEN:
+                print(n, licht.zustand(n))
+            andere = [n for n in licht.units if n not in NAMEN]
+            if andere:
+                print('Weitere Casambi-Geräte:', ', '.join(andere))
+            return
+        await Dienst(k, licht).lauf()
+    finally:
+        await licht.trennen()
+
+
+if __name__ == '__main__':
+    asyncio.run(main())
