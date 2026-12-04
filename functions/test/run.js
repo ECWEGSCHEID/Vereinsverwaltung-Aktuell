@@ -84,5 +84,10 @@ store.set('reservierungBuchungstage/'+D(1),{list:[live]});
  const ein=be._eingabe({...ok,kategorien:[{id:'a1',art:'A',name:'X\nY'},{id:'z',art:'Q',name:'falsch'}]});
  assert.strictEqual(ein.kategorien.length,1);assert(!ein.kategorien[0].name.includes('\n'));
  assert(be._prompt(ein).includes('a1 | A | X Y'));
+ // PDF-Rechnungen: nur echte PDF (Base64 beginnt mit JVBER), Größe begrenzt
+ const pdfOk=be._eingabe({...ok,bild:'',pdf:'JVBERi0xLjQK'});assert.strictEqual(pdfOk.pdf,'JVBERi0xLjQK');assert.strictEqual(pdfOk.bild,'');
+ assert.throws(()=>be._eingabe({...ok,pdf:'QUJD'}),e=>e.code==='invalid-argument');
+ assert.throws(()=>be._eingabe({...ok,pdf:'JVBER'+'A'.repeat(8000001)}),e=>e.code==='invalid-argument');
+ await assert.rejects(bcall('FI',{...ok,bild:'',pdf:'JVBERi0xLjQK'}),e=>e.code==='failed-precondition');
  console.log('SERVER TESTS OK');
 })().catch(e=>{console.error(e);process.exit(1)});

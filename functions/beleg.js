@@ -1,6 +1,6 @@
 'use strict';
 // KI-Belegerkennung für die Finanzverwaltung (ecwBelegLesen).
-// Liest ein Foto einer Quittung/Rechnung mit Claude aus und schlägt Kategorie und Konto vor.
+// Liest ein Foto oder eine PDF-Rechnung mit Claude aus und schlägt Kategorie und Konto vor.
 // Nur für Administratoren und Benutzer mit der Berechtigung „Finanzen“ (users/{uid}.fi), nie für das Whiteboard.
 // Der API-Schlüssel liegt ausschließlich als Secret ANTHROPIC_API_KEY in Firebase (nie im Code / Repository).
 const {onCall, HttpsError} = require('firebase-functions/v2/https');
@@ -11,6 +11,7 @@ const ANTHROPIC_API_KEY = defineSecret('ANTHROPIC_API_KEY');
 const MODEL = 'claude-sonnet-5-5';
 const PLATZHALTER = 'nicht-eingerichtet'; // vom Workflow gesetzt, solange kein echter Schlüssel hinterlegt ist
 const MAX_BILD = 4_000_000; // Base64-Zeichen (ca. 3 MB JPEG)
+const MAX_PDF = 8_000_000; // Base64-Zeichen (ca. 6 MB PDF)
 
 const text = (v, max) => String(v ?? '').replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, max);
 
@@ -26,8 +27,15 @@ async function berechtigt(request) {
 }
 
 function eingabe(data) {
-  const bild = String(data?.bild || '');
-  if (!bild || bild.length > MAX_BILD || !/^[A-Za-z0-9+/=]+$/.test(bild)) {
+  const pdf = String(data?.pdf || '');
+  const bild = pdf ? '' : String(data?.bild || '');
+  const b64 = /^[A-Za-z0-9+/=]+$/;
+  if (pdf) {
+    // PDF-Rechnungen: Base64 muss mit „%PDF“ beginnen (JVBER)
+    if (pdf.length > MAX_PDF || !b64.test(pdf) || !pdf.startsWith('JVBER')) {
+      throw new HttpsError('invalid-argument', 'Die PDF-Datei fehlt, ist zu groß (max. ca. 6 MB) oder keine PDF.');
+    }
+  } else if (!bild || bild.length > MAX_BILD || !b64.test(bild)) {
     throw new HttpsError('invalid-argument', 'Das Belegfoto fehlt oder ist zu groß.');
   }
   const liste = (arr, felder) => (Array.isArray(arr) ? arr : []).slice(0, 80)
@@ -37,11 +45,11 @@ function eingabe(data) {
   const konten = liste(data?.konten, ['id', 'name']);
   if (!kategorien.length) throw new HttpsError('invalid-argument', 'Keine Kategorien übergeben.');
   const heute = /^\d{4}-\d{2}-\d{2}$/.test(data?.heute || '') ? data.heute : new Date().toISOString().slice(0, 10);
-  return {bild, kategorien, konten, heute};
+  return {bild, pdf, kategorien, konten, heute};
 }
 
 function prompt({kategorien, konten, heute}) {
-  return `Du hilfst dem Kassier des Eis-Club Wegscheid e.V. (Stocksportverein in 94110 Wegscheid, Bayern; eigene Stockhalle mit Getränke- und Speisenverkauf; umsatzsteuerpflichtig). Lies den Beleg auf dem Foto (Kassenbon, Quittung oder Rechnung) genau aus und ordne ihn dem Kassabuch zu.
+  return `Du hilfst dem Kassier des Eis-Club Wegscheid e.V. (Stocksportverein in 94110 Wegscheid, Bayern; eigene Stockhalle mit Getränke- und Speisenverkauf; umsatzsteuerpflichtig). Lies den Beleg (Foto oder PDF: Kassenbon, Quittung oder Rechnung) genau aus und ordne ihn dem Kassabuch zu.
 
 Kategorien (id | E=Einnahme / A=Ausgabe | Name):
 ${kategorien.map(k => `${k.id} | ${k.art} | ${k.name}`).join('\n')}
@@ -55,7 +63,7 @@ Zuordnungshilfen: Getränke für den Ausschank → Getränkeeinkauf. Lebensmitte
 
 Antworte ausschließlich mit einem JSON-Objekt ohne weiteren Text:
 {"lesbar":true,"datum":"YYYY-MM-DD","betrag":0.00,"art":"A","kat":"id","konto":"id oder leer","aussteller":"Firma/Person","zweck":"kurz, z. B. Getränke für Turnier","ust":19,"ust_betrag":0.00,"belegnr_extern":"","zahlart":"bar|Karte|Überweisung|Lastschrift|unbekannt","positionen":[{"text":"","betrag":0.00}],"sicherheit":"hoch|mittel|niedrig","hinweis":""}
-betrag = Gesamtbetrag brutto in Euro. ust = überwiegender Steuersatz (0, 7 oder 19). positionen höchstens 8, die wichtigsten. hinweis nur, wenn etwas zu beachten ist (mehrere Steuersätze, unleserlich, Datum unsicher, evtl. privat, Pfand). Ist das Foto kein Beleg, setze lesbar auf false und erkläre es im hinweis.`;
+betrag = Gesamtbetrag brutto in Euro. ust = überwiegender Steuersatz (0, 7 oder 19). positionen höchstens 8, die wichtigsten. hinweis nur, wenn etwas zu beachten ist (mehrere Steuersätze, unleserlich, Datum unsicher, evtl. privat, Pfand). Ist die Datei kein Beleg, setze lesbar auf false und erkläre es im hinweis.`;
 }
 
 function jsonAus(t) {
@@ -73,7 +81,9 @@ exports.ecwBelegLesen = onCall({region: 'europe-west3', maxInstances: 2, timeout
     method: 'POST',
     headers: {'content-type': 'application/json', 'x-api-key': key, 'anthropic-version': '2023-06-01'},
     body: JSON.stringify({model: MODEL, max_tokens: 1500, messages: [{role: 'user', content: [
-      {type: 'image', source: {type: 'base64', media_type: 'image/jpeg', data: e.bild}},
+      e.pdf
+        ? {type: 'document', source: {type: 'base64', media_type: 'application/pdf', data: e.pdf}}
+        : {type: 'image', source: {type: 'base64', media_type: 'image/jpeg', data: e.bild}},
       {type: 'text', text: prompt(e)}
     ]}]})
   });
