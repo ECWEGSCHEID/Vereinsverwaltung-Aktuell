@@ -1,6 +1,8 @@
 EC Wegscheid · Einrichtungstermin „Technik Halle“ (StockTV, Licht, Heizung)
 ============================================================================
-Ziel: An einem Termin am Vereins-PC alles einbinden. Claude ist über die Claude-Desktop-App
+Ziel: An einem Termin am Vereins-PC alles einbinden – auf EINEM Raspberry Pi 3B in der Halle.
+Der Pi übernimmt Licht (Casambi/Bluetooth), StockTV-Status und Heizung (Homematic IP über
+das Internet). Er meldet sich bei Firebase mit demselben Server-Zugang wie der ECWDRUCKSERVER an. Claude ist über die Claude-Desktop-App
 mit dem Vereins-PC verbunden und führt die Befehle selbst aus (CMD/PowerShell, SSH zum
 Raspberry Pi bzw. ECWDRUCKSERVER, Firebase CLI, GitHub). Du machst nur, was Claude nicht
 darf: Kennwörter eingeben, Anmeldungen, Freigaben bestätigen und in der Halle nachsehen.
@@ -44,26 +46,32 @@ C) ABLAUF AM TERMIN
 [C]   Netzwerk prüfen: ECWDRUCKSERVER, Raspberry Pi, 4 StockTVs, Whiteboard erreichbar?
 [C]   Per SSH auf ECWDRUCKSERVER: laufende Dienste (Druck, Temperatur, StockTV, Homematic),
       Logs, Python-Version, Bluetooth vorhanden?
-[BEIDE] Klären: Ist der ECWDRUCKSERVER selbst der Raspberry Pi 3B? Hat er Bluetooth-Reichweite
-      zu einer Bahnleuchte? Dann kann das Licht dort mitlaufen und der zweite Pi entfällt.
+[C]   Festhalten, welche Dienste bisher auf dem ECWDRUCKSERVER laufen. StockTV-Status und
+      Homematic ziehen auf den Hallen-Pi um und werden danach auf dem ECWDRUCKSERVER
+      abgeschaltet (sonst laufen sie doppelt). Druck und Temperaturen bleiben, wo sie sind.
 
-2. Raspberry Pi für das Licht (nur falls eigener Pi nötig)
+2. Raspberry Pi 3B in der Halle (ein Pi für alles)
 [DU]  Netzteil anstecken. SD-Karte mit Raspberry Pi Imager (Raspberry Pi OS Lite, WLAN, SSH,
       Benutzer „administrator“) – Claude führt dich durch die Einstellungen.
 [C]   Pi im Netz finden, feste IP in der Fritzbox vorschlagen, SSH-Schlüssel vom Vereins-PC
       einrichten (danach keine Kennwort-Eingabe mehr nötig).
+[C]   Standort prüfen: Bluetooth-Reichweite zu den Bahnleuchten (python3 ecw_licht.py --scan)
+      und WLAN/LAN zu StockTVs und Whiteboard.
+[C]   Firebase-Zugang vom ECWDRUCKSERVER übernehmen (ecw_druckserver.py,
+      ecw_temperatur_sender.py, Zugangsdatei mit chmod 600) und mit einem Lesetest prüfen.
 [DU]  Fritzbox: feste IP für den Pi bestätigen (Kennwort der Fritzbox gibst du selbst ein).
 
 3. StockTV
-[C]   Status-Dienst ecw-stocktv-status prüfen (läuft bereits, meldet die 4 StockTVs).
+[C]   ecw_stocktv_status.py + Dienst auf den Pi übertragen, starten, Meldung in Firebase prüfen,
+      dann den Dienst auf dem ECWDRUCKSERVER abschalten.
 [BEIDE] Klären, was zusätzlich eingebunden werden soll (z. B. Ein/Aus schalten, Anzeige im
       Whiteboard, Laufzeiten). Danach umsetzen.
 [DU]  Whiteboard-IP in der Fritzbox fest vergeben.
-[C]   WHITEBOARD_IP in ecw_stocktv_status.py eintragen, auf ECWDRUCKSERVER ersetzen, testen.
+[C]   WHITEBOARD_IP in ecw_stocktv_status.py eintragen, auf dem Pi ersetzen, testen.
 
 4. Licht (Casambi)
 [C]   Python-Bibliothek installieren:  pip install --user --break-system-packages casambi-bt
-[C]   ecw_licht.py, ecw_druckserver.py, ecw_temperatur_sender.py auf den Pi kopieren.
+[C]   ecw_licht.py auf den Pi kopieren.
 [C]   python3 ecw_licht.py --scan   → Adresse des Casambi-Netzwerks ermitteln.
 [DU]  Zugangsdatei ~/.ecw-licht.json am Pi selbst ausfüllen (Claude öffnet sie im Editor):
       Casambi-Passwort und Code-Hash. Den Code tippst du nur in die Hash-Abfrage
@@ -82,7 +90,9 @@ C) ABLAUF AM TERMIN
       Browser prüfen, dass Heizungs-, Whiteboard- und Lichtstatus lesbar sind.
 
 6. Heizung (Homematic IP)
-[C]   Dienst ecw-homematic prüfen (Logs, letzter Status in Firebase).
+[C]   Bibliothek homematicip installieren, Zugang (config.ini) vom ECWDRUCKSERVER übernehmen
+      (chmod 600), ecw_homematic.py --dry-run testen, Dienst ecw-homematic auf dem Pi starten,
+      danach auf dem ECWDRUCKSERVER abschalten.
 [C]   Aktivität Halle → Temperaturen: Räume, Türkontakte, Gerätezustand werden live angezeigt.
 [BEIDE] Test: Boost Küche ein → im Homematic-App prüfen → Boost aus. Soll-Temperatur
       einmal ändern und zurückstellen.
