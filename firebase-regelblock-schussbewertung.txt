@@ -1,0 +1,21 @@
+// Schussbewertung (Handy/Tablet) – Firestore-Regeln, Stand V3.1.193
+// In die vorhandenen Firestore-Regeln unter match /databases/{database}/documents einfügen
+// (vor der Schlussregel match /{document=**}).
+// signedIn(), profileExists(), isInformationssystem() und isAdmin() stammen aus den bestehenden Projektregeln.
+// Ein Dokument je Spiel: schussbewertung/spiel-JJJJMMTT-hhmmss-xxxx
+
+    match /schussbewertung/{id} {
+      function schussErlaubt() {
+        return signedIn() && (profileExists() || isInformationssystem());
+      }
+      allow read: if schussErlaubt();
+      allow create, update: if schussErlaubt()
+        && id.matches('^spiel-[0-9]{8}-[0-9]{6}-[a-z0-9]{4}$')
+        && request.resource.data.keys().hasOnly(['data', 'revision', 'updatedAt', 'updatedBy'])
+        && request.resource.data.data is string
+        && request.resource.data.data.size() <= 400000
+        && request.resource.data.revision is int
+        && request.resource.data.updatedAt == request.time
+        && request.resource.data.updatedBy == request.auth.uid;
+      allow delete: if isAdmin();
+    }

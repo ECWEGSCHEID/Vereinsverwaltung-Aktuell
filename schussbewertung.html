@@ -1,0 +1,414 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#090909">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Schussbewertung">
+<link rel="icon" type="image/png" sizes="512x512" href="icon-512.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<title>EC Wegscheid – Schussbewertung</title>
+<!-- Schussbewertung (nach dem Vorbild der Curling-Statistik) für Handy und Tablet.
+     Ablauf je Stock: Spieler antippen → Maß (Ringe/Feld/außerhalb → hat/hat nicht) · Ansteller (hat/hat nicht → zu kurz/daneben/außerhalb) · Schuss (Treffer/Haderer/Fehlschuss).
+     Speicherung: Firebase schussbewertung/spiel-JJJJMMTT-hhmmss-xxxx (ein Dokument je Spiel) + Zwischenspeicher im Browser.
+     Spieler: zentrale Spielerliste appSettings/playerList oder manuelle Eingabe. -->
+<script src="ecw-site-base.js?v=3.1.193.061226"></script>
+<script src="https://www.gstatic.com/firebasejs/12.1.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/12.1.0/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/12.1.0/firebase-firestore-compat.js"></script>
+<style>
+:root{color-scheme:dark;--r:#d00000;--r2:#8e1018;--line:rgba(255,255,255,.16);--card:rgba(8,8,8,.84);--mut:#c4c4c4;--ok:#6ee09a;--mid:#ffd39a;--bad:#ff8a80}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:#190000 url("assets/hintergrund-carbon-rot.jpg") center/cover fixed no-repeat;color:#fff;font:17px/1.45 Arial,Helvetica,sans-serif;min-height:100vh;min-height:100dvh;-webkit-tap-highlight-color:transparent}
+button,input,select{font:inherit;color:inherit}
+button{min-height:52px;border-radius:10px;border:1px solid var(--line);background:#ffffff14;padding:0 16px;font-weight:700;cursor:pointer;touch-action:manipulation}
+button:active{transform:scale(.98)}
+button.pri{background:linear-gradient(#e0212a,#8e1018);border-color:#ff5555}
+button.ghost{background:transparent}
+button:disabled{opacity:.45}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #ff5555;outline-offset:2px}
+input,select{min-height:50px;border-radius:9px;border:1px solid #666;background:#000c;padding:8px 10px;width:100%;font-size:17px}
+select option{background:#151515}
+header{position:sticky;top:0;z-index:5;background:#090909f0;border-bottom:2px solid var(--r);padding:calc(8px + env(safe-area-inset-top)) 14px 8px;display:flex;align-items:center;gap:10px}
+header h1{font-size:20px;margin:0;line-height:1.15;flex:1}
+header h1 small{display:block;font-size:12px;color:#aaa;font-weight:400}
+header button{min-height:44px;padding:0 12px;font-size:15px}
+#cloud{font-size:12px;color:#ddd;text-align:right;max-width:9.5em;line-height:1.2}#cloud.warn{color:var(--mid)}#cloud.err{color:var(--bad)}
+main{max-width:980px;margin:0 auto;padding:12px 12px calc(90px + env(safe-area-inset-bottom))}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px;box-shadow:0 8px 26px #0007}
+h2{font-size:22px;margin:0 0 10px}h3{font-size:18px;margin:0 0 8px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+@media(max-width:720px){.grid2{grid-template-columns:1fr}}
+label.f{display:grid;gap:4px;font-size:14px;color:var(--mut)}
+.prow{display:grid;grid-template-columns:28px minmax(0,1fr) 136px;gap:8px;align-items:center;margin:8px 0}
+.prow>b{text-align:center;color:#ffb0ac}
+.prow .man{grid-column:2/4}
+.step{display:grid;grid-template-columns:40px 1fr 40px;align-items:center;border:1px solid #666;border-radius:9px;background:#000c;height:50px}
+.step button{min-height:48px;padding:0;border:0;background:transparent;font-size:22px}
+.step span{text-align:center;font-weight:700;white-space:nowrap;font-size:15px}
+.hint{font-size:14px;color:var(--mut);margin:6px 0 0}
+.err{color:var(--bad);font-weight:700}
+.list button{width:100%;text-align:left;margin:6px 0;display:flex;justify-content:space-between;gap:8px;align-items:center;min-height:60px}
+.list small{color:var(--mut);font-weight:400}
+/* Erfassung */
+.kbar{display:grid;grid-template-columns:56px 1fr 56px;align-items:center;gap:8px}
+.kbar button{min-height:56px;font-size:24px;padding:0}
+.kbar .k{text-align:center}.kbar .k b{display:block;font-size:24px}.kbar .k small{color:var(--mut)}
+.team h3{display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+.team h3 small{font-size:14px;color:var(--mut);font-weight:400}
+.pl{width:100%;min-height:74px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;align-items:center;text-align:left;margin:7px 0;padding:10px 14px;background:linear-gradient(145deg,#2c2c30,#18181b)}
+.pl .nm{font-size:19px;line-height:1.15;overflow-wrap:anywhere}
+.pl .st{font-size:15px;color:var(--mut);font-weight:400}
+.pl .dots{grid-column:1/-1;display:flex;gap:5px;flex-wrap:wrap}
+.dot{width:16px;height:16px;border-radius:50%;border:2px solid #777}
+.dot.ok{background:var(--ok);border-color:var(--ok)}.dot.mid{background:var(--mid);border-color:var(--mid)}.dot.bad{background:var(--bad);border-color:var(--bad)}
+.pl.done{opacity:.6}
+.pl .q{font-size:20px;font-weight:800}
+.log{font-size:15px}
+.log div{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center;padding:7px 0;border-bottom:1px solid var(--line)}
+.log button{min-height:40px;padding:0 10px;font-size:14px}
+.tag{display:inline-block;border-radius:99px;padding:1px 9px;font-size:13px;font-weight:700;margin-left:4px}
+.tag.ok{background:#1f5a37;color:#c9ffd9}.tag.mid{background:#5e4a1c;color:#ffe2ad}.tag.bad{background:#6d1b1b;color:#ffd1cc}
+/* Auswahl-Dialog (von unten) */
+.sheet{position:fixed;inset:0;z-index:20;background:#000a;display:flex;align-items:flex-end;justify-content:center}
+.sheet[hidden]{display:none}
+.sheet>div{width:min(640px,100%);background:#151517;border-top:3px solid var(--r);border-radius:18px 18px 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom));box-shadow:0 -10px 40px #000a}
+.sheet h3{font-size:20px;margin:0}
+.sheet .path{color:var(--mid);font-size:15px;min-height:20px;margin:4px 0 10px}
+.opts{display:grid;gap:10px}
+.opts button{min-height:68px;font-size:21px}
+.opts button.ok{background:linear-gradient(#2f8a52,#1d5c36);border-color:#6ee09a}
+.opts button.mid{background:linear-gradient(#a57b1e,#6c4f10);border-color:#ffd39a}
+.opts button.bad{background:linear-gradient(#a82626,#6a1212);border-color:#ff8a80}
+.sheet .acts{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+/* Auswertung */
+table{width:100%;border-collapse:collapse;font-size:15px}
+th,td{padding:8px 6px;border-bottom:1px solid var(--line);text-align:right;vertical-align:top}
+th{background:#300000;font-size:13px;font-weight:700;color:#fff}
+th:first-child,td:first-child{text-align:left}
+td small{display:block;color:var(--mut);font-size:12px}
+.scroll{overflow-x:auto}
+.tot td{font-weight:800;border-top:2px solid #fff}
+.q-ok{color:var(--ok)}.q-mid{color:var(--mid)}.q-bad{color:var(--bad)}
+nav.bottom{position:fixed;left:0;right:0;bottom:0;z-index:6;background:#090909f2;border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(3,1fr);padding:6px 8px calc(6px + env(safe-area-inset-bottom));gap:6px}
+nav.bottom button{min-height:54px;font-size:15px;background:transparent;border-color:transparent}
+nav.bottom button.on{background:#ffffff14;border-color:#ff5555}
+#toast{width:min(92vw,520px);position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:30;background:#222;border:1px solid #666;border-radius:12px;padding:10px 12px;display:flex;gap:12px;align-items:center;box-shadow:0 8px 30px #000a;max-width:92vw}
+#toast[hidden]{display:none}#toast span{flex:1}#toast button{min-height:42px;flex:none}
+body>small{display:none!important}
+@media print{body{background:#fff;color:#000}header,nav.bottom,#toast,.noprint{display:none!important}.card{background:#fff;border:1px solid #999;box-shadow:none;color:#000}th{background:#eee;color:#000}td small{color:#333}.q-ok,.q-mid,.q-bad{color:#000}}
+</style>
+</head>
+<body>
+<header>
+  <button type="button" id="back" aria-label="Zurück zur Vereinsverwaltung">←</button>
+  <h1>Schussbewertung<small id="sub">EC Wegscheid</small></h1>
+  <div id="cloud" role="status" aria-live="polite">Speicher wird geprüft …</div>
+</header>
+<main>
+  <!-- Neues Spiel / Übersicht -->
+  <section id="v-start">
+    <div class="card">
+      <h2>Neues Spiel</h2>
+      <div class="grid2">
+        <label class="f">Mannschaft 1<input id="t0" maxlength="40" placeholder="z. B. EC Wegscheid 1"></label>
+        <label class="f">Mannschaft 2<input id="t1" maxlength="40" placeholder="z. B. Gegner"></label>
+      </div>
+      <div class="row" style="margin-top:10px">
+        <label class="f" style="flex:1">Datum<input id="date" type="date"></label>
+        <label class="f" style="flex:1">Kehren<select id="kehren"></select></label>
+      </div>
+      <p class="hint" id="rosterInfo">Spielerliste wird geladen …</p>
+      <div class="grid2" id="setupTeams"></div>
+      <p class="err" id="setupErr" role="alert"></p>
+      <button type="button" class="pri" id="startBtn" style="width:100%">Spiel starten</button>
+    </div>
+    <div class="card">
+      <h2>Gespeicherte Spiele</h2>
+      <div class="list" id="games"><p class="hint">Noch keine Spiele.</p></div>
+    </div>
+  </section>
+
+  <!-- Erfassung -->
+  <section id="v-play" hidden>
+    <div class="card kbar">
+      <button type="button" id="kPrev" aria-label="Vorige Kehre">‹</button>
+      <div class="k"><b id="kNum">Kehre 1</b><small id="kInfo"></small></div>
+      <button type="button" id="kNext" aria-label="Nächste Kehre">›</button>
+    </div>
+    <div class="grid2" id="teams"></div>
+    <div class="card">
+      <h3>Diese Kehre</h3>
+      <div class="log" id="log"></div>
+    </div>
+  </section>
+
+  <!-- Auswertung -->
+  <section id="v-stats" hidden>
+    <div class="card noprint">
+      <div class="row">
+        <label class="f" style="flex:1">Auswertung<select id="statScope"><option value="game">Dieses Spiel</option><option value="season">Alle gespeicherten Spiele</option></select></label>
+        <label class="f" style="flex:1" id="yearWrap" hidden>Jahr<select id="statYear"></select></label>
+      </div>
+      <p class="hint">Quote: Maß und Ansteller „hat“ = 100 %, Schuss Treffer = 100 %, Haderer = 50 %, alles andere 0 %.</p>
+    </div>
+    <div id="statOut"></div>
+    <div class="row noprint"><button type="button" id="printBtn">Drucken / PDF</button><button type="button" id="finishBtn">Spiel abschließen</button></div>
+  </section>
+</main>
+
+<nav class="bottom noprint" aria-label="Bereiche">
+  <button type="button" data-v="start">Spiele</button>
+  <button type="button" data-v="play">Erfassen</button>
+  <button type="button" data-v="stats">Auswertung</button>
+</nav>
+
+<div class="sheet" id="sheet" hidden><div role="dialog" aria-modal="true" aria-labelledby="sheetT">
+  <h3 id="sheetT"></h3><div class="path" id="sheetPath"></div>
+  <div class="opts" id="opts"></div>
+  <div class="acts"><button type="button" id="sBack">‹ Zurück</button><button type="button" id="sCancel">Abbrechen</button></div>
+</div></div>
+<div id="toast" hidden><span id="toastT"></span><button type="button" id="undoBtn">Rückgängig</button></div>
+
+<script>
+{
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad=n=>String(n).padStart(2,'0');
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())};
+const LOCAL='ecw-schussbewertung-v1';
+
+/* ---------- Bewertungsbaum (Ablauf je Stock) ---------- */
+const TREE={
+  q:'Was wurde gespielt?',opts:[
+  {k:'mass',l:'Maß',next:{q:'Wo liegt der Stock?',opts:[
+    {k:'ringe',l:'In den Ringen',next:{q:'Hat er das Maß?',opts:[{k:'hat',l:'Hat',c:'ok'},{k:'hatnicht',l:'Hat nicht',c:'bad'}]}},
+    {k:'feld',l:'Im Feld',next:{q:'Hat er das Maß?',opts:[{k:'hat',l:'Hat',c:'ok'},{k:'hatnicht',l:'Hat nicht',c:'bad'}]}},
+    {k:'aussen',l:'Außerhalb des Felds',c:'bad'}]}},
+  {k:'ansteller',l:'Ansteller',next:{q:'Hat der Ansteller?',opts:[
+    {k:'hat',l:'Hat',c:'ok'},
+    {k:'hatnicht',l:'Hat nicht',c:'bad',next:{q:'Warum nicht?',opts:[{k:'kurz',l:'Zu kurz',c:'bad'},{k:'daneben',l:'Daneben',c:'bad'},{k:'aussen',l:'Außerhalb des Felds',c:'bad'}]}}]}},
+  {k:'schuss',l:'Schuss',next:{q:'Ergebnis des Schusses',opts:[{k:'treffer',l:'Treffer',c:'ok'},{k:'haderer',l:'Haderer',c:'mid'},{k:'fehl',l:'Fehlschuss',c:'bad'}]}}
+]};
+const LABEL={mass:'Maß',ansteller:'Ansteller',schuss:'Schuss',ringe:'Ringe',feld:'Feld',aussen:'außerhalb',hat:'hat',hatnicht:'hat nicht',kurz:'zu kurz',daneben:'daneben',treffer:'Treffer',haderer:'Haderer',fehl:'Fehlschuss'};
+// Wertung eines Wurfs: 1 = gelungen, 0.5 = teilweise (Haderer), 0 = nicht gelungen
+function wert(w){const p=w.path,last=p[p.length-1];if(last==='hat'||last==='treffer')return 1;if(last==='haderer')return .5;return 0}
+const cls=v=>v>=1?'ok':v>0?'mid':'bad';
+const txt=w=>w.path.map(k=>LABEL[k]||k).join(' · ');
+
+/* ---------- Zustand ---------- */
+let G=null;          // aktuelles Spiel
+let roster=[],rosterState='wait';
+let view='start',lastUndo=null,toastTimer=0;
+let allGames=[];     // aus Firebase geladene Spiele (für Liste und Saisonauswertung)
+
+function newId(d){const n=new Date(),r=Math.random().toString(36).slice(2,6).replace(/[^a-z0-9]/g,'a').padEnd(4,'0');return 'spiel-'+d.replace(/-/g,'')+'-'+pad(n.getHours())+pad(n.getMinutes())+pad(n.getSeconds())+'-'+r}
+
+/* ---------- Ansichten ---------- */
+function show(v){
+  if((v==='play'||v==='stats')&&!G&&v!=='stats'){v='start'}
+  view=v;['start','play','stats'].forEach(x=>$('#v-'+x).hidden=x!==v);
+  $$('nav.bottom button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));
+  $('nav.bottom [data-v="play"]').disabled=!G;
+  if(v==='start')renderStart();if(v==='play')renderPlay();if(v==='stats')renderStats();
+  window.scrollTo(0,0);
+}
+$$('nav.bottom button').forEach(b=>b.onclick=()=>show(b.dataset.v));
+$('#back').onclick=()=>{try{if(window.parent!==window){window.parent.postMessage({type:'ecw-close-external'},location.origin);return}}catch(e){}
+  try{if(document.referrer&&new URL(document.referrer).origin===location.origin){history.back();return}}catch(e){}location.href='mobile-zugang.html'};
+
+/* ---------- Neues Spiel ---------- */
+$('#kehren').replaceChildren(...Array.from({length:12},(_,i)=>new Option(String(i+1),String(i+1))));$('#kehren').value='6';
+$('#date').value=today();
+function playerRow(t,i){
+  return '<div class="prow"><b>'+(i+1)+'</b><select data-t="'+t+'" data-i="'+i+'" aria-label="Mannschaft '+(t+1)+' Spieler '+(i+1)+'"></select>'
+   +'<div class="step" aria-label="Stöcke pro Kehre"><button type="button" data-st="-1">−</button><span data-stv>1 Stock</span><button type="button" data-st="1">+</button></div>'
+   +'<input class="man" data-man hidden maxlength="40" placeholder="Name eingeben" aria-label="Name manuell"></div>';
+}
+function renderSetup(){
+  $('#setupTeams').innerHTML=[0,1].map(t=>'<div><h3 id="sth'+t+'">Mannschaft '+(t+1)+'</h3>'+[0,1,2,3].map(i=>playerRow(t,i)).join('')+'</div>').join('');
+  $$('#setupTeams .prow').forEach(r=>{r.dataset.stocks='1';
+    const sel=r.querySelector('select'),man=r.querySelector('[data-man]');fillSelect(sel,'');
+    sel.onchange=()=>{man.hidden=sel.value!=='__manual';if(!man.hidden)man.focus()};
+    r.querySelectorAll('[data-st]').forEach(b=>b.onclick=()=>{const n=Math.max(1,Math.min(4,+r.dataset.stocks+ +b.dataset.st));r.dataset.stocks=n;r.querySelector('[data-stv]').textContent=n+(n===1?' Stock':' Stöcke')});
+  });
+  ['t0','t1'].forEach((id,t)=>$('#'+id).oninput=()=>{$('#sth'+t).textContent=$('#'+id).value.trim()||'Mannschaft '+(t+1)});
+}
+function fillSelect(sel,val){
+  sel.replaceChildren(new Option('– kein Spieler –',''),...roster.map(n=>new Option(n,n)),new Option('Manuell eingeben …','__manual'));
+  sel.value=val&&(roster.includes(val)||val==='__manual')?val:'';
+}
+function rosterInfo(){
+  $('#rosterInfo').textContent=rosterState==='ok'?'Spieler aus der Spielerliste des Vereins ('+roster.length+') oder „Manuell eingeben …“ für Gäste. Stöcke = Anzahl Stöcke des Spielers pro Kehre.'
+   :rosterState==='login'?'Spielerliste nur nach Anmeldung in der Vereinsverwaltung – Namen bitte manuell eingeben.'
+   :rosterState==='wait'?'Spielerliste wird geladen …':'Spielerliste nicht verfügbar – Namen bitte manuell eingeben.';
+}
+function setRoster(list,state){roster=list;rosterState=state;rosterInfo();$$('#setupTeams select').forEach(s=>{const v=s.value;fillSelect(s,v)})}
+$('#startBtn').onclick=()=>{
+  const err=$('#setupErr');err.textContent='';
+  const teams=[0,1].map(t=>({name:$('#t'+t).value.trim()||('Mannschaft '+(t+1)),players:$$('#setupTeams .prow').filter(r=>+r.querySelector('select').dataset.t===t).map(r=>{const s=r.querySelector('select');const n=(s.value==='__manual'?r.querySelector('[data-man]').value:s.value).trim().replace(/\s+/g,' ').slice(0,40);return n?{name:n,stocks:+r.dataset.stocks}:null}).filter(Boolean)}));
+  if(teams.some(t=>!t.players.length)){err.textContent='Bitte je Mannschaft mindestens einen Spieler eintragen.';return}
+  const all=teams.flatMap(t=>t.players.map(p=>p.name.toLocaleLowerCase('de')));
+  if(new Set(all).size!==all.length){err.textContent='Jeder Spieler darf nur einmal vorkommen.';return}
+  const date=$('#date').value||today();
+  G={v:1,id:newId(date),date,teams,kehren:+$('#kehren').value,kehre:1,throws:[],finished:false,createdAt:Date.now()};
+  save();show('play');
+};
+
+/* ---------- Erfassung ---------- */
+const throwsOf=(t,p,k)=>G.throws.filter(w=>w.t===t&&w.p===p&&(k==null||w.k===k));
+function quote(list){if(!list.length)return null;return list.reduce((s,w)=>s+wert(w),0)/list.length}
+const pct=q=>q==null?'–':Math.round(q*100)+' %';
+const qcls=q=>q==null?'':q>=.7?'q-ok':q>=.4?'q-mid':'q-bad';
+function renderPlay(){
+  if(!G){show('start');return}
+  $('#sub').textContent=G.teams[0].name+' – '+G.teams[1].name+' · '+new Date(G.date).toLocaleDateString('de-DE');
+  $('#kNum').textContent='Kehre '+G.kehre+' von '+G.kehren;
+  const need=G.teams.reduce((s,t)=>s+t.players.reduce((a,p)=>a+p.stocks,0),0),have=G.throws.filter(w=>w.k===G.kehre).length;
+  $('#kInfo').textContent=have+' von '+need+' Stöcken bewertet'+(G.finished?' · Spiel abgeschlossen':'');
+  $('#kPrev').disabled=G.kehre<=1;$('#kNext').disabled=G.kehre>=G.kehren;
+  $('#kNext').classList.toggle('pri',have>=need&&G.kehre<G.kehren);
+  $('#teams').innerHTML=G.teams.map((t,ti)=>'<div class="card team"><h3>'+esc(t.name)+'<small>Gesamt '+pct(quote(G.throws.filter(w=>w.t===ti)))+'</small></h3>'+t.players.map((p,pi)=>{
+      const k=throwsOf(ti,pi,G.kehre),all=throwsOf(ti,pi),q=quote(all),done=k.length>=p.stocks;
+      const dots=Array.from({length:Math.max(p.stocks,k.length)},(_,i)=>'<span class="dot '+(k[i]?cls(wert(k[i])):'')+'"></span>').join('');
+      return '<button type="button" class="pl'+(done?' done':'')+'" data-t="'+ti+'" data-p="'+pi+'"><span class="nm">'+esc(p.name)+'</span><span class="q '+qcls(q)+'">'+pct(q)+'</span><span class="st">'+k.length+' / '+p.stocks+' Stöcke in Kehre '+G.kehre+'</span><span></span><span class="dots">'+dots+'</span></button>'}).join('')+'</div>').join('');
+  $$('#teams .pl').forEach(b=>b.onclick=()=>openSheet(+b.dataset.t,+b.dataset.p));
+  const list=G.throws.map((w,i)=>({w,i})).filter(x=>x.w.k===G.kehre).reverse();
+  $('#log').innerHTML=list.length?list.map(({w,i})=>'<div><span><b>'+esc(G.teams[w.t].players[w.p].name)+'</b> <span class="tag '+cls(wert(w))+'">'+esc(txt(w))+'</span></span><button type="button" data-del="'+i+'">Löschen</button></div>').join(''):'<p class="hint">Spieler antippen, um seinen Stock zu bewerten.</p>';
+  $$('#log [data-del]').forEach(b=>b.onclick=()=>{if(b.dataset.ask!=='1'){b.dataset.ask='1';b.textContent='Wirklich?';setTimeout(()=>{if(b.isConnected){b.dataset.ask='';b.textContent='Löschen'}},3500);return}G.throws.splice(+b.dataset.del,1);save();renderPlay()});
+}
+$('#kPrev').onclick=()=>{if(G.kehre>1){G.kehre--;save();renderPlay()}};
+$('#kNext').onclick=()=>{if(G.kehre<G.kehren){G.kehre++;save();renderPlay()}};
+
+/* Auswahl-Dialog: Schritt für Schritt durch den Bewertungsbaum */
+let sh=null;
+function openSheet(t,p){sh={t,p,stack:[TREE],path:[]};drawSheet();$('#sheet').hidden=false}
+function drawSheet(){
+  const node=sh.stack[sh.stack.length-1],pl=G.teams[sh.t].players[sh.p];
+  $('#sheetT').textContent=pl.name+' · '+node.q;
+  $('#sheetPath').textContent=sh.path.map(k=>LABEL[k]).join(' › ');
+  $('#opts').innerHTML=node.opts.map((o,i)=>'<button type="button" class="'+(o.c||'')+'" data-o="'+i+'">'+esc(o.l)+'</button>').join('');
+  $$('#opts button').forEach(b=>b.onclick=()=>{const o=node.opts[+b.dataset.o];sh.path.push(o.k);if(o.next){sh.stack.push(o.next);drawSheet()}else record()});
+  $('#sBack').disabled=sh.stack.length===1;
+}
+$('#sBack').onclick=()=>{if(sh.stack.length>1){sh.stack.pop();sh.path.pop();drawSheet()}};
+$('#sCancel').onclick=()=>{$('#sheet').hidden=true;sh=null};
+$('#sheet').onclick=e=>{if(e.target.id==='sheet'){$('#sheet').hidden=true;sh=null}};
+function record(){
+  const w={k:G.kehre,t:sh.t,p:sh.p,path:sh.path.slice(),ts:Date.now()};G.throws.push(w);lastUndo=w;
+  $('#sheet').hidden=true;const name=G.teams[sh.t].players[sh.p].name;sh=null;save();renderPlay();
+  toast(name+': '+txt(w));
+}
+function toast(t){$('#toastT').textContent=t;$('#toast').hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>{$('#toast').hidden=true;lastUndo=null},5000)}
+$('#undoBtn').onclick=()=>{const i=G?G.throws.indexOf(lastUndo):-1;if(i>=0){G.throws.splice(i,1);save();renderPlay()}$('#toast').hidden=true;lastUndo=null};
+
+/* ---------- Auswertung ---------- */
+function aggregate(games){
+  // je Spielername über alle übergebenen Spiele
+  const m=new Map();
+  for(const g of games)g.throws.forEach(w=>{const pl=g.teams[w.t]?.players[w.p];if(!pl)return;const key=pl.name.toLocaleLowerCase('de');
+    const a=m.get(key)||{name:pl.name,team:g.teams[w.t].name,games:new Set(),all:[],mass:[],ansteller:[],schuss:[]};
+    a.games.add(g.id);a.all.push(w);(a[w.path[0]]||[]).push(w);m.set(key,a)});
+  return [...m.values()];
+}
+function detail(list,type){
+  if(!list.length)return '–';const q=quote(list),n=list.length;
+  let sub='';
+  if(type==='mass'){const r=list.filter(w=>w.path[1]==='ringe').length,f=list.filter(w=>w.path[1]==='feld').length,a=list.filter(w=>w.path[1]==='aussen').length;sub='Ringe '+r+' · Feld '+f+' · außerhalb '+a}
+  if(type==='ansteller'){const k=list.filter(w=>w.path[2]==='kurz').length,d=list.filter(w=>w.path[2]==='daneben').length,a=list.filter(w=>w.path[2]==='aussen').length;sub='zu kurz '+k+' · daneben '+d+' · außerhalb '+a}
+  if(type==='schuss'){const t=list.filter(w=>w.path[1]==='treffer').length,h=list.filter(w=>w.path[1]==='haderer').length,f=list.filter(w=>w.path[1]==='fehl').length;sub='Treffer '+t+' · Haderer '+h+' · Fehl '+f}
+  const ok=list.filter(w=>wert(w)===1).length;
+  return '<span class="'+qcls(q)+'"><b>'+pct(q)+'</b></span> <small>'+ok+' von '+n+(type!=='schuss'?' hat':'')+'</small><small>'+sub+'</small>';
+}
+function table(rows,title,showGames){
+  const tot={all:rows.flatMap(r=>r.all),mass:rows.flatMap(r=>r.mass),ansteller:rows.flatMap(r=>r.ansteller),schuss:rows.flatMap(r=>r.schuss)};
+  rows.sort((a,b)=>(quote(b.all)??-1)-(quote(a.all)??-1)||b.all.length-a.all.length);
+  return '<div class="card"><h3>'+esc(title)+'</h3><div class="scroll"><table><thead><tr><th>Spieler</th>'+(showGames?'<th>Spiele</th>':'')+'<th>Stöcke</th><th>Maß</th><th>Ansteller</th><th>Schuss</th><th>Gesamt</th></tr></thead><tbody>'
+   +rows.map(r=>'<tr><td><b>'+esc(r.name)+'</b>'+(showGames?'':'')+'</td>'+(showGames?'<td>'+r.games.size+'</td>':'')+'<td>'+r.all.length+'</td><td>'+detail(r.mass,'mass')+'</td><td>'+detail(r.ansteller,'ansteller')+'</td><td>'+detail(r.schuss,'schuss')+'</td><td class="'+qcls(quote(r.all))+'"><b>'+pct(quote(r.all))+'</b></td></tr>').join('')
+   +(rows.length>1?'<tr class="tot"><td>Gesamt</td>'+(showGames?'<td></td>':'')+'<td>'+tot.all.length+'</td><td>'+pct(quote(tot.mass))+'</td><td>'+pct(quote(tot.ansteller))+'</td><td>'+pct(quote(tot.schuss))+'</td><td>'+pct(quote(tot.all))+'</td></tr>':'')
+   +'</tbody></table></div></div>';
+}
+function renderStats(){
+  const scope=$('#statScope').value;$('#yearWrap').hidden=scope!=='season';
+  $('#finishBtn').hidden=!G||scope!=='game';$('#finishBtn').textContent=G&&G.finished?'Spiel wieder öffnen':'Spiel abschließen';
+  if(scope==='game'){
+    if(!G){$('#statOut').innerHTML='<div class="card"><p class="hint">Kein Spiel geöffnet. Unter „Spiele“ ein Spiel starten oder öffnen, oder „Alle gespeicherten Spiele“ wählen.</p></div>';return}
+    const head='<div class="card"><h2>'+esc(G.teams[0].name)+' – '+esc(G.teams[1].name)+'</h2><p class="hint">'+new Date(G.date).toLocaleDateString('de-DE')+' · '+G.kehren+' Kehren · '+G.throws.length+' bewertete Stöcke</p></div>';
+    $('#statOut').innerHTML=head+G.teams.map((t,ti)=>table(aggregate([{...G,throws:G.throws.filter(w=>w.t===ti)}]),t.name,false)).join('');
+    return;
+  }
+  const years=[...new Set(allGames.concat(G?[G]:[]).map(g=>String(g.date).slice(0,4)))].sort().reverse();
+  const ys=$('#statYear'),cur=ys.value;ys.replaceChildren(new Option('Alle Jahre','all'),...years.map(y=>new Option(y,y)));ys.value=[...ys.options].some(o=>o.value===cur)?cur:(years[0]||'all');
+  const map=new Map(allGames.map(g=>[g.id,g]));if(G)map.set(G.id,G);
+  const games=[...map.values()].filter(g=>ys.value==='all'||String(g.date).startsWith(ys.value));
+  $('#statOut').innerHTML=games.length?'<div class="card"><p class="hint" style="margin:0">'+games.length+' Spiele · '+games.reduce((s,g)=>s+g.throws.length,0)+' bewertete Stöcke'+(cloud.ready?'':' · nur Spiele aus diesem Browser (nicht angemeldet)')+'</p></div>'+table(aggregate(games),'Alle Spieler',true):'<div class="card"><p class="hint">Noch keine gespeicherten Spiele.</p></div>';
+}
+$('#statScope').onchange=renderStats;$('#statYear').onchange=renderStats;
+$('#printBtn').onclick=()=>{try{window.print()}catch(e){}};
+$('#finishBtn').onclick=()=>{if(!G)return;G.finished=!G.finished;save();renderStats()};
+
+/* ---------- Spieleliste ---------- */
+function renderStart(){
+  $('#sub').textContent='EC Wegscheid';
+  const map=new Map(allGames.map(g=>[g.id,g]));if(G)map.set(G.id,G);
+  const list=[...map.values()].sort((a,b)=>String(b.date).localeCompare(String(a.date))||(b.createdAt||0)-(a.createdAt||0)).slice(0,30);
+  $('#games').innerHTML=list.length?list.map(g=>'<button type="button" data-g="'+esc(g.id)+'"><span><b>'+esc(g.teams[0].name)+' – '+esc(g.teams[1].name)+'</b><br><small>'+new Date(g.date).toLocaleDateString('de-DE')+' · '+g.throws.length+' Stöcke · '+(g.finished?'abgeschlossen':'Kehre '+g.kehre+' von '+g.kehren)+'</small></span><span>'+(G&&G.id===g.id?'geöffnet':'öffnen ›')+'</span></button>').join(''):'<p class="hint">Noch keine Spiele.</p>';
+  $$('#games [data-g]').forEach(b=>b.onclick=()=>{const g=map.get(b.dataset.g);if(!g)return;G=JSON.parse(JSON.stringify(g));saveLocal();show(g.finished?'stats':'play')});
+}
+
+/* ---------- Speicherung: Firebase + Browser ---------- */
+const FB_CONFIG={apiKey:'AIzaSyDmK54G30_JK8ma8tJ7YWyza-OrdrUC24I',authDomain:'ec-wegscheid-verwaltung-neu.firebaseapp.com',projectId:'ec-wegscheid-verwaltung-neu',storageBucket:'ec-wegscheid-verwaltung-neu.firebasestorage.app',messagingSenderId:'558472054725',appId:'1:558472054725:web:10145e2d8d6f168b056dac'};
+const cloud={db:null,user:null,ready:false};
+function cloudState(t,c){const e=$('#cloud');e.textContent=t;e.className=c||''}
+function valid(g){return g&&typeof g.id==='string'&&/^spiel-\d{8}-\d{6}-[a-z0-9]{4}$/.test(g.id)&&Array.isArray(g.teams)&&g.teams.length===2&&Array.isArray(g.throws)}
+function saveLocal(){try{localStorage.setItem(LOCAL,JSON.stringify({current:G}))}catch(e){}}
+let saveTimer=0;
+function save(){
+  if(!G)return;G.updatedAt=Date.now();saveLocal();
+  if(!cloud.ready){cloudState(cloud.user?'Nur in diesem Browser gespeichert':'Nur in diesem Browser · nicht angemeldet','warn');return}
+  clearTimeout(saveTimer);cloudState('Speichere …');
+  const g=JSON.parse(JSON.stringify(G));
+  saveTimer=setTimeout(()=>{
+    cloud.db.collection('schussbewertung').doc(g.id).set({data:JSON.stringify(g),revision:Math.max(1,g.throws.length),updatedAt:firebase.firestore.FieldValue.serverTimestamp(),updatedBy:cloud.user.uid})
+      .then(()=>{cloudState('☁ Gespeichert '+new Date().toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'}));const i=allGames.findIndex(x=>x.id===g.id);if(i>=0)allGames[i]=g;else allGames.push(g)})
+      .catch(e=>{console.error('Schussbewertung – Speichern',e);cloudState(e.code==='permission-denied'?'Kein Firebase-Zugriff · nur im Browser':'Speichern fehlgeschlagen · nur im Browser','err')});
+  },400);
+}
+async function loadRoster(){
+  try{const s=await cloud.db.collection('appSettings').doc('playerList').get();const rows=s.exists&&Array.isArray(s.data().players)?s.data().players:[],names=new Map();
+    for(const r of rows){const n=typeof r==='string'?r:r?.name;if(typeof n!=='string')continue;const c=n.trim().replace(/\s+/g,' ').slice(0,40);if(!c||/^x$/i.test(c))continue;names.set(c.toLocaleLowerCase('de'),c)}
+    setRoster([...names.values()].sort((a,b)=>a.localeCompare(b,'de')),names.size?'ok':'none')}catch(e){console.warn('Schussbewertung – Spielerliste',e);setRoster([],'none')}
+}
+async function loadGames(){
+  try{const snap=await cloud.db.collection('schussbewertung').limit(500).get();const list=[];snap.forEach(d=>{try{const g=JSON.parse(d.data().data);if(valid(g))list.push(g)}catch(e){}});allGames=list;
+    // neuerer Stand aus diesem Browser wird hochgeladen
+    if(G){const r=allGames.find(x=>x.id===G.id);if(!r||(G.updatedAt||0)>(r.updatedAt||0))save()}
+    if(view==='start')renderStart();if(view==='stats')renderStats();
+  }catch(e){console.error('Schussbewertung – Laden',e);cloudState(e.code==='permission-denied'?'Kein Firebase-Zugriff · nur im Browser':'Firebase nicht erreichbar · nur im Browser','err');cloud.ready=false}
+}
+function startCloud(){
+  try{
+    if(!window.firebase)throw Error('Firebase nicht geladen');
+    const app=firebase.apps.find(x=>x.name==='[DEFAULT]')||firebase.initializeApp(FB_CONFIG);cloud.db=app.firestore();
+    app.auth().onAuthStateChanged(async user=>{
+      cloud.user=user||null;cloud.ready=false;
+      if(!user){setRoster([],'login');cloudState('Nur in diesem Browser · nicht angemeldet','warn');return}
+      cloud.ready=true;cloudState('☁ Firebase verbunden');loadRoster();await loadGames();
+    });
+  }catch(e){setRoster([],'none');cloudState('Firebase nicht verfügbar · nur im Browser','err')}
+}
+
+/* ---------- Start ---------- */
+try{const s=JSON.parse(localStorage.getItem(LOCAL)||'null');if(s&&valid(s.current))G=s.current}catch(e){}
+renderSetup();rosterInfo();
+show(G&&!G.finished?'play':'start');
+startCloud();
+}
+</script>
+</body>
+</html>

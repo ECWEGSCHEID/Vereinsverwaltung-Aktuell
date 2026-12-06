@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="de">
-<head><script src="ecw-site-base.js?v=3.1.192.061226"></script>
+<head><script src="ecw-site-base.js?v=3.1.193.061226"></script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#650000">
@@ -160,6 +160,7 @@ hr{border:0;border-top:1px solid var(--line);margin:18px 0}
         <button class="tile" id="tileNews" type="button"><span class="ico">📢</span><span><h2>Vereinsnachrichten</h2><p>Neue Nachricht schnell in Firebase speichern.</p></span></button>
         <button class="tile" id="tilePlanner" type="button"><span class="ico">📅</span><span><h2>Turnier / Termin anlegen oder ändern</h2><p>Termine erfassen und bearbeiten.</p></span></button>
         <button class="tile hidden" id="tileTechnik" type="button" disabled><span class="ico" aria-hidden="true">⚙️</span><span><h2>Technik</h2><p>Temperaturen, StockTV und Druckaufträge.</p></span></button>
+        <button class="tile" id="tileSchuss" type="button"><span class="ico">🥌</span><span><h2>Schussbewertung</h2><p>Jeden Stock bewerten: Maß, Ansteller, Schuss – Quoten je Spieler.</p></span></button>
         <button class="tile" id="tileJm" type="button"><span class="ico">🎯</span><span><h2>Ziel Jahresmeisterschaft</h2><p>Ergebnis für Spieler und Wertungsblatt eingeben.</p></span></button>
         <button class="tile hidden" id="tileLinks" type="button" disabled><span class="ico">🔗</span><span><h2>Links versenden</h2><p>Startseite, Verwaltung und Mitglieder teilen.</p></span></button>
       </div>
@@ -3004,6 +3005,7 @@ document.addEventListener('DOMContentLoaded',()=>{
   $('logoutBtn').onclick=logout;
   document.querySelectorAll('[data-home]').forEach(b=>b.onclick=()=>{show('homeView');applyTiles()});
   $('tileTv').onclick=()=>{if(can('tv'))location.href='turnierverwaltung.html?v=2.5.2#mobil'};
+  $('tileSchuss').onclick=()=>{location.href='schussbewertung.html'};
   $('tileNews').onclick=()=>{if(can('n'))show('newsView')};
   $('tilePlanner').onclick=()=>{if(can('tp')){show('plannerView');void loadPlannerRoster();if(!$('tpDate').value)$('tpDate').value=todayIso()}};
   $('tileJm').onclick=()=>{if(can('jm')){show('jmView');loadJm()}};
