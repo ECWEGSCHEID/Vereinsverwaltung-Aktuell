@@ -1,0 +1,573 @@
+<!DOCTYPE html>
+<html lang="de"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><meta name="theme-color" content="#a70d16"><link rel="icon" type="image/png" sizes="512x512" href="icon-512.png"><link rel="apple-touch-icon" href="apple-touch-icon.png"><title>EC Wegscheid Wechsel Spielsystem V2.3</title>
+<!-- Wechsel Spielsystem (Duo-/Trio-Wechselcup) – in die Vereinsverwaltung übernommen (V2.3, Vereinsverwaltung 3.1.188).
+     Speicherung: Firebase wechselSpielsystem/aktuell (laufendes Turnier) und wechselSpielsystem/archiv-JJJJMMTT-hhmmss (beendete Turniere),
+     Zugriff: angemeldete Benutzer der Vereinsverwaltung und Konto „Informationssystem“. Ohne Anmeldung nur Zwischenspeicher im Browser. -->
+<script src="ecw-site-base.js?v=3.1.188.061226"></script>
+<script src="https://www.gstatic.com/firebasejs/12.1.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/12.1.0/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/12.1.0/firebase-firestore-compat.js"></script><style>html,body{margin:0;min-height:100%;background:#151618;color:#fff;font-family:Arial,sans-serif}</style></head><body>
+<div id="ecw-viewport"><div id="ecw-preview">
+<style>
+#ecw-preview{font-family:Arial,sans-serif;color:#f5f5f5;background:repeating-linear-gradient(45deg,#161719 0 3px,#191a1c 3px 6px);border:1px solid #444;border-radius:12px;overflow:hidden;font-size:14px}#ecw-preview *{box-sizing:border-box}#ecw-preview header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:17px 20px;background:linear-gradient(110deg,#8c080e,#c91b23 65%,#65090c);border-bottom:3px solid #ef4949}#ecw-preview h2{font-size:clamp(18px,3vw,27px);margin:0;font-weight:800;letter-spacing:.7px}#ecw-preview small{color:#d0d0d0;font-size:12px}#ecw-preview .round{background:#242427;padding:9px 13px;border-radius:6px;font-weight:bold;text-align:center;white-space:nowrap}#ecw-preview main{padding:14px;display:grid;grid-template-columns:1fr 1fr;gap:12px}#ecw-preview .lane{background:#252729;border:1px solid #45474a;border-radius:8px;overflow:hidden}#ecw-preview .lanehead{background:#333538;border-bottom:2px solid #d72a33;padding:10px 12px;display:flex;justify-content:space-between;font-weight:bold}#ecw-preview .playing{padding:12px;display:grid;grid-template-columns:1fr 24px 1fr;align-items:center;text-align:center;gap:6px}#ecw-preview .team{font-size:clamp(13px,2.2vw,19px);font-weight:bold;line-height:1.55}#ecw-preview .team:first-child{color:#ffb0ac}#ecw-preview .team:last-child{color:#b4d7ff}#ecw-preview .scores{display:flex;justify-content:center;align-items:center;gap:8px;padding:0 12px 12px}#ecw-preview input{width:26%;min-width:48px;max-width:85px;height:53px;border:1px solid #76787a;border-radius:7px;background:#131416;color:white;text-align:center;font-size:26px;font-weight:bold}#ecw-preview button{border:1px solid #ee5156;background:linear-gradient(#c9232b,#8e1018);color:white;border-radius:6px;padding:11px 8px;font:inherit;font-weight:bold;min-height:44px}#ecw-preview .confirm{display:block;width:calc(100% - 24px);margin:0 12px 12px}#ecw-preview .next{border-top:1px solid #56585a;background:#202123;padding:11px;text-align:center;line-height:1.5}#ecw-preview .next strong{color:#f5ae73;font-size:11px;letter-spacing:1px}#ecw-preview .rank{grid-column:1/-1;background:#242628;border:1px solid #46484a;border-radius:8px;overflow:hidden}#ecw-preview .ranktop{padding:10px 12px;display:flex;justify-content:space-between;gap:10px;align-items:center;background:#333538;border-bottom:2px solid #d62932;font-weight:bold}#ecw-preview table{border-collapse:collapse;width:100%;font-size:13px;font-variant-numeric:tabular-nums}#ecw-preview th,#ecw-preview td{text-align:center;padding:7px 4px;border-bottom:1px solid #3c3e40}#ecw-preview th{color:#c7c7c7;font-weight:normal;background:#1f2022}#ecw-preview td:nth-child(2),#ecw-preview th:nth-child(2){text-align:left}#ecw-preview :where(.rank) tbody tr:first-child{background:#493b24;color:#ffdf91}#ecw-preview :where(.rank) tbody td:last-child{font-weight:bold;font-size:15px}#ecw-preview .plus{color:#93e5a5}#ecw-preview .minus{color:#ff9d9d}#ecw-preview footer{padding:0 14px 14px;display:flex;justify-content:space-between;align-items:center;gap:10px}#ecw-preview button:disabled{opacity:.45}#ecw-preview .done{color:#9fe5a9} @media(max-width:550px){#ecw-preview header{padding:12px}#ecw-preview main{padding:8px;gap:8px}#ecw-preview .lanehead{padding:8px;font-size:12px}#ecw-preview .playing{padding:8px 4px;grid-template-columns:1fr 12px 1fr;gap:2px}#ecw-preview .team{font-size:12px}#ecw-preview .scores{padding:0 4px 8px;gap:4px}#ecw-preview .next{font-size:12px;padding:8px 3px}#ecw-preview th,#ecw-preview td{padding:6px 2px;font-size:11px}#ecw-preview .round{font-size:11px;padding:8px}#ecw-preview small{font-size:10px}}
+/* Whiteboard landscape: Bahn 1 | Bahn 2 | Rangliste */
+@media(min-width:850px){
+ #ecw-preview{aspect-ratio:16/9;display:flex;flex-direction:column;border-radius:6px}
+ #ecw-preview header{padding:10px 18px;flex-shrink:0}
+ #ecw-preview main{flex:1;min-height:0;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;padding:10px;align-items:stretch}
+ #ecw-preview .lane{display:flex;flex-direction:column;min-width:0}
+ #ecw-preview .lanehead{padding:13px 10px}
+ #ecw-preview .playing{flex:1;padding:16px 6px;grid-template-columns:1fr 16px 1fr;gap:3px}
+ #ecw-preview .team{font-size:clamp(16px,1.9vw,22px);line-height:1.75}
+ #ecw-preview .scores{padding:10px 8px 17px}
+ #ecw-preview input{height:clamp(54px,6.8vw,90px);width:34%;max-width:100px;font-size:clamp(30px,4.4vw,48px)}
+ #ecw-preview .confirm{min-height:49px;margin-bottom:16px}
+ #ecw-preview .next{padding:14px 5px;line-height:1.6;font-size:15px;min-height:108px}
+ #ecw-preview .rank{grid-column:auto;display:flex;flex-direction:column;min-width:0}
+ #ecw-preview .ranktop{display:flex;flex-wrap:wrap;gap:4px;padding:10px}
+ #ecw-preview .rank table{flex:1;height:100%;font-size:12px;table-layout:auto}
+ #ecw-preview .rank th,#ecw-preview .rank td{padding:5px 2px;white-space:nowrap}
+ #ecw-preview .rank td:last-child{font-size:15px}
+ #ecw-preview .rank th{font-size:11px}
+ #ecw-preview footer{padding:0 10px 10px;flex-shrink:0}
+}
+/* Preserve the three-column whiteboard layout even in the chat's smaller preview. */
+#ecw-preview{container-type:inline-size}
+@container (min-width:560px){
+ #ecw-preview main{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-items:stretch;gap:6px;padding:7px;min-height:0}
+ #ecw-preview .rank{grid-column:3;grid-row:1;display:flex;flex-direction:column;min-width:0}
+ #ecw-preview .lane{display:flex;flex-direction:column;min-width:0}
+ #ecw-preview .rank table{height:100%;width:100%;font-size:clamp(11px,1.35cqw,20px)}
+ #ecw-preview .rank th,#ecw-preview .rank td{padding:5px 2px;white-space:nowrap}
+ #ecw-preview .ranktop{flex-wrap:wrap;gap:3px;padding:8px 6px;font-size:clamp(11px,1.5cqw,23px)}
+ #ecw-preview .playing{flex:1;padding:8px 3px;grid-template-columns:1fr 12px 1fr;gap:2px}
+ #ecw-preview .team{font-size:clamp(12px,1.9cqw,30px);line-height:1.55}
+ #ecw-preview .lanehead{padding:8px 5px;flex-wrap:wrap;gap:3px;font-size:clamp(12px,1.6cqw,25px)}
+ #ecw-preview .lanehead small{font-size:11px}
+ #ecw-preview .scores{padding:4px 5px 7px;gap:5px}
+ #ecw-preview input{height:clamp(44px,6cqw,96px);font-size:clamp(25px,4cqw,60px);min-width:42px;width:32%}
+ #ecw-preview .confirm{min-height:44px;margin:0 6px 7px;width:calc(100% - 12px);padding:5px;font-size:clamp(11px,1.4cqw,22px)}
+ #ecw-preview .next{padding:6px 3px;font-size:clamp(11px,1.4cqw,22px);min-height:0;line-height:1.4}
+ #ecw-preview .next strong{font-size:11px;letter-spacing:0}
+}
+@container (min-width:560px) and (max-width:849px){
+ #ecw-preview header{padding:7px 10px}
+ #ecw-preview h2{font-size:20px}
+ #ecw-preview footer{padding:0 7px 7px}
+ #ecw-preview .rank th:nth-child(4),#ecw-preview .rank td:nth-child(4),#ecw-preview .rank th:nth-child(5),#ecw-preview .rank td:nth-child(5),#ecw-preview .rank th:nth-child(6),#ecw-preview .rank td:nth-child(6){display:none}
+ #ecw-preview .rank td:last-child{font-size:13px}
+ #ecw-preview .rank table{min-height:240px}
+}
+@media(min-width:560px) and (max-width:849px){#ecw-preview{min-height:calc(100vw * 9 / 16)}}
+@media(min-width:680px) and (max-width:849px){#ecw-preview{min-height:0;aspect-ratio:16/9;display:flex;flex-direction:column}#ecw-preview main{flex:1;min-height:0}#ecw-preview header,#ecw-preview footer{flex-shrink:0}}
+@container(max-width:559px){#ecw-preview main{grid-template-columns:1fr}#ecw-preview .rank{grid-column:1}}
+/* A header plus exactly eight ranking rows, without a clipped last row. */
+@container(min-width:560px){
+ #ecw-preview .rank{display:grid;grid-template-rows:auto minmax(0,1fr);overflow:visible}
+ #ecw-preview .ranktop{min-height:0;padding:7px 5px}
+ #ecw-preview .rank table{height:100%;min-height:0;flex:none;border-collapse:collapse;line-height:1.15}
+ #ecw-preview .rank tr{height:calc(100% / 9)}
+ #ecw-preview .rank th,#ecw-preview .rank td{padding:3px 2px;line-height:1.15}
+ #ecw-preview .rank tbody tr:last-child td{border-bottom:0}
+}
+@container(min-width:560px) and (max-width:849px){
+ #ecw-preview .ranktop{font-size:11px}
+ #ecw-preview .ranktop small{font-size:11px}
+ #ecw-preview .rank th,#ecw-preview .rank td{font-size:11px;padding:3px 2px}
+}
+@media(min-width:680px){#ecw-preview{overflow:visible}#ecw-preview main{min-height:276px;grid-template-rows:minmax(276px,1fr)}}
+ #ecw-preview .footer-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:flex-end}
+ #ecw-preview #ecw-edit{background:#393b3e;border-color:#777}
+ #ecw-preview dialog{width:min(480px,92%);color:#f5f5f5;background:#252729;border:2px solid #c9232b;border-radius:10px;padding:18px;box-shadow:0 12px 50px #0008}
+ #ecw-preview dialog::backdrop{background:#0009}
+ #ecw-preview dialog h3{margin:0 0 15px;font-size:19px;color:#ffb0ac}
+ #ecw-preview dialog label{display:block;margin:10px 0 5px}
+ #ecw-preview dialog select{width:100%;padding:12px 8px;min-height:44px;background:#171819;color:#fff;border:1px solid #777;border-radius:6px;font-size:14px}
+ #ecw-preview .edit-match{text-align:center;padding:15px 4px;line-height:1.55;font-weight:bold}
+ #ecw-preview dialog .scores{padding:0 8px 12px}
+ #ecw-preview dialog .edit-actions{display:flex;gap:8px;justify-content:flex-end}
+ #ecw-preview dialog .cancel{background:#393b3e;border-color:#777}
+ #ecw-preview #ecw-edit-message{min-height:17px;color:#ffb0ac}
+ #ecw-preview [hidden]{display:none!important}
+ #ecw-preview .setup-panel,#ecw-preview .schedule-panel{padding:14px;flex:1;min-height:0;background:#222426}
+ #ecw-preview:has(.setup-panel:not([hidden])),#ecw-preview:has(.schedule-panel:not([hidden])){aspect-ratio:auto;min-height:0}
+ #ecw-preview .setup-title{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px}
+ #ecw-preview .setup-title h3{margin:0;font-size:19px}
+ #ecw-preview .setup-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+ #ecw-preview .player-field{display:flex;align-items:center;gap:8px;padding:8px;background:#303235;border:1px solid #494b4e;border-radius:6px;min-width:0}
+ #ecw-preview .player-field label{width:25px;flex-shrink:0;text-align:center;font-weight:bold}
+ #ecw-preview .player-field select,#ecw-preview .player-field input{width:100%;height:44px;min-width:0;max-width:none;padding:6px 8px;font-size:14px;text-align:left;background:#141517;color:#fff;border:1px solid #696b6d;border-radius:5px;font-weight:normal}
+ #ecw-preview .player-field:has(input:not([hidden])){flex-wrap:wrap}
+ #ecw-preview .player-field input:not([hidden]){margin-left:33px;width:calc(100% - 33px)}
+ #ecw-preview .setup-actions{display:flex;gap:8px;align-items:center;justify-content:flex-end;flex-wrap:wrap;margin-top:12px}
+ #ecw-preview .setup-actions button{padding:10px 16px}
+ #ecw-preview #ecw-setup-error{flex:1;color:#ffb0ac}
+ #ecw-preview .draw-list{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:10px 0 14px}
+ #ecw-preview .draw-list div{padding:9px 5px;background:#343638;border:1px solid #55575a;border-radius:4px;overflow-wrap:anywhere}
+ #ecw-preview .draw-list b{color:#ffb0ac;margin-right:5px}
+ #ecw-preview .schedule-table{background:#292b2e;border:1px solid #555;table-layout:fixed}
+ #ecw-preview .schedule-table td{padding:8px 4px;white-space:normal;overflow-wrap:anywhere;line-height:1.35}
+ #ecw-preview .schedule-table th:first-child{width:9%}
+ #ecw-preview .schedule-table th:nth-child(3),#ecw-preview .schedule-table th:nth-child(5){width:11%}
+ #ecw-preview .schedule-table tr{background:transparent;color:#fff}
+ #ecw-preview .schedule-panel button.secondary{background:#393b3e;border-color:#777}
+ @container(max-width:559px){#ecw-preview .setup-grid{grid-template-columns:1fr}#ecw-preview .draw-list{grid-template-columns:repeat(2,minmax(0,1fr))}}
+ @media print{#ecw-preview{display:block!important;background:white!important;color:black!important;border:0!important;aspect-ratio:auto!important}#ecw-preview header,#ecw-preview .setup-panel,#ecw-preview main,#ecw-preview footer,#ecw-preview .setup-actions,#ecw-preview .setup-title small{display:none!important}#ecw-preview .schedule-panel{display:block!important;background:white!important;color:black!important;padding:0!important}#ecw-preview .schedule-panel *{color:black!important;background:white!important;box-shadow:none!important}#ecw-preview .schedule-table td,#ecw-preview .schedule-table th,#ecw-preview .draw-list div{border:1px solid #aaa!important}#ecw-preview .schedule-table td{padding:8px 4px!important}}
+ #ecw-preview .score-control{flex:1;min-width:0;max-width:160px;display:grid;grid-template-columns:1fr 1fr;gap:4px}
+ #ecw-preview .score-control input{grid-column:1/-1;width:100%;max-width:none;min-width:0;height:clamp(42px,5cqw,76px);padding:0;appearance:textfield;-moz-appearance:textfield}
+ #ecw-preview .score-control input::-webkit-inner-spin-button,#ecw-preview .score-control input::-webkit-outer-spin-button{appearance:none;margin:0}
+ #ecw-preview .step-score{font-size:clamp(20px,3cqw,36px);line-height:1;height:44px;min-height:44px;padding:0;border-color:#777;background:#3b3d40;touch-action:manipulation}
+ #ecw-preview .step-score[data-step="1"]{background:linear-gradient(#c9232b,#8e1018);border-color:#f05257}
+ #ecw-preview .scores{align-items:center;gap:6px;max-width:100%}
+ #ecw-preview .scores>b{align-self:center}
+ @container(min-width:1000px){#ecw-preview .step-score{height:clamp(44px,5cqw,85px)}}
+ @container(min-width:560px) and (max-width:849px){#ecw-preview .scores{padding:3px 4px 5px}#ecw-preview .playing{padding:4px 2px}#ecw-preview .step-score{font-size:24px}#ecw-preview .next{padding:4px 2px}}
+ #ecw-preview #ecw-advance{display:none!important}
+ #ecw-preview .visibility-picker{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:12px 0 0;padding:10px;background:#303235;border:1px solid #494b4e;border-radius:6px}
+ #ecw-preview .visibility-picker label{font-weight:bold;flex:1;min-width:135px}
+ #ecw-preview .visibility-picker select{flex:1;min-width:190px;height:44px;background:#141517;color:#fff;border:1px solid #696b6d;border-radius:5px;padding:6px 8px;font-size:14px}
+ #ecw-preview .rank-hidden{display:flex;align-items:center;justify-content:center;text-align:center;padding:18px;min-height:180px;color:#c5c6c7;line-height:1.55}
+ #ecw-preview .rank-hidden strong{display:block;color:#ffb0ac;font-size:clamp(15px,2cqw,26px);margin-bottom:8px}
+ #ecw-preview .schedule-panel{background:#f9f9f8;color:#161719;padding:18px}
+ #ecw-preview .schedule-panel .setup-title small{color:#4a4b4d}
+ #ecw-preview .schedule-panel .draw-list div{background:#f0f0ef;border:1px solid #b7b7b7;color:#161719}
+ #ecw-preview .schedule-panel .draw-list b{color:#a0131c}
+ #ecw-preview .schedule-panel .schedule-table{background:white;border:1px solid #999}
+ #ecw-preview .schedule-panel .schedule-table th{background:#e5e5e5;color:#161719;font-weight:bold;border:1px solid #aaa}
+ #ecw-preview .schedule-panel .schedule-table td{color:#161719;border:1px solid #bbb;padding:9px 5px}
+ #ecw-preview .schedule-panel .schedule-table tr{background:white;color:#161719}
+ #ecw-preview .schedule-panel .schedule-table tbody tr:nth-child(even){background:#f5f5f5}
+ #ecw-preview .schedule-panel .schedule-table td:nth-child(3),#ecw-preview .schedule-panel .schedule-table td:nth-child(5){font-size:15px;font-weight:bold}
+ #ecw-preview .schedule-panel .setup-title{border-bottom:3px solid #b91721;padding-bottom:10px}
+ @media print{#ecw-preview .schedule-panel{padding:0!important}#ecw-preview .schedule-panel .setup-title{border-bottom:2px solid #333}}
+ #ecw-preview .sheet-toolbar{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin:10px 0}
+ #ecw-preview .sheet-toolbar select{min-height:44px;background:white;color:#111;border:1px solid #999;border-radius:4px;padding:8px;font-size:14px}
+ #ecw-preview .sheet-page{display:flex;flex-direction:column;justify-content:space-between;gap:16px;background:white;border:1px solid #bbb;padding:10px;min-height:0;aspect-ratio:297/210}
+ #ecw-preview .protocol{flex:1;min-width:0;border:1.5px solid #000;padding:3px;background:white;color:#000}
+ #ecw-preview .protocol table{border-collapse:collapse;table-layout:fixed;height:100%;width:100%;font-size:clamp(11px,1.35cqw,17px);color:#000}
+ #ecw-preview .protocol td{border:1px solid black;padding:3px 1px;text-align:center;vertical-align:middle;line-height:1.12;overflow-wrap:anywhere;color:black;background:white}
+ #ecw-preview .protocol .head td{background:#e8e8e8;font-weight:bold;border:0;text-align:left;padding:7px 4px}
+ #ecw-preview .protocol .head td:nth-child(2){text-align:center;font-size:clamp(12px,1.65cqw,20px)}
+ #ecw-preview .protocol .head td:last-child{text-align:right}
+ #ecw-preview .protocol .teams td{text-align:left;padding:8px 4px;background:#f6f6f6;font-weight:bold}
+ #ecw-preview .protocol .labels td{background:#e3e5e7;font-weight:bold}
+ #ecw-preview .protocol .split{border-right:2.5px solid black!important}
+ #ecw-preview .protocol .score-row td{height:clamp(33px,5cqw,70px)}
+ #ecw-preview .protocol .total{background:#f1f1f1;font-weight:bold}
+ #ecw-preview .protocol .signature td{height:clamp(32px,5cqw,66px);text-align:left;padding:6px;vertical-align:bottom}
+ #ecw-preview .sheet-cut{border-top:1px dashed #999;margin:0}
+ @container(max-width:559px){#ecw-preview .sheet-page{aspect-ratio:auto;padding:3px;gap:8px}#ecw-preview .protocol table{font-size:9px}#ecw-preview .protocol td{padding:2px 0}#ecw-preview .protocol .head td{font-size:9px}#ecw-preview .protocol .head td:nth-child(2){font-size:10px}#ecw-preview .protocol .teams td{padding:3px 1px}}
+ @media print{#ecw-preview .schedule-panel .draw-list,#ecw-preview .schedule-panel .setup-title,#ecw-preview .sheet-toolbar{display:none!important}#ecw-preview .sheet-page,#ecw-preview .sheet-page[hidden]{display:flex!important;gap:3mm;border:0;padding:0;width:289mm;height:202mm;aspect-ratio:auto;break-after:page;page-break-after:always}#ecw-preview .sheet-page:last-child{break-after:auto;page-break-after:auto}#ecw-preview .protocol{flex:1;break-inside:avoid}#ecw-preview .protocol table{font-size:9pt}#ecw-preview .protocol .head td:nth-child(2){font-size:12pt}#ecw-preview .protocol .head td{background:#e8e8e8!important}#ecw-preview .protocol .labels td{background:#e3e5e7!important}}
+ #ecw-preview .schedule-panel .draw-list{display:none!important}
+ #ecw-preview .sheet-page{display:grid;grid-template-rows:repeat(4,minmax(0,1fr));gap:7px;aspect-ratio:297/210;padding:6px;min-height:0}
+ #ecw-preview .sheet-page .protocol{min-height:0;padding:2px;box-sizing:border-box}
+ #ecw-preview .protocol table{font-size:clamp(10px,1.15cqw,14px)}
+ #ecw-preview .protocol td{padding:1px 2px;line-height:1.04}
+ #ecw-preview .protocol .head td{padding:3px 4px;font-size:clamp(11px,1.4cqw,18px)}
+ #ecw-preview .protocol .head td:nth-child(2){font-size:clamp(11px,1.4cqw,18px)}
+ #ecw-preview .protocol .teams td{padding:4px;font-size:clamp(11px,1.55cqw,19px)}
+ #ecw-preview .protocol .score-row td{height:clamp(17px,2.4cqw,38px)}
+ #ecw-preview .protocol .signature td{height:clamp(18px,2.6cqw,42px);padding:2px 4px}
+ @container(max-width:559px){#ecw-preview .sheet-page{aspect-ratio:auto;grid-template-rows:repeat(4,auto);gap:8px}#ecw-preview .protocol table{font-size:9px}}
+ @media print{#ecw-preview .sheet-page,#ecw-preview .sheet-page[hidden]{display:grid!important;grid-template-rows:repeat(4,49mm);gap:1mm;width:289mm;height:199mm;padding:0;box-sizing:border-box}#ecw-preview .protocol{height:49mm;min-height:0;overflow:hidden;padding:1mm}#ecw-preview .protocol table{font-size:8pt}#ecw-preview .protocol td{padding:1px 2px}#ecw-preview .protocol .head td,#ecw-preview .protocol .head td:nth-child(2){font-size:10pt;padding:2px 4px}#ecw-preview .protocol .teams td{font-size:10pt;padding:2px 4px}#ecw-preview .protocol .score-row td{height:7mm}#ecw-preview .protocol .signature td{height:7mm;padding:2px 4px}}
+/* Standalone Whiteboard-Test: true 16:9 / fullscreen layout */
+@media screen{
+ #ecw-preview{width:100%;min-height:100vh;min-height:100dvh;aspect-ratio:auto;display:flex;flex-direction:column;border:0;border-radius:0;overflow:visible}
+ #ecw-preview header{flex-shrink:0;padding:clamp(10px,1.3vw,26px) clamp(14px,1.8vw,40px)}
+ #ecw-preview header h2{font-size:clamp(24px,3vw,55px)}
+ #ecw-preview header small{font-size:clamp(12px,1.1vw,22px)}
+ #ecw-preview .header-actions{display:flex;align-items:center;gap:12px;flex-shrink:0}
+ #ecw-preview #ecw-fullscreen{background:#242527;border-color:#aaa;font-size:clamp(12px,1.1vw,23px);padding:10px 14px}
+ #ecw-preview .round{font-size:clamp(13px,1.4vw,27px);padding:12px}
+ #ecw-preview main{flex:1;min-height:0;grid-template-rows:minmax(0,1fr);grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(8px,1vw,20px);padding:clamp(8px,1vw,20px)}
+ #ecw-preview .lanehead{font-size:clamp(13px,1.7vw,34px);padding:clamp(8px,1.5vw,25px)}
+ #ecw-preview .lanehead small{font-size:clamp(11px,1vw,20px)}
+ #ecw-preview .playing{padding:10px 4px;grid-template-columns:minmax(0,1fr) 22px minmax(0,1fr)}
+ #ecw-preview .team{font-size:clamp(16px,2.1vw,42px);line-height:1.35;overflow-wrap:anywhere;word-break:normal}
+ #ecw-preview .team:first-child{color:#8ce5a2}#ecw-preview .team:last-child{color:#ff9797}
+ #ecw-preview .scores{padding:12px 10px;gap:12px}
+ #ecw-preview .score-control{max-width:230px;gap:8px}
+ #ecw-preview .score-control input{height:clamp(52px,7vw,125px);font-size:clamp(30px,5vw,90px)}
+ #ecw-preview .step-score{height:clamp(47px,5.1vw,98px);font-size:clamp(26px,3.8vw,65px)}
+ #ecw-preview .confirm{min-height:clamp(48px,4.2vw,85px);font-size:clamp(13px,1.5vw,27px);margin:0 12px 12px;width:calc(100% - 24px)}
+ #ecw-preview .next{font-size:clamp(12px,1.5vw,26px);padding:clamp(10px,1vw,22px) 5px}
+ #ecw-preview .next strong{font-size:clamp(11px,1.1vw,21px)}
+ #ecw-preview .rank{display:grid;grid-template-rows:auto minmax(0,1fr);grid-column:3;grid-row:1;overflow:hidden}
+ #ecw-preview .ranktop{font-size:clamp(13px,1.5vw,30px);padding:clamp(9px,1.2vw,22px)}
+ #ecw-preview .ranktop small{font-size:clamp(11px,1vw,20px)}
+ #ecw-preview .rank table{font-size:clamp(12px,1.35vw,25px);height:100%;width:100%;min-height:0;table-layout:auto}
+ #ecw-preview .rank th{font-size:clamp(11px,1.05vw,19px)}
+ #ecw-preview .rank td:last-child{font-size:clamp(14px,1.55vw,30px)}
+ #ecw-preview .rank td:nth-child(2){white-space:normal;overflow-wrap:anywhere}
+ #ecw-preview footer{padding:0 clamp(8px,1vw,20px) clamp(8px,1vw,20px);flex-shrink:0}
+ #ecw-preview footer button{font-size:clamp(13px,1.3vw,25px);min-height:clamp(44px,3.5vw,70px)}
+ #ecw-preview footer small{font-size:clamp(11px,1.1vw,21px)}
+ #ecw-preview .setup-panel{display:flex;flex-direction:column;justify-content:center;padding:clamp(14px,3vw,65px);gap:15px}
+ #ecw-preview .setup-title h3{font-size:clamp(19px,2vw,38px)}
+ #ecw-preview .setup-grid{gap:clamp(8px,1vw,18px)}
+ #ecw-preview .player-field{padding:clamp(8px,1vw,20px)}
+ #ecw-preview .player-field select,#ecw-preview .player-field input,#ecw-preview .visibility-picker select{height:clamp(44px,3.8vw,72px);font-size:clamp(16px,1.4vw,27px)}
+ #ecw-preview .player-field label,#ecw-preview .visibility-picker label{font-size:clamp(16px,1.4vw,27px)}
+ #ecw-preview .setup-actions button{font-size:clamp(15px,1.45vw,27px);min-height:clamp(46px,4vw,75px)}
+ #ecw-preview .schedule-panel{max-width:none;padding:14px 20px;}
+ #ecw-preview .sheet-page{max-width:620px;width:100%;margin:auto;aspect-ratio:210/297;grid-template-rows:repeat(6,minmax(0,1fr));gap:5px}
+ #ecw-preview .protocol table{font-size:11px}
+ #ecw-preview .protocol .head td,#ecw-preview .protocol .head td:nth-child(2){font-size:12px}
+ #ecw-preview .protocol .teams td{font-size:12px}
+ #ecw-preview .protocol .score-row td{height:23px}
+ #ecw-preview .protocol .signature td{height:22px}
+}
+@media screen and (max-width:700px){#ecw-preview main{grid-template-columns:1fr;grid-template-rows:auto}#ecw-preview .rank{grid-column:1;grid-row:auto}#ecw-preview .header-actions{flex-wrap:wrap;justify-content:flex-end}#ecw-preview .team{font-size:20px}}
+@media screen and (min-width:1000px) and (min-height:650px){#ecw-preview:has(main:not([hidden])){height:100vh;height:100dvh;min-height:0;overflow:hidden}}
+@media print{@page{size:A4 portrait;margin:4mm}html,body{margin:0;background:#fff}#ecw-preview .sheet-page,#ecw-preview .sheet-page[hidden]{display:grid!important;grid-template-rows:repeat(6,47mm);gap:1mm;width:202mm;height:287mm;padding:0;box-sizing:border-box}#ecw-preview .protocol{height:47mm;min-height:0;overflow:hidden;padding:0.6mm}#ecw-preview .protocol table{font-size:7.5pt}#ecw-preview .protocol .head td,#ecw-preview .protocol .head td:nth-child(2){font-size:9pt}#ecw-preview .protocol .teams td{font-size:9pt}#ecw-preview .protocol .score-row td{height:7mm}#ecw-preview .protocol .signature td{height:7mm}}
+@media screen and (orientation:landscape) and (min-width:700px){#ecw-preview.screen-fit:has(main:not([hidden])){height:100dvh;min-height:0;overflow:hidden}#ecw-preview.screen-fit header{padding:8px 14px}#ecw-preview.screen-fit header h2{font-size:clamp(20px,2.6vw,48px)}#ecw-preview.screen-fit main{min-height:0}#ecw-preview.screen-fit .scores{padding:7px}#ecw-preview.screen-fit .next{padding:7px}}
+/* Configurable Wechselcup modes */
+ #ecw-preview .mode-description{padding:9px 14px;color:#ddd;font-size:clamp(14px,1.3vw,25px);line-height:1.35;background:#303235;border-left:4px solid #d62e37}
+ #ecw-preview .pause-banner{background:#473a22;color:#ffdca5;text-align:center;padding:clamp(6px,1vw,18px);font-size:clamp(14px,1.4vw,27px);font-weight:bold;overflow-wrap:anywhere}
+ #ecw-preview .protocol .print-pause td{font-weight:bold;text-align:left;background:#f1f1f1;padding:2px 4px;line-height:1}
+ @media screen and (min-width:701px){#ecw-preview[data-lanes="1"] main{grid-template-columns:repeat(2,minmax(0,1fr))}#ecw-preview[data-lanes="1"] .rank{grid-column:2}#ecw-preview[data-lanes="1"] .playing{padding:8px;grid-template-columns:minmax(0,1fr) 22px minmax(0,1fr)}#ecw-preview[data-lanes="1"] .team{font-size:clamp(18px,2.4vw,44px)}#ecw-preview[data-players="9"] .setup-grid,#ecw-preview[data-players="12"] .setup-grid{grid-template-columns:repeat(3,minmax(0,1fr))}#ecw-preview[data-players="12"] .rank table{font-size:clamp(11px,1.15vw,22px)}#ecw-preview[data-players="12"] .rank td:last-child{font-size:clamp(12px,1.2vw,24px)}}
+ @media screen and (max-width:700px){#ecw-preview[data-lanes="1"] main{grid-template-columns:1fr}#ecw-preview[data-lanes="1"] .rank{grid-column:1}}
+ @media print{#ecw-preview .protocol .print-pause td{font-size:7pt;padding:1px 3px}#ecw-preview .protocol:has(.print-pause) .score-row td{height:5mm}#ecw-preview .protocol:has(.print-pause) .signature td{height:5mm}}
+ #ecw-preview .mode-panel{flex:1;padding:clamp(16px,2.7vw,50px);display:flex;flex-direction:column;justify-content:center;gap:14px}
+ #ecw-preview .mode-panel h3{margin:0;font-size:clamp(22px,2.5vw,45px)}
+ #ecw-preview .mode-panel p{margin:0 0 8px;color:#ccc;font-size:clamp(14px,1.4vw,27px)}
+ #ecw-preview .mode-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(10px,1.4vw,24px)}
+ #ecw-preview .mode-choice{display:flex;flex-direction:column;align-items:flex-start;text-align:left;gap:clamp(6px,.8vw,15px);padding:clamp(15px,1.8vw,34px);border:1px solid #aa373d;border-top:4px solid #ed4548;background:linear-gradient(145deg,#353638,#232426);border-radius:8px;min-height:clamp(160px,17vw,310px)}
+ #ecw-preview .mode-choice:focus-visible,#ecw-preview .mode-choice:hover{border-color:#ff8c8f;background:linear-gradient(145deg,#483235,#28282b)}
+ #ecw-preview .mode-choice .mode-kind{font-size:clamp(13px,1.2vw,23px);color:#fba5a6;letter-spacing:.5px}
+ #ecw-preview .mode-choice .mode-name{font-size:clamp(22px,2.25vw,43px);line-height:1.05;font-weight:bold}
+ #ecw-preview .mode-choice .mode-rounds{font-size:clamp(17px,1.65vw,31px);color:#fff}
+ #ecw-preview .mode-choice .mode-detail{color:#d2d2d2;font-size:clamp(13px,1.2vw,22px);line-height:1.4;font-weight:normal}
+ #ecw-preview .mode-choice .mode-play{margin-top:auto;color:#ffb1b1;font-size:clamp(13px,1.2vw,23px)}
+ #ecw-preview #ecw-mode-back{background:#393b3e;border-color:#777}
+ @media screen and (max-width:900px){#ecw-preview .mode-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+ @media screen and (max-width:480px){#ecw-preview .mode-grid{grid-template-columns:1fr}}
+ @media print{#ecw-preview .mode-panel{display:none!important}}
+ #ecw-preview .mode-time{display:flex;flex-direction:column;gap:3px;border-top:1px solid #636366;width:100%;padding-top:7px;color:#ddd;font-size:clamp(12px,1.15vw,22px);font-weight:normal}
+ #ecw-preview .mode-time strong{font-size:clamp(15px,1.45vw,27px);color:#ffd39a;font-weight:bold}
+ /* Siegerliste im Stil der Vereinsvorlage */
+ #ecw-preview .result-panel{padding:14px;flex:1;background:#202123}
+ #ecw-preview .result-toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:0 auto 14px;max-width:1100px}
+ #ecw-preview .result-toolbar strong{font-size:clamp(17px,1.8vw,32px)}
+ #ecw-preview .result-toolbar>div{display:flex;flex-wrap:wrap;gap:8px}
+ #ecw-preview .result-toolbar button{min-height:44px;padding:8px 12px}
+ #ecw-preview .result-toolbar button:not(#ecw-results-print){background:#393b3e;border-color:#777}
+ #ecw-preview .result-paper{box-sizing:border-box;position:relative;max-width:850px;margin:0 auto;background:#fff;color:#111;min-height:1050px;padding:32px 28px 42px;display:flex;flex-direction:column;box-shadow:0 6px 20px #0005;font-family:Arial,sans-serif}
+ #ecw-preview .result-letterhead{position:relative;min-height:132px;text-align:center;padding:20px 70px 14px}
+ #ecw-preview .result-letterhead img{position:absolute;top:0;left:0;width:85px;height:auto;object-fit:contain}
+ #ecw-preview .result-date{position:absolute;top:0;right:0;font-size:13px;font-weight:bold}
+ #ecw-preview .result-letterhead h1{font-size:clamp(26px,3.8vw,39px);line-height:1.2;font-weight:800;font-style:italic;margin:12px 0 0;color:#111}
+ #ecw-preview .result-meta{text-align:center;font-size:13px;font-weight:bold;margin:0 0 16px;color:#444}
+ #ecw-preview .result-table{width:100%;border-collapse:collapse;table-layout:auto;background:#fff;color:#111;font-size:15px}
+ #ecw-preview .result-table th{background:#fff;color:#111;font-weight:bold;font-style:italic;border-bottom:1px solid #111;padding:7px 4px;white-space:nowrap}
+ #ecw-preview .result-table td{background:#fff;color:#111;padding:13px 4px;border:0;text-align:center;font-variant-numeric:tabular-nums}
+ #ecw-preview .result-table td:nth-child(2){text-align:left;font-family:Georgia,'Times New Roman',serif;font-weight:bold;font-style:italic;font-size:clamp(15px,2.4vw,20px);overflow-wrap:anywhere;white-space:normal}
+ #ecw-preview .result-table th:nth-child(2){text-align:left}
+ #ecw-preview .result-table td:first-child{font-family:Georgia,'Times New Roman',serif;font-weight:bold;font-style:italic;font-size:20px}
+ #ecw-preview .result-table td:last-child{font-weight:bold;font-size:16px}
+ #ecw-preview .result-table tbody tr:first-child{background:#fff;color:#111}
+ #ecw-preview .result-thanks{margin-top:auto;padding-top:45px;text-align:center;font-weight:bold;font-style:italic;font-size:16px;line-height:1.3}
+ @media screen and (max-width:600px){#ecw-preview .result-paper{min-height:700px;padding:16px 10px 24px}#ecw-preview .result-letterhead{padding:30px 35px 8px;min-height:100px}#ecw-preview .result-letterhead img{width:47px}#ecw-preview .result-date{font-size:10px}#ecw-preview .result-letterhead h1{font-size:25px}#ecw-preview .result-table td,#ecw-preview .result-table th{font-size:10px;padding:7px 1px}#ecw-preview .result-table td:nth-child(2){font-size:12px}#ecw-preview .result-table td:first-child,#ecw-preview .result-table td:last-child{font-size:13px}#ecw-preview .result-thanks{font-size:12px}}
+ @media print{#ecw-preview .result-panel{display:none!important}#ecw-preview[data-print="results"] .schedule-panel{display:none!important}#ecw-preview[data-print="results"] .result-panel{display:block!important;background:#fff!important;padding:0!important}#ecw-preview[data-print="results"] .result-toolbar{display:none!important}#ecw-preview[data-print="results"] .result-paper{display:flex!important;box-shadow:none;width:202mm;max-width:none;min-height:286mm;padding:9mm 6mm 12mm;margin:0;break-inside:avoid;color:#111;background:#fff}#ecw-preview .result-letterhead{min-height:35mm;padding:6mm 18mm 3mm}#ecw-preview .result-letterhead img{width:22mm}#ecw-preview .result-letterhead h1{font-size:27pt}#ecw-preview .result-date{font-size:10pt}#ecw-preview .result-meta{font-size:10pt}#ecw-preview .result-table{font-size:11pt}#ecw-preview .result-table td{padding:3mm 1mm}#ecw-preview .result-table td:nth-child(2){font-size:14pt}#ecw-preview .result-table td:first-child{font-size:15pt}#ecw-preview .result-table td:last-child{font-size:12pt}#ecw-preview .result-thanks{font-size:12pt;padding-top:12mm}}
+/* Alle Ansichten werden an die sichtbare Bildschirmfläche angepasst. */
+@media screen{
+ html,body{height:100%;margin:0;overflow:hidden}
+ #ecw-viewport{width:100%;height:100dvh;overflow:hidden;position:relative;background:#151618}
+ #ecw-preview{box-sizing:border-box;width:var(--fit-width,100%);height:auto!important;min-height:var(--fit-height,100dvh)!important;max-height:none!important;aspect-ratio:auto!important;overflow:visible!important;transform-origin:top left;flex-shrink:0}
+ #ecw-preview main{min-height:0!important;grid-auto-rows:auto;grid-template-rows:auto;align-content:stretch}
+ #ecw-preview .lane,#ecw-preview .rank{overflow:visible!important}
+ #ecw-preview .rank{grid-template-rows:auto minmax(min-content,1fr)}
+ #ecw-preview .rank table{height:auto;min-height:0}
+ #ecw-preview .rank tr{height:auto}
+ #ecw-preview .mode-panel,#ecw-preview .setup-panel{justify-content:center;min-height:0}
+ #ecw-preview .schedule-panel,#ecw-preview .result-panel{display:flex;flex-direction:column;justify-content:center;min-height:0}
+ #ecw-preview .schedule-panel .setup-title,#ecw-preview .schedule-panel .sheet-toolbar,#ecw-preview .schedule-panel .setup-actions{flex-shrink:0}
+ #ecw-preview .schedule-panel .sheet-page{max-width:620px;aspect-ratio:210/297}
+ #ecw-preview .result-paper{flex-shrink:0;width:100%;max-width:850px;min-height:1050px}
+ #ecw-preview .result-toolbar{width:100%;flex-shrink:0}
+ #ecw-preview .player-field{min-width:0}
+ #ecw-preview dialog{max-width:min(94vw,560px);max-height:90dvh;overflow:auto}
+}
+@media screen and (orientation:portrait){
+ #ecw-preview .mode-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #ecw-preview .mode-choice{min-height:0;padding:14px;gap:6px}
+ #ecw-preview .mode-panel{padding:14px;gap:8px}
+ #ecw-preview .setup-panel{padding:12px;gap:8px}
+ #ecw-preview .setup-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+ #ecw-preview .player-field{padding:5px}
+ #ecw-preview .player-field select,#ecw-preview .player-field input{height:40px}
+ #ecw-preview .player-field label{width:19px}
+ #ecw-preview .player-field input:not([hidden]){margin-left:27px;width:calc(100% - 27px)}
+ #ecw-preview .visibility-picker{padding:6px;margin:6px 0 0}
+ #ecw-preview .setup-actions{margin-top:5px}
+ #ecw-preview main{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:auto auto;gap:7px;padding:7px}
+ #ecw-preview .rank{grid-column:1/-1;grid-row:auto}
+ #ecw-preview[data-lanes="1"] main{grid-template-columns:1fr;grid-template-rows:auto auto}
+ #ecw-preview[data-lanes="1"] .rank{grid-column:1;grid-row:auto}
+ #ecw-preview .lanehead{padding:8px 5px}
+ #ecw-preview .playing{padding:6px 3px;grid-template-columns:minmax(0,1fr) 12px minmax(0,1fr)}
+ #ecw-preview .team{font-size:clamp(12px,2.7vw,22px);line-height:1.2}
+ #ecw-preview .scores{padding:4px;gap:5px}
+ #ecw-preview .score-control input{height:40px;font-size:26px}
+ #ecw-preview .step-score{height:36px;min-height:36px;font-size:23px}
+ #ecw-preview .confirm{min-height:38px;margin:0 6px 6px;width:calc(100% - 12px);padding:4px;font-size:11px}
+ #ecw-preview .next{font-size:11px;padding:4px;line-height:1.25}
+ #ecw-preview .ranktop{padding:6px 8px}
+ #ecw-preview .rank th,#ecw-preview .rank td{padding:3px 4px;line-height:1.15}
+ #ecw-preview .rank th:nth-child(4),#ecw-preview .rank td:nth-child(4),#ecw-preview .rank th:nth-child(5),#ecw-preview .rank td:nth-child(5),#ecw-preview .rank th:nth-child(6),#ecw-preview .rank td:nth-child(6){display:table-cell}
+}
+@media screen and (max-width:560px){
+ #ecw-preview header{padding:7px 8px;gap:5px}
+ #ecw-preview header h2{font-size:18px}
+ #ecw-preview header small{font-size:10px}
+ #ecw-preview .header-actions{gap:4px;flex-wrap:nowrap}
+ #ecw-preview .round{font-size:10px;padding:5px}
+ #ecw-preview #ecw-fullscreen{font-size:10px;padding:5px;min-height:34px}
+ #ecw-preview .mode-panel h3{font-size:19px}
+ #ecw-preview .mode-panel p{font-size:12px}
+ #ecw-preview .mode-choice{padding:9px;gap:4px}
+ #ecw-preview .mode-choice .mode-kind,#ecw-preview .mode-choice .mode-detail,#ecw-preview .mode-choice .mode-play{font-size:11px}
+ #ecw-preview .mode-choice .mode-name{font-size:19px}
+ #ecw-preview .mode-choice .mode-rounds{font-size:14px}
+ #ecw-preview .mode-time{font-size:11px;padding-top:4px}
+ #ecw-preview .mode-time strong{font-size:12px}
+ #ecw-preview .player-field select,#ecw-preview .player-field input{font-size:12px;padding:3px}
+ #ecw-preview .setup-title h3{font-size:16px}
+ #ecw-preview .mode-description{font-size:12px;padding:6px}
+ #ecw-preview .visibility-picker label,#ecw-preview .visibility-picker select{font-size:12px;min-width:0}
+ #ecw-preview .setup-actions button{font-size:12px;min-height:38px;padding:6px 8px}
+ #ecw-preview .result-toolbar button{min-height:36px;font-size:11px;padding:5px}
+ #ecw-preview .result-panel,#ecw-preview .schedule-panel{padding:6px}
+ #ecw-preview .result-paper{min-height:700px}
+}
+@media print{html,body,#ecw-viewport{height:auto!important;overflow:visible!important}#ecw-viewport{width:auto!important}#ecw-preview{width:auto!important;min-height:0!important;height:auto!important;transform:none!important;overflow:visible!important}}
+@media screen and (orientation:landscape) and (min-width:900px){#ecw-preview .mode-panel{padding:clamp(12px,1.4vw,27px);gap:8px}#ecw-preview .mode-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(7px,.8vw,15px)}#ecw-preview .mode-choice{min-height:0;padding:clamp(9px,.8vw,16px);gap:4px}#ecw-preview .mode-choice .mode-kind,#ecw-preview .mode-choice .mode-detail,#ecw-preview .mode-choice .mode-play{font-size:clamp(13px,1vw,19px)}#ecw-preview .mode-choice .mode-name{font-size:clamp(21px,1.6vw,32px)}#ecw-preview .mode-choice .mode-rounds{font-size:clamp(16px,1.2vw,24px)}#ecw-preview .mode-time{flex-direction:row;align-items:center;justify-content:space-between;font-size:clamp(12px,.9vw,18px);padding-top:4px}#ecw-preview .mode-time strong{font-size:clamp(13px,1.05vw,21px)}#ecw-preview[data-players="10"] .setup-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media screen and (min-width:561px){#ecw-preview header h2{font-size:clamp(22px,2.35vw,48px);line-height:1.15}#ecw-preview header>div:first-child{min-width:0}}
+#ecw-preview #ecw-result-title{font-size:.82em;line-height:1.15;display:inline-block}
+#ecw-preview #ecw-back{background:#242527;border-color:#aaa;font-size:clamp(12px,1.1vw,23px);padding:10px 14px}
+#ecw-preview .cloud-state{max-width:16em;text-align:right;line-height:1.25;color:#e7e7e7}#ecw-preview .cloud-state.warn{color:#ffd39a}#ecw-preview .cloud-state.err{color:#ffb0ac}
+#ecw-preview button.ask{background:linear-gradient(#e0a100,#9b6b00)!important;border-color:#ffd36b!important;color:#111!important}
+@media screen and (max-width:560px){#ecw-preview .cloud-state{display:none}#ecw-preview #ecw-back{font-size:10px;padding:5px;min-height:34px}}
+@media print{#ecw-preview .cloud-state,#ecw-preview #ecw-back{display:none!important}}
+#ecw-preview .live-visibility{display:flex;align-items:center;gap:7px;font-size:clamp(11px,1vw,17px);font-weight:bold}
+#ecw-preview .live-visibility select{background:#242527;color:#fff;border:1px solid #777;border-radius:6px;min-height:40px;padding:6px 9px;font:inherit;max-width:100%}
+@media screen{
+ #ecw-preview #ecw-schedule-rows[data-all="true"]{display:grid;grid-template-columns:repeat(var(--preview-columns,1), minmax(0,620px));gap:10px;justify-content:center;align-content:center;flex:1;min-height:0}
+ #ecw-preview #ecw-schedule-rows[data-all="true"] .sheet-page{width:620px;max-width:none;box-sizing:border-box;zoom:var(--preview-zoom,1);margin:0;align-self:start;justify-self:center;position:relative}
+ #ecw-preview #ecw-schedule-rows[data-all="true"] .sheet-page::after{content:attr(data-page-label);position:absolute;bottom:3px;right:9px;font-size:12px;color:#555;background:#fff;padding:1px 5px}
+}
+@media print{#ecw-preview #ecw-schedule-rows{display:block!important}#ecw-preview .sheet-page{zoom:1!important;max-width:none!important}}
+</style>
+<header><div><h2 id="ecw-heading">EC WEGSCHEID WECHSEL SPIELSYSTEM</h2><small id="ecw-subheading">Spielmodus auswählen · V2.3</small></div><div class="header-actions"><small id="ecw-cloud" class="cloud-state" role="status" aria-live="polite">Speicher wird geprüft …</small><div class="round" id="ecw-round">VORBEREITUNG</div><button type="button" id="ecw-fullscreen">⛶ Vollbild</button><button type="button" id="ecw-back">← Zurück</button></div></header>
+<main><section class="lane" id="ecw-lane0"></section><section class="lane" id="ecw-lane1"></section><section class="rank"><div class="ranktop"><span id="ecw-rank-title">ZWISCHENWERTUNG</span><small id="ecw-count" aria-live="polite"></small></div><table id="ecw-rank-table"><thead><tr><th>Pl.</th><th>Spieler</th><th>Sp.</th><th>S</th><th>U</th><th>N</th><th>Stockdiff.</th><th>Punkte</th></tr></thead><tbody id="ecw-ranking"></tbody></table><div class="rank-hidden" id="ecw-rank-hidden" hidden><div><strong>Zwischenwertung ausgeblendet</strong>Die Endwertung erscheint nach dem letzten Spiel.</div></div></section></main><footer><small id="ecw-note">3 Punkte Sieg · 1 Punkt Unentschieden</small><div class="footer-actions"><label id="ecw-visibility-live-wrap" class="live-visibility" for="ecw-visibility-live"><span>Zwischenwertung</span><select id="ecw-visibility-live" aria-label="Zwischenwertung ausblenden ab Runde"></select></label><button type="button" id="ecw-edit">✎ Ergebnis ändern</button><button type="button" id="ecw-results-open" hidden>Siegerliste anzeigen</button><button type="button" id="ecw-new" hidden>Neues Turnier</button></div></footer>
+<dialog id="ecw-edit-dialog" aria-labelledby="ecw-edit-title"><h3 id="ecw-edit-title">Ergebnis korrigieren</h3><label for="ecw-edit-game">Gespieltes Spiel auswählen</label><select id="ecw-edit-game"></select><div class="edit-match" id="ecw-edit-match"></div><div class="scores"><input type="number" id="ecw-edit-a" min="0" max="54" step="1" inputmode="numeric" aria-label="Stockpunkte der ersten Mannschaft"><b>:</b><input type="number" id="ecw-edit-b" min="0" max="54" step="1" inputmode="numeric" aria-label="Stockpunkte der zweiten Mannschaft"></div><div id="ecw-edit-message" role="alert"></div><div class="edit-actions"><button type="button" class="cancel" id="ecw-edit-cancel">Abbrechen</button><button type="button" id="ecw-edit-save">✓ Änderung speichern</button></div></dialog>
+<section class="mode-panel" id="ecw-modes"><h3>Spielmodus auswählen</h3><p>Wechselnde Mitspieler, Einzelwertung und sechs Kehren pro Begegnung.</p><div class="mode-grid" id="ecw-mode-grid"></div></section>
+<section class="setup-panel" id="ecw-setup" hidden><select id="ecw-mode" aria-label="Gewählter Spielmodus" hidden><option value="duo4">Duo-Wechselcup · 4 Spieler · 3 Hin- und 3 Rückrunden</option><option value="trio6short">Trio-Wechselcup · 6 Spieler · 5 Runden</option><option value="trio6long">Trio-Wechselcup · 6 Spieler · 10 Runden</option><option value="trio7">Trio-Wechselcup · 7 Spieler · 7 Runden</option><option value="duo8" selected>Duo-Wechselcup · 8 Spieler · 7 Runden</option><option value="duo9">Duo-Wechselcup · 9 Spieler · 9 Runden</option><option value="trio9">Trio-Wechselcup · 9 Spieler · 9 Runden</option><option value="duo10">Duo-Wechselcup · 10 Spieler · 10 Runden</option><option value="trio12">Trio-Wechselcup · 12 Spieler · 11 Runden</option></select><div id="ecw-mode-description" class="mode-description"></div><div class="setup-title"><h3 id="ecw-setup-title">8 Teilnehmer auswählen</h3><small>Aus Test-Spielerliste oder manuell</small></div><div class="setup-grid" id="ecw-players"></div><div class="visibility-picker"><label for="ecw-visibility">Zwischenwertung am Whiteboard</label><select id="ecw-visibility" aria-label="Zwischenwertung ausblenden ab Runde"><option value="5" selected>Ab Runde 5 ausblenden</option></select></div><div class="setup-actions"><small id="ecw-setup-error" role="alert"></small><button type="button" id="ecw-mode-back">Spielmodus ändern</button><button type="button" id="ecw-draw">Startnummern auslosen</button></div></section>
+<section class="schedule-panel" id="ecw-schedule" hidden><div class="setup-title"><h3 id="ecw-sheet-title">EC Wegscheid Wechsel Spielsystem · Spielspiegel</h3><small id="ecw-sheet-info"></small></div><div class="draw-list" id="ecw-drawn"></div><div class="sheet-toolbar"><label for="ecw-sheet-round">Druckvorschau · 6 Spiegel je A4-Seite</label><select id="ecw-sheet-round" aria-label="Druckseite auswählen"></select></div><div id="ecw-schedule-rows"></div><div class="setup-actions"><button type="button" class="secondary" id="ecw-setup-back">Teilnehmer</button><button type="button" class="secondary" id="ecw-print">Alle Spiegel drucken</button><button type="button" id="ecw-start">Spiel starten</button></div></section>
+<section class="result-panel" id="ecw-result" hidden><div class="result-toolbar"><strong>Gesamtergebnisliste</strong><div><button type="button" id="ecw-results-back">Endwertung am Whiteboard</button><button type="button" id="ecw-results-edit">Ergebnis ändern</button><button type="button" id="ecw-results-print">Siegerliste drucken / PDF</button><button type="button" id="ecw-results-new">Neues Turnier</button></div></div><article class="result-paper" id="ecw-result-paper"><div class="result-letterhead"><img src="assets/ecw_ergebnis_logo-000.png" alt="EC Wegscheid"><div class="result-date" id="ecw-result-date"></div><h1>Endergebnis<br><span id="ecw-result-title"></span></h1></div><div class="result-meta" id="ecw-result-meta"></div><table class="result-table"><thead><tr><th>Platz</th><th>Spieler</th><th>Sp.</th><th>S</th><th>U</th><th>N</th><th>Stockdiff.</th><th>Punkte</th></tr></thead><tbody id="ecw-result-rows"></tbody></table><div class="result-thanks">Der EC Wegscheid bedankt sich für die Teilnahme sowie die faire Spielweise recht herzlich.</div></article></section>
+<script>
+(()=>{
+"use strict";
+const root=document.getElementById('ecw-preview'),el=id=>root.querySelector('#'+id);
+const configs={"duo4":{"size":4,"team":2,"plan":[[[[0,1],[2,3]]],[[[0,2],[1,3]]],[[[0,3],[1,2]]],[[[2,3],[0,1]]],[[[1,3],[0,2]]],[[[1,2],[0,3]]]],"desc":"Drei Hinrunden und drei Rückrunden – jeder spielt zweimal mit und viermal gegen jeden anderen Spieler.","stocks":2},"trio6short":{"size":6,"team":3,"plan":[[[[0,1,2],[3,4,5]]],[[[0,1,3],[2,4,5]]],[[[0,1,5],[2,3,4]]],[[[0,2,3],[1,4,5]]],[[[0,2,4],[1,3,5]]]],"desc":"Fünf Spiele je Spieler – keine Pause, wechselnde Partner."},"trio6long":{"size":6,"team":3,"plan":[[[[0,1,2],[3,4,5]]],[[[0,1,3],[2,4,5]]],[[[0,1,4],[2,3,5]]],[[[0,1,5],[2,3,4]]],[[[0,2,3],[1,4,5]]],[[[0,2,4],[1,3,5]]],[[[0,2,5],[1,3,4]]],[[[0,3,4],[1,2,5]]],[[[0,3,5],[1,2,4]]],[[[0,4,5],[1,2,3]]]],"desc":"Zehn Spiele je Spieler – jeder spielt viermal mit und sechsmal gegen jeden anderen."},"duo8":{"size":8,"team":2,"plan":[[[[0,1],[2,3]],[[4,5],[6,7]]],[[[0,2],[4,6]],[[1,3],[5,7]]],[[[0,3],[4,7]],[[1,2],[5,6]]],[[[2,6],[3,7]],[[0,4],[1,5]]],[[[0,5],[2,7]],[[1,4],[3,6]]],[[[1,7],[2,4]],[[0,6],[3,5]]],[[[2,5],[3,4]],[[0,7],[1,6]]]],"desc":"Sieben Spiele je Spieler – jeder spielt einmal mit und zweimal gegen jeden anderen.","stocks":2},"trio9":{"size":9,"team":3,"plan":[[[[0,1,2],[3,5,8]]],[[[1,2,3],[4,6,0]]],[[[2,3,4],[5,7,1]]],[[[3,4,5],[6,8,2]]],[[[4,5,6],[7,0,3]]],[[[5,6,7],[8,1,4]]],[[[6,7,8],[0,2,5]]],[[[7,8,0],[1,3,6]]],[[[8,0,1],[2,4,7]]]],"desc":"Sechs Spiele und drei Pausen je Spieler – pro Runde pausieren drei Spieler."},"trio12":{"size":12,"team":3,"plan":[[[[8,10,11],[6,9,0]],[[5,2,4],[3,7,1]]],[[[2,8,0],[7,9,5]],[[4,10,1],[6,3,11]]],[[[9,10,3],[0,2,1]],[[7,4,8],[5,11,6]]],[[[5,3,0],[8,6,1]],[[7,10,2],[9,4,11]]],[[[7,6,5],[9,3,10]],[[0,4,8],[1,11,2]]],[[[11,8,9],[3,7,1]],[[4,2,5],[0,10,6]]],[[[1,8,6],[2,7,10]],[[9,0,5],[4,11,3]]],[[[8,7,3],[0,10,4]],[[11,1,5],[6,2,9]]],[[[6,7,4],[9,1,0]],[[10,2,11],[3,5,8]]],[[[4,3,6],[8,9,2]],[[5,1,10],[7,0,11]]],[[[6,2,3],[11,7,0]],[[4,9,1],[10,5,8]]]],"desc":"Elf Spiele je Spieler auf zwei Bahnen – alle spielen gleichzeitig, ausgewogene Partnerverteilung."},"duo10":{"size":10,"team":2,"plan":[[[[1,8],[5,9]],[[2,4],[6,7]]],[[[2,9],[6,0]],[[3,5],[7,8]]],[[[3,0],[7,1]],[[4,6],[8,9]]],[[[4,1],[8,2]],[[5,7],[9,0]]],[[[5,2],[9,3]],[[6,8],[0,1]]],[[[6,3],[0,4]],[[7,9],[1,2]]],[[[7,4],[1,5]],[[8,0],[2,3]]],[[[8,5],[2,6]],[[9,1],[3,4]]],[[[9,6],[3,7]],[[0,2],[4,5]]],[[[0,7],[4,8]],[[1,3],[5,6]]]],"desc":"Acht Spiele und zwei Pausen je Spieler – pro Runde pausiert eine 2er-Mannschaft. Jeder spielt mit acht unterschiedlichen Partnern und gegen jeden anderen Spieler ein- oder zweimal.","stocks":2},"duo9":{"size":9,"team":2,"plan":[[[[1,2],[3,6]],[[4,8],[5,7]]],[[[2,0],[4,7]],[[5,6],[3,8]]],[[[0,1],[5,8]],[[3,7],[4,6]]],[[[4,5],[6,0]],[[7,2],[8,1]]],[[[5,3],[7,1]],[[8,0],[6,2]]],[[[3,4],[8,2]],[[6,1],[7,0]]],[[[7,8],[0,3]],[[1,5],[2,4]]],[[[8,6],[1,4]],[[2,3],[0,5]]],[[[6,7],[2,5]],[[0,4],[1,3]]]],"desc":"Acht Spiele und eine Pause je Spieler – pro Runde pausiert ein Spieler. Jeder spielt einmal mit und zweimal gegen jeden anderen Spieler.","stocks":2},"trio7":{"size":7,"team":3,"plan":[[[[1,2,4],[3,5,6]]],[[[2,3,5],[4,6,0]]],[[[3,4,6],[5,0,1]]],[[[4,5,0],[6,1,2]]],[[[5,6,1],[0,2,3]]],[[[6,0,2],[1,3,4]]],[[[0,1,3],[2,4,5]]]],"desc":"Sechs Spiele und eine Pause je Spieler – pro Runde pausiert ein Spieler. Jeder spielt zweimal mit und dreimal gegen jeden anderen Spieler."}};
+const roster=['Martin','Peter','Hans','Christian','Thomas','Josef','Michael','Andreas','Franz','Robert','Stefan','Markus','Manfred','Georg','Johann','Rudolf'];
+let cfg=configs.duo8,modeId='duo8',names=[],round=0,results=[],stage='setup',finalShown=false,startedAt=null,archived='';
+const html=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const title=()=>cfg.team===2?'Duo-Wechselcup':'Trio-Wechselcup';
+const totalGames=()=>cfg.plan.reduce((n,r)=>n+r.length,0);
+const minutesPerGame=c=>c.team===2?23:18;
+const duration=c=>{const minutes=c.plan.length*minutesPerGame(c);return Math.floor(minutes/60)+' Std. '+String(minutes%60).padStart(2,'0')+' Min.'};
+const team=t=>t.map(i=>names[i]).join(' + ');
+const pauses=ri=>names.filter((n,i)=>!(cfg.plan[ri]||[]).flat(2).includes(i));
+const doneRound=()=>results[round].filter(Boolean).length===cfg.plan[round].length;
+const main=root.querySelector('main'),footer=root.querySelector('footer');
+function view(s){stage=s;queueMicrotask(persist);el('ecw-modes').hidden=s!=='mode';el('ecw-setup').hidden=s!=='setup';el('ecw-schedule').hidden=s!=='schedule';el('ecw-result').hidden=s!=='result';main.hidden=s!=='game';footer.hidden=s!=='game';root.dataset.print=s==='result'?'results':'sheets';if(s==='game')render();else if(s==='mode'){el('ecw-heading').textContent='EC WEGSCHEID WECHSEL SPIELSYSTEM';el('ecw-subheading').textContent='Duo und Trio · V2.3';el('ecw-round').textContent='SPIELMODUS'}else if(s==='result'){el('ecw-round').textContent='ENDWERTUNG';window.scrollTo(0,0)}else el('ecw-round').textContent=s==='setup'?'VORBEREITUNG':'AUSLOSUNG'}
+function configureVisibility(){
+  const setup=el('ecw-visibility'),live=el('ecw-visibility-live'),previous=setup.value;
+  for(const select of [setup,live]){
+    select.replaceChildren(new Option('Nicht ausblenden','never'),...Array.from({length:cfg.plan.length},(_,i)=>new Option(i===0?'Ab Runde 1 (immer ausblenden)':'Ab Runde '+(i+1)+' ausblenden',String(i+1))));
+    select.value=previous==='never'||(Number(previous)>=1&&Number(previous)<=cfg.plan.length)?previous:String(Math.min(5,cfg.plan.length));
+  }
+}
+el('ecw-visibility').onchange=()=>{el('ecw-visibility-live').value=el('ecw-visibility').value;persist()};
+el('ecw-visibility-live').onchange=()=>{el('ecw-visibility').value=el('ecw-visibility-live').value;ranking()};
+function setMode(){
+  modeId=el('ecw-mode').value;cfg=configs[modeId];
+  configureVisibility();
+  el('ecw-heading').textContent='EC WEGSCHEID WECHSEL SPIELSYSTEM';
+  el('ecw-subheading').textContent=title()+' · '+cfg.size+' Spieler · 6 Kehren'+(cfg.stocks?' · '+cfg.stocks+' Stöcke pro Spieler':'')+' · V2.3';
+  el('ecw-setup-title').textContent=cfg.size+' Teilnehmer auswählen';
+  el('ecw-mode-description').textContent=cfg.plan.length+' Runden · '+cfg.plan[0].length+' '+(cfg.plan[0].length===1?'Bahn':'Bahnen')+' · '+totalGames()+' Spiele'+(cfg.stocks?' · '+cfg.stocks+' Stöcke pro Spieler':'')+' · '+minutesPerGame(cfg)+' Min./Spiel · Gesamtdauer ca. '+duration(cfg)+' · '+cfg.desc;
+  root.dataset.players=cfg.size;root.dataset.lanes=cfg.plan[0].length;
+  el('ecw-setup-error').textContent='';
+  const grid=el('ecw-players');grid.replaceChildren();
+  for(let i=0;i<cfg.size;i++){
+    const field=document.createElement('div');field.className='player-field';
+    field.innerHTML='<label for="ecw-player-'+i+'">'+(i+1)+'</label><select id="ecw-player-'+i+'" aria-label="Spieler '+(i+1)+' auswählen"></select><input type="text" maxlength="60" placeholder="Vor- und Nachname" aria-label="Spieler '+(i+1)+' manuell eingeben" hidden>';
+    const sel=field.querySelector('select'),input=field.querySelector('input');sel.append(new Option('Spieler auswählen',''),...roster.map(n=>new Option(n,n)),new Option('Manuell eingeben …','__manual'));sel.value=roster[i];sel.onchange=()=>{input.hidden=sel.value!=='__manual';if(!input.hidden)input.focus()};grid.append(field);
+  }
+}
+function drawSchedule(){
+  el('ecw-sheet-title').textContent='EC Wegscheid Wechsel Spielsystem · '+title()+' · Spielspiegel';
+  el('ecw-sheet-info').textContent=cfg.plan.length+' Runden · '+cfg.plan[0].length+' '+(cfg.plan[0].length===1?'Bahn':'Bahnen')+' · 6 Kehren'+(cfg.stocks?' · '+cfg.stocks+' Stöcke pro Spieler':'');
+  el('ecw-print').textContent='Alle '+totalGames()+' Spiegel drucken';
+  const label=t=>t.map(i=>(i+1)+'. '+html(names[i])).join(' + '),blank='<td></td>'.repeat(6),turns='<td>1</td><td>2</td><td>3</td><td>4</td><td>5</td><td>6</td>';
+  function card(p,ri,li){const a=label(p[0]),b=label(p[1]),rest=pauses(ri);return `<article class="protocol"><table><colgroup><col style="width:5%"><col style="width:5%">${'<col style="width:4%">'.repeat(6)}<col style="width:7%"><col style="width:7%"><col style="width:5%">${'<col style="width:4%">'.repeat(6)}<col style="width:7%"><col style="width:7%"></colgroup><thead><tr class="head"><td colspan="5">Bahn ${li+1} Runde ${ri+1}</td><td colspan="9">EC Wegscheid Wechsel Spielsystem · ${cfg.team===2?'Duo':'Trio'}${cfg.stocks?' · '+cfg.stocks+' Stöcke/Spieler':''}</td><td colspan="5">Datum: ................</td></tr><tr class="teams"><td colspan="10" class="split">${a}</td><td colspan="9">${b}</td></tr><tr class="labels"><td rowspan="2">Durchg.</td><td rowspan="2">Ansch.</td><td colspan="6">Kehren 1–6</td><td rowspan="2">Ges.<br>Stöcke</td><td rowspan="2" class="split">Spiel-<br>punkte</td><td rowspan="2">Ansch.</td><td colspan="6">Kehren 1–6</td><td rowspan="2">Ges.<br>Stöcke</td><td rowspan="2">Spiel-<br>punkte</td></tr><tr class="labels">${turns}${turns}</tr></thead><tbody><tr class="score-row"><td>1</td><td>X</td>${blank}<td class="total"></td><td class="total split"></td><td></td>${blank}<td class="total"></td><td class="total"></td></tr><tr class="signature"><td colspan="10" class="split">Unterschrift:</td><td colspan="9">Unterschrift:</td></tr>${rest.length?'<tr class="print-pause"><td colspan="19">Pause: '+html(rest.join(' · '))+'</td></tr>':''}</tbody></table></article>`}
+  const cards=cfg.plan.flatMap((r,ri)=>r.map((p,li)=>({html:card(p,ri,li),round:ri+1}))),pages=[];
+  for(let i=0;i<cards.length;i+=6)pages.push(cards.slice(i,i+6));
+  const rows=el('ecw-schedule-rows');rows.dataset.all='true';rows.innerHTML=pages.map((p,i)=>'<div class="sheet-page" data-sheet-round="'+i+'" data-page-label="Seite '+(i+1)+' / '+pages.length+'">'+p.map(c=>c.html).join('')+'</div>').join('');
+  const picker=el('ecw-sheet-round');picker.replaceChildren(new Option('Alle '+pages.length+' Seiten anzeigen','all'),...pages.map((p,i)=>new Option('Seite '+(i+1)+' · Runde '+p[0].round+(p.at(-1).round!==p[0].round?'–'+p.at(-1).round:''),String(i))));picker.onchange=()=>{rows.dataset.all=String(picker.value==='all');rows.querySelectorAll('.sheet-page').forEach(p=>p.hidden=picker.value!=='all'&&p.dataset.sheetRound!==picker.value);queueFit()};
+}
+function buildResult(stats){
+  el('ecw-result-title').textContent='EC Wegscheid Wechsel Spielsystem';
+  el('ecw-result-date').textContent='Wegscheid, den '+(startedAt||new Date()).toLocaleDateString('de-DE',{day:'2-digit',month:'2-digit',year:'numeric'});
+  el('ecw-result-meta').textContent=title()+' · '+cfg.size+' Spieler · '+cfg.plan.length+' Spielrunden · '+totalGames()+' Spiele · 6 Kehren';
+  let place=1;el('ecw-result-rows').innerHTML=stats.map((a,i)=>{if(i>0&&(a.p!==stats[i-1].p||a.d!==stats[i-1].d))place=i+1;return `<tr><td>${place}.</td><td>${html(a.n)}</td><td>${a.sp}</td><td>${a.s}</td><td>${a.u}</td><td>${a.l}</td><td>${a.d>0?'+':''}${a.d}</td><td>${a.p}</td></tr>`}).join('');
+}
+function ranking(){
+  let stats=names.map((n,i)=>({n,i,sp:0,s:0,u:0,l:0,d:0,p:0})),count=0;
+  results.forEach((r,ri)=>r.forEach((v,li)=>{if(!v)return;count++;cfg.plan[ri][li].forEach((t,ti)=>t.forEach(i=>{let a=stats[i],d=v[ti]-v[1-ti];a.sp++;a.d+=d;if(d>0){a.s++;a.p+=3}else if(d===0){a.u++;a.p++}else a.l++}))}));
+  stats.sort((a,b)=>b.p-a.p||b.d-a.d||a.i-b.i);
+  const end=count===totalGames();
+  let place=1;el('ecw-ranking').innerHTML=stats.map((a,i)=>{if(i>0&&(a.p!==stats[i-1].p||a.d!==stats[i-1].d))place=i+1;return `<tr><td>${place}</td><td>${html(a.n)}</td><td>${a.sp}</td><td>${a.s}</td><td>${a.u}</td><td>${a.l}</td><td class="${a.d>0?'plus':a.d<0?'minus':''}">${a.d>0?'+':''}${a.d}</td><td>${a.p}</td></tr>`}).join('');
+  el('ecw-count').textContent=count+' von '+totalGames()+' Spielen';const vis=el('ecw-visibility').value,hide=!end&&vis!=='never'&&round+1>=Number(vis);el('ecw-visibility-live-wrap').hidden=end;el('ecw-rank-table').hidden=hide;el('ecw-rank-hidden').hidden=!hide;el('ecw-rank-title').textContent=end?'ENDWERTUNG':'ZWISCHENWERTUNG';el('ecw-edit').disabled=count===0;
+  el('ecw-note').textContent=end?'Turnier beendet · Sieger: '+stats.filter(a=>a.p===stats[0].p&&a.d===stats[0].d).map(a=>a.n).join(', '):'3 Punkte Sieg · 1 Punkt Unentschieden';
+  el('ecw-new').hidden=!end;el('ecw-results-open').hidden=!end;
+  if(end){buildResult(stats);if(stage==='game'&&!finalShown){finalShown=true;view('result')}archive()}
+  persist();
+}
+function setupScoreButtons(parent){parent.querySelectorAll('.scores input[type=number]').forEach((input,index)=>{if(input.closest('.score-control'))return;input.readOnly=true;if(input.value==='')input.value='0';const wrapper=document.createElement('div');wrapper.className='score-control';input.before(wrapper);wrapper.append(input);for(const step of [-1,1]){const button=document.createElement('button');button.type='button';button.className='step-score';button.dataset.step=step;button.textContent=step===1?'+':'−';button.setAttribute('aria-label',(index===0?'Erste':'Zweite')+' Mannschaft: '+(step===1?'Stockpunkt hinzufügen':'Stockpunkt abziehen'));button.onclick=()=>{input.value=String(Math.max(0,Math.min(Number(input.max)||54,(Number(input.value)||0)+step)))};wrapper.append(button)}})}
+function renderLane(i){
+  const lane=el('ecw-lane'+i),done=results[round][i],last=round===cfg.plan.length-1,waiting=!!done&&!last,finished=!!done&&last,ri=waiting?round+1:round,p=cfg.plan[ri][i],v=waiting?null:done,next=cfg.plan[ri+1]?.[i],rest=pauses(ri);lane.innerHTML=`<div class="lanehead"><span>BAHN ${i+1} · R${ri+1}</span><small class="${waiting||finished?'done':''}">${finished?'✓ Beendet':waiting?'Nächste Runde':'● Ergebnis offen'}</small></div><div class="playing"><div class="team">${p[0].map(x=>html(names[x])).join('<br>')}</div><small>:</small><div class="team">${p[1].map(x=>html(names[x])).join('<br>')}</div></div><div class="scores"><input type="number" min="0" max="54" step="1" inputmode="numeric" aria-label="Stockpunkte Mannschaft 1" value="${v?v[0]:0}"><b>:</b><input type="number" min="0" max="54" step="1" inputmode="numeric" aria-label="Stockpunkte Mannschaft 2" value="${v?v[1]:0}"></div><button type="button" class="confirm" ${waiting||finished?'disabled':''}>${finished?'✓ Alle Spiele beendet':waiting?'Wartet auf Bahn '+(2-i):'✓ Ergebnis bestätigen'}</button>${rest.length?'<div class="pause-banner">PAUSE RUNDE '+(ri+1)+': '+html(rest.join(' · '))+'</div>':''}<div class="next"><strong>${waiting||finished?'LETZTES ERGEBNIS':'NÄCHSTE PAARUNG · '+(ri<cfg.plan.length-1?'RUNDE '+(ri+2):'ENDE')}</strong><br>${waiting||finished?html(team(cfg.plan[round][i][0]))+' '+done.join(':')+' '+html(team(cfg.plan[round][i][1])):next?html(team(next[0]))+'<br>gegen '+html(team(next[1])):'Endwertung'}</div>`;
+  setupScoreButtons(lane);
+  if(waiting||finished)lane.querySelectorAll('.step-score').forEach(b=>b.disabled=true);
+  else lane.querySelector('.confirm').onclick=e=>{const fields=[...lane.querySelectorAll('.scores input')];if(fields.some(x=>x.value===''||!x.checkValidity()))return;if(fields.every(x=>Number(x.value)===0)&&!askOnce(e.currentTarget,'0 : 0 wirklich eintragen?'))return;results[round][i]=fields.map(x=>Number(x.value));if(doneRound()&&!last){round++;render()}else{renderLane(i);ranking()}};
+}
+function render(){el('ecw-round').textContent='RUNDE '+(round+1)+' / '+cfg.plan.length+(cfg===configs.duo4?(round<3?' · HINRUNDE':' · RÜCKRUNDE'):'');for(let i=0;i<2;i++){const lane=el('ecw-lane'+i);lane.hidden=i>=cfg.plan[round].length;if(!lane.hidden)renderLane(i)}ranking()}
+const dlg=el('ecw-edit-dialog'),sel=el('ecw-edit-game'),aInput=el('ecw-edit-a'),bInput=el('ecw-edit-b'),message=el('ecw-edit-message');
+function loadEdit(){const [ri,li]=sel.value.split(':').map(Number),v=results[ri][li],p=cfg.plan[ri][li];el('ecw-edit-match').textContent=team(p[0])+' gegen '+team(p[1]);aInput.value=v[0];bInput.value=v[1];message.textContent=''}
+el('ecw-edit').onclick=()=>{sel.replaceChildren();results.forEach((r,ri)=>r.forEach((v,li)=>{if(v)sel.append(new Option('Runde '+(ri+1)+' · Bahn '+(li+1)+' · '+v.join(':'),ri+':'+li))}));if(!sel.options.length)return;loadEdit();dlg.showModal()};sel.onchange=loadEdit;el('ecw-edit-cancel').onclick=()=>dlg.close();el('ecw-edit-save').onclick=()=>{if([aInput,bInput].some(x=>x.value===''||!x.checkValidity())){message.textContent='Bitte gültige Stockpunkte eingeben.';return}const [ri,li]=sel.value.split(':').map(Number);results[ri][li]=[Number(aInput.value),Number(bInput.value)];if(ri===round)renderLane(li);ranking();dlg.close()};
+el('ecw-draw').onclick=()=>{const chosen=[...el('ecw-players').querySelectorAll('.player-field')].map(f=>{let s=f.querySelector('select');return(s.value==='__manual'?f.querySelector('input').value:s.value).trim()});const error=el('ecw-setup-error');if(chosen.some(n=>!n)){error.textContent='Bitte alle '+cfg.size+' Spieler auswählen.';return}if(new Set(chosen.map(n=>n.toLocaleLowerCase('de'))).size!==cfg.size){error.textContent='Jeder Spieler darf nur einmal teilnehmen.';return}error.textContent='';for(let i=chosen.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[chosen[i],chosen[j]]=[chosen[j],chosen[i]]}names=chosen;drawSchedule();view('schedule')};
+el('ecw-setup-back').onclick=()=>view('setup');el('ecw-print').onclick=()=>window.print();el('ecw-start').onclick=()=>{round=0;results=cfg.plan.map(r=>Array(r.length).fill(null));finalShown=false;startedAt=new Date();view('game')};el('ecw-mode').onchange=setMode;
+el('ecw-results-open').onclick=()=>view('result');
+el('ecw-back').onclick=()=>{try{if(window.parent!==window){window.parent.postMessage({type:'ecw-close-external'},location.origin);return}}catch(e){}location.href='index.html'};
+// Zweimal tippen zum Bestätigen (am Whiteboard ohne Browser-Dialog)
+function askOnce(button,question){if(button.dataset.ask==='1'){delete button.dataset.ask;button.classList.remove('ask');return true}
+  const old=button.textContent;button.dataset.ask='1';button.classList.add('ask');button.textContent=question;
+  setTimeout(()=>{if(button.dataset.ask==='1'){delete button.dataset.ask;button.classList.remove('ask');button.textContent=old}},4000);return false}
+function newTournament(button){const started=results.some(r=>r.some(Boolean));
+  if(started&&!askOnce(button,archived?'Neues Turnier starten?':'Ergebnisse verwerfen?'))return;
+  names=[];results=[];round=0;finalShown=false;startedAt=null;archived='';setMode();view('mode')}
+/* ---------- Speicherung: Firebase (wie die Vereinsverwaltung) + Zwischenspeicher im Browser ---------- */
+const FB_CONFIG={apiKey:'AIzaSyDmK54G30_JK8ma8tJ7YWyza-OrdrUC24I',authDomain:'ec-wegscheid-verwaltung-neu.firebaseapp.com',projectId:'ec-wegscheid-verwaltung-neu',storageBucket:'ec-wegscheid-verwaltung-neu.firebasestorage.app',messagingSenderId:'558472054725',appId:'1:558472054725:web:10145e2d8d6f168b056dac'};
+const LOCAL_KEY='ecw-wechsel-spielsystem-v1';
+const cloud={db:null,ref:null,user:null,ready:false,rev:0,unsub:null};
+let lastKey='',applying=false;
+function cloudState(text,cls){const s=el('ecw-cloud');s.textContent=text;s.className='cloud-state'+(cls?' '+cls:'')}
+function currentState(){return {v:1,mode:modeId,stage:['schedule','game','result'].includes(stage)?stage:'mode',names,round,results,finalShown,startedAt:startedAt?startedAt.toISOString():null,visibility:el('ecw-visibility').value,archived}}
+function persist(){
+  if(applying)return;
+  const state=currentState(),key=JSON.stringify(state);if(key===lastKey)return;lastKey=key;
+  const data=JSON.stringify({...state,savedAt:Date.now()});
+  try{localStorage.setItem(LOCAL_KEY,data)}catch(e){}
+  if(!cloud.ready){cloudState(cloud.user===null?'Nur in diesem Browser gespeichert · nicht angemeldet':'Nur in diesem Browser gespeichert','warn');return}
+  const rev=cloud.rev+1;cloud.rev=rev;cloudState('Speichere …');
+  cloud.ref.set({data,revision:rev,updatedAt:firebase.firestore.FieldValue.serverTimestamp(),updatedBy:cloud.user.uid})
+    .then(()=>cloudState('☁ Gespeichert '+new Date().toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})))
+    .catch(e=>{console.error('Wechsel Spielsystem – Speichern',e);cloudState('Firebase-Speichern fehlgeschlagen · nur in diesem Browser gespeichert','err')});
+}
+function archive(){
+  if(archived||!cloud.ready)return;
+  const d=startedAt||new Date(),p=n=>String(n).padStart(2,'0');
+  const id='archiv-'+d.getFullYear()+p(d.getMonth()+1)+p(d.getDate())+'-'+p(d.getHours())+p(d.getMinutes())+p(d.getSeconds());
+  archived=id;
+  cloud.db.collection('wechselSpielsystem').doc(id).set({data:JSON.stringify({...currentState(),savedAt:Date.now()}),revision:1,updatedAt:firebase.firestore.FieldValue.serverTimestamp(),updatedBy:cloud.user.uid})
+    .catch(e=>{console.error('Wechsel Spielsystem – Archiv',e);archived='';persist()});
+}
+function applyState(s){
+  if(!s||!configs[s.mode])return false;
+  applying=true;
+  try{
+    el('ecw-mode').value=s.mode;setMode();
+    const c=configs[s.mode],list=Array.isArray(s.names)?s.names.map(n=>String(n).slice(0,60)):[];
+    if(s.stage==='mode'||list.length!==c.size){names=[];results=[];round=0;finalShown=false;startedAt=null;archived='';view('mode');return true}
+    names=list;
+    results=c.plan.map((r,ri)=>r.map((_,li)=>{const v=s.results?.[ri]?.[li];return Array.isArray(v)&&v.length===2?v.map(x=>Math.max(0,Math.min(54,Math.round(Number(x)||0)))):null}));
+    round=Math.max(0,Math.min(c.plan.length-1,Math.round(Number(s.round)||0)));
+    finalShown=!!s.finalShown;startedAt=s.startedAt?new Date(s.startedAt):null;archived=typeof s.archived==='string'?s.archived:'';
+    if(s.visibility){el('ecw-visibility').value=s.visibility;el('ecw-visibility-live').value=el('ecw-visibility').value}
+    // Teilnehmerauswahl wiederherstellen (für „Teilnehmer“ zurück)
+    [...el('ecw-players').querySelectorAll('.player-field')].forEach((f,i)=>{const sel=f.querySelector('select'),inp=f.querySelector('input'),n=[...names].sort((a,b)=>a.localeCompare(b,'de'))[i]||'';if(roster.includes(n)){sel.value=n;inp.hidden=true}else{sel.value='__manual';inp.hidden=false;inp.value=n}});
+    drawSchedule();
+    view(['schedule','game','result'].includes(s.stage)?s.stage:'schedule');
+  }finally{applying=false}
+  lastKey=JSON.stringify(currentState());
+  return true;
+}
+function readLocal(){try{return JSON.parse(localStorage.getItem(LOCAL_KEY)||'null')}catch(e){return null}}
+function restoreLocal(){const s=readLocal();if(s&&s.stage&&s.stage!=='mode'&&applyState(s))cloudState('Turnier aus diesem Browser fortgesetzt','warn')}
+function startCloud(){
+  try{
+    if(!window.firebase)throw Error('Firebase nicht geladen');
+    const app=firebase.apps.find(x=>x.name==='[DEFAULT]')||firebase.initializeApp(FB_CONFIG);
+    cloud.db=app.firestore();cloud.ref=cloud.db.collection('wechselSpielsystem').doc('aktuell');
+    app.auth().onAuthStateChanged(user=>{
+      if(cloud.unsub){cloud.unsub();cloud.unsub=null}
+      cloud.ready=false;cloud.user=user||null;
+      if(!user){cloudState('Nur in diesem Browser gespeichert · nicht angemeldet','warn');return}
+      cloudState('Verbinde mit Firebase …');
+      let first=true;
+      cloud.unsub=cloud.ref.onSnapshot(snap=>{
+        if(snap.metadata.hasPendingWrites)return;
+        const wasFirst=first;first=false;cloud.ready=true;
+        const remote=snap.exists?snap.data():null;cloud.rev=Math.max(cloud.rev,Number(remote?.revision)||0);
+        let r=null;try{r=remote?JSON.parse(remote.data):null}catch(e){r=null}
+        if(wasFirst){
+          const local=readLocal();
+          // Neuerer Stand aus diesem Browser (z. B. ohne Verbindung gespielt) wird hochgeladen, sonst gilt Firebase.
+          if(local&&(!r||(Number(local.savedAt)||0)>(Number(r.savedAt)||0))&&local.stage!=='mode'){lastKey='';if(JSON.stringify(currentState())!==JSON.stringify(local))applyState(local);lastKey='';persist();return}
+          if(r&&r.stage!=='mode'){applyState(r);cloudState('☁ Turnier aus Firebase geladen')}
+          else cloudState('☁ Firebase verbunden');
+          return;
+        }
+        if(!r)return;
+        const {savedAt,...state}=r;if(JSON.stringify(state)===lastKey)return;
+        applyState(r);cloudState('☁ Von anderem Gerät aktualisiert');
+      },e=>{console.error('Wechsel Spielsystem – Firebase',e);cloud.ready=false;cloudState(e.code==='permission-denied'?'Kein Firebase-Zugriff · nur in diesem Browser gespeichert':'Firebase nicht erreichbar · nur in diesem Browser gespeichert','err')});
+    });
+  }catch(e){cloudState('Firebase nicht verfügbar · nur in diesem Browser gespeichert','err')}
+}el('ecw-results-back').onclick=()=>view('game');el('ecw-results-print').onclick=()=>window.print();el('ecw-results-edit').onclick=()=>el('ecw-edit').click();el('ecw-results-new').onclick=e=>newTournament(e.currentTarget);
+const fsButton=el('ecw-fullscreen'),isFullscreen=()=>!!(document.fullscreenElement||document.webkitFullscreenElement);function updateFull(){fsButton.textContent=isFullscreen()||root.classList.contains('screen-fit')?'⛶ Vollbild beenden':'⛶ Vollbild'}function fitScreen(){root.classList.toggle('screen-fit');window.scrollTo(0,0);updateFull()}fsButton.onclick=async()=>{if(root.classList.contains('screen-fit')){fitScreen();return}try{if(isFullscreen()){const exit=document.exitFullscreen||document.webkitExitFullscreen;if(exit)await exit.call(document);return}const request=document.documentElement.requestFullscreen||document.documentElement.webkitRequestFullscreen;if(request){await request.call(document.documentElement);if(!isFullscreen())fitScreen()}else fitScreen()}catch(e){fitScreen()}};document.addEventListener('fullscreenchange',updateFull);document.addEventListener('webkitfullscreenchange',updateFull);
+function buildModeCards(){const order=['duo4','trio6short','trio6long','trio7','duo8','duo9','trio9','duo10','trio12'];const grid=el('ecw-mode-grid');grid.replaceChildren();for(const id of order){const c=configs[id],lanes=c.plan[0].length,rest=c.size-lanes*2*c.team,button=document.createElement('button');button.type='button';button.className='mode-choice';button.dataset.mode=id;const games=c.plan.flat(1).length,perPlayer=games*2*c.team/c.size;button.innerHTML='<span class="mode-kind">'+(c.team===2?'DUO-WECHSELCUP':'TRIO-WECHSELCUP')+'</span><span class="mode-name">'+c.size+' Spieler</span><span class="mode-rounds">'+(id==='duo4'?'3 Hin- + 3 Rückrunden':c.plan.length+' Spielrunden')+'</span><span class="mode-detail">'+(lanes*2)+' '+c.team+'er-Mannschaften · '+lanes+' '+(lanes===1?'Bahn':'Bahnen')+'<br>'+(c.stocks?c.stocks+' Stöcke pro Spieler<br>':'')+(rest?(rest===1?'Ein Spieler pausiert je Runde':rest===2?'Eine 2er-Mannschaft pausiert je Runde':rest+' Spieler pausieren je Runde')+' · '+perPlayer+' Spiele pro Spieler':'Ohne Spielpause · '+perPlayer+' Spiele pro Spieler')+'</span><span class="mode-time"><span>'+minutesPerGame(c)+' Min. pro Spiel</span><strong>Gesamt: ca. '+duration(c)+'</strong></span><span class="mode-play">Modus auswählen</span>';button.onclick=()=>{el('ecw-mode').value=id;setMode();view('setup')};grid.append(button)}}
+el('ecw-mode-back').onclick=()=>view('mode');el('ecw-new').onclick=e=>newTournament(e.currentTarget);setupScoreButtons(dlg);buildModeCards();view('mode');restoreLocal();startCloud();
+// Fit every active screen, including full A4 previews, to the actual display.
+const viewport=document.getElementById('ecw-viewport');let fitPending=0;
+function fitScreenToViewport(){
+  fitPending=0;
+  if(window.matchMedia('print').matches)return;
+  const w=Math.max(1,window.innerWidth),h=Math.max(1,Math.floor(window.visualViewport?.height||window.innerHeight));
+  viewport.style.height=h+'px';root.style.transform='none';let scale=1;
+  const sheets=el('ecw-schedule-rows');
+  if(stage==='schedule'&&sheets.dataset.all==='true'){
+    root.style.setProperty('--fit-width',w+'px');root.style.setProperty('--fit-height',h+'px');
+    const n=sheets.children.length,availableW=Math.max(1,sheets.clientWidth-4),availableH=Math.max(1,h-root.querySelector('header').offsetHeight-el('ecw-schedule').querySelector('.setup-title').offsetHeight-el('ecw-schedule').querySelector('.sheet-toolbar').offsetHeight-el('ecw-schedule').querySelector('.setup-actions').offsetHeight-85);let best=0,columns=1;
+    for(let c=1;c<=n;c++){const r=Math.ceil(n/c),z=Math.min(1,(availableW-10*(c-1))/(620*c),(availableH-10*(r-1))/(877*r));if(z>best){best=z;columns=c}}
+    sheets.style.setProperty('--preview-columns',columns);sheets.style.setProperty('--preview-zoom',Math.max(.05,best));
+  }
+  for(let i=0;i<8;i++){
+    root.style.setProperty('--fit-width',Math.floor(w/scale)+'px');root.style.setProperty('--fit-height',Math.floor(h/scale)+'px');
+    const neededWidth=Math.max(root.scrollWidth,root.offsetWidth),neededHeight=Math.max(root.scrollHeight,root.offsetHeight);
+    const next=Math.min(scale,(w-1)/Math.max(1,neededWidth),(h-1)/Math.max(1,neededHeight));
+    if(next>=scale-0.002)break;scale=next;
+  }
+  root.style.setProperty('--fit-width',Math.floor(w/scale)+'px');root.style.setProperty('--fit-height',Math.floor(h/scale)+'px');
+  const finalHeight=Math.max(root.scrollHeight,root.offsetHeight),finalWidth=Math.max(root.scrollWidth,root.offsetWidth);
+  scale=Math.min(scale,w/Math.max(1,finalWidth),h/Math.max(1,finalHeight));root.style.transform='scale('+scale+')';
+}
+function queueFit(){if(!fitPending)fitPending=requestAnimationFrame(fitScreenToViewport)}
+new MutationObserver(queueFit).observe(root,{subtree:true,childList:true,attributes:true,attributeFilter:['hidden','open','class']});
+window.addEventListener('resize',queueFit);window.visualViewport?.addEventListener('resize',queueFit);document.addEventListener('fullscreenchange',queueFit);document.addEventListener('webkitfullscreenchange',queueFit);window.addEventListener('afterprint',queueFit);window.addEventListener('load',queueFit);queueFit();
+})();
+</script>
+</div>
+</div></body></html>

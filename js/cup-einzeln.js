@@ -66,7 +66,7 @@
   document.addEventListener('DOMContentLoaded',()=>{title();labels();});
 
   /* Startseite → „Duo Cup“ / „Frauencup“: Tabelle des aktuellen Cups.
-     Zurück führt wieder zur Startseite (Ergebnisse Turniere Intern) statt ins alte Cup-Menü.
+     Zurück führt wieder zur Startseite (Ergebnisse Cups) statt ins alte Cup-Menü.
      Admins bekommen zusätzlich „Ergebnisse eingeben“ für genau diesen Cup. */
   function setupDirect(){
     const close=()=>{try{if(window.parent!==window){window.parent.postMessage({type:'ecw-close-external'},location.origin);return;}}catch(e){}history.back();};

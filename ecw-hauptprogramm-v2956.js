@@ -1289,7 +1289,7 @@ function adminPreviewOpen(kind){
   else if(kind==='mv'){ window.__adminPreviewMode=true; openMemberManagement(); }
   else if(kind==='zr'){ window.__adminPreviewMode=true; openTournamentSection('pressReports'); }
   else if(kind==='ic'){
-    // V3.1.158: Vorschau wie auf der Startseite – Gruppe „Ergebnisse Turniere Intern“ geöffnet
+    // V3.1.158: Vorschau wie auf der Startseite – Gruppe „Ergebnisse Cups“ geöffnet
     const gi=(SH.buttons||[]).indexOf(shInternalGroup());
     window.__adminPreviewMode=true;window.__ecwAdminHomeReturn=true;showView('startseite');shOpen=gi;shRender();shUpdateBack();
   }
@@ -1416,7 +1416,7 @@ const SH_DEF={title:'Informationssystem',cols:3,bg:null,links:SH_DEFAULT_LINKS,b
 {t:'Bahn\nReservierung',u:'https://ecwegscheid.github.io/Reservierungssystem/'},{t:'Homepage',u:'https://www.ec-wegscheid.de/'},
 {t:'Mannschaften',u:SH_B+'#mannschaften'},{t:'Vereins\nVeranstaltungen',u:SH_B+'#nachrichten'},{t:'Google',u:'https://www.google.de/'},
 {t:'Sponsoren',u:SH_B+'#fotos-sponsoren'},{t:'Links',u:SH_B+'#links'},
-{t:'Ergebnisse\nTurniere Intern',u:'',sub:[
+{t:'Ergebnisse\nCups',u:'',sub:[
  {t:'Cupauswertung',u:new URL("turnierauswertung.html?v=2.5.2&seite=cup",window.ECW_SITE_BASE||location.href).href},
  {t:'Duo Cup',u:SH_B+'turnierauswertung.html?seite=cup&cup=duo'},
  {t:'Frauencup',u:SH_B+'turnierauswertung.html?seite=cup&cup=frauen'},
@@ -1424,8 +1424,11 @@ const SH_DEF={title:'Informationssystem',cols:3,bg:null,links:SH_DEFAULT_LINKS,b
  {t:'Turnierauslosung',u:new URL("turnierauswertung.html?v=2.5.2&seite=auslosung",window.ECW_SITE_BASE||location.href).href},
  {t:'Stockdartauswertung',u:new URL("turnierauswertung.html?v=2.5.2&seite=stockdart",window.ECW_SITE_BASE||location.href).href},
  {t:'Solo Pyramide Herren',u:SOLO_PYRAMIDE_PAGE},
- {t:'Solo Pyramide Damen',u:SOLO_PYRAMIDE_PAGE+'&pyramide=frauen'},
- {t:'Doppel KO System',u:SH_B+'turnierauswertung.html?seite=doppelko'}
+ {t:'Solo Pyramide Damen',u:SOLO_PYRAMIDE_PAGE+'&pyramide=frauen'}
+]},
+{t:'Neue\nSpielmöglichkeiten',u:'',sub:[
+ {t:'Doppel KO System',u:SH_B+'turnierauswertung.html?seite=doppelko'},
+ {t:'Wechsel\nSpielsystem',u:SH_B+'wechsel-spielsystem.html'}
 ]},
 {t:'Fotos\nVerein',u:SH_B+'#fotos'},
 {t:'Mitgliederliste\nGeburtstage',u:SH_B+'#mitglieder'},{t:'Eigene Turniere',u:SH_B+'#eigene-turniere'},{t:'Nützliches',u:''}]};
@@ -1461,15 +1464,13 @@ function shEnsureSoloPyramide(d){
    if(b && typeof b.u==='string')b.u=integratedResultUrl(b.u);
    if(Array.isArray(b?.sub))b.sub.forEach(x=>{if(x&&typeof x.u==='string')x.u=integratedResultUrl(x.u)});
  });
+ // V3.1.188: Gruppe heißt jetzt „Ergebnisse Cups“ (vorher „Ergebnisse Turniere Intern“)
  let target=d.buttons.find(b=>{
    const n=norm(b?.t);
-   return n==='ergebnisse turniere intern'||(n.includes('ergebnisse')&&n.includes('turniere')&&n.includes('intern'));
+   return n==='ergebnisse cups'||n==='ergebnisse turniere intern'||(n.includes('ergebnisse')&&n.includes('turniere')&&n.includes('intern'));
  });
- if(!target){
-   target=d.buttons.find(b=>norm(b?.t)==='ergebnisse cups');
-   if(target)target.t='Ergebnisse\nTurniere Intern';
- }
- if(!target)return d;
+ if(target&&norm(target.t)!=='ergebnisse cups')target.t='Ergebnisse\nCups';
+ if(!target)return shEnsureSpielmoeglichkeiten(d,null);
  if(!Array.isArray(target.sub))target.sub=[];
  // Solo Pyramide: getrennt in Herren und Damen
  const isWomenPyr=x=>/pyramide=frauen/i.test(String(x?.u||''));
@@ -1477,7 +1478,6 @@ function shEnsureSoloPyramide(d){
  if(menPyr){if(norm(menPyr.t)==='solo pyramide')menPyr.t='Solo Pyramide Herren';}
  else target.sub.push({t:'Solo Pyramide Herren',u:SOLO_PYRAMIDE_PAGE});
  if(!target.sub.some(isWomenPyr)){const at=target.sub.indexOf(menPyr||target.sub.find(x=>norm(x?.t)==='solo pyramide herren'));target.sub.splice(at>=0?at+1:target.sub.length,0,{t:'Solo Pyramide Damen',u:SOLO_PYRAMIDE_PAGE+'&pyramide=frauen'});}
- if(!target.sub.some(x=>norm(x?.t)==='doppel ko system'||/seite=doppelko/i.test(String(x?.u||''))))target.sub.push({t:'Doppel KO System',u:SH_B+'turnierauswertung.html?seite=doppelko'});
  // V3.1.121: fehlende Standard-Bereiche wieder ergänzen (z. B. Stockdartauswertung war aus der gespeicherten Startseite verschwunden)
  [['jahresmeisterschaft','Jahresmeisterschaft Ziel',/jahresmeister/],['auslosung','Turnierauslosung',/auslosung/],['stockdart','Stockdartauswertung',/stockdart/]].forEach(([mode,t,re])=>{
   if(target.sub.some(x=>new RegExp('[?&#]seite='+mode+'\\b|#'+mode+'\\b','i').test(String(x?.u||''))||re.test(norm(x?.t))))return;
@@ -1490,6 +1490,42 @@ function shEnsureSoloPyramide(d){
  [['frauen','Frauencup'],['duo','Duo Cup']].forEach(([k,t])=>{if(target.sub.some(x=>new RegExp('[?&]cup='+k,'i').test(String(x?.u||''))))return;
   const item={t,u:SH_B+'turnierauswertung.html?seite=cup&cup='+k};if(hasCells)item.cell=freeCell();
   target.sub.splice(cupAt>=0?cupAt+1:target.sub.length,0,item);});
+ return shEnsureSpielmoeglichkeiten(d,target);
+}
+// V3.1.188: neue Gruppe „Neue Spielmöglichkeiten“ – das Doppel KO System zieht aus „Ergebnisse Cups“ dorthin um.
+// Läuft nur einmal (spielMenuVersion), danach gelten die eigenen Einstellungen der Startseite.
+function shIsSpielGroup(b){return /neue\s+spielm/i.test(String(b?.t||'').replace(/\n/g,' '));}
+function shEnsureSpielmoeglichkeiten(d,cups){
+ if(!d||!Array.isArray(d.buttons))return d;
+ if(d.spielMenuVersion===1)return shEnsureWechselSpielsystem(d);
+ const isDko=x=>/^doppel\s*ko(\s*system)?$/i.test(String(x?.t||'').replace(/\n/g,' ').trim())||/seite=doppelko/i.test(String(x?.u||''));
+ let spiel=d.buttons.find(shIsSpielGroup);
+ if(!spiel){
+  spiel={t:'Neue\nSpielmöglichkeiten',u:'',sub:[]};
+  if(d.buttons.some(b=>Number.isInteger(b.cell))){const used=new Set(d.buttons.map(b=>b.cell));let c=0;while(used.has(c))c++;spiel.cell=c;}
+  const at=cups?d.buttons.indexOf(cups):-1;
+  d.buttons.splice(at>=0?at+1:d.buttons.length,0,spiel);
+ }
+ if(!Array.isArray(spiel.sub))spiel.sub=[];
+ const moved=cups&&Array.isArray(cups.sub)?cups.sub.filter(isDko):[];
+ if(cups&&Array.isArray(cups.sub))cups.sub=cups.sub.filter(x=>!isDko(x));
+ if(!spiel.sub.some(isDko))spiel.sub.push(moved[0]?{t:moved[0].t,u:moved[0].u}:{t:'Doppel KO System',u:SH_B+'turnierauswertung.html?seite=doppelko'});
+ d.spielMenuVersion=1;
+ return shEnsureWechselSpielsystem(d);
+}
+// V3.1.188: Wechsel Spielsystem (Duo-/Trio-Wechselcup) einmalig unter „Neue Spielmöglichkeiten“ und „Nützliches“ eintragen
+function shEnsureWechselSpielsystem(d){
+ if(d.wechselMenuVersion===1)return d;
+ const url=SH_B+'wechsel-spielsystem.html',isW=x=>/wechsel-spielsystem\.html/i.test(String(x?.u||''));
+ const item=()=>({t:'Wechsel\nSpielsystem',u:url});
+ const spiel=d.buttons.find(shIsSpielGroup);
+ if(spiel){if(!Array.isArray(spiel.sub))spiel.sub=[];if(!spiel.sub.some(isW))spiel.sub.push(item());}
+ if(Array.isArray(d.utilityItems)&&!d.utilityItems.some(isW)){
+  const w=item();
+  if(d.utilityItems.some(x=>Number.isInteger(x.cell))){const used=new Set(d.utilityItems.map(x=>x.cell));let c=0;while(used.has(c))c++;w.cell=c;}
+  d.utilityItems.push(w);
+ }
+ d.wechselMenuVersion=1;
  return d;
 }
 function shSane(j){const d=JSON.parse(JSON.stringify(SH_DEF));j=j||{};
@@ -1508,6 +1544,8 @@ function shSane(j){const d=JSON.parse(JSON.stringify(SH_DEF));j=j||{};
  if(Number.isInteger(+j.rows)&&+j.rows>=2&&+j.rows<=8)d.rows=+j.rows;
  if(Number.isFinite(+j.tileScale)&&+j.tileScale>=.5&&+j.tileScale<=1.2)d.tileScale=+j.tileScale;
  if(j.docMenuInitialized===true)d.docMenuInitialized=true;
+ if(j.spielMenuVersion===1)d.spielMenuVersion=1;
+ if(j.wechselMenuVersion===1)d.wechselMenuVersion=1;
  if(!d.docMenuInitialized){
    if(!d.buttons.some(b=>String(b.u||'').includes('#druckdokumente')||b.sub?.some(x=>String(x.u||'').includes('#druckdokumente'))))
      d.buttons.push({t:'Dokumente\nDrucken',u:'',sub:[
@@ -1810,10 +1848,10 @@ function shEnsureCells(){
  bs.forEach(b=>{if(Number.isInteger(b.cell)&&b.cell>=0&&!used.has(b.cell))used.add(b.cell);else b.cell=-1;});
  bs.forEach(b=>{if(b.cell<0){let c=0;while(used.has(c))c++;b.cell=c;used.add(c);}});
 }
-// Interne Cups (Untermenü „Ergebnisse Turniere Intern“): 4 Plätze pro Reihe, versetzt
+// Interne Cups (Untermenü „Ergebnisse Cups“): 4 Plätze pro Reihe, versetzt
 const SH_SUB_PER_ROW=4;
 function shSubCellPos(c){const r=Math.floor(c/SH_SUB_PER_ROW),k=c%SH_SUB_PER_ROW;return [r+1,(r%2?2:1)+2*k];}
-function shInternalGroup(){return SH.buttons.find(b=>/ergebnisse\s+turniere\s+intern/i.test(String(b.t).replace(/\n/g,' '))&&Array.isArray(b.sub));}
+function shInternalGroup(){return SH.buttons.find(b=>/ergebnisse\s+(?:cups|turniere\s+intern)/i.test(String(b.t).replace(/\n/g,' '))&&Array.isArray(b.sub));}
 function shEnsureListCells(list){
  if(!list||!list.length)return;
  if(!list.some(b=>Number.isInteger(b.cell)))list.forEach((b,i)=>b.cell=i);
@@ -1852,13 +1890,14 @@ function shRender(){
  document.getElementById('shTitle2').textContent=label;
  document.getElementById('shSubReturn').hidden=!grp;
  document.getElementById('startseite').classList.toggle('sh-submenu',!!grp);
- const internalGroup=!!grp && /ergebnisse\s+turniere\s+intern/i.test(label);
- // Ergebnisse Turniere Intern: nicht aktive Bereiche ausblenden (Verwaltung → Interne Cups → aktiv / nicht aktiv)
- const items=grp?(internalGroup?grp.sub.filter(ecwInternActive):grp.sub):SH.buttons;
+ const internalGroup=!!grp && /ergebnisse\s+(?:cups|turniere\s+intern)/i.test(label);
+ const spielGroup=!!grp && shIsSpielGroup(grp);
+ // Ergebnisse Cups und Neue Spielmöglichkeiten: nicht aktive Bereiche ausblenden (Verwaltung → Interne Cups → aktiv / nicht aktiv)
+ const items=grp?((internalGroup||spielGroup)?grp.sub.filter(ecwInternActive):grp.sub):SH.buttons;
  const total=items.length;
  const g=document.getElementById('shGrid'),rows=Math.max(1,Math.ceil(total/SH.cols));
  g.style.setProperty('--cd',SH.cols);g.style.setProperty('--rd',rows);g.style.setProperty('--rp',Math.ceil(total/2)||1);
- const internalResults=!!grp && /ergebnisse\s+turniere\s+intern/i.test(label);
+ const internalResults=!!grp && (/ergebnisse\s+(?:cups|turniere\s+intern)/i.test(label)||spielGroup);
  const documentMenu=!!grp && (/dokumente\s*&?\s*drucken/i.test(label) ||
   grp.sub.some(item=>/#druckdokumente(?:-|$)/i.test(item.u)));
  const els=[];
@@ -1972,7 +2011,7 @@ async function renderInternActiveCard(){
  const box=document.getElementById('ecwInternActiveBody');if(!box)return;
  if(!ecwPyrActive)await ecwLoadPyrActive();
  setTimeout(shIcFill,0);
- box.innerHTML='<p class="small">Nicht aktive Bereiche werden unter „Ergebnisse Turniere Intern“ ausgeblendet. Die Pyramiden gelten zugleich für das Smartphone.</p>'
+ box.innerHTML='<p class="small">Nicht aktive Bereiche werden unter „Ergebnisse Cups“ und „Neue Spielmöglichkeiten“ ausgeblendet. Die Pyramiden gelten zugleich für das Smartphone.</p>'
   +ECW_INTERN_ITEMS.map(([key,label])=>{const on=key in ECW_PYR_STATUS?ecwPyrActive?.[key]===true:SH.internActive?.[key]!==false;
    return '<div class="row" style="justify-content:space-between;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid rgba(255,255,255,.12)"><span>'+esc(label)+'</span><button type="button" style="min-width:150px;background:'+(on?'#1f7a3a':'#555')+'" onclick="ecwSetInternActive(\''+key+'\','+(!on)+')">'+(on?'🟢 Aktiv':'⚪ Nicht aktiv')+'</button></div>';}).join('');
 }
@@ -2171,26 +2210,33 @@ const SH_UTIL_PER_PAGE=12;   // Nützliches/Links: 3 Reihen à 4 Kacheln je Seit
 let shSubTarget='useful';
 function shSubTargets(){
  const t=[['useful','Nützliches'],['links','Links']];
+ // V3.1.188: Ordner innerhalb von Nützliches (z. B. Stock TV)
+ (SH.utilityItems||[]).forEach((x,i)=>{if(Array.isArray(x.sub)&&x.sub.length)t.push(['uf'+i,'Nützliches › '+String(x.t).replace(/\n/g,' ')]);});
  SH.buttons.forEach((b,i)=>{if(Array.isArray(b.sub)&&b.sub.length&&b!==shInternalGroup())t.push(['g'+i,String(b.t).replace(/\n/g,' ')]);});
  return t;
+}
+function shSubObj(){
+ if(shSubTarget.startsWith('uf'))return (SH.utilityItems||[])[+shSubTarget.slice(2)];
+ if(shSubTarget.startsWith('g'))return SH.buttons[+shSubTarget.slice(1)];
+ return null;
 }
 function shSubList(){
  if(shSubTarget==='useful')return SH.utilityItems||(SH.utilityItems=[]);
  if(shSubTarget==='links')return SH.links||(SH.links=[]);
- const g=SH.buttons[+shSubTarget.slice(1)];return g&&g.sub?g.sub:[];
+ const g=shSubObj();return g&&g.sub?g.sub:[];
 }
 function shSubIsPaged(){return shSubTarget==='useful'||shSubTarget==='links';}
 function shSubEnsure(){const l=shSubList();shEnsureSubCells(l,shSubIsPaged()?SH_UTIL_PER_PAGE:0);return l;}
 function shSubTargetRows(){
  const l=shSubEnsure(),used=Math.max(1,...l.map(b=>Math.floor(b.cell/SH_SUB_PER_ROW)+1));
  if(shSubIsPaged())return Math.max(+SH[shSubTarget==='useful'?'utilityRows':'linksRows']||3,used);
- const g=SH.buttons[+shSubTarget.slice(1)];return Math.max(+g?.subRows||0,used);
+ const g=shSubObj();return Math.max(+g?.subRows||0,used);
 }
 function shSetSubTargetRows(d){
  if(!hasAppPermission('sh'))return;const l=shSubEnsure(),used=Math.max(1,...l.map(b=>Math.floor(b.cell/SH_SUB_PER_ROW)+1)),n=shSubTargetRows()+d;
  if(n<used){showToast('Die letzte Reihe ist belegt – zuerst die Kacheln daraus verschieben.',6000);return;}
  if(n<1||n>(shSubIsPaged()?24:8))return;
- if(shSubIsPaged())SH[shSubTarget==='useful'?'utilityRows':'linksRows']=n;else SH.buttons[+shSubTarget.slice(1)].subRows=n;
+ if(shSubIsPaged())SH[shSubTarget==='useful'?'utilityRows':'linksRows']=n;else{const g=shSubObj();if(g)g.subRows=n;}
  shSave();window.ecwMarkDirty?.();shSubScreenInit();
 }
 function shSubSelect(v){shSubTarget=v;shSubScreenInit();}
@@ -2896,7 +2942,7 @@ async function renderCupButtons(){
  box.querySelectorAll('[data-cup]').forEach(b=>b.onclick=()=>openCupSingle(b.dataset.cup,b.textContent.replace(/^🏆\s*/,'')));
 }
 window.addEventListener('message',e=>{if(e.origin===location.origin&&e.data?.type==='ecw-cup-created')setTimeout(renderCupButtons,800);});
-// Cup-Tabelle von der Startseite: „Zurück“ führt zurück zu „Ergebnisse Turniere Intern“
+// Cup-Tabelle von der Startseite: „Zurück“ führt zurück zu „Ergebnisse Cups“
 window.addEventListener('message',e=>{if(e.origin!==location.origin||e.data?.type!=='ecw-close-external')return;const f=document.getElementById('externalFrame');if(!f||e.source!==f.contentWindow)return;
  if(externalPreviousView==='admin')closeExternalPage();else backExternalPrevious();});
 function openInternalCupAdmin(mode='home'){

@@ -3,7 +3,11 @@
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const norm=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/\s+/g,' ').trim();
 function normalize(d,j){
- d.utilityItems=Array.isArray(j.utilityItems)?j.utilityItems.filter(x=>x&&typeof x.t==='string').slice(0,100).map(x=>{const y={t:x.t.slice(0,250),u:String(x.u||'').slice(0,2048)};if(Number.isInteger(x.cell)&&x.cell>=0&&x.cell<200)y.cell=x.cell;return y;}):[];
+ const item=x=>{const y={t:x.t.slice(0,250),u:String(x.u||'').slice(0,2048)};if(Number.isInteger(x.cell)&&x.cell>=0&&x.cell<200)y.cell=x.cell;return y;};
+ d.utilityItems=Array.isArray(j.utilityItems)?j.utilityItems.filter(x=>x&&typeof x.t==='string').slice(0,100).map(x=>{const y=item(x);
+  // V3.1.188: Ordner in Nützliches (Eintrag mit eigenen Unterpunkten, z. B. Stock TV)
+  if(Array.isArray(x.sub)){y.sub=x.sub.filter(s=>s&&typeof s.t==='string').slice(0,48).map(item);if(Number.isInteger(x.subRows)&&x.subRows>=1&&x.subRows<=8)y.subRows=x.subRows;}
+  return y;}):[];
  if(j.utilityMenuInitialized!==true){
   const indices=[];
   d.buttons.forEach((b,i)=>{const name=norm(b.t);if((name==='links'||name==='nutzliches')&&!/#ecw-(?:nuetzliches-links|utility-links)$/.test(b.u))indices.push(i)});
@@ -22,13 +26,29 @@ function normalize(d,j){
  d.wlan={ssid:String(w.ssid||'').slice(0,32),pass:String(w.pass||'').slice(0,63)};
  if(j.wlanItemAdded!==true&&!d.utilityItems.some(x=>x.u==='#ecw-wlan'))d.utilityItems.unshift({t:'W-Lan Passwort',u:'#ecw-wlan'});
  d.wlanItemAdded=true;
+ // V3.1.188: die Stock-TV-Buttons einmalig in einen Ordner „Stock TV“ legen
+ if(j.stockTvFolderVersion!==1){
+  const lanes=d.utilityItems.filter(x=>!Array.isArray(x.sub)&&stockTvLane(x.t));
+  if(lanes.length&&!d.utilityItems.some(x=>Array.isArray(x.sub)&&/^stock[\s-]*tv$/i.test(x.t.trim()))){
+   const first=lanes[0],folder={t:'Stock TV',u:'',sub:lanes.sort((a,b)=>stockTvLane(a.t)-stockTvLane(b.t)).map(x=>({t:x.t,u:x.u}))};
+   if(Number.isInteger(first.cell))folder.cell=first.cell;
+   d.utilityItems.splice(d.utilityItems.indexOf(first),0,folder);
+   d.utilityItems=d.utilityItems.filter(x=>!lanes.includes(x));
+  }
+ }
+ d.stockTvFolderVersion=1;
  d.utilityMenuInitialized=true;return d;
 }
 function dialog(){let d=document.getElementById('ecwUtilityDialog');if(!d){d=document.createElement('dialog');d.id='ecwUtilityDialog';d.className='ecw-results-dialog';d.setAttribute('aria-label','Nützliches und Links');d.addEventListener('cancel',()=>document.body.classList.remove('ecw-utility-open'));document.body.append(d)}return d}
 function close(){const d=dialog();if(d.close)d.close();else{d.open=false;d.removeAttribute('open')}document.body.classList.remove('ecw-utility-open')}
 function home(){close();shOpen=-1;showView('startseite');shRender()}
 const utilityColumns=window.matchMedia('(max-width: 620px)');
-let activeMenu='useful',page=0;
+let activeMenu='useful',page=0,folder=null;
+function stockTvLane(title){
+ const name=String(title||'').replace(/\n/g,' ').trim();
+ const lane=name.match(/^stock[\s-]*tv[\s:–—-]*(?:bahn\s*)?(\d+)$/i)||name.match(/^bahn\s*(\d+)(?:[\s:–—-]+stock[\s-]*tv)?$/i);
+ return lane?+lane[1]:0;
+}
 function stockTvLabel(title){
  const name=String(title||'').trim();
  const lane=name.match(/^stock[\s-]*tv[\s:–—-]*(?:bahn\s*)?(\d+)$/i)
@@ -37,14 +57,17 @@ function stockTvLabel(title){
 }
 function renderPage(){
  const d=dialog();
- const items=activeMenu==='links'?SH.links||[]:SH.utilityItems||[];
+ if(folder&&(activeMenu!=='useful'||!(SH.utilityItems||[]).includes(folder)||!Array.isArray(folder.sub)))folder=null;
+ const items=folder?folder.sub:activeMenu==='links'?SH.links||[]:SH.utilityItems||[];
+ d.querySelector('h1').textContent=folder?String(folder.t).replace(/\n/g,' '):activeMenu==='links'?'Links':'Nützliches';
+ const fb=d.querySelector('[data-folderback]');if(fb)fb.hidden=!folder;
  const columns=utilityColumns.matches?2:4;
  // V3.1.182: feste Plätze (wie in „Untermenüs – Anordnung“ eingestellt), 12 Plätze je Seite
  if(typeof shEnsureSubCells==='function')shEnsureSubCells(items,12);
  const cellMode=columns===4&&items.every(x=>Number.isInteger(x.cell));
  const sorted=[...items].sort((a,b)=>(a.cell??0)-(b.cell??0));
  const pageSize=cellMode?12:columns*3;
- const rowsSetting=+(activeMenu==='links'?SH.linksRows:SH.utilityRows)||3;
+ const rowsSetting=folder?(+folder.subRows||3):+(activeMenu==='links'?SH.linksRows:SH.utilityRows)||3;
  const lastCell=cellMode?Math.max(-1,...items.map(x=>x.cell)):items.length-1;
  const pageCount=Math.max(1,Math.ceil((lastCell+1)/pageSize),cellMode?Math.ceil(rowsSetting/3):1);
  page=Math.min(page,pageCount-1);
@@ -54,11 +77,13 @@ function renderPage(){
  const visible=cellMode?sorted.filter(x=>Math.floor(x.cell/pageSize)===page):sorted.slice(page*pageSize,(page+1)*pageSize);
  visible.forEach((item,i)=>{
   const [row,column]=cellMode?shSubCellPos(item.cell%pageSize):shStaggeredPosition(i,visible.length,columns);
-  const b=shMakeBtn(item,-1);
+  const isFolder=!folder&&Array.isArray(item.sub);
+  const b=isFolder?shMakeBtn({t:item.t,u:''},-1):shMakeBtn(item,-1);
   if(activeMenu==='useful')b.textContent=stockTvLabel(window.ecwTileLabel?.(item.t,'useful')??item.t);
   b.classList.add('utility-hex-tile');
   b.style.gridArea=row+' / '+column+' / span 1 / span 2';
-  b.addEventListener('click',()=>{if(!b.classList.contains('nolink')&&!b.classList.contains('app-disabled'))close()});
+  if(isFolder){b.classList.remove('nolink');b.classList.add('hassub');b.href='#';b.onclick=e=>{e.preventDefault();folder=item;page=0;renderPage()};}
+  else b.addEventListener('click',()=>{if(!b.classList.contains('nolink')&&!b.classList.contains('app-disabled'))close()});
   holder.append(b);
  });
  d.querySelector('.utility-empty').hidden=items.length!==0;
@@ -72,21 +97,24 @@ utilityColumns.addEventListener('change',()=>{
  if(document.getElementById('ecwUtilityDialog')?.open){page=0;renderPage()}
 });
 function changePage(step){page=Math.max(0,page+step);renderPage()}
+function folderBack(){folder=null;page=0;renderPage()}
 function open(menu='useful'){
  if(menu==='links'&&!canViewApp('lk'))return;
- activeMenu=menu;page=0;
+ activeMenu=menu;page=0;folder=null;
  const title=menu==='links'?'Links':'Nützliches';
  const d=dialog();
  d.setAttribute('aria-label',title);
  d.style.backgroundImage='url('+JSON.stringify(SH.bg||'assets/startseite-standard.jpg')+')';
- d.innerHTML='<div class="utility-hex-shell"><h1 class="ecw-diagonal-title">'+title+'</h1><div class="utility-hex-grid"></div><p class="utility-empty" hidden>Noch keine Einträge vorhanden.</p><nav class="utility-hex-nav" aria-label="Menünavigation"><div class="utility-paging" hidden><button type="button" data-prev onclick="ecwUtility.changePage(-1)" aria-label="Vorige Seite">‹</button><output aria-live="polite"></output><button type="button" data-next onclick="ecwUtility.changePage(1)" aria-label="Nächste Seite">›</button></div><button type="button" onclick="ecwUtility.home()">Zurück zum Startmenü</button></nav></div>';
+ d.innerHTML='<div class="utility-hex-shell"><h1 class="ecw-diagonal-title">'+title+'</h1><div class="utility-hex-grid"></div><p class="utility-empty" hidden>Noch keine Einträge vorhanden.</p><nav class="utility-hex-nav" aria-label="Menünavigation"><div class="utility-paging" hidden><button type="button" data-prev onclick="ecwUtility.changePage(-1)" aria-label="Vorige Seite">‹</button><output aria-live="polite"></output><button type="button" data-next onclick="ecwUtility.changePage(1)" aria-label="Nächste Seite">›</button></div><button type="button" data-folderback hidden onclick="ecwUtility.folderBack()">Zurück zu Nützliches</button><button type="button" onclick="ecwUtility.home()">Zurück zum Startmenü</button></nav></div>';
  renderPage();
  if(!d.open){if(d.showModal)d.showModal();else{d.open=true;d.setAttribute('open','')}}
  document.body.classList.add('ecw-utility-open');
 }
 function allowed(){return hasAppPermission('sh')&&(typeof isWhiteboardUser!=='function'||!isWhiteboardUser())}
-function adminHtml(){return '<div class="card" id="utilityItemsAdmin"><h3>Nützliches verwalten</h3><p class="small">Hier die Einträge für die Kachel „Nützliches“ ergänzen oder verschieben. Anschließend „Startseite speichern“ drücken.</p>'+(SH.utilityItems||[]).map((x,i)=>'<div class="sh-row"><div class="in"><label>Bezeichnung<input value="'+esc(x.t)+'" oninput="ecwUtility.set('+i+',\'t\',this.value)"></label><label>Adresse oder interner Link<input value="'+esc(x.u)+'" oninput="ecwUtility.set('+i+',\'u\',this.value)"></label></div><div class="acts"><button type="button" onclick="ecwUtility.move('+i+',-1)">↑</button><button type="button" onclick="ecwUtility.move('+i+',1)">↓</button><button type="button" class="danger" onclick="ecwUtility.remove('+i+')">Löschen</button></div></div>').join('')+'<div class="sh-row"><div class="in"><label>W-Lan Netzwerkname (SSID, für den QR-Code)<input value="'+esc(SH.wlan?.ssid)+'" maxlength="32" oninput="ecwUtility.setWlan(\'ssid\',this.value)"></label><label>W-Lan Passwort<input value="'+esc(SH.wlan?.pass)+'" maxlength="63" autocomplete="off" oninput="ecwUtility.setWlan(\'pass\',this.value)"></label></div><div class="acts"><button type="button" onclick="ecwUtility.wlan()">👁 W-Lan anzeigen</button></div></div><p class="small">Button „W-Lan Passwort“ = Eintrag mit Adresse <b>#ecw-wlan</b>.</p>'
+function adminHtml(){return '<div class="card" id="utilityItemsAdmin"><h3>Nützliches verwalten</h3><p class="small">Hier die Einträge für die Kachel „Nützliches“ ergänzen oder verschieben. Anschließend „Startseite speichern“ drücken.</p>'+(SH.utilityItems||[]).map((x,i)=>'<div class="sh-row"><div class="in"><label>Bezeichnung<input value="'+esc(x.t)+'" oninput="ecwUtility.set('+i+',\'t\',this.value)"></label><label>Adresse oder interner Link<input value="'+esc(x.u)+'" oninput="ecwUtility.set('+i+',\'u\',this.value)"></label></div><div class="acts"><button type="button" onclick="ecwUtility.move('+i+',-1)">↑</button><button type="button" onclick="ecwUtility.move('+i+',1)">↓</button><button type="button" class="danger" onclick="ecwUtility.remove('+i+')">Löschen</button></div></div>'+(Array.isArray(x.sub)?subAdminHtml(x,i):'')).join('')+'<div class="sh-row"><div class="in"><label>W-Lan Netzwerkname (SSID, für den QR-Code)<input value="'+esc(SH.wlan?.ssid)+'" maxlength="32" oninput="ecwUtility.setWlan(\'ssid\',this.value)"></label><label>W-Lan Passwort<input value="'+esc(SH.wlan?.pass)+'" maxlength="63" autocomplete="off" oninput="ecwUtility.setWlan(\'pass\',this.value)"></label></div><div class="acts"><button type="button" onclick="ecwUtility.wlan()">👁 W-Lan anzeigen</button></div></div><p class="small">Button „W-Lan Passwort“ = Eintrag mit Adresse <b>#ecw-wlan</b>.</p>'
   +'<div class="row"><button type="button" onclick="ecwUtility.add()">+ Nützliches hinzufügen</button><button type="button" onclick="ecwUtility.open()">👁 Vorschau</button></div></div>'}
+// V3.1.188: Unterpunkte eines Ordners (z. B. Stock TV) eingerückt bearbeiten
+function subAdminHtml(x,i){return '<div style="margin:0 0 10px 28px;padding-left:10px;border-left:3px solid #a51d29"><p class="small" style="margin:4px 0">Ordner „'+esc(String(x.t).replace(/\n/g,' '))+'“ – Unterpunkte (Anordnung unter „Untermenüs“):</p>'+x.sub.map((s,j)=>'<div class="sh-row"><div class="in"><label>Bezeichnung<input value="'+esc(s.t)+'" oninput="ecwUtility.setSub('+i+','+j+',\'t\',this.value)"></label><label>Adresse oder interner Link<input value="'+esc(s.u)+'" oninput="ecwUtility.setSub('+i+','+j+',\'u\',this.value)"></label></div><div class="acts"><button type="button" onclick="ecwUtility.moveSub('+i+','+j+',-1)">↑</button><button type="button" onclick="ecwUtility.moveSub('+i+','+j+',1)">↓</button><button type="button" class="danger" onclick="ecwUtility.removeSub('+i+','+j+')">Löschen</button></div></div>').join('')+'<button type="button" onclick="ecwUtility.addSub('+i+')">+ Eintrag im Ordner</button></div>'}
 function refresh(){shSave();shRender();renderStartseiteAdmin()}
 // W-Lan Passwort: Zahlenkombination groß + QR-Code zum Verbinden (Format WIFI:T:WPA;S:…;P:…;;)
 const wifiEsc=v=>String(v).replace(/([\\;,:"])/g,'\\$1');
@@ -109,5 +137,10 @@ function wlan(){
 (function(){if(document.getElementById('ecwWlanStyle'))return;const st=document.createElement('style');st.id='ecwWlanStyle';
  st.textContent='.ecw-wlan-dialog{border:2px solid #a51d29;border-radius:16px;background:#141416;color:#fff;padding:22px 26px;text-align:center;max-width:min(92vw,520px);font-family:inherit}.ecw-wlan-dialog::backdrop{background:rgba(0,0,0,.7)}.ecw-wlan-dialog h2{margin:0 0 8px;font-size:28px}.ecw-wlan-dialog .wlan-ssid{margin:0 0 10px;opacity:.85}.ecw-wlan-dialog .wlan-pass{font-size:clamp(30px,8vw,52px);font-weight:800;letter-spacing:.08em;font-variant-numeric:tabular-nums;background:#fff;color:#111;border-radius:10px;padding:8px 14px;margin:6px 0 14px;word-break:break-all}.ecw-wlan-dialog .wlan-qr{background:#fff;border-radius:10px;padding:10px;width:min(70vw,300px);margin:0 auto}.ecw-wlan-dialog .wlan-qr svg{display:block;width:100%;height:auto}.ecw-wlan-dialog .wlan-hint{font-size:13px;opacity:.8}.ecw-wlan-dialog button{margin-top:10px;padding:8px 22px;border-radius:8px;border:0;background:#a51d29;color:#fff;font-weight:700;font-size:16px;cursor:pointer}';
  document.head.append(st)})();
-window.ecwUtility={normalize,open,close,home,changePage,adminHtml,wlan,refreshOpen(){if(document.getElementById('ecwUtilityDialog')?.open)renderPage()},setWlan(k,v){if(!allowed()||!['ssid','pass'].includes(k))return;SH.wlan=SH.wlan||{ssid:'',pass:''};SH.wlan[k]=String(v).slice(0,k==='ssid'?32:63);shSave()},set(i,k,v){if(!allowed()||!['t','u'].includes(k)||!SH.utilityItems[i])return;SH.utilityItems[i][k]=String(v).slice(0,k==='t'?250:2048);shSave()},add(){if(!allowed())return;(SH.utilityItems=SH.utilityItems||[]).push({t:'Neuer Eintrag',u:''});refresh()},move(i,delta){if(!allowed()||![-1,1].includes(delta))return;const a=SH.utilityItems,j=i+delta;if(i<0||j<0||j>=a.length)return;[a[i],a[j]]=[a[j],a[i]];refresh()},remove(i){if(!allowed()||!SH.utilityItems[i]||!confirm('Eintrag „'+SH.utilityItems[i].t+'“ löschen?'))return;SH.utilityItems.splice(i,1);refresh()}};
+const subOf=i=>Array.isArray(SH.utilityItems?.[i]?.sub)?SH.utilityItems[i].sub:null;
+window.ecwUtility={normalize,open,close,home,changePage,folderBack,adminHtml,wlan,
+ setSub(i,j,k,v){const s=subOf(i);if(!allowed()||!s||!s[j]||!['t','u'].includes(k))return;s[j][k]=String(v).slice(0,k==='t'?250:2048);shSave()},
+ addSub(i){const s=subOf(i);if(!allowed()||!s)return;s.push({t:'Neuer Eintrag',u:''});refresh()},
+ moveSub(i,j,delta){const s=subOf(i),k=j+delta;if(!allowed()||!s||![-1,1].includes(delta)||k<0||k>=s.length)return;[s[j],s[k]]=[s[k],s[j]];refresh()},
+ removeSub(i,j){const s=subOf(i);if(!allowed()||!s||!s[j]||!confirm('Eintrag „'+s[j].t+'“ löschen?'))return;s.splice(j,1);refresh()},refreshOpen(){if(document.getElementById('ecwUtilityDialog')?.open)renderPage()},setWlan(k,v){if(!allowed()||!['ssid','pass'].includes(k))return;SH.wlan=SH.wlan||{ssid:'',pass:''};SH.wlan[k]=String(v).slice(0,k==='ssid'?32:63);shSave()},set(i,k,v){if(!allowed()||!['t','u'].includes(k)||!SH.utilityItems[i])return;SH.utilityItems[i][k]=String(v).slice(0,k==='t'?250:2048);shSave()},add(){if(!allowed())return;(SH.utilityItems=SH.utilityItems||[]).push({t:'Neuer Eintrag',u:''});refresh()},move(i,delta){if(!allowed()||![-1,1].includes(delta))return;const a=SH.utilityItems,j=i+delta;if(i<0||j<0||j>=a.length)return;[a[i],a[j]]=[a[j],a[i]];refresh()},remove(i){if(!allowed()||!SH.utilityItems[i]||!confirm('Eintrag „'+SH.utilityItems[i].t+'“ löschen?'))return;SH.utilityItems.splice(i,1);refresh()}};
 })();
