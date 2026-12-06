@@ -1,0 +1,22 @@
+// Wechsel Spielsystem (Duo-/Trio-Wechselcup) – Firestore-Regeln, Stand V3.1.188
+// In die vorhandenen Firestore-Regeln unter match /databases/{database}/documents einfügen
+// (vor der Schlussregel match /{document=**}).
+// signedIn(), profileExists(), isInformationssystem() und isAdmin() stammen aus den bestehenden Projektregeln.
+// Zugriff: angemeldete Benutzer der Vereinsverwaltung (mit Benutzerprofil) und das Konto „Informationssystem“ am Whiteboard.
+// Dokumente: „aktuell“ = laufendes Turnier, „archiv-JJJJMMTT-hhmmss“ = beendete Turniere.
+
+    match /wechselSpielsystem/{id} {
+      function wechselErlaubt() {
+        return signedIn() && (profileExists() || isInformationssystem());
+      }
+      allow read: if wechselErlaubt();
+      allow create, update: if wechselErlaubt()
+        && (id == 'aktuell' || id.matches('^archiv-[0-9]{8}-[0-9]{6}$'))
+        && request.resource.data.keys().hasOnly(['data', 'revision', 'updatedAt', 'updatedBy'])
+        && request.resource.data.data is string
+        && request.resource.data.data.size() <= 200000
+        && request.resource.data.revision is int
+        && request.resource.data.updatedAt == request.time
+        && request.resource.data.updatedBy == request.auth.uid;
+      allow delete: if isAdmin();
+    }

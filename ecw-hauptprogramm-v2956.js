@@ -1427,7 +1427,8 @@ const SH_DEF={title:'Informationssystem',cols:3,bg:null,links:SH_DEFAULT_LINKS,b
  {t:'Solo Pyramide Damen',u:SOLO_PYRAMIDE_PAGE+'&pyramide=frauen'}
 ]},
 {t:'Neue\nSpielmöglichkeiten',u:'',sub:[
- {t:'Doppel KO System',u:SH_B+'turnierauswertung.html?seite=doppelko'}
+ {t:'Doppel KO System',u:SH_B+'turnierauswertung.html?seite=doppelko'},
+ {t:'Wechsel\nSpielsystem',u:SH_B+'wechsel-spielsystem.html'}
 ]},
 {t:'Fotos\nVerein',u:SH_B+'#fotos'},
 {t:'Mitgliederliste\nGeburtstage',u:SH_B+'#mitglieder'},{t:'Eigene Turniere',u:SH_B+'#eigene-turniere'},{t:'Nützliches',u:''}]};
@@ -1495,7 +1496,8 @@ function shEnsureSoloPyramide(d){
 // Läuft nur einmal (spielMenuVersion), danach gelten die eigenen Einstellungen der Startseite.
 function shIsSpielGroup(b){return /neue\s+spielm/i.test(String(b?.t||'').replace(/\n/g,' '));}
 function shEnsureSpielmoeglichkeiten(d,cups){
- if(!d||!Array.isArray(d.buttons)||d.spielMenuVersion===1)return d;
+ if(!d||!Array.isArray(d.buttons))return d;
+ if(d.spielMenuVersion===1)return shEnsureWechselSpielsystem(d);
  const isDko=x=>/^doppel\s*ko(\s*system)?$/i.test(String(x?.t||'').replace(/\n/g,' ').trim())||/seite=doppelko/i.test(String(x?.u||''));
  let spiel=d.buttons.find(shIsSpielGroup);
  if(!spiel){
@@ -1509,6 +1511,21 @@ function shEnsureSpielmoeglichkeiten(d,cups){
  if(cups&&Array.isArray(cups.sub))cups.sub=cups.sub.filter(x=>!isDko(x));
  if(!spiel.sub.some(isDko))spiel.sub.push(moved[0]?{t:moved[0].t,u:moved[0].u}:{t:'Doppel KO System',u:SH_B+'turnierauswertung.html?seite=doppelko'});
  d.spielMenuVersion=1;
+ return shEnsureWechselSpielsystem(d);
+}
+// V3.1.188: Wechsel Spielsystem (Duo-/Trio-Wechselcup) einmalig unter „Neue Spielmöglichkeiten“ und „Nützliches“ eintragen
+function shEnsureWechselSpielsystem(d){
+ if(d.wechselMenuVersion===1)return d;
+ const url=SH_B+'wechsel-spielsystem.html',isW=x=>/wechsel-spielsystem\.html/i.test(String(x?.u||''));
+ const item=()=>({t:'Wechsel\nSpielsystem',u:url});
+ const spiel=d.buttons.find(shIsSpielGroup);
+ if(spiel){if(!Array.isArray(spiel.sub))spiel.sub=[];if(!spiel.sub.some(isW))spiel.sub.push(item());}
+ if(Array.isArray(d.utilityItems)&&!d.utilityItems.some(isW)){
+  const w=item();
+  if(d.utilityItems.some(x=>Number.isInteger(x.cell))){const used=new Set(d.utilityItems.map(x=>x.cell));let c=0;while(used.has(c))c++;w.cell=c;}
+  d.utilityItems.push(w);
+ }
+ d.wechselMenuVersion=1;
  return d;
 }
 function shSane(j){const d=JSON.parse(JSON.stringify(SH_DEF));j=j||{};
@@ -1528,6 +1545,7 @@ function shSane(j){const d=JSON.parse(JSON.stringify(SH_DEF));j=j||{};
  if(Number.isFinite(+j.tileScale)&&+j.tileScale>=.5&&+j.tileScale<=1.2)d.tileScale=+j.tileScale;
  if(j.docMenuInitialized===true)d.docMenuInitialized=true;
  if(j.spielMenuVersion===1)d.spielMenuVersion=1;
+ if(j.wechselMenuVersion===1)d.wechselMenuVersion=1;
  if(!d.docMenuInitialized){
    if(!d.buttons.some(b=>String(b.u||'').includes('#druckdokumente')||b.sub?.some(x=>String(x.u||'').includes('#druckdokumente'))))
      d.buttons.push({t:'Dokumente\nDrucken',u:'',sub:[
