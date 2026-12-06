@@ -1,4 +1,4 @@
-// „Letzte Ergebnisse“ für die Smartphone-Anbindung (Ergebnisse Turniere Intern).
+// „Letzte Ergebnisse“ für die Smartphone-Anbindung (Ergebnisse Cups).
 // Sammelt eingegebene Ergebnisse aus Duo Cup, Frauencup und Ziel-Jahresmeisterschaft
 // und zeigt die neuesten zuerst, jeweils mit Eingabedatum.
 (function () {
