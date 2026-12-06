@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="de"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><meta name="theme-color" content="#a70d16"><link rel="icon" type="image/png" sizes="512x512" href="icon-512.png"><link rel="apple-touch-icon" href="apple-touch-icon.png"><title>EC Wegscheid Wechsel Spielsystem V2.3</title>
-<!-- Wechsel Spielsystem (Duo-/Trio-Wechselcup) – in die Vereinsverwaltung übernommen (V2.3, Vereinsverwaltung 3.1.188).
+<html lang="de"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><meta name="theme-color" content="#a70d16"><link rel="icon" type="image/png" sizes="512x512" href="icon-512.png"><link rel="apple-touch-icon" href="apple-touch-icon.png"><title>EC Wegscheid Wechsel Spielsystem V2.4</title>
+<!-- Wechsel Spielsystem (Duo-/Trio-Wechselcup) – in die Vereinsverwaltung übernommen (V2.4, Vereinsverwaltung 3.1.188).
      Speicherung: Firebase wechselSpielsystem/aktuell (laufendes Turnier) und wechselSpielsystem/archiv-JJJJMMTT-hhmmss (beendete Turniere),
      Zugriff: angemeldete Benutzer der Vereinsverwaltung und Konto „Informationssystem“. Ohne Anmeldung nur Zwischenspeicher im Browser. -->
-<script src="ecw-site-base.js?v=3.1.189.061226"></script>
+<script src="ecw-site-base.js?v=3.1.190.061226"></script>
 <script src="https://www.gstatic.com/firebasejs/12.1.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/12.1.0/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/12.1.0/firebase-firestore-compat.js"></script><style>html,body{margin:0;min-height:100%;background:#151618;color:#fff;font-family:Arial,sans-serif}</style></head><body>
@@ -357,8 +357,29 @@
  #ecw-preview #ecw-schedule-rows[data-all="true"] .sheet-page::after{content:attr(data-page-label);position:absolute;bottom:3px;right:9px;font-size:12px;color:#555;background:#fff;padding:1px 5px}
 }
 @media print{#ecw-preview #ecw-schedule-rows{display:block!important}#ecw-preview .sheet-page{zoom:1!important;max-width:none!important}}
+/* V2.4: Spielmodus-Übersicht im Design der Vereinsverwaltung (Carbon Rot), größere Schrift */
+#ecw-preview .mode-panel{background:#190000 url("assets/hintergrund-carbon-rot.jpg") center/cover no-repeat;padding:clamp(12px,1.6vw,32px);gap:clamp(8px,1vw,16px)}
+#ecw-preview .mode-panel h3{font-size:clamp(26px,2.6vw,52px);font-weight:800;text-shadow:0 2px 10px #000}
+#ecw-preview .mode-panel>p{margin:0;font-size:clamp(16px,1.3vw,26px);color:#f0f0f0;text-shadow:0 1px 6px #000}
+#ecw-preview .mode-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(8px,1vw,18px)}
+#ecw-preview .mode-choice{display:flex;flex-direction:column;align-items:stretch;text-align:left;gap:clamp(6px,.6vw,12px);min-height:0;padding:clamp(12px,1.2vw,24px);color:#fff;background:rgba(8,8,8,.84);border:1px solid rgba(255,255,255,.16);border-top:5px solid #d00000;border-radius:14px;box-shadow:0 8px 30px #0008;cursor:pointer;transition:transform .15s,background .15s}
+#ecw-preview .mode-choice.trio{border-top-color:#c9c9c9}
+#ecw-preview .mode-choice:hover,#ecw-preview .mode-choice:focus-visible{background:rgba(70,0,0,.9);border-color:#ff5555;transform:translateY(-2px);outline:none}
+#ecw-preview .mc-top{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+#ecw-preview .mc-kind{background:linear-gradient(#c9232b,#8e1018);border:1px solid #ff5555;border-radius:99px;padding:3px 12px;font-weight:800;letter-spacing:.5px;font-size:clamp(14px,1.05vw,22px)}
+#ecw-preview .trio .mc-kind{background:linear-gradient(#ececec,#9c9c9c);border-color:#fff;color:#111}
+#ecw-preview .mc-time{color:#ffd39a;font-weight:700;font-size:clamp(15px,1.15vw,24px);white-space:nowrap}
+#ecw-preview .mc-name{font-size:clamp(30px,2.7vw,56px);font-weight:800;line-height:1}
+#ecw-preview .mc-facts{display:flex;flex-wrap:wrap;gap:clamp(5px,.5vw,10px)}
+#ecw-preview .mc-facts span{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.16);border-radius:8px;padding:3px 10px;font-size:clamp(15px,1.15vw,24px);white-space:nowrap}
+#ecw-preview .mc-facts b{font-size:1.15em;color:#fff}
+#ecw-preview .mc-detail{color:#d8d8d8;font-size:clamp(14px,1vw,21px);line-height:1.35;font-weight:normal}
+#ecw-preview .mc-facts span{font-weight:normal}
+@media screen and (orientation:portrait),screen and (max-width:900px){#ecw-preview .mode-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media screen and (max-width:699px){#ecw-preview .mode-grid{grid-template-columns:1fr}#ecw-preview .mode-panel{padding:12px;justify-content:flex-start}#ecw-preview .mode-panel h3{font-size:24px}#ecw-preview .mode-panel>p{font-size:15px}#ecw-preview .mode-choice{padding:12px}#ecw-preview .mc-name{font-size:30px}#ecw-preview .mc-kind,#ecw-preview .mc-time{font-size:14px}#ecw-preview .mc-facts span{font-size:15px;padding:3px 8px}#ecw-preview .mc-detail{font-size:14px}}
+@media (prefers-reduced-motion:reduce){#ecw-preview .mode-choice{transition:none}#ecw-preview .mode-choice:hover{transform:none}}
 </style>
-<header><div><h2 id="ecw-heading">EC WEGSCHEID WECHSEL SPIELSYSTEM</h2><small id="ecw-subheading">Spielmodus auswählen · V2.3</small></div><div class="header-actions"><small id="ecw-cloud" class="cloud-state" role="status" aria-live="polite">Speicher wird geprüft …</small><div class="round" id="ecw-round">VORBEREITUNG</div><button type="button" id="ecw-fullscreen">⛶ Vollbild</button><button type="button" id="ecw-back">← Zurück</button></div></header>
+<header><div><h2 id="ecw-heading">EC WEGSCHEID WECHSEL SPIELSYSTEM</h2><small id="ecw-subheading">Spielmodus auswählen · V2.4</small></div><div class="header-actions"><small id="ecw-cloud" class="cloud-state" role="status" aria-live="polite">Speicher wird geprüft …</small><div class="round" id="ecw-round">VORBEREITUNG</div><button type="button" id="ecw-fullscreen">⛶ Vollbild</button><button type="button" id="ecw-back">← Zurück</button></div></header>
 <main><section class="lane" id="ecw-lane0"></section><section class="lane" id="ecw-lane1"></section><section class="rank"><div class="ranktop"><span id="ecw-rank-title">ZWISCHENWERTUNG</span><small id="ecw-count" aria-live="polite"></small></div><table id="ecw-rank-table"><thead><tr><th>Pl.</th><th>Spieler</th><th>Sp.</th><th>S</th><th>U</th><th>N</th><th>Stockdiff.</th><th>Punkte</th></tr></thead><tbody id="ecw-ranking"></tbody></table><div class="rank-hidden" id="ecw-rank-hidden" hidden><div><strong>Zwischenwertung ausgeblendet</strong>Die Endwertung erscheint nach dem letzten Spiel.</div></div></section></main><footer><small id="ecw-note">3 Punkte Sieg · 1 Punkt Unentschieden</small><div class="footer-actions"><label id="ecw-visibility-live-wrap" class="live-visibility" for="ecw-visibility-live"><span>Zwischenwertung</span><select id="ecw-visibility-live" aria-label="Zwischenwertung ausblenden ab Runde"></select></label><button type="button" id="ecw-edit">✎ Ergebnis ändern</button><button type="button" id="ecw-results-open" hidden>Siegerliste anzeigen</button><button type="button" id="ecw-new" hidden>Neues Turnier</button></div></footer>
 <dialog id="ecw-edit-dialog" aria-labelledby="ecw-edit-title"><h3 id="ecw-edit-title">Ergebnis korrigieren</h3><label for="ecw-edit-game">Gespieltes Spiel auswählen</label><select id="ecw-edit-game"></select><div class="edit-match" id="ecw-edit-match"></div><div class="scores"><input type="number" id="ecw-edit-a" min="0" max="54" step="1" inputmode="numeric" aria-label="Stockpunkte der ersten Mannschaft"><b>:</b><input type="number" id="ecw-edit-b" min="0" max="54" step="1" inputmode="numeric" aria-label="Stockpunkte der zweiten Mannschaft"></div><div id="ecw-edit-message" role="alert"></div><div class="edit-actions"><button type="button" class="cancel" id="ecw-edit-cancel">Abbrechen</button><button type="button" id="ecw-edit-save">✓ Änderung speichern</button></div></dialog>
 <section class="mode-panel" id="ecw-modes"><h3>Spielmodus auswählen</h3><p>Wechselnde Mitspieler, Einzelwertung und sechs Kehren pro Begegnung.</p><div class="mode-grid" id="ecw-mode-grid"></div></section>
@@ -381,7 +402,7 @@ const team=t=>t.map(i=>names[i]).join(' + ');
 const pauses=ri=>names.filter((n,i)=>!(cfg.plan[ri]||[]).flat(2).includes(i));
 const doneRound=()=>results[round].filter(Boolean).length===cfg.plan[round].length;
 const main=root.querySelector('main'),footer=root.querySelector('footer');
-function view(s){stage=s;queueMicrotask(persist);el('ecw-modes').hidden=s!=='mode';el('ecw-setup').hidden=s!=='setup';el('ecw-schedule').hidden=s!=='schedule';el('ecw-result').hidden=s!=='result';main.hidden=s!=='game';footer.hidden=s!=='game';root.dataset.print=s==='result'?'results':'sheets';if(s==='game')render();else if(s==='mode'){el('ecw-heading').textContent='EC WEGSCHEID WECHSEL SPIELSYSTEM';el('ecw-subheading').textContent='Duo und Trio · V2.3';el('ecw-round').textContent='SPIELMODUS'}else if(s==='result'){el('ecw-round').textContent='ENDWERTUNG';window.scrollTo(0,0)}else el('ecw-round').textContent=s==='setup'?'VORBEREITUNG':'AUSLOSUNG'}
+function view(s){stage=s;queueMicrotask(persist);el('ecw-modes').hidden=s!=='mode';el('ecw-setup').hidden=s!=='setup';el('ecw-schedule').hidden=s!=='schedule';el('ecw-result').hidden=s!=='result';main.hidden=s!=='game';footer.hidden=s!=='game';root.dataset.print=s==='result'?'results':'sheets';if(s==='game')render();else if(s==='mode'){el('ecw-heading').textContent='EC WEGSCHEID WECHSEL SPIELSYSTEM';el('ecw-subheading').textContent='Duo und Trio · V2.4';el('ecw-round').textContent='SPIELMODUS'}else if(s==='result'){el('ecw-round').textContent='ENDWERTUNG';window.scrollTo(0,0)}else el('ecw-round').textContent=s==='setup'?'VORBEREITUNG':'AUSLOSUNG'}
 function configureVisibility(){
   const setup=el('ecw-visibility'),live=el('ecw-visibility-live'),previous=setup.value;
   for(const select of [setup,live]){
@@ -395,7 +416,7 @@ function setMode(){
   modeId=el('ecw-mode').value;cfg=configs[modeId];
   configureVisibility();
   el('ecw-heading').textContent='EC WEGSCHEID WECHSEL SPIELSYSTEM';
-  el('ecw-subheading').textContent=title()+' · '+cfg.size+' Spieler · 6 Kehren'+(cfg.stocks?' · '+cfg.stocks+' Stöcke pro Spieler':'')+' · V2.3';
+  el('ecw-subheading').textContent=title()+' · '+cfg.size+' Spieler · 6 Kehren'+(cfg.stocks?' · '+cfg.stocks+' Stöcke pro Spieler':'')+' · V2.4';
   el('ecw-setup-title').textContent=cfg.size+' Teilnehmer auswählen';
   el('ecw-mode-description').textContent=cfg.plan.length+' Runden · '+cfg.plan[0].length+' '+(cfg.plan[0].length===1?'Bahn':'Bahnen')+' · '+totalGames()+' Spiele'+(cfg.stocks?' · '+cfg.stocks+' Stöcke pro Spieler':'')+' · '+minutesPerGame(cfg)+' Min./Spiel · Gesamtdauer ca. '+duration(cfg)+' · '+cfg.desc;
   root.dataset.players=cfg.size;root.dataset.lanes=cfg.plan[0].length;
@@ -538,7 +559,16 @@ function startCloud(){
   }catch(e){cloudState('Firebase nicht verfügbar · nur in diesem Browser gespeichert','err')}
 }el('ecw-results-back').onclick=()=>view('game');el('ecw-results-print').onclick=()=>window.print();el('ecw-results-edit').onclick=()=>el('ecw-edit').click();el('ecw-results-new').onclick=e=>newTournament(e.currentTarget);
 const fsButton=el('ecw-fullscreen'),isFullscreen=()=>!!(document.fullscreenElement||document.webkitFullscreenElement);function updateFull(){fsButton.textContent=isFullscreen()||root.classList.contains('screen-fit')?'⛶ Vollbild beenden':'⛶ Vollbild'}function fitScreen(){root.classList.toggle('screen-fit');window.scrollTo(0,0);updateFull()}fsButton.onclick=async()=>{if(root.classList.contains('screen-fit')){fitScreen();return}try{if(isFullscreen()){const exit=document.exitFullscreen||document.webkitExitFullscreen;if(exit)await exit.call(document);return}const request=document.documentElement.requestFullscreen||document.documentElement.webkitRequestFullscreen;if(request){await request.call(document.documentElement);if(!isFullscreen())fitScreen()}else fitScreen()}catch(e){fitScreen()}};document.addEventListener('fullscreenchange',updateFull);document.addEventListener('webkitfullscreenchange',updateFull);
-function buildModeCards(){const order=['duo4','trio6short','trio6long','trio7','duo8','duo9','trio9','duo10','trio12'];const grid=el('ecw-mode-grid');grid.replaceChildren();for(const id of order){const c=configs[id],lanes=c.plan[0].length,rest=c.size-lanes*2*c.team,button=document.createElement('button');button.type='button';button.className='mode-choice';button.dataset.mode=id;const games=c.plan.flat(1).length,perPlayer=games*2*c.team/c.size;button.innerHTML='<span class="mode-kind">'+(c.team===2?'DUO-WECHSELCUP':'TRIO-WECHSELCUP')+'</span><span class="mode-name">'+c.size+' Spieler</span><span class="mode-rounds">'+(id==='duo4'?'3 Hin- + 3 Rückrunden':c.plan.length+' Spielrunden')+'</span><span class="mode-detail">'+(lanes*2)+' '+c.team+'er-Mannschaften · '+lanes+' '+(lanes===1?'Bahn':'Bahnen')+'<br>'+(c.stocks?c.stocks+' Stöcke pro Spieler<br>':'')+(rest?(rest===1?'Ein Spieler pausiert je Runde':rest===2?'Eine 2er-Mannschaft pausiert je Runde':rest+' Spieler pausieren je Runde')+' · '+perPlayer+' Spiele pro Spieler':'Ohne Spielpause · '+perPlayer+' Spiele pro Spieler')+'</span><span class="mode-time"><span>'+minutesPerGame(c)+' Min. pro Spiel</span><strong>Gesamt: ca. '+duration(c)+'</strong></span><span class="mode-play">Modus auswählen</span>';button.onclick=()=>{el('ecw-mode').value=id;setMode();view('setup')};grid.append(button)}}
+function buildModeCards(){const order=['duo4','trio6short','trio6long','trio7','duo8','duo9','trio9','duo10','trio12'];const grid=el('ecw-mode-grid');grid.replaceChildren();
+  for(const id of order){const c=configs[id],lanes=c.plan[0].length,rest=c.size-lanes*2*c.team,games=c.plan.flat(1).length,perPlayer=games*2*c.team/c.size,button=document.createElement('button');
+    button.type='button';button.className='mode-choice '+(c.team===2?'duo':'trio');button.dataset.mode=id;
+    const pause=rest?(rest===1?'Ein Spieler pausiert je Runde':rest===2&&c.team===2?'Eine 2er-Mannschaft pausiert je Runde':rest+' Spieler pausieren je Runde'):'Ohne Spielpause';
+    button.setAttribute('aria-label',(c.team===2?'Duo':'Trio')+'-Wechselcup, '+c.size+' Spieler, '+c.plan.length+' Runden, ca. '+duration(c));
+    button.innerHTML='<span class="mc-top"><span class="mc-kind">'+(c.team===2?'DUO':'TRIO')+'-WECHSELCUP</span><span class="mc-time">ca. '+duration(c)+'</span></span>'
+      +'<span class="mc-name">'+c.size+' Spieler</span>'
+      +'<span class="mc-facts"><span><b>'+(id==='duo4'?'3 + 3':c.plan.length)+'</b> '+(id==='duo4'?'Hin-/Rückrunden':'Runden')+'</span><span><b>'+lanes+'</b> '+(lanes===1?'Bahn':'Bahnen')+'</span><span><b>'+perPlayer+'</b> Spiele/Spieler</span></span>'
+      +'<span class="mc-detail">'+(lanes*2)+' '+c.team+'er-Mannschaften · '+pause+(c.stocks?' · '+c.stocks+' Stöcke pro Spieler':'')+' · '+minutesPerGame(c)+' Min. pro Spiel</span>';
+    button.onclick=()=>{el('ecw-mode').value=id;setMode();view('setup')};grid.append(button)}}
 el('ecw-mode-back').onclick=()=>view('mode');el('ecw-new').onclick=e=>newTournament(e.currentTarget);setupScoreButtons(dlg);buildModeCards();view('mode');restoreLocal();startCloud();
 // Fit every active screen, including full A4 previews, to the actual display.
 const viewport=document.getElementById('ecw-viewport');let fitPending=0;
@@ -547,6 +577,9 @@ function fitScreenToViewport(){
   if(window.matchMedia('print').matches)return;
   const w=Math.max(1,window.innerWidth),h=Math.max(1,Math.floor(window.visualViewport?.height||window.innerHeight));
   viewport.style.height=h+'px';root.style.transform='none';let scale=1;
+  // V2.4: Spielmodus-Übersicht am Handy nicht verkleinern, sondern scrollen (gut lesbar)
+  if(stage==='mode'&&w<700){viewport.style.overflowY='auto';root.style.setProperty('--fit-width',w+'px');root.style.setProperty('--fit-height',h+'px');return}
+  viewport.style.overflowY='';
   const sheets=el('ecw-schedule-rows');
   if(stage==='schedule'&&sheets.dataset.all==='true'){
     root.style.setProperty('--fit-width',w+'px');root.style.setProperty('--fit-height',h+'px');
