@@ -281,6 +281,7 @@ if (window.self !== window.top && new URLSearchParams(location.search).get('smar
       <div class="row" id="vsAdminMenuRow" style="margin-bottom:8px;gap:6px;display:none"><button data-menu-icon="▤" style="flex:1" data-app-perm="vs" onclick="adminSection('vs')">Versammlungen und Arbeitseinsätze</button></div>
       <div class="row" id="twAdminMenuRow" style="margin-bottom:8px;gap:6px;display:none"><button data-menu-icon="▥" style="flex:1" data-app-perm="tw" onclick="adminSection('tw')">Turnierwirtschaftlichkeit und Helfer</button></div>
       <div class="row" id="fiAdminMenuRow" style="margin-bottom:8px;gap:6px;display:none"><button data-menu-icon="€" style="flex:1" data-app-perm="fi" onclick="adminSection('fi')">Finanzverwaltung</button></div>
+      <div class="row" style="margin-bottom:8px;gap:6px"><button data-menu-icon="✓" data-app-perm="fiPruefer" hidden style="flex:1" onclick="openExternalPage(new URL('finanzverwaltung.html#pruefung',location.href).href,'Kassenprüfung')">Kassenprüfung</button></div>
       <div class="row" data-global-admin style="margin-bottom:8px;gap:6px"><button data-menu-icon="▣" style="flex:1" onclick="adminSection('reservadmin')">Reservierungssystem</button></div>
       <div class="row" style="margin-bottom:8px;gap:6px"><button data-menu-icon="♙" style="flex:1" data-app-perm="tp" onclick="adminSection('players')">Spielerliste</button></div>
       <button data-menu-icon="♙" data-global-admin hidden style="width:100%;margin-bottom:8px" onclick="adminSection('u')">Benutzer, Rechte und Datensicherung</button>
@@ -302,7 +303,7 @@ if (window.self !== window.top && new URLSearchParams(location.search).get('smar
 <script src="https://www.gstatic.com/firebasejs/12.1.0/firebase-firestore-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/12.1.0/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/12.1.0/firebase-functions-compat.js"></script>
-<script src="js/firebase-init.js?v=3.1.187-finanzen"></script>
+<script src="js/firebase-init.js?v=20261207-finanzen"></script>
 <link rel="stylesheet" href="ecw-ergebnisse.css?v=3.1.193.061226">
 <script src="ecw-ergebnisse-daten.js?v=20261105-2"></script>
 <script src="ecw-ergebnisse.js?v=3.1.193.061226"></script>
