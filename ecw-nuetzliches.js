@@ -79,7 +79,7 @@ function renderPage(){
  visible.forEach((item,i)=>{
   const [row,column]=cellMode?shSubCellPos(item.cell%pageSize):shStaggeredPosition(i,visible.length,columns);
   const isFolder=!folder&&Array.isArray(item.sub);
-  const b=isFolder?shMakeBtn({t:item.t,u:''},-1):shMakeBtn(item,-1);
+  const b=(isFolder||item.u==='#ecw-info-halle')?shMakeBtn({t:item.t,u:''},-1):shMakeBtn(item,-1);
   if(activeMenu==='useful')b.textContent=stockTvLabel(window.ecwTileLabel?.(item.t,'useful')??item.t);
   b.classList.add('utility-hex-tile');
   b.style.gridArea=row+' / '+column+' / span 1 / span 2';
