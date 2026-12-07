@@ -11,7 +11,7 @@
 <link rel="icon" type="image/png" sizes="512x512" href="icon-512.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <title>EC Wegscheid – Schussbewertung</title>
-<!-- Schussbewertung V0.2 TEST für Handy und Tablet (nicht Whiteboard).
+<!-- Schussbewertung V0.3 TEST für Handy und Tablet (nicht Whiteboard).
      Ebenen und Punkte laut Dokument „Schussbewertung – Punktevergabe“ (Maß, Wabbeln, Ansteller, Schuss).
      Mehrere Spiele (1–8) derselben Mannschaften, Kehrenergebnis 0–4 je Mannschaft, Gegner bewerten Ja/Nein.
      Speicherung: Firebase schussbewertung/spiel-JJJJMMTT-hhmmss-xxxx + Zwischenspeicher im Browser. -->
@@ -109,7 +109,7 @@ nav.bottom button.on{background:#ffffff14;border-color:#ff5555}
 <body>
 <header>
   <button type="button" id="back" aria-label="Zurück">←</button>
-  <h1>Schussbewertung<small id="sub">EC Wegscheid · V0.2 TEST</small></h1>
+  <h1>Schussbewertung<small id="sub">EC Wegscheid · V0.3 TEST</small></h1>
   <div id="cloud" role="status" aria-live="polite">Speicher wird geprüft …</div>
 </header>
 <main>
@@ -349,10 +349,10 @@ function recordThrow(){
 function openResult(g,k,edit){
   const cur=S.results[g+'-'+k]||[null,null];sh={mode:'result',g,k,edit,val:[...cur]};
   $('#sheetT').textContent=edit?'Kehre '+k+' ändern':'Kehre '+k+' – Ergebnis';
-  $('#sheetPath').textContent='Spiel '+g+' · Punkte je Mannschaft';
+  $('#sheetPath').textContent='Spiel '+g+' · Punkte antippen – der Gegner bekommt automatisch 0';
   const draw=()=>{$('#sheetBody').innerHTML='<div class="kres">'+[0,1].map(t=>'<div><div style="font-weight:700;margin-bottom:6px">'+esc(S.teams[t].name)+'</div><div class="seg">'+[0,1,2,3,4].map(v=>'<button type="button" data-t="'+t+'" data-v="'+v+'" class="'+(sh.val[t]===v?'on':'')+'">'+v+'</button>').join('')+'</div></div>').join('')
     +'<button type="button" class="pri" id="resSave"'+(sh.val.includes(null)?' disabled':'')+'>Speichern'+(edit?'':' und weiter')+'</button><button type="button" id="resCancel">'+(edit?'Abbrechen':'Zurück zur Kehre')+'</button></div>';
-    $$('#sheetBody [data-v]').forEach(b=>b.onclick=()=>{sh.val[+b.dataset.t]=+b.dataset.v;draw()});
+    $$('#sheetBody [data-v]').forEach(b=>b.onclick=()=>{const t=+b.dataset.t,v=+b.dataset.v;sh.val[t]=v;if(v>0)sh.val[1-t]=0;else if(sh.val[1-t]===null)sh.val[1-t]=0;draw()});
     $('#resSave').onclick=saveResult;$('#resCancel').onclick=()=>{sheetClose();renderPlay()}};
   draw();$('#sheetActs').hidden=true;sheetOpen();
 }
@@ -409,7 +409,7 @@ $('#printBtn').onclick=()=>{try{window.print()}catch(e){}};
 
 /* ---------- Spieleliste ---------- */
 function renderStart(){
-  $('#sub').textContent='EC Wegscheid · V0.2 TEST';
+  $('#sub').textContent='EC Wegscheid · V0.3 TEST';
   const map=new Map(allGames.map(s=>[s.id,s]));if(S)map.set(S.id,S);
   const list=[...map.values()].sort((a,b)=>String(b.date).localeCompare(String(a.date))||(b.createdAt||0)-(a.createdAt||0)).slice(0,30);
   $('#games').innerHTML=list.length?list.map(s=>'<button type="button" data-g="'+esc(s.id)+'"><span><b>'+esc(s.teams[0].name)+' – '+esc(s.teams[1].name)+'</b><br><small>'+new Date(s.date).toLocaleDateString('de-DE')+' · '+s.throws.filter(w=>!w.opp).length+' Stöcke · '+(s.finished?'beendet':'Spiel '+s.cur.g+', Kehre '+s.cur.k)+'</small></span><span>'+(S&&S.id===s.id?'geöffnet':'öffnen ›')+'</span></button>').join(''):'<p class="hint">Noch keine Spiele.</p>';
