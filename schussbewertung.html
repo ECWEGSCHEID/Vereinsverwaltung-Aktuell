@@ -11,7 +11,7 @@
 <link rel="icon" type="image/png" sizes="512x512" href="icon-512.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <title>EC Wegscheid – Schussbewertung</title>
-<!-- Schussbewertung V0.3 TEST für Handy und Tablet (nicht Whiteboard).
+<!-- Schussbewertung V0.4 TEST für Handy und Tablet (nicht Whiteboard).
      Ebenen und Punkte laut Dokument „Schussbewertung – Punktevergabe“ (Maß, Wabbeln, Ansteller, Schuss).
      Mehrere Spiele (1–8) derselben Mannschaften, Kehrenergebnis 0–4 je Mannschaft, Gegner bewerten Ja/Nein.
      Speicherung: Firebase schussbewertung/spiel-JJJJMMTT-hhmmss-xxxx + Zwischenspeicher im Browser. -->
@@ -109,7 +109,7 @@ nav.bottom button.on{background:#ffffff14;border-color:#ff5555}
 <body>
 <header>
   <button type="button" id="back" aria-label="Zurück">←</button>
-  <h1>Schussbewertung<small id="sub">EC Wegscheid · V0.3 TEST</small></h1>
+  <h1>Schussbewertung<small id="sub">EC Wegscheid · V0.4 TEST</small></h1>
   <div id="cloud" role="status" aria-live="polite">Speicher wird geprüft …</div>
 </header>
 <main>
@@ -165,7 +165,7 @@ nav.bottom button.on{background:#ffffff14;border-color:#ff5555}
   <section id="v-stats" hidden>
     <div class="card noprint">
       <label class="f">Auswertung<select id="statScope"><option value="session">Dieses Spiel (alle Durchgänge)</option><option value="all">Alle gespeicherten Spiele</option></select></label>
-      <p class="hint">Punkte je Stock laut Punktevergabe (0–9). Ø = Durchschnitt pro Stock.</p>
+      <p class="hint">Wertung in Prozent: je Schussart ist der höchste Punktwert dieser Schussart 100 %, in der Gesamtwertung sind 9 Punkte 100 %.</p>
     </div>
     <div class="tabs noprint" id="statTabs"></div>
     <div id="statOut"></div>
@@ -226,6 +226,12 @@ const TREE={q:'Schussart',opts:[
 const TYPES=[['mass','Maß'],['wabbeln','Wabbeln'],['ansteller','Ansteller'],['schuss','Schuss']];
 const LBL={};(function walk(n){n.opts.forEach(o=>{LBL[o.k]=LBL[o.k]||o.l;if(o.next)walk(o.next)})})(TREE);
 LBL.hat='hat';LBL.hatnicht='hat nicht';LBL.angestellt='Angestellt';LBL.kurz='zu kurz';LBL.daneben='daneben';LBL.aussen='außerhalb';
+const maxOf=n=>Math.max(...n.opts.map(o=>o.next?maxOf(o.next):o.p));
+const GMAX=maxOf(TREE),TMAX=Object.fromEntries(TREE.opts.map(o=>[o.k,maxOf(o.next)]));
+/* Gesamt: Punkte / (Stöcke × 9). Je Schussart: Punkte / (Stöcke × Höchstwert dieser Schussart). */
+const pct=(list,max)=>list.length?list.reduce((s,w)=>s+w.pts,0)/(list.length*max)*100:null;
+const pctG=list=>pct(list,GMAX),pctT=(list,type)=>pct(list,TMAX[type]);
+const fp=v=>v==null?'–':Math.round(v)+' %';
 function points(path){let n=TREE,p=null;for(const k of path){const o=n&&n.opts.find(x=>x.k===k);if(!o)return 0;if(o.next)n=o.next;else p=o.p}return p??0}
 const cls=p=>p>=6?'ok':p>=3?'mid':'bad';
 const txt=w=>w.path.map(k=>LBL[k]||k).join(' › ');
@@ -309,10 +315,10 @@ function renderPlay(){
   $('#teams').innerHTML='<div class="grid2">'+[0,1].map(t=>{
     const team=S.teams[t];
     if(!S.rate[t]){const d=done(t,g,k);return '<div class="card team"><h3>'+esc(team.name)+'<small>Gegner</small></h3><button type="button" class="opp" data-opp="'+t+'"'+(S.finished?' disabled':'')+'>Versuch Gegner<br><small>'+d+' von '+need(t)+' Stöcken in dieser Kehre</small></button></div>'}
-    return '<div class="card team"><h3>'+esc(team.name)+'<small>Ø '+fmt(avg(S.throws.filter(w=>w.t===t&&!w.opp)))+' Punkte</small></h3>'+team.players.map((p,pi)=>{
+    return '<div class="card team"><h3>'+esc(team.name)+'<small>Gesamt '+fp(pctG(S.throws.filter(w=>w.t===t&&!w.opp)))+'</small></h3>'+team.players.map((p,pi)=>{
       const kk=inK(g,k).filter(w=>w.t===t&&w.p===pi),all=S.throws.filter(w=>w.t===t&&w.p===pi),fin=kk.length>=p.stocks;
       const dots=Array.from({length:Math.max(p.stocks,kk.length)},(_,i)=>'<span class="dot '+(kk[i]?cls(kk[i].pts):'')+'">'+(kk[i]?kk[i].pts:'')+'</span>').join('');
-      return '<button type="button" class="pl'+(fin?' done':'')+'" data-t="'+t+'" data-p="'+pi+'"'+(S.finished?' disabled':'')+'><span class="nm">'+esc(p.name)+'</span><span class="avg">Ø '+fmt(avg(all))+'</span><span class="st">'+kk.length+' / '+p.stocks+' in dieser Kehre</span><span></span><span class="dots">'+dots+'</span></button>'}).join('')+'</div>'}).join('')+'</div>';
+      return '<button type="button" class="pl'+(fin?' done':'')+'" data-t="'+t+'" data-p="'+pi+'"'+(S.finished?' disabled':'')+'><span class="nm">'+esc(p.name)+'</span><span class="avg">'+fp(pctG(all))+'</span><span class="st">'+kk.length+' / '+p.stocks+' in dieser Kehre</span><span></span><span class="dots">'+dots+'</span></button>'}).join('')+'</div>'}).join('')+'</div>';
   $$('#teams .pl').forEach(b=>b.onclick=()=>openThrow(+b.dataset.t,+b.dataset.p));
   $$('#teams [data-opp]').forEach(b=>b.onclick=()=>{const w={g,k,t:+b.dataset.opp,opp:true,pts:0,path:[],ts:Date.now()};S.throws.push(w);lastUndo=w;save();toast('Versuch Gegner gezählt');afterThrow()});
   const list=S.throws.map((w,i)=>({w,i})).filter(x=>x.w.g===g&&x.w.k===k).reverse();
@@ -349,11 +355,12 @@ function recordThrow(){
 function openResult(g,k,edit){
   const cur=S.results[g+'-'+k]||[null,null];sh={mode:'result',g,k,edit,val:[...cur]};
   $('#sheetT').textContent=edit?'Kehre '+k+' ändern':'Kehre '+k+' – Ergebnis';
-  $('#sheetPath').textContent='Spiel '+g+' · Punkte antippen – der Gegner bekommt automatisch 0';
+  $('#sheetPath').textContent='Spiel '+g+' · Punkte antippen – der Gegner bekommt automatisch 0 (0 : 0 wird extra bestätigt)';
   const draw=()=>{$('#sheetBody').innerHTML='<div class="kres">'+[0,1].map(t=>'<div><div style="font-weight:700;margin-bottom:6px">'+esc(S.teams[t].name)+'</div><div class="seg">'+[0,1,2,3,4].map(v=>'<button type="button" data-t="'+t+'" data-v="'+v+'" class="'+(sh.val[t]===v?'on':'')+'">'+v+'</button>').join('')+'</div></div>').join('')
-    +'<button type="button" class="pri" id="resSave"'+(sh.val.includes(null)?' disabled':'')+'>Speichern'+(edit?'':' und weiter')+'</button><button type="button" id="resCancel">'+(edit?'Abbrechen':'Zurück zur Kehre')+'</button></div>';
-    $$('#sheetBody [data-v]').forEach(b=>b.onclick=()=>{const t=+b.dataset.t,v=+b.dataset.v;sh.val[t]=v;if(v>0)sh.val[1-t]=0;else if(sh.val[1-t]===null)sh.val[1-t]=0;draw()});
-    $('#resSave').onclick=saveResult;$('#resCancel').onclick=()=>{sheetClose();renderPlay()}};
+    +(sh.ok0?'<p class="hint" style="margin:0;color:#e0a030;font-weight:700">Kehre endet 0 : 0 – bitte bestätigen.</p>':'')
+    +'<button type="button" class="pri" id="resSave"'+(sh.val.includes(null)?' disabled':'')+'>'+(sh.ok0?'Ja, 0 : 0 speichern':'Speichern'+(edit?'':' und weiter'))+'</button><button type="button" id="resCancel">'+(edit?'Abbrechen':'Zurück zur Kehre')+'</button></div>';
+    $$('#sheetBody [data-v]').forEach(b=>b.onclick=()=>{const t=+b.dataset.t,v=+b.dataset.v;sh.val[t]=v;if(v>0)sh.val[1-t]=0;else if(sh.val[1-t]===null)sh.val[1-t]=0;sh.ok0=false;draw()});
+    $('#resSave').onclick=()=>{if(sh.val[0]===0&&sh.val[1]===0&&!sh.ok0){sh.ok0=true;draw();return}saveResult()};$('#resCancel').onclick=()=>{sheetClose();renderPlay()}};
   draw();$('#sheetActs').hidden=true;sheetOpen();
 }
 function saveResult(){
@@ -390,16 +397,16 @@ function renderStats(){
     html=games.map(s=>{const lines=[];for(let g=1;g<=s.spiele;g++){const ks=[];for(let k=1;k<=s.kehren;k++){const r=s.results[g+'-'+k];if(r)ks.push(r.join(':'))}if(ks.length){const sc=gameScore(s,g);lines.push('<tr><td>Spiel '+g+'<small>'+ks.join(' · ')+'</small></td><td><b>'+sc[0]+' : '+sc[1]+'</b></td></tr>')}}
       return '<div class="card"><h3>'+esc(s.teams[0].name)+' – '+esc(s.teams[1].name)+'</h3><p class="hint">'+new Date(s.date).toLocaleDateString('de-DE')+'</p><table><thead><tr><th>Spiel · Kehren</th><th>Ergebnis</th></tr></thead><tbody>'+(lines.join('')||'<tr><td colspan="2">Noch keine Kehre abgeschlossen.</td></tr>')+'</tbody></table></div>'}).join('');
   }else if(statTab==='gesamt'){
-    rows.sort((a,b)=>avg(b.all)-avg(a.all));
-    html='<div class="card"><h3>Alle Schussarten</h3><div class="scroll"><table><thead><tr><th>Spieler</th><th>Stöcke</th>'+TYPES.map(t=>'<th>'+t[1]+'</th>').join('')+'<th>Punkte</th><th>Ø</th></tr></thead><tbody>'
-      +rows.map(r=>'<tr><td><b>'+esc(r.name)+'</b></td><td>'+r.all.length+'</td>'+TYPES.map(([k])=>{const l=r.all.filter(w=>w.path[0]===k);return '<td>'+(l.length?fmt(avg(l))+'<small>'+l.length+'×</small>':'–')+'</td>'}).join('')+'<td>'+r.all.reduce((s,w)=>s+w.pts,0)+'</td><td><b>'+fmt(avg(r.all))+'</b></td></tr>').join('')
-      +'</tbody></table></div><p class="hint">Je Schussart: Ø Punkte pro Stock und darunter die Anzahl Stöcke.</p></div>';
+    rows.sort((a,b)=>pctG(b.all)-pctG(a.all));
+    html='<div class="card"><h3>Alle Schussarten</h3><div class="scroll"><table><thead><tr><th>Spieler</th><th>Stöcke</th>'+TYPES.map(t=>'<th>'+t[1]+'</th>').join('')+'<th>Punkte</th><th>Gesamt</th></tr></thead><tbody>'
+      +rows.map(r=>'<tr><td><b>'+esc(r.name)+'</b></td><td>'+r.all.length+'</td>'+TYPES.map(([k])=>{const l=r.all.filter(w=>w.path[0]===k);return '<td>'+(l.length?fp(pctT(l,k))+'<small>'+l.length+'×</small>':'–')+'</td>'}).join('')+'<td>'+r.all.reduce((s,w)=>s+w.pts,0)+'</td><td><b>'+fp(pctG(r.all))+'</b></td></tr>').join('')
+      +'</tbody></table></div><p class="hint">Je Schussart: Prozent vom Höchstwert dieser Schussart (Maß 5, Wabbeln 9, Ansteller 8, Schuss 8 Punkte = 100 %), darunter die Anzahl Stöcke. Gesamt: 9 Punkte pro Stock = 100 %.</p></div>';
   }else{
     const type=statTab,subs=TREE.opts.find(o=>o.k===type).next.opts;
-    const list=rows.map(r=>({name:r.name,l:r.all.filter(w=>w.path[0]===type)})).filter(r=>r.l.length).sort((a,b)=>avg(b.l)-avg(a.l));
-    html='<div class="card"><h3>'+esc(LBL[type])+'</h3>'+(list.length?'<div class="scroll"><table><thead><tr><th>Spieler</th><th>Stöcke</th>'+subs.map(o=>'<th>'+esc(o.l)+'</th>').join('')+'<th>Punkte</th><th>Ø</th></tr></thead><tbody>'
-      +list.map(r=>'<tr><td><b>'+esc(r.name)+'</b></td><td>'+r.l.length+'</td>'+subs.map(o=>{const l=r.l.filter(w=>w.path[1]===o.k);const hat=l.filter(w=>w.path[w.path.length-1]==='hat'||w.path[w.path.length-1]==='angestellt').length;const hasHat=JSON.stringify(o).includes('"hat"');return '<td>'+(l.length?l.length+(hasHat?'<small>davon hat '+hat+'</small>':''):'–')+'</td>'}).join('')+'<td>'+r.l.reduce((s,w)=>s+w.pts,0)+'</td><td><b>'+fmt(avg(r.l))+'</b></td></tr>').join('')
-      +'</tbody></table></div>':'<p class="hint">Noch keine Stöcke dieser Schussart.</p>')+'</div>';
+    const list=rows.map(r=>({name:r.name,l:r.all.filter(w=>w.path[0]===type)})).filter(r=>r.l.length).sort((a,b)=>pctT(b.l,type)-pctT(a.l,type));
+    html='<div class="card"><h3>'+esc(LBL[type])+'</h3>'+(list.length?'<div class="scroll"><table><thead><tr><th>Spieler</th><th>Stöcke</th>'+subs.map(o=>'<th>'+esc(o.l)+'</th>').join('')+'<th>Punkte</th><th>Wertung</th></tr></thead><tbody>'
+      +list.map(r=>'<tr><td><b>'+esc(r.name)+'</b></td><td>'+r.l.length+'</td>'+subs.map(o=>{const l=r.l.filter(w=>w.path[1]===o.k);const hat=l.filter(w=>w.path[w.path.length-1]==='hat'||w.path[w.path.length-1]==='angestellt').length;const hasHat=JSON.stringify(o).includes('"hat"');return '<td>'+(l.length?l.length+(hasHat?'<small>davon hat '+hat+'</small>':''):'–')+'</td>'}).join('')+'<td>'+r.l.reduce((s,w)=>s+w.pts,0)+'</td><td><b>'+fp(pctT(r.l,type))+'</b></td></tr>').join('')
+      +'</tbody></table></div>':'<p class="hint">Noch keine Stöcke dieser Schussart.</p>')+'<p class="hint">Wertung: '+TMAX[type]+' Punkte pro Stock = 100 %.</p></div>';
   }
   const head=scope==='session'&&S?'<div class="card"><h2>'+esc(S.teams[0].name)+' – '+esc(S.teams[1].name)+'</h2><p class="hint">'+new Date(S.date).toLocaleDateString('de-DE')+' · '+S.spiele+' Spiel(e) zu '+S.kehren+' Kehren · '+S.throws.filter(w=>!w.opp).length+' bewertete Stöcke</p></div>':'<div class="card"><p class="hint" style="margin:0">'+games.length+' Spiele'+(cloud.ready?'':' · nur Spiele aus diesem Browser')+'</p></div>';
   $('#statOut').innerHTML=head+html;
@@ -409,7 +416,7 @@ $('#printBtn').onclick=()=>{try{window.print()}catch(e){}};
 
 /* ---------- Spieleliste ---------- */
 function renderStart(){
-  $('#sub').textContent='EC Wegscheid · V0.3 TEST';
+  $('#sub').textContent='EC Wegscheid · V0.4 TEST';
   const map=new Map(allGames.map(s=>[s.id,s]));if(S)map.set(S.id,S);
   const list=[...map.values()].sort((a,b)=>String(b.date).localeCompare(String(a.date))||(b.createdAt||0)-(a.createdAt||0)).slice(0,30);
   $('#games').innerHTML=list.length?list.map(s=>'<button type="button" data-g="'+esc(s.id)+'"><span><b>'+esc(s.teams[0].name)+' – '+esc(s.teams[1].name)+'</b><br><small>'+new Date(s.date).toLocaleDateString('de-DE')+' · '+s.throws.filter(w=>!w.opp).length+' Stöcke · '+(s.finished?'beendet':'Spiel '+s.cur.g+', Kehre '+s.cur.k)+'</small></span><span>'+(S&&S.id===s.id?'geöffnet':'öffnen ›')+'</span></button>').join(''):'<p class="hint">Noch keine Spiele.</p>';
