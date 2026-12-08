@@ -198,7 +198,7 @@ input[type=range]::-moz-range-thumb{width:42px;height:42px;border-radius:50%;bac
   <header>
     <div><small>EC Wegscheid · Aktivität Halle</small><h1>Lichtsteuerung</h1></div>
     <div class="badges">
-      <span id="srcBadge" class="badge sim">Simulation</span>
+      <span id="srcBadge" class="badge sim">Steuerung gesperrt</span>
       <span id="modeBadge" class="badge ws">Gesteuert über Wandschalter</span>
     </div>
   </header>
@@ -216,6 +216,8 @@ input[type=range]::-moz-range-thumb{width:42px;height:42px;border-radius:50%;bac
     <section class="card">
       <h2>Bereiche schalten</h2>
       <div class="sections">
+        <button class="sec" data-sec="bahn1">Bahn 1</button><button class="sec" data-sec="bahn2">Bahn 2</button>
+        <button class="sec" data-sec="bahn3">Bahn 3</button><button class="sec" data-sec="bahn4">Bahn 4</button>
         <button class="sec wide" data-sec="alle">Ganze Halle<small>alle 16 Leuchten</small></button>
         <button class="sec" data-sec="vorne">Hälfte vorne<small>Leuchten 1 + 2</small></button>
         <button class="sec" data-sec="hinten">Hälfte hinten<small>Leuchten 3 + 4</small></button>
@@ -292,37 +294,28 @@ input[type=range]::-moz-range-thumb{width:42px;height:42px;border-radius:50%;bac
     <div class="dots" id="dots"></div>
     <div class="pinmsg" id="pinMsg"></div>
     <div class="pad" id="pad"></div>
-    <p id="simHint" style="margin-top:16px;font-size:13px">Simulation – Testcode 000000</p>
+    <p id="simHint" style="margin-top:16px;font-size:13px">Simulation – Testmodus</p>
   </div>
 </div>
 
 <script type="module">
-/* EC Wegscheid · Lichtsteuerung Halle · V1.7
-   Bedienung am Whiteboard (auch ohne Anmeldung) und in „Aktivität Halle“.
-   Befehle gehen als Dokument in die Sammlung „lichtBefehle“. Der Raspberry Pi in der Halle
-   prüft den Code, schaltet die Casambi-Leuchten per Bluetooth und meldet den Zustand in
-   technik/lichtStatus. Solange der Pi keinen aktuellen Zustand meldet, läuft die Seite als
-   Simulation (Testcode 000000). Format: siehe ANLEITUNG_HALLE_LICHT_WHITEBOARD.txt */
-// Firebase dynamisch laden: ohne Internet läuft die Seite trotzdem (Simulation).
-let initializeApp,getFirestore,doc,collection,addDoc,onSnapshot,serverTimestamp;
-try{
- ({initializeApp}=await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js"));
- ({getFirestore,doc,collection,addDoc,onSnapshot,serverTimestamp}=await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js"));
-}catch(e){console.warn('Firebase konnte nicht geladen werden',e);}
-
-const firebaseConfig={
- apiKey:"AIzaSyDmK54G30_JK8ma8tJ7YWyza-OrdrUC24I",
- authDomain:"ec-wegscheid-verwaltung-neu.firebaseapp.com",
- projectId:"ec-wegscheid-verwaltung-neu",
- storageBucket:"ec-wegscheid-verwaltung-neu.firebasestorage.app",
- messagingSenderId:"558472054725",
- appId:"1:558472054725:web:10145e2d8d6f168b056dac"
-};
+/* EC Wegscheid · PIN-geschützte Hallenbeleuchtung im eingebetteten Informationssystem. */
+function hallenApp(){
+ try{
+  let p=window;
+  while(p.parent!==p){p=p.parent;if(p.firestoreDb&&p.firebase)return p;}
+ }catch(_){}
+ return null;
+}
+const app=hallenApp();
+const db=app?.firestoreDb??null;
+function whiteboardKonto(){return !!app?.firebaseAuthUser?.uid&&app.isWhiteboardUser?.()===true;}
 
 /* ---------- Konfiguration ---------- */
-const BAHNEN=4, LEUCHTEN=4, STANDARD=80, SPERRE_MIN=3, PI_FRISCH=330000, ANTWORT_MS=20000;
+const BAHNEN=4, LEUCHTEN=4, STANDARD=80, SPERRE_MIN=3, PI_FRISCH=75000, ANTWORT_MS=50000;
 const casambiName=(b,l)=>`Bahn ${b} Leuchte ${l}`;          // Namen wie in der Casambi-App
 const SEKTIONEN={
+ ...Object.fromEntries([1,2,3,4].map(n=>['bahn'+n,{name:'Bahn '+n,f:b=>b===n}])),
  alle:  {name:'Ganze Halle',    f:(b,l)=>true},
  vorne: {name:'Hälfte vorne',   f:(b,l)=>l<=2},
  hinten:{name:'Hälfte hinten',  f:(b,l)=>l>=3},
@@ -337,19 +330,17 @@ const keyName=k=>{const [b,l]=k.split('-').map(Number);return casambiName(b,l);}
 let mode='wandschalter', unlocked=false, lastSection=null, idleTimer=null, code=null;
 let report=null, reportCached=true;
 
-let db=null;
-try{if(initializeApp)db=getFirestore(initializeApp(firebaseConfig));}catch(e){console.warn('Firebase nicht verfügbar',e);}
 
 function live(){
  const t=report?.updatedAt?.toMillis?.(),age=Date.now()-t;
- return !!db&&Number.isFinite(t)&&age>=-60000&&age<=PI_FRISCH&&!reportCached&&report?.leuchten&&typeof report.leuchten==='object';
+ return whiteboardKonto()&&report?.whiteboardSteuerung===true&&Number.isFinite(t)&&age>=-60000&&age<=PI_FRISCH&&!reportCached&&report?.leuchten&&typeof report.leuchten==='object';
 }
 
 /* ---------- Live-Zustand vom Pi ---------- */
 if(db){
- onSnapshot(doc(db,'technik','lichtStatus'),{includeMetadataChanges:true},snap=>{
-  report=snap.exists()?snap.data():null;reportCached=snap.metadata.fromCache;
-  if(live()){
+ db.collection('technik').doc('lichtStatus').onSnapshot({includeMetadataChanges:true},snap=>{
+  report=snap.exists?snap.data():null;reportCached=snap.metadata.fromCache;
+  if(report?.leuchten&&!reportCached){
    for(const k of Object.keys(lamps)){
     const s=report.leuchten[keyName(k)];
     if(s){lamps[k].on=s.an===true;if(Number.isFinite(s.helligkeit))lamps[k].level=Math.round(s.helligkeit);}
@@ -358,23 +349,31 @@ if(db){
   }
   render();
  },()=>{report=null;render();});
- setInterval(render,60000);   // „frisch“ neu bewerten
+ setInterval(()=>{if(unlocked&&!live())lock('Steuerung momentan nicht verfügbar.');else render();},5000);
 }
 
 /* ---------- Befehle ---------- */
-async function hash(c){
- const buf=await crypto.subtle.digest('SHA-256',new TextEncoder().encode('ecw-licht|'+c));
- return [...new Uint8Array(buf)].map(x=>x.toString(16).padStart(2,'0')).join('');
+async function beweis(c,id){
+ const enc=new TextEncoder(),hex=buf=>[...new Uint8Array(buf)].map(x=>x.toString(16).padStart(2,'0')).join('');
+ const hash=hex(await crypto.subtle.digest('SHA-256',enc.encode('ecw-licht|'+c)));
+ const key=await crypto.subtle.importKey('raw',enc.encode(hash),{name:'HMAC',hash:'SHA-256'},false,['sign']);
+ return hex(await crypto.subtle.sign('HMAC',key,enc.encode(id)));
 }
-// Legt einen Befehl an und wartet auf die Antwort des Pi: 'ausgefuehrt' | 'abgelehnt' | 'fehler' | 'verworfen' | 'timeout'
 async function befehl(daten,c){
- const ref=await addDoc(collection(db,'lichtBefehle'),{...daten,codeHash:await hash(c),status:'offen',erstellt:serverTimestamp()});
- return new Promise(resolve=>{
+ if(!live()||!/^\d{6}$/.test(c||''))throw Error('Steuerung derzeit nicht verfügbar.');
+ const uid=app.firebaseAuthUser.uid,ref=db.collection('lichtWhiteboardAuftraege').doc();
+ const antwort=db.collection('lichtWhiteboardAntworten').doc(ref.id);
+ const payload=app.JSON.parse(JSON.stringify({...daten,uid,status:'offen',codeBeweis:await beweis(c,ref.id)}));
+ payload.erstellt=app.firebase.firestore.FieldValue.serverTimestamp();
+ payload.angefordert=app.firebase.firestore.Timestamp.now();
+ return new Promise((resolve,reject)=>{
   let stop=()=>{};
-  const timer=setTimeout(()=>{stop();resolve({status:'timeout',detail:'Keine Rückmeldung vom Raspberry Pi'});},ANTWORT_MS);
-  stop=onSnapshot(ref,snap=>{const d=snap.data()||{};
-   if(d.status&&d.status!=='offen'){clearTimeout(timer);stop();resolve({status:d.status,detail:d.detail||''});}
-  },()=>{});
+  const fertig=(wert,fehler)=>{clearTimeout(timer);stop();if(fehler)reject(fehler);else resolve(wert);};
+  const timer=setTimeout(()=>fertig({status:'timeout',detail:'Keine Rückmeldung vom Raspberry Pi.'}),ANTWORT_MS);
+  stop=antwort.onSnapshot(snap=>{
+   if(snap.exists&&!snap.metadata.fromCache)fertig(snap.data());
+  },err=>fertig(null,err));
+  ref.set(payload).catch(err=>fertig(null,err));
  });
 }
 
@@ -406,8 +405,8 @@ function render(){
  const m=$('modeBadge');m.className='badge '+(mode==='whiteboard'?'wb':'ws');
  m.textContent=mode==='whiteboard'?'Gesteuert über Whiteboard':'Gesteuert über Wandschalter';
  const isLive=live(),src=$('srcBadge');
- src.className='badge '+(isLive?'live':'sim');src.textContent=isLive?'● Live':'Simulation – Raspberry Pi meldet sich nicht';
- $('simHint').hidden=isLive;$('wallBtn').hidden=isLive;
+ src.className='badge '+(isLive?'live':'sim');src.textContent=isLive?'● Live':'Steuerung gesperrt';
+ $('simHint').hidden=true;$('wallBtn').hidden=true;
  renderFx();
  $('dimTarget').textContent='Gilt für: '+(lastSection?SEKTIONEN[lastSection].name+' (eingeschaltete Leuchten)':'alle eingeschalteten Leuchten');
 }
@@ -416,7 +415,7 @@ function msg(text,cls=''){const el=$('msgLine');el.textContent=text;el.className
 /* ---------- Aktionen ---------- */
 const level=()=>Number($('dim').value);
 async function apply(keys,on,lv){
- if(!unlocked||!keys.length)return;
+ if(!unlocked||!live()||!keys.length)return;
  if(fx){stopFxLocal(false);}
  resetIdle();
  const before=keys.map(k=>({...lamps[k]}));
@@ -609,7 +608,7 @@ $('selClear').onclick=()=>{selected.clear();render();};
 
 function fxKeys(){return scope==='alle'?Object.keys(lamps):[...selected];}
 async function startFx(id,neustart=false){
- if(!unlocked)return;
+ if(!unlocked||!live())return;
  const e=EFFEKTE[id],keys=neustart&&fx?.keys||fxKeys(),w=wOf(id);if(!keys.length)return;
  const snap=neustart&&fx?.snapshot;
  stopFxLocal(false);resetIdle();
@@ -670,6 +669,8 @@ function drawDots(){$('dots').innerHTML=Array.from({length:6},(_,i)=>`<div class
  b.onclick=()=>pinKey(t);$('pad').appendChild(b);
 });
 async function pinKey(t){
+ if(!whiteboardKonto()){$('pinMsg').textContent='Bitte als Informationssystem anmelden und den Link eingebettet öffnen.';return;}
+ if(!live()){$('pinMsg').textContent='Der Raspberry Pi hat die Whiteboard-Steuerung noch nicht freigegeben.';return;}
  if(checking||Date.now()<blockedUntil)return;
  if(t==='C')pin='';else if(t==='⌫')pin=pin.slice(0,-1);else if(pin.length<6)pin+=t;
  drawDots();
@@ -678,7 +679,7 @@ async function pinKey(t){
  let ok=false,text='Falscher Code';
  try{
   if(live()){const r=await befehl({aktion:'pruefen'},c);ok=r.status==='ausgefuehrt';if(!ok&&r.status!=='abgelehnt')text=r.detail||'Prüfung fehlgeschlagen';}
-  else ok=c==='000000';
+  else text='Steuerung derzeit nicht verfügbar.';
  }catch(e){text=e.code==='permission-denied'?'Keine Berechtigung (Firebase-Regeln für Licht fehlen)':'Fehler: '+(e.code||e.message);}
  checking=false;
  if(ok){fails=0;$('pinMsg').textContent='';code=c;unlocked=true;$('pinOverlay').classList.add('hidden');msg('');render();resetIdle();return;}
