@@ -1,0 +1,75 @@
+// In den vorhandenen Firestore-Regelblock /databases/{database}/documents einfügen.
+// Nutzt das bestehende Informationssystem-Konto und die bestehende Pi-Identität.
+match /lichtWhiteboardAuftraege/{id} {
+  function lampen() {
+    return request.resource.data.leuchten is list
+      && request.resource.data.leuchten.size() >= 1
+      && request.resource.data.leuchten.size() <= 16
+      && request.resource.data.leuchten.hasOnly([
+        'Bahn 1 Leuchte 1', 'Bahn 1 Leuchte 2', 'Bahn 1 Leuchte 3', 'Bahn 1 Leuchte 4', 'Bahn 2 Leuchte 1', 'Bahn 2 Leuchte 2', 'Bahn 2 Leuchte 3', 'Bahn 2 Leuchte 4', 'Bahn 3 Leuchte 1', 'Bahn 3 Leuchte 2', 'Bahn 3 Leuchte 3', 'Bahn 3 Leuchte 4', 'Bahn 4 Leuchte 1', 'Bahn 4 Leuchte 2', 'Bahn 4 Leuchte 3', 'Bahn 4 Leuchte 4'
+      ]);
+  }
+
+  allow read: if ecwPrintServer();
+
+  allow create: if isInformationssystem()
+    && id.matches('^[A-Za-z0-9]{20}$')
+    && !exists(/databases/$(database)/documents/lichtWhiteboardAntworten/$(id))
+    && request.resource.data.uid == request.auth.uid
+    && request.resource.data.status == 'offen'
+    && request.resource.data.erstellt == request.time
+    && request.resource.data.angefordert is timestamp
+    && request.resource.data.angefordert >= request.time - duration.value(30, 's')
+    && request.resource.data.angefordert <= request.time + duration.value(10, 's')
+    && request.resource.data.codeBeweis is string
+    && request.resource.data.codeBeweis.matches('^[a-f0-9]{64}$')
+    && (
+      (request.resource.data.aktion in ['pruefen','effekt_stopp']
+        && request.resource.data.keys().hasOnly([
+          'aktion','uid','status','erstellt','angefordert','codeBeweis'
+        ]))
+      || (request.resource.data.aktion == 'schalten'
+        && request.resource.data.keys().hasOnly([
+          'aktion','uid','status','erstellt','angefordert','codeBeweis','leuchten','an','helligkeit'
+        ])
+        && lampen()
+        && request.resource.data.an is bool
+        && request.resource.data.helligkeit is int
+        && request.resource.data.helligkeit >= 10 && request.resource.data.helligkeit <= 100)
+      || (request.resource.data.aktion == 'effekt'
+        && request.resource.data.keys().hasOnly([
+          'aktion','uid','status','erstellt','angefordert','codeBeweis',
+          'leuchten','effekt','hoch','tief','dauer','ablauf','wdh'
+        ])
+        && lampen()
+        && request.resource.data.effekt in [
+          'einlauf','siegerehrung','spotlight','welle','atmen','wechsel','feierabend'
+        ]
+        && request.resource.data.hoch is int && request.resource.data.tief is int
+        && request.resource.data.tief >= 10
+        && request.resource.data.tief <= request.resource.data.hoch
+        && request.resource.data.hoch <= 100
+        && request.resource.data.dauer is number
+        && request.resource.data.dauer >= 1 && request.resource.data.dauer <= 30
+        && request.resource.data.ablauf in ['vorne','pingpong']
+        && request.resource.data.wdh is int
+        && request.resource.data.wdh >= 0 && request.resource.data.wdh <= 10)
+    );
+
+  allow update: if ecwPrintServer()
+    && resource.data.status == 'offen'
+    && request.resource.data.status == 'in_arbeit'
+    && !request.resource.data.keys().hasAny(['codeBeweis'])
+    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','codeBeweis']);
+
+  allow delete: if ecwPrintServer() && resource.data.status == 'in_arbeit';
+}
+
+match /lichtWhiteboardAntworten/{id} {
+  allow get: if isInformationssystem();
+  allow create: if ecwPrintServer()
+    && request.resource.data.keys().hasOnly(['status','detail','erledigt'])
+    && request.resource.data.status in ['ausgefuehrt','abgelehnt','fehler','verworfen']
+    && request.resource.data.detail is string && request.resource.data.detail.size() <= 160
+    && request.resource.data.erledigt == request.time;
+}
