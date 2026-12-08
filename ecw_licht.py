@@ -10,6 +10,8 @@ Läuft dauerhaft auf dem Raspberry Pi in der Halle (Dienst ecw-licht.service):
 Aufruf:
   python3 ecw_licht.py --scan        Casambi-Netzwerke in Reichweite anzeigen
   python3 ecw_licht.py --list        verbinden und alle Leuchten mit Zustand anzeigen (ändert nichts)
+  python3 ecw_licht.py --status      Nur Bahnlichtstatus an Firebase senden (fortlaufend)
+  python3 ecw_licht.py --schalt-test  Admin-Ein/Aus für Bahn 1–4 und Lichtstatus
   python3 ecw_licht.py --run         Dienstbetrieb (Firebase lesen/schreiben, Leuchten schalten)
 
 Zugangsdaten NIE ins Repository. Datei ~/.ecw-licht.json (chmod 600):
@@ -24,6 +26,7 @@ import asyncio
 import json
 import sys
 import time
+from datetime import datetime, timezone
 from pathlib import Path
 
 KONFIG = Path.home() / '.ecw-licht.json'
@@ -37,11 +40,14 @@ FEHLVERSUCHE, SPERRE = 5, 15 * 60
 EFFEKTE = ('einlauf', 'siegerehrung', 'spotlight', 'welle', 'atmen', 'wechsel', 'feierabend')
 
 
-def konfig():
+def konfig(*, schalten=True):
     if not KONFIG.is_file() or KONFIG.stat().st_mode & 0o077:
         sys.exit(f'{KONFIG} fehlt oder ist nicht geschützt (chmod 600)')
     k = json.loads(KONFIG.read_text(encoding='utf-8'))
-    for f in ('casambi_adresse', 'casambi_passwort', 'code_hash'):
+    felder = ['casambi_adresse', 'casambi_passwort']
+    if schalten:
+        felder.append('code_hash')
+    for f in felder:
         if not k.get(f):
             sys.exit(f'{KONFIG}: Feld {f} fehlt')
     return k
@@ -156,8 +162,21 @@ def fs():
     return ds
 
 
+def fs_wert(wert):
+    if isinstance(wert, dict):
+        return {'mapValue': {'fields': {k: fs_wert(v) for k, v in wert.items()}}}
+    if isinstance(wert, bool):
+        return {'booleanValue': wert}
+    if isinstance(wert, int):
+        return {'integerValue': str(wert)}
+    if isinstance(wert, str):
+        return {'stringValue': wert}
+    if wert is None:
+        return {'nullValue': None}
+    raise TypeError(type(wert))
+
+
 def status_schreiben(token, licht, effekt):
-    from ecw_homematic import fs_wert
     ds = fs()
     leuchten = {n: licht.zustand(n) for n in NAMEN}
     gruppen = {}
@@ -169,6 +188,164 @@ def status_schreiben(token, licht, effekt):
     ds.rest('POST', ':commit', token, {'writes': [{
         'update': {'name': name, 'fields': {k: fs_wert(v) for k, v in daten.items()}},
         'updateTransforms': [{'fieldPath': 'updatedAt', 'setToServerValue': 'REQUEST_TIME'}]}]})
+
+
+PILOT_COLLECTION = 'lichtPilotBefehle'
+PILOT_ALTER = 30
+
+
+def status_lesewerte(licht):
+    leuchten, gruppen = {}, {}
+    for name in NAMEN:
+        unit = licht.units.get(name)
+        dim = getattr(getattr(unit, 'state', None), 'dimmer', None)
+        erreichbar = type(dim) is int and 0 <= dim <= 255 and getattr(unit, 'online', True) is not False
+        leuchten[name] = {
+            'an': dim > 0 if erreichbar else None,
+            'helligkeit': round(dim * 100 / 255) if erreichbar else None,
+            'erreichbar': erreichbar,
+        }
+    for bahn in range(1, BAHNEN + 1):
+        werte = [leuchten[n] for n in NAMEN if _b(n) == bahn]
+        # Die Hallenansicht zeigt „unbekannt“, wenn gesamt null ist.
+        gruppen[f'licht{bahn}'] = {
+            'an': sum(wert['an'] is True for wert in werte),
+            'gesamt': len(werte) if all(wert['erreichbar'] for wert in werte) else 0,
+        }
+    return {'leuchten': leuchten, 'gruppen': gruppen}
+
+
+def status_lesen_senden(daten):
+    ds = fs()
+    name = f'projects/{ds.fb.PROJECT}/databases/(default)/documents/technik/lichtStatus'
+    ds.rest('POST', ':commit', ds.auth_token(), {'writes': [{
+        'update': {'name': name, 'fields': {k: fs_wert(v) for k, v in daten.items()}},
+        'updateMask': {'fieldPaths': list(daten)},
+        'updateTransforms': [{'fieldPath': 'updatedAt', 'setToServerValue': 'REQUEST_TIME'}],
+    }]})
+
+
+def pilot_offen(token):
+    ds = fs()
+    antwort = ds.rest('POST', ':runQuery', token, {'structuredQuery': {
+        'from': [{'collectionId': PILOT_COLLECTION}],
+        'where': {'fieldFilter': {
+            'field': {'fieldPath': 'status'}, 'op': 'EQUAL', 'value': {'stringValue': 'offen'}
+        }},
+        'limit': 20,
+    }})
+    return sorted((zeile['document'] for zeile in antwort if 'document' in zeile),
+                  key=lambda doc: doc['createTime'])
+
+
+def pilot_status(token, doc, status, detail=''):
+    ds = fs()
+    ergebnis = status != 'in_arbeit'
+    felder = {'status': fs_wert(status)}
+    if ergebnis:
+        felder['detail'] = fs_wert(detail)
+    schreiben = {
+        'update': {'name': doc['name'], 'fields': felder},
+        'updateMask': {'fieldPaths': list(felder)},
+        'currentDocument': {'updateTime': doc['updateTime']},
+        'updateTransforms': [{
+            'fieldPath': 'erledigt' if ergebnis else 'begonnen',
+            'setToServerValue': 'REQUEST_TIME',
+        }],
+    }
+    antwort = ds.rest('POST', ':commit', token, {'writes': [schreiben]})
+    return {**doc, 'updateTime': antwort['writeResults'][0]['updateTime']}
+
+
+def pilot_auftrag(doc):
+    felder = doc.get('fields', {})
+    bahn = felder.get('bahn', {}).get('integerValue')
+    an = felder.get('an', {}).get('booleanValue')
+    alter = (datetime.now(timezone.utc) - datetime.fromisoformat(doc['createTime'])).total_seconds()
+    if bahn not in ('1', '2', '3', '4') or type(an) is not bool or not -5 <= alter <= PILOT_ALTER:
+        return None
+    return int(bahn), an
+
+
+async def pilot_schalten(licht, bahn, an):
+    namen = [n for n in NAMEN if _b(n) == bahn]
+    vorher = status_lesewerte(licht)['leuchten']
+    if not licht.casa.connected or any(not vorher[n]['erreichbar'] for n in namen):
+        return 'fehler', f'Bahn {bahn}: mindestens eine Leuchte nicht erreichbar.'
+    try:
+        for name in namen:
+            if vorher[name]['an'] == an:
+                continue
+            unit = licht.units[name]
+            befehl = licht.casa.turnOn(unit) if an else licht.casa.setLevel(unit, 0)
+            await asyncio.wait_for(befehl, timeout=4)
+    except Exception:
+        return 'fehler', f'Bahn {bahn}: Schaltvorgang unterbrochen. Lichtstatus prüfen.'
+
+    for _ in range(9):
+        daten = status_lesewerte(licht)['leuchten']
+        if licht.casa.connected and all(daten[n]['an'] is an for n in namen):
+            return 'ausgefuehrt', f'Bahn {bahn}: alle vier Leuchten {"ein" if an else "aus"}.'
+        await asyncio.sleep(1)
+    return 'fehler', f'Bahn {bahn}: Zustand der vier Leuchten nicht vollständig bestätigt.'
+
+
+async def pilot_verarbeiten(licht, token):
+    for doc in await asyncio.to_thread(pilot_offen, token):
+        if pilot_auftrag(doc) is None:
+            await asyncio.to_thread(pilot_status, token, doc, 'verworfen', 'Auftrag abgelaufen oder ungültig.')
+            continue
+        claim = await asyncio.to_thread(pilot_status, token, doc, 'in_arbeit')
+        auftrag = pilot_auftrag(claim)
+        if auftrag is None:
+            status, detail = 'verworfen', 'Auftrag abgelaufen.'
+        else:
+            status, detail = await pilot_schalten(licht, *auftrag)
+        await asyncio.to_thread(pilot_status, token, claim, status, detail)
+        # Zwischen zwei Aufträgen den aktuellen Lampenstatus veröffentlichen.
+        break
+
+
+async def status_lauf(k, *, pilot=False):
+    while True:
+        licht = Licht(k)
+        try:
+            await licht.verbinden()
+            # Die erste Bluetooth-Zustandsmeldung kann verzögert eintreffen.
+            await asyncio.sleep(5)
+            letzte_daten, zuletzt = None, 0
+            token, token_bis, naechste_abfrage = None, 0, 0
+            pilot_bereit = False
+            while licht.casa.connected:
+                if pilot and time.monotonic() >= naechste_abfrage:
+                    naechste_abfrage = time.monotonic() + 6
+                    try:
+                        if time.monotonic() >= token_bis:
+                            token = await asyncio.to_thread(fs().auth_token)
+                            token_bis = time.monotonic() + 40 * 60
+                        await pilot_verarbeiten(licht, token)
+                        pilot_bereit = True
+                    except Exception as exc:
+                        pilot_bereit = False
+                        token_bis = 0
+                        naechste_abfrage = time.monotonic() + 15
+                        print(f'Schalt-Test nicht erreichbar: {type(exc).__name__}.', flush=True)
+                daten = status_lesewerte(licht)
+                daten['schaltTest'] = pilot_bereit
+                jetzt = time.monotonic()
+                if daten != letzte_daten or jetzt - zuletzt >= STATUS_ALLE:
+                    await asyncio.to_thread(status_lesen_senden, daten)
+                    letzte_daten, zuletzt = daten, jetzt
+                    print('Casambi-Lichtstatus gesendet.', flush=True)
+                await asyncio.sleep(BEFEHLE_ALLE)
+        except Exception as exc:
+            print(f'Casambi-Statuslauf: {type(exc).__name__}. Neuer Versuch in 15 Sekunden.', flush=True)
+        finally:
+            try:
+                await licht.trennen()
+            except Exception:
+                print('Casambi-Verbindung konnte nicht sauber getrennt werden.', flush=True)
+        await asyncio.sleep(15)
 
 
 def offene_befehle(token):
@@ -307,6 +484,8 @@ async def main():
     m = ap.add_mutually_exclusive_group(required=True)
     m.add_argument('--scan', action='store_true')
     m.add_argument('--list', action='store_true')
+    m.add_argument('--status', action='store_true')
+    m.add_argument('--schalt-test', action='store_true')
     m.add_argument('--run', action='store_true')
     args = ap.parse_args()
     if args.scan:
@@ -314,7 +493,10 @@ async def main():
         for d in await discover():
             print(d.address, getattr(d, 'name', ''))
         return
-    k = konfig()
+    k = konfig(schalten=not (args.status or args.schalt_test))
+    if args.status or args.schalt_test:
+        await status_lauf(k, pilot=args.schalt_test)
+        return
     licht = Licht(k)
     await licht.verbinden()
     try:
@@ -331,4 +513,7 @@ async def main():
 
 
 if __name__ == '__main__':
-    asyncio.run(main())
+    try:
+        asyncio.run(main())
+    except KeyboardInterrupt:
+        pass

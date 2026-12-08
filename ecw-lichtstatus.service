@@ -1,0 +1,20 @@
+[Unit]
+Description=EC Wegscheid Casambi-Lichtstatus
+Wants=network-online.target bluetooth.service
+After=network-online.target bluetooth.service
+
+[Service]
+Type=simple
+User=administrator
+WorkingDirectory=/home/administrator
+Environment=PYTHONPATH=/home/administrator
+ExecStart=/home/administrator/ecw-casambi-test/bin/python /home/administrator/.local/share/ecw-casambi/ecw_licht.py --status
+Restart=on-failure
+RestartSec=15s
+KillSignal=SIGINT
+TimeoutStopSec=15s
+NoNewPrivileges=true
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target
