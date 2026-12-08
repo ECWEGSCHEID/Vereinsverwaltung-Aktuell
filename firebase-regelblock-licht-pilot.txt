@@ -1,0 +1,33 @@
+// In den vorhandenen match /databases/{database}/documents-Block einfügen.
+// Nutzt die bestehenden Funktionen isAdmin() und ecwPrintServer().
+match /lichtPilotBefehle/{id} {
+  allow get: if isAdmin() || ecwPrintServer();
+  allow list: if ecwPrintServer();
+
+  allow create: if isAdmin()
+    && request.resource.data.keys().hasOnly(['bahn','an','status','erstellt','angefordert','uid'])
+    && request.resource.data.bahn is int
+    && request.resource.data.bahn in [1,2,3,4]
+    && request.resource.data.an is bool
+    && request.resource.data.status == 'offen'
+    && request.resource.data.erstellt == request.time
+    && request.resource.data.angefordert is timestamp
+    && request.resource.data.angefordert >= request.time - duration.value(30, 's')
+    && request.resource.data.angefordert <= request.time + duration.value(10, 's')
+    && request.resource.data.uid == request.auth.uid;
+
+  allow update: if ecwPrintServer() && (
+    (resource.data.status == 'offen'
+      && request.resource.data.status == 'in_arbeit'
+      && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','begonnen'])
+      && request.resource.data.begonnen == request.time)
+    ||
+    ((resource.data.status == 'in_arbeit'
+        && request.resource.data.status in ['ausgefuehrt','fehler','verworfen'])
+      || (resource.data.status == 'offen' && request.resource.data.status == 'verworfen'))
+      && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','detail','erledigt'])
+      && request.resource.data.detail is string
+      && request.resource.data.detail.size() <= 160
+      && request.resource.data.erledigt == request.time
+  );
+}
