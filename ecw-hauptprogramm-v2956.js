@@ -1497,7 +1497,7 @@ function shEnsureSoloPyramide(d){
 function shIsSpielGroup(b){return /neue\s+spielm/i.test(String(b?.t||'').replace(/\n/g,' '));}
 function shEnsureSpielmoeglichkeiten(d,cups){
  if(!d||!Array.isArray(d.buttons))return d;
- if(d.spielMenuVersion===1)return shEnsureWechselSpielsystem(d);
+ if(d.spielMenuVersion===1 && d.buttons.some(shIsSpielGroup))return shUpdateSpielMenu(d);
  const isDko=x=>/^doppel\s*ko(\s*system)?$/i.test(String(x?.t||'').replace(/\n/g,' ').trim())||/seite=doppelko/i.test(String(x?.u||''));
  let spiel=d.buttons.find(shIsSpielGroup);
  if(!spiel){
@@ -1511,28 +1511,28 @@ function shEnsureSpielmoeglichkeiten(d,cups){
  if(cups&&Array.isArray(cups.sub))cups.sub=cups.sub.filter(x=>!isDko(x));
  if(!spiel.sub.some(isDko))spiel.sub.push(moved[0]?{t:moved[0].t,u:moved[0].u}:{t:'Doppel KO System',u:SH_B+'turnierauswertung.html?seite=doppelko'});
  d.spielMenuVersion=1;
- return shEnsureWechselSpielsystem(d);
+ return shUpdateSpielMenu(d);
 }
-// V3.1.188: Wechsel Spielsystem einmalig unter „Neue Spielmöglichkeiten“ eintragen.
-// V3.1.189: In „Nützliches“ ein Ordner „Neue Spielsysteme“ mit Wechsel Spielsystem und Doppel KO System
-// (ersetzt den bisherigen einzelnen Button „Wechsel Spielsystem“). Läuft je Stufe nur einmal.
-function shEnsureWechselSpielsystem(d){
- const v=d.wechselMenuVersion||0;if(v>=2)return d;
- const url=SH_B+'wechsel-spielsystem.html',dko=SH_B+'turnierauswertung.html?seite=doppelko';
- const isW=x=>/wechsel-spielsystem\.html/i.test(String(x?.u||'')),isD=x=>/seite=doppelko/i.test(String(x?.u||''));
- if(v<1){
-  const spiel=d.buttons.find(shIsSpielGroup);
-  if(spiel){if(!Array.isArray(spiel.sub))spiel.sub=[];if(!spiel.sub.some(isW))spiel.sub.push({t:'Wechsel\nSpielsystem',u:url});}
+// Vorhandene Startseiten auf das Spielmenü ohne zweiten Ordner in Nützliches umstellen.
+function shUpdateSpielMenu(d){
+ if(d.wechselMenuVersion>=3)return d;
+ const spiel=d.buttons.find(shIsSpielGroup);
+ if(!spiel)return d;
+ const isLegacyFolder=item=>/^neue\s+(spielmöglichkeiten|spielsysteme)$/i.test(String(item.t).replace(/\s+/g,' ').trim());
+ const isWechsel=item=>/wechsel-spielsystem\.html/i.test(String(item.u||''));
+ const utilityItems=d.utilityItems||[];
+ const legacyItems=utilityItems.filter(isLegacyFolder).flatMap(item=>item.sub||[]);
+ const wechsel=legacyItems.find(isWechsel);
+ if(!Array.isArray(spiel.sub))spiel.sub=[];
+ if(!spiel.sub.some(item=>ecwInternKey(item)==='doppelko')){
+  spiel.sub.push({t:'Doppel KO System',u:SH_B+'turnierauswertung.html?seite=doppelko'});
  }
- if(Array.isArray(d.utilityItems)&&!d.utilityItems.some(x=>Array.isArray(x.sub)&&/^neue\s+spielsysteme$/i.test(String(x.t).replace(/\n/g,' ').trim()))){
-  const folder={t:'Neue\nSpielsysteme',u:'',sub:[{t:'Wechsel\nSpielsystem',u:url},{t:'Doppel KO System',u:dko}]};
-  const old=d.utilityItems.find(x=>!Array.isArray(x.sub)&&isW(x));
-  if(old){if(Number.isInteger(old.cell))folder.cell=old.cell;d.utilityItems.splice(d.utilityItems.indexOf(old),1,folder);}
-  else{if(d.utilityItems.some(x=>Number.isInteger(x.cell))){const used=new Set(d.utilityItems.map(x=>x.cell));let c=0;while(used.has(c))c++;folder.cell=c;}d.utilityItems.push(folder);}
-  // einzelne Doppel-KO-Buttons direkt in Nützliches wandern ebenfalls in den Ordner
-  d.utilityItems=d.utilityItems.filter(x=>Array.isArray(x.sub)||!isD(x));
+ if((wechsel||!d.wechselMenuVersion)&&!spiel.sub.some(isWechsel)){
+  spiel.sub.push({t:wechsel?.t||'Wechsel\nSpielsystem',u:wechsel?.u||SH_B+'wechsel-spielsystem.html'});
  }
- d.wechselMenuVersion=2;
+ if(d.internActive?.doppelko===false)d.internActive.doppelko=true;
+ if(Array.isArray(d.utilityItems))d.utilityItems=utilityItems.filter(item=>!isLegacyFolder(item));
+ d.wechselMenuVersion=3;
  return d;
 }
 function shSane(j){const d=JSON.parse(JSON.stringify(SH_DEF));j=j||{};
@@ -1552,7 +1552,7 @@ function shSane(j){const d=JSON.parse(JSON.stringify(SH_DEF));j=j||{};
  if(Number.isFinite(+j.tileScale)&&+j.tileScale>=.5&&+j.tileScale<=1.2)d.tileScale=+j.tileScale;
  if(j.docMenuInitialized===true)d.docMenuInitialized=true;
  if(j.spielMenuVersion===1)d.spielMenuVersion=1;
- if([1,2].includes(j.wechselMenuVersion))d.wechselMenuVersion=j.wechselMenuVersion;
+ if([1,2,3].includes(j.wechselMenuVersion))d.wechselMenuVersion=j.wechselMenuVersion;
  if(!d.docMenuInitialized){
    if(!d.buttons.some(b=>String(b.u||'').includes('#druckdokumente')||b.sub?.some(x=>String(x.u||'').includes('#druckdokumente'))))
      d.buttons.push({t:'Dokumente\nDrucken',u:'',sub:[
