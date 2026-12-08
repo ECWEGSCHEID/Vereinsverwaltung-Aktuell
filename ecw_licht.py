@@ -12,6 +12,7 @@ Aufruf:
   python3 ecw_licht.py --list        verbinden und alle Leuchten mit Zustand anzeigen (ändert nichts)
   python3 ecw_licht.py --status      Nur Bahnlichtstatus an Firebase senden (fortlaufend)
   python3 ecw_licht.py --schalt-test  Admin-Ein/Aus für Bahn 1–4 und Lichtstatus
+  python3 ecw_licht.py --whiteboard  PIN-Steuerung und Admin-Bahnschaltung
   python3 ecw_licht.py --run         Dienstbetrieb (Firebase lesen/schreiben, Leuchten schalten)
 
 Zugangsdaten NIE ins Repository. Datei ~/.ecw-licht.json (chmod 600):
@@ -24,6 +25,8 @@ Firebase-Anmeldung: wie ECWDRUCKSERVER (ecw_druckserver.py + ecw_temperatur_send
 import argparse
 import asyncio
 import json
+import hmac
+import re
 import sys
 import time
 from datetime import datetime, timezone
@@ -225,10 +228,10 @@ def status_lesen_senden(daten):
     }]})
 
 
-def pilot_offen(token):
+def pilot_offen(token, sammlung=PILOT_COLLECTION):
     ds = fs()
     antwort = ds.rest('POST', ':runQuery', token, {'structuredQuery': {
-        'from': [{'collectionId': PILOT_COLLECTION}],
+        'from': [{'collectionId': sammlung}],
         'where': {'fieldFilter': {
             'field': {'fieldPath': 'status'}, 'op': 'EQUAL', 'value': {'stringValue': 'offen'}
         }},
@@ -290,7 +293,7 @@ async def pilot_schalten(licht, bahn, an):
     return 'fehler', f'Bahn {bahn}: Zustand der vier Leuchten nicht vollständig bestätigt.'
 
 
-async def pilot_verarbeiten(licht, token):
+async def pilot_verarbeiten(licht, token, vor_schalten=None):
     for doc in await asyncio.to_thread(pilot_offen, token):
         if pilot_auftrag(doc) is None:
             await asyncio.to_thread(pilot_status, token, doc, 'verworfen', 'Auftrag abgelaufen oder ungültig.')
@@ -300,22 +303,27 @@ async def pilot_verarbeiten(licht, token):
         if auftrag is None:
             status, detail = 'verworfen', 'Auftrag abgelaufen.'
         else:
+            if vor_schalten is not None:
+                await vor_schalten()
             status, detail = await pilot_schalten(licht, *auftrag)
         await asyncio.to_thread(pilot_status, token, claim, status, detail)
         # Zwischen zwei Aufträgen den aktuellen Lampenstatus veröffentlichen.
         break
 
 
-async def status_lauf(k, *, pilot=False):
+async def status_lauf(k, *, pilot=False, whiteboard=False):
+    pin = WhiteboardCode(k['code_hash']) if whiteboard else None
     while True:
         licht = Licht(k)
+        bedienung = WhiteboardLicht(licht, pin) if whiteboard else None
         try:
             await licht.verbinden()
             # Die erste Bluetooth-Zustandsmeldung kann verzögert eintreffen.
             await asyncio.sleep(5)
             letzte_daten, zuletzt = None, 0
             token, token_bis, naechste_abfrage = None, 0, 0
-            pilot_bereit = False
+            pilot_bereit = whiteboard_bereit = False
+            naechstes_whiteboard = 0
             while licht.casa.connected:
                 if pilot and time.monotonic() >= naechste_abfrage:
                     naechste_abfrage = time.monotonic() + 6
@@ -323,15 +331,30 @@ async def status_lauf(k, *, pilot=False):
                         if time.monotonic() >= token_bis:
                             token = await asyncio.to_thread(fs().auth_token)
                             token_bis = time.monotonic() + 40 * 60
-                        await pilot_verarbeiten(licht, token)
+                        await pilot_verarbeiten(licht, token, bedienung.abbrechen if bedienung else None)
                         pilot_bereit = True
                     except Exception as exc:
                         pilot_bereit = False
                         token_bis = 0
                         naechste_abfrage = time.monotonic() + 15
                         print(f'Schalt-Test nicht erreichbar: {type(exc).__name__}.', flush=True)
+                if bedienung and time.monotonic() >= naechstes_whiteboard:
+                    naechstes_whiteboard = time.monotonic() + 6
+                    try:
+                        if time.monotonic() >= token_bis:
+                            token = await asyncio.to_thread(fs().auth_token)
+                            token_bis = time.monotonic() + 40 * 60
+                        await bedienung.verarbeiten(token)
+                        whiteboard_bereit = True
+                    except Exception as exc:
+                        whiteboard_bereit = False
+                        naechstes_whiteboard = time.monotonic() + 15
+                        print(f'Whiteboard-Steuerung: {type(exc).__name__}.', flush=True)
                 daten = status_lesewerte(licht)
                 daten['schaltTest'] = pilot_bereit
+                daten['whiteboardSteuerung'] = whiteboard_bereit
+                if bedienung:
+                    daten.update(modus=licht.modus, effekt=bedienung.effekt)
                 jetzt = time.monotonic()
                 if daten != letzte_daten or jetzt - zuletzt >= STATUS_ALLE:
                     await asyncio.to_thread(status_lesen_senden, daten)
@@ -342,10 +365,189 @@ async def status_lauf(k, *, pilot=False):
             print(f'Casambi-Statuslauf: {type(exc).__name__}. Neuer Versuch in 15 Sekunden.', flush=True)
         finally:
             try:
+                if bedienung:
+                    await bedienung.abbrechen()
                 await licht.trennen()
             except Exception:
                 print('Casambi-Verbindung konnte nicht sauber getrennt werden.', flush=True)
         await asyncio.sleep(15)
+
+
+
+WHITEBOARD_AUFTRAEGE = 'lichtWhiteboardAuftraege'
+WHITEBOARD_ANTWORTEN = 'lichtWhiteboardAntworten'
+
+
+class WhiteboardCode:
+    def __init__(self, code_hash):
+        self.schluessel = code_hash.encode('ascii')
+        self.fehler = []
+        self.gesperrt_bis = 0
+
+    def pruefen(self, id, beweis):
+        jetzt = time.monotonic()
+        if jetzt < self.gesperrt_bis:
+            return False
+        soll = hmac.new(self.schluessel, id.encode('ascii'), 'sha256').hexdigest()
+        if isinstance(beweis, str) and re.fullmatch(r'[0-9a-f]{64}', beweis) and hmac.compare_digest(soll, beweis):
+            self.fehler.clear()
+            return True
+        self.fehler = [t for t in self.fehler if jetzt - t < SPERRE] + [jetzt]
+        if len(self.fehler) >= FEHLVERSUCHE:
+            self.gesperrt_bis = jetzt + SPERRE
+            self.fehler.clear()
+        return False
+
+
+def whiteboard_auftrag(doc):
+    alter = (datetime.now(timezone.utc) - datetime.fromisoformat(doc['createTime'])).total_seconds()
+    if not -5 <= alter <= PILOT_ALTER:
+        return None
+    f = {k: fs().field(v) for k, v in doc['fields'].items()}
+    aktion = f.get('aktion')
+    if aktion in ('pruefen', 'effekt_stopp'):
+        return f
+    namen = f.get('leuchten')
+    if (not isinstance(namen, list) or not 1 <= len(namen) <= len(NAMEN)
+            or not all(isinstance(n, str) and n in NAMEN for n in namen)
+            or len(set(namen)) != len(namen)):
+        return None
+    if aktion == 'schalten':
+        h = f.get('helligkeit')
+        return f if type(f.get('an')) is bool and type(h) is int and 10 <= h <= 100 else None
+    if aktion == 'effekt' and f.get('effekt') in EFFEKTE:
+        hoch, tief, dauer, wdh = (f.get(k) for k in ('hoch', 'tief', 'dauer', 'wdh'))
+        if (type(hoch) is int and type(tief) is int and 10 <= tief <= hoch <= 100
+                and type(dauer) in (int, float) and 1 <= dauer <= 30
+                and f.get('ablauf') in ('vorne', 'pingpong')
+                and type(wdh) is int and 0 <= wdh <= 10):
+            return f
+    return None
+
+
+def whiteboard_claim(token, doc):
+    r = fs().rest('POST', ':commit', token, {'writes': [{
+        'update': {'name': doc['name'], 'fields': {'status': fs_wert('in_arbeit')}},
+        'updateMask': {'fieldPaths': ['status', 'codeBeweis']},
+        'currentDocument': {'updateTime': doc['updateTime']},
+    }]})
+    return {**doc, 'updateTime': r['writeResults'][0]['updateTime']}
+
+
+def whiteboard_antwort(token, doc, status, detail):
+    pfad, _, id = doc['name'].rsplit('/', 2)
+    ziel = f'{pfad}/{WHITEBOARD_ANTWORTEN}/{id}'
+    fs().rest('POST', ':commit', token, {'writes': [
+        {'update': {'name': ziel, 'fields': {
+            'status': fs_wert(status), 'detail': fs_wert(detail[:160]),
+        }}, 'currentDocument': {'exists': False},
+         'updateTransforms': [{'fieldPath': 'erledigt', 'setToServerValue': 'REQUEST_TIME'}]},
+        {'delete': doc['name'], 'currentDocument': {'updateTime': doc['updateTime']}},
+    ]})
+
+
+class WhiteboardLicht:
+    def __init__(self, licht, pin):
+        self.licht, self.pin = licht, pin
+        self.effekt = self.task = None
+        self.vorher = {}
+        self.licht.on_fremd = self.extern_abbrechen
+
+    def extern_abbrechen(self):
+        if self.task and not self.task.done():
+            self.task.cancel()
+
+    async def abbrechen(self, wiederherstellen=False):
+        task, vorher = self.task, self.vorher
+        if task and not task.done():
+            task.cancel()
+            await asyncio.gather(task, return_exceptions=True)
+        self.effekt = self.task = None
+        self.vorher = {}
+        if wiederherstellen and vorher:
+            await self.setzen(vorher)
+
+    async def setzen(self, werte):
+        await asyncio.wait_for(self.licht.setzen(werte), timeout=12)
+
+    async def effekt_lauf(self, id, namen, werte, vorher):
+        bilder = effekt_pass(id, namen, werte)
+        if werte['ablauf'] == 'pingpong':
+            bilder = bilder + bilder[-2:0:-1]
+        schritt = max(MIN_SCHRITT, werte['dauer'] / len(bilder))
+        try:
+            runde = 0
+            frist = time.monotonic() + 180
+            while time.monotonic() < frist:
+                for bild in bilder:
+                    if time.monotonic() >= frist:
+                        break
+                    await self.setzen(bild)
+                    await asyncio.sleep(schritt)
+                runde += 1
+                if id == 'spotlight':
+                    await asyncio.sleep(max(0, frist - time.monotonic()))
+                    break
+                if werte['wdh'] and runde >= werte['wdh']:
+                    break
+            ende = effekt_ende(id, namen, werte)
+            await self.setzen(ende if ende is not None else vorher)
+        except Exception as exc:
+            print(f'Whiteboard-Effekt unterbrochen: {type(exc).__name__}.', flush=True)
+        finally:
+            self.effekt = None
+            self.vorher = {}
+
+    async def ausfuehren(self, f):
+        aktion = f['aktion']
+        if aktion == 'pruefen':
+            return 'ausgefuehrt', 'Code richtig.'
+        if aktion == 'effekt_stopp':
+            await self.abbrechen(wiederherstellen=True)
+            return 'ausgefuehrt', 'Effekt gestoppt.'
+        namen = f['leuchten']
+        status = status_lesewerte(self.licht)['leuchten']
+        betroffene = NAMEN if aktion == 'effekt' and f.get('effekt') == 'spotlight' else namen
+        if not self.licht.casa.connected or any(not status[n]['erreichbar'] for n in betroffene):
+            return 'fehler', 'Mindestens eine ausgewählte Leuchte ist nicht erreichbar.'
+        await self.abbrechen(wiederherstellen=aktion == 'effekt')
+        if aktion == 'effekt':
+            id = f['effekt']
+            status = status_lesewerte(self.licht)['leuchten']
+            self.vorher = {n: status[n]['helligkeit'] for n in betroffene}
+            if any(wert is None for wert in self.vorher.values()):
+                self.vorher = {}
+                return 'fehler', 'Ausgangshelligkeit konnte nicht gelesen werden.'
+            self.effekt = id
+            self.task = asyncio.create_task(self.effekt_lauf(id, namen, f, self.vorher))
+            return 'ausgefuehrt', 'Effekt gestartet.'
+        soll = f['helligkeit'] if f['an'] else 0
+        await self.setzen({n: soll for n in namen})
+        for _ in range(9):
+            ist = status_lesewerte(self.licht)['leuchten']
+            if self.licht.casa.connected and all(
+                ist[n]['an'] is f['an'] and abs(ist[n]['helligkeit'] - soll) <= 3 for n in namen
+            ):
+                return 'ausgefuehrt', f'{len(namen)} Leuchte(n) bestätigt.'
+            await asyncio.sleep(1)
+        return 'fehler', 'Zielzustand nicht vollständig bestätigt. Lichtstatus prüfen.'
+
+    async def verarbeiten(self, token):
+        for doc in await asyncio.to_thread(pilot_offen, token, WHITEBOARD_AUFTRAEGE):
+            id = doc['name'].rsplit('/', 1)[-1]
+            f = whiteboard_auftrag(doc)
+            claim = await asyncio.to_thread(whiteboard_claim, token, doc)
+            if f is None or whiteboard_auftrag(doc) is None:
+                status, detail = 'verworfen', 'Auftrag abgelaufen oder ungültig.'
+            elif not self.pin.pruefen(id, f.get('codeBeweis')):
+                status, detail = 'abgelehnt', 'Code falsch oder vorübergehend gesperrt.'
+            else:
+                try:
+                    status, detail = await self.ausfuehren(f)
+                except Exception:
+                    status, detail = 'fehler', 'Lichtbefehl unterbrochen. Lichtstatus prüfen.'
+            await asyncio.to_thread(whiteboard_antwort, token, claim, status, detail)
+            break
 
 
 def offene_befehle(token):
@@ -486,6 +688,7 @@ async def main():
     m.add_argument('--list', action='store_true')
     m.add_argument('--status', action='store_true')
     m.add_argument('--schalt-test', action='store_true')
+    m.add_argument('--whiteboard', action='store_true')
     m.add_argument('--run', action='store_true')
     args = ap.parse_args()
     if args.scan:
@@ -494,8 +697,10 @@ async def main():
             print(d.address, getattr(d, 'name', ''))
         return
     k = konfig(schalten=not (args.status or args.schalt_test))
-    if args.status or args.schalt_test:
-        await status_lauf(k, pilot=args.schalt_test)
+    if args.whiteboard and not re.fullmatch(r'[0-9a-f]{64}', k['code_hash']):
+        ap.error('Der gespeicherte Licht-Code-Hash ist ungültig.')
+    if args.status or args.schalt_test or args.whiteboard:
+        await status_lauf(k, pilot=args.schalt_test or args.whiteboard, whiteboard=args.whiteboard)
         return
     licht = Licht(k)
     await licht.verbinden()
