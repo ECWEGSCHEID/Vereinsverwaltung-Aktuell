@@ -1,10 +1,16 @@
 // Fotos zu den Meisterschaftsergebnissen im Terminplaner
-// In die vorhandenen Firestore-Regeln unter match /databases/{database}/documents einfügen.
-// Lesen: alle (wie der Terminplaner). Schreiben: angemeldete Benutzer, nur Bilder bis ca. 900 KB.
+// In die vorhandenen Firestore-Regeln unter match /databases/{database}/documents einfügen
+// (bestehenden Block meisterschaftsFotos ERSETZEN).
+// isAdmin(), canEdit() und isWhiteboard() stammen aus den bestehenden Projektregeln.
+// Lesen: alle (wie der Terminplaner).
+// Schreiben/Löschen: nur Administratoren oder Benutzer mit der Berechtigung „Terminplaner“ (users/{uid}.tp),
+// nie das Whiteboard und nie die Smartphone-Konten der Mitglieder. Nur Bilder bis ca. 900 KB.
 match /meisterschaftsFotos/{terminId} {
   allow read: if true;
-  allow delete: if request.auth != null;
-  allow create, update: if request.auth != null
+  allow delete: if request.auth != null && !isWhiteboard()
+    && (isAdmin() || canEdit('tp'));
+  allow create, update: if request.auth != null && !isWhiteboard()
+    && (isAdmin() || canEdit('tp'))
     && request.resource.data.keys().hasOnly(['data', 'eventId', 'name', 'date', 'updatedAt'])
     && request.resource.data.data is string
     && request.resource.data.data.size() < 950000
