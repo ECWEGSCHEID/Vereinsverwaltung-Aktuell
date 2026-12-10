@@ -304,3 +304,4 @@ exports.ecwMailVersand = require('./mail').ecwMailVersand;
 exports.ecwTurnierMail = require('./mail').ecwTurnierMail;
 // KI-Belegerkennung der Finanzverwaltung
 exports.ecwBelegLesen = require('./beleg').ecwBelegLesen;
+exports.ecwSicherungsstatus = require('./sicherung').ecwSicherungsstatus;

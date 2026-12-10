@@ -16,7 +16,7 @@ const TYPES={
   pyramid:{label:'Solo Pyramide Endstand',max:150},
   jm:{label:'Ziel-Jahresmeisterschaft (6 Zwei-Monats-Ergebnisse je ÷ 4; im laufenden Zeitraum zählt der bessere Wert, danach nur heuer; kein Streichresultat)',max:150},
   vm:{label:'Vereinsmeisterschaft (zusammengelost)',max:80},
-  cupLive:{label:'Duo Cup Zwischenstand (10 Punkte je Mannschaft: Erster = Anzahl × 10, je Platz 10 weniger)',max:160}
+  cupLive:{label:'Cup-Zwischenstand Duo Cup / Frauencup (10 Punkte je Mannschaft: Erster = Anzahl × 10, je Platz 10 weniger)',max:160}
 };
 const CATEGORIES=['Duo Cup','Montags Solo','Solo Cup','Solo Pyramide','Ziel-JM','Vereinsmeisterschaft','Frauencup','Frauen Solo Pyramide'];
 // Frauenwertung: eigene Rangliste aus Frauencup, Vereinsmeisterschaft und Frauen Solo Pyramide.
@@ -219,9 +219,9 @@ function countingSeasons(){
   for(const ev of cfg.events){const k=seasonKey(ev.season);if(!latest[ev.category]||k>seasonKey(latest[ev.category]))latest[ev.category]=ev.season;}
   return latest;
 }
-const counts=(ev,latest)=>latest[ev.category]===ev.season
-  &&!(ev.category==='Solo Pyramide'&&!pyramidActive())
-  &&!(ev.category==='Solo Cup'&&pyramidActive());
+// Zählt diese Kategorie derzeit? Solo Pyramide nur aktiviert, Solo Cup nur solange die Pyramide nicht aktiviert ist.
+const catCounts=c=>!(c==='Solo Pyramide'&&!pyramidActive())&&!(c==='Solo Cup'&&pyramidActive());
+const counts=(ev,latest)=>latest[ev.category]===ev.season&&catCounts(ev.category);
 
 /* ---------- Berechnung ---------- */
 function isWoman(name,ros){
@@ -262,7 +262,8 @@ function compute(scope){
     }
   }
   for(const {p,part} of bestRound.values()){const pr=person(p);pr.parts.push(part);pr.total+=part.points;pr.cats.add(part.category);}
-  const cats=Object.keys(latest);
+  // nur Wettbewerbe, die derzeit zählen (sonst z. B. „5 von 6“, obwohl die Solo Pyramide nicht aktiv ist)
+  const cats=Object.keys(latest).filter(catCounts);
   // Damen haben eine eigene Rangliste: dort nur Damen, in der Herren-Rangliste keine Damen
   const list=[...people.values()].filter(p=>scope==='frauen'?isWoman(p.name,ros):!isWoman(p.name,ros)).sort((a,b)=>b.total-a.total||a.name.localeCompare(b.name,'de'));
   let rank=0,prev=null;list.forEach((r,i)=>{if(r.total!==prev)rank=i+1;r.rank=rank;prev=r.total;r.all=cats.length>1&&cats.every(c=>r.cats.has(c));});
@@ -503,14 +504,16 @@ async function open(){
   if((!cfg.seeded||(cfg.seedVersion||0)<sv)&&window.ECW_RANGLISTE_2025_26){const n=mergeSeed();try{await saveConfig();await publish();msg='Saison 2025/26 ergänzt ('+n+' Wettbewerbe, Damenliste) und Rangliste neu berechnet. '+msg;}catch(e){msg='Fehler: '+(e.code||e.message);}}
   render();
 }
-/* ---------- Automatische Aktualisierung (Duo Cup, Solo Pyramide, Frauen Solo Pyramide) ----------
+/* ---------- Automatische Aktualisierung (Duo Cup, Frauencup, Solo Pyramide, Frauen Solo Pyramide) ----------
    Die Vereinsverwaltung beobachtet Cup und Pyramide in Firebase. Ändert sich etwas, wird der Zwischenstand
    als „live“-Wettbewerb der aktuellen Saison neu eingetragen und die Rangliste neu veröffentlicht.
    Schreiben dürfen nur Administratoren – es läuft also, solange ein Admin angemeldet ist
    (beim Eintragen der Ergebnisse ist das der Fall; beim nächsten Admin-Login wird nachgezogen). */
-async function liveDuoEvents(ros){
-  const ts=(await getDoc('turnierauswertung','cup'))?.tournaments||{};
-  const duo=Object.entries(ts).filter(([,t])=>t&&typeof t==='object'&&/duo/i.test(t.name||''));
+// Laufende Cups aus der Turnierauswertung: Duo Cup und Frauencup (Name enthält „Frauen“ oder „Damen“).
+const LIVE_CUPS=[{source:'live-duo',category:'Duo Cup',re:/duo/i},{source:'live-frauen',category:'Frauencup',re:/frauen|damen/i}];
+async function liveCupEvents(ros,cupDef,ts){
+  const cat=cupDef.category;
+  const duo=Object.entries(ts).filter(([,t])=>t&&typeof t==='object'&&cupDef.re.test(t.name||''));
   if(!duo.length)return [];
   // neuester Duo Cup: höchste Jahreszahl im Namen, sonst zuletzt angelegt
   const yr=t=>Math.max(0,...(String(t.name||'').match(/20\d{2}/g)||[]).map(Number));
@@ -522,7 +525,7 @@ async function liveDuoEvents(ros){
     const rows=st.map((x,i)=>{const sig=x.points+'|'+x.sets+'|'+x.quota.toFixed(6);if(sig!==prev)rk=i+1;prev=sig;const tm=teams.get(x.id);
       const players=Array.isArray(tm?.players)&&tm.players.length?tm.players.map(n=>resolveName(clean(n),ros)):splitPlayers(x.name,ros);
       return {rank:rk,team:x.name,players,played:x.played};}).filter(r=>r.played>0);
-    out.push({category:'Duo Cup',type:'cupLive',label:'Duo Cup · '+clean(g.name||gId)+' (Zwischenstand)',n:st.length,rows});
+    out.push({category:cat,type:'cupLive',label:cat+' · '+clean(g.name||gId)+' (Zwischenstand)',n:st.length,rows});
   }
   return out;
 }
@@ -542,7 +545,8 @@ async function autoRefresh(reason){
   try{
     if(!cfg)await load();
     const ros=roster(),season=cfg.season,live=[];
-    const duo=await liveDuoEvents(ros);duo.forEach(e=>live.push({...e,source:'live-duo'}));
+    const ts=(await getDoc('turnierauswertung','cup'))?.tournaments||{};
+    for(const c of LIVE_CUPS)(await liveCupEvents(ros,c,ts)).forEach(e=>live.push({...e,source:c.source}));
     for(const w of [false,true]){if(!w&&!pyramidActive())continue;const e=await livePyramidEvent(w,ros);if(e)live.push({...e,source:w?'live-pyrF':'live-pyr'});}
     const sig=JSON.stringify(live.map(e=>[e.source,e.label,e.n,e.rows.map(r=>[r.rank,r.players,r.played]),e.games||null]))+'|'+season;
     const stored=JSON.stringify(cfg.events.filter(e=>String(e.source||'').startsWith('live-')&&e.season===season).map(e=>[e.source,e.label,e.n,e.rows.map(r=>[r.rank,r.players,r.played]),e.games||null]))+'|'+season;
@@ -552,7 +556,7 @@ async function autoRefresh(reason){
       if(String(e.source||'').startsWith('live-'))return false;
       if(e.season!==season)return true;
       // gleiche Saison: Zwischenstand ersetzt bisherige Einträge derselben Kategorie (sonst doppelt)
-      if(has('live-duo')&&e.category==='Duo Cup'&&(e.type==='group'||e.type==='cupLive'))return false;
+      for(const c of LIVE_CUPS)if(has(c.source)&&e.category===c.category&&(e.type==='group'||e.type==='cupLive'))return false;
       if(has('live-pyr')&&e.category==='Solo Pyramide'&&e.type==='pyramid')return false;
       if(has('live-pyrF')&&e.category==='Frauen Solo Pyramide'&&e.type==='pyramid')return false;
       return true;});

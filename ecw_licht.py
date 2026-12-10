@@ -63,9 +63,31 @@ def _mitte(w, t): return int(round((w['tief'] + (w['hoch'] - w['tief']) * t) / 5
 def _bild(keys, f): return {k: f(k) for k in keys}
 
 
+# Richtung wie in ecw-lichtsteuerung.html: Leuchte 1 vorne, 4 hinten; Bahn 1 links, Bahn 4 rechts.
+RICHTUNGEN = {'einlauf': ('aussen-innen', 'links-rechts', 'rechts-links', 'vorne-hinten', 'hinten-vorne'),
+              'siegerehrung': ('hinten-vorne', 'vorne-hinten', 'links-rechts', 'rechts-links'),
+              'welle': ('vorne-hinten', 'hinten-vorne', 'links-rechts', 'rechts-links')}
+STD_RICHTUNG = {'einlauf': 'aussen-innen', 'siegerehrung': 'hinten-vorne', 'welle': 'vorne-hinten'}
+
+
+def _gruppen(keys, richtung):
+    achse = _b if richtung in ('links-rechts', 'rechts-links') else _l
+    werte = sorted({achse(k) for k in keys}, reverse=richtung in ('hinten-vorne', 'rechts-links'))
+    return achse, werte
+
+
 def effekt_pass(eid, keys, w):
     rows = sorted({_l(k) for k in keys})
     lanes = sorted({_b(k) for k in keys})
+    richtung = w.get('richtung') or STD_RICHTUNG.get(eid)
+    if eid == 'einlauf' and richtung != 'aussen-innen':
+        achse, werte = _gruppen(keys, richtung)
+        fr, hell = [_bild(keys, lambda k: w['tief'])], set()
+        for v in werte:
+            hell.add(v)
+            h = set(hell)
+            fr.append(_bild(keys, lambda k, h=h: w['hoch'] if achse(k) in h else w['tief']))
+        return fr
     if eid == 'einlauf':
         mid = (lanes[0] + lanes[-1]) / 2
         stufen = sorted({abs(b - mid) for b in lanes}, reverse=True)
@@ -76,15 +98,18 @@ def effekt_pass(eid, keys, w):
             fr.append(_bild(keys, lambda k, h=h: w['hoch'] if _b(k) in h else w['tief']))
         return fr
     if eid == 'siegerehrung':
-        return [_bild(keys, lambda k, r=r: w['hoch'] if _l(k) == r else w['tief']) for r in reversed(rows)]
+        achse, werte = _gruppen(keys, richtung)
+        return [_bild(keys, lambda k, v=v: w['hoch'] if achse(k) == v else w['tief']) for v in werte]
     if eid == 'spotlight':
         sel = set(keys)
         return [_bild(NAMEN, lambda k: w['hoch'] if k in sel else w['tief'])]
     if eid == 'welle':
-        def lv(k, r):
-            d = abs(_l(k) - r)
+        achse, werte = _gruppen(keys, richtung)
+
+        def lv(k, v):
+            d = abs(achse(k) - v)
             return w['hoch'] if d == 0 else _mitte(w, .5) if d == 1 else w['tief']
-        return [_bild(keys, lambda k, r=r: lv(k, r)) for r in rows]
+        return [_bild(keys, lambda k, v=v: lv(k, v)) for v in werte]
     if eid == 'atmen':
         return [_bild(keys, lambda k, t=t: _mitte(w, t)) for t in (0, .3, .6, .85, 1)]
     if eid == 'wechsel':
@@ -420,7 +445,8 @@ def whiteboard_auftrag(doc):
         if (type(hoch) is int and type(tief) is int and 10 <= tief <= hoch <= 100
                 and type(dauer) in (int, float) and 1 <= dauer <= 30
                 and f.get('ablauf') in ('vorne', 'pingpong')
-                and type(wdh) is int and 0 <= wdh <= 10):
+                and type(wdh) is int and 0 <= wdh <= 10
+                and f.get('richtung') in (None,) + RICHTUNGEN.get(f.get('effekt'), ())):
             return f
     return None
 

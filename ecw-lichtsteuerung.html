@@ -266,6 +266,7 @@ input[type=range]::-moz-range-thumb{width:42px;height:42px;border-radius:50%;bac
           <div><span>Wiederholen</span><div class="seg" id="segWdh"></div></div>
         </div>
       </div>
+      <div class="fxopts" id="fxRichtungBox" style="margin-top:10px"><div><span>Richtung</span><div class="seg" id="segRichtung"></div></div></div>
       <div class="selinfo" id="fxZeitInfo" style="margin-top:8px"></div>
     </div>
     <div class="fxrun">
@@ -456,6 +457,9 @@ document.querySelectorAll('.sec').forEach(btn=>btn.onclick=async()=>{
   lastSection=null;apply(an,false,level());return;
  }
  const keys=keysOf(id),allOn=keys.every(k=>lamps[k].on);
+ if(scope==='auswahl'){                         // Auswahlmodus: Bereich zur Effekt-Auswahl hinzufügen/entfernen
+  const alle=keys.every(k=>selected.has(k));keys.forEach(k=>alle?selected.delete(k):selected.add(k));
+  msg(SEKTIONEN[id].name+(alle?' aus der Auswahl entfernt':' ausgewählt')+' – '+selected.size+' Leuchten');render();return;}
  if(allOn&&!await frageAus(SEKTIONEN[id].name+' ausschalten ('+anzahl(keys.length)+')?'))return;
  lastSection=allOn?null:id;
  apply(keys,!allOn,level());
@@ -485,6 +489,10 @@ $('wallBtn').onclick=()=>{
 const rowsOf=keys=>[...new Set(keys.map(k=>+k.split('-')[1]))].sort((a,b)=>a-b);
 const lanesOf=keys=>[...new Set(keys.map(k=>+k.split('-')[0]))].sort((a,b)=>a-b);
 const L=k=>+k.split('-')[1], B=k=>+k.split('-')[0];
+/* Richtung: Reihenfolge der Leuchtengruppen. Reihe L=1 ist vorne, L=4 hinten; Bahn 1 ist links, Bahn 4 rechts. */
+const RICHTUNGEN={'vorne-hinten':'Vorne → hinten','hinten-vorne':'Hinten → vorne','links-rechts':'Links → rechts','rechts-links':'Rechts → links','aussen-innen':'Außen → innen'};
+const achse=r=>r==='links-rechts'||r==='rechts-links'?B:L;
+function gruppen(keys,r){const a=achse(r),werte=[...new Set(keys.map(a))].sort((x,y)=>x-y);if(r==='hinten-vorne'||r==='rechts-links')werte.reverse();return werte.map(v=>({v,a}));}
 const frame=(ms,keys,f)=>({ms,werte:Object.fromEntries(keys.map(k=>[k,f(k)]))});
 /* w = Einstellungen des Effekts:
      hoch, tief  – die beiden Lichtstärken in %
@@ -497,26 +505,30 @@ const mitte=(w,t)=>Math.round((w.tief+(w.hoch-w.tief)*t)/5)*5;
 const bild=(keys,f)=>Object.fromEntries(keys.map(k=>[k,f(k)]));
 const MIN_SCHRITT=500;   // ms – schneller schafft Bluetooth nicht zuverlässig
 const EFFEKTE={
- einlauf:{name:'Einlauf / Eröffnung',info:'Bahn für Bahn von außen nach innen',
-  werte:{hoch:['Bahnen hell',100],tief:['Start gedimmt',10]},std:{dauer:4,ablauf:'vorne',wdh:1},
+ einlauf:{name:'Einlauf / Eröffnung',info:'Bahn für Bahn hell',richtungen:['aussen-innen','links-rechts','rechts-links','vorne-hinten','hinten-vorne'],
+  werte:{hoch:['Bahnen hell',100],tief:['Start gedimmt',10]},std:{dauer:4,ablauf:'vorne',wdh:1,richtung:'aussen-innen'},
   pass(keys,w){
+   if(w.richtung&&w.richtung!=='aussen-innen'){                 // nacheinander in Laufrichtung hell
+    const fr=[bild(keys,()=>w.tief)],hell=new Set();
+    for(const g of gruppen(keys,w.richtung)){hell.add(g.v);const h=new Set(hell),a=g.a;fr.push(bild(keys,k=>h.has(a(k))?w.hoch:w.tief));}
+    return fr;}
    const lanes=lanesOf(keys),mid=(lanes[0]+lanes.at(-1))/2;
    const stufen=[...new Set(lanes.map(b=>Math.abs(b-mid)))].sort((a,b)=>b-a);
    const fr=[bild(keys,()=>w.tief)],hell=new Set();
    for(const d of stufen){lanes.filter(b=>Math.abs(b-mid)===d).forEach(b=>hell.add(b));const h=new Set(hell);fr.push(bild(keys,k=>h.has(B(k))?w.hoch:w.tief));}
    return fr;},
   ende:(keys,w)=>bild(keys,()=>w.hoch)},
- siegerehrung:{name:'Siegerehrung',info:'Lauflicht hinten → vorne',
-  werte:{hoch:['Lauflicht',100],tief:['Hintergrund',15]},std:{dauer:2,ablauf:'vorne',wdh:3},
-  pass:(keys,w)=>rowsOf(keys).reverse().map(r=>bild(keys,k=>L(k)===r?w.hoch:w.tief)),
+ siegerehrung:{name:'Siegerehrung',info:'Lauflicht',richtungen:['hinten-vorne','vorne-hinten','links-rechts','rechts-links'],
+  werte:{hoch:['Lauflicht',100],tief:['Hintergrund',15]},std:{dauer:2,ablauf:'vorne',wdh:3,richtung:'hinten-vorne'},
+  pass:(keys,w)=>gruppen(keys,w.richtung||'hinten-vorne').map(g=>bild(keys,k=>g.a(k)===g.v?w.hoch:w.tief)),
   ende:(keys,w)=>bild(keys,()=>w.hoch)},
  spotlight:{name:'Spotlight',info:'Auswahl hell, Rest gedimmt',nurAuswahl:true,statisch:true,
   werte:{hoch:['Auswahl',100],tief:['Rest der Halle',15]},std:{dauer:1,ablauf:'vorne',wdh:0},
   pass(keys,w){const sel=new Set(keys);return [bild(Object.keys(lamps),k=>sel.has(k)?w.hoch:w.tief)];},
   ende:null},
- welle:{name:'Welle',info:'Helligkeit wandert durch die Halle',
-  werte:{hoch:['Wellenberg',100],tief:['Grundlicht',20]},std:{dauer:4,ablauf:'pingpong',wdh:0},
-  pass:(keys,w)=>rowsOf(keys).map(r=>bild(keys,k=>{const d=Math.abs(L(k)-r);return d===0?w.hoch:d===1?mitte(w,.5):w.tief;})),
+ welle:{name:'Welle',info:'Helligkeit wandert durch die Halle',richtungen:['vorne-hinten','hinten-vorne','links-rechts','rechts-links'],
+  werte:{hoch:['Wellenberg',100],tief:['Grundlicht',20]},std:{dauer:4,ablauf:'pingpong',wdh:0,richtung:'vorne-hinten'},
+  pass:(keys,w)=>gruppen(keys,w.richtung||'vorne-hinten').map(g=>bild(keys,k=>{const d=Math.abs(g.a(k)-g.v);return d===0?w.hoch:d===1?mitte(w,.5):w.tief;})),
   ende:null},
  atmen:{name:'Atmen',info:'Langsam heller und dunkler',
   werte:{hoch:['Am hellsten',100],tief:['Am dunkelsten',30]},std:{dauer:6,ablauf:'pingpong',wdh:0},
@@ -548,7 +560,8 @@ const wOf=id=>{const e=EFFEKTE[id],v=fxWerte[id]||{};
  const z=(x,lo,hi,def)=>Number.isFinite(x)&&x>=lo&&x<=hi?x:def;
  return {hoch:z(v.hoch,10,100,e.werte.hoch[1]),tief:z(v.tief,10,100,e.werte.tief[1]),
   dauer:z(v.dauer,1,30,e.std.dauer),ablauf:v.ablauf==='pingpong'||v.ablauf==='vorne'?v.ablauf:e.std.ablauf,
-  wdh:WDH.includes(v.wdh)?v.wdh:e.std.wdh};};
+  wdh:WDH.includes(v.wdh)?v.wdh:e.std.wdh,
+  richtung:e.richtungen?(e.richtungen.includes(v.richtung)?v.richtung:e.std.richtung):undefined};};
 function fxSpeichern(id,neu){fxWerte[id]={...wOf(id),...neu};try{localStorage.setItem(FX_KEY,JSON.stringify(fxWerte));}catch(_){}}
 let fxSel='einlauf';
 let scope='alle',selected=new Set(),fx=null;   // fx = {id,snapshot,timer}
@@ -557,14 +570,14 @@ function renderFx(){
  $('scopeAll').classList.toggle('on',scope==='alle');$('scopeSel').classList.toggle('on',scope==='auswahl');
  $('selClear').hidden=scope!=='auswahl'||!selected.size;
  $('selInfo').innerHTML=scope==='alle'?'Effekte laufen über alle 16 Leuchten.'
-  :`Leuchten im Hallenplan antippen zum Auswählen · <b>${selected.size} ausgewählt</b>`;
+  :`Leuchten im Hallenplan antippen oder unter „Bereiche“ wählen · <b>${selected.size} ausgewählt</b>`;
  const g=$('fxGrid');g.innerHTML='';
  for(const [id,e] of Object.entries(EFFEKTE)){
   const b=document.createElement('button');b.className='sec fx'+(fx?.id===id?' running':'');
   b.innerHTML=`${e.name}<small>${e.nurAuswahl&&scope==='alle'?'nur mit ausgewählten Leuchten':e.info}</small>`;
   if(e.nurAuswahl&&scope==='alle')b.classList.add('nur');
-  b.disabled=!unlocked||(scope==='auswahl'&&!selected.size)||(e.nurAuswahl&&scope==='alle');
-  b.onclick=()=>{fxSel=id;startFx(id);};g.appendChild(b);
+  b.disabled=!unlocked||(e.nurAuswahl&&scope==='alle');
+  b.onclick=()=>{fxSel=id;if(scope==='auswahl'&&!selected.size){render();msg('Bitte zuerst im Hallenplan Leuchten antippen oder unter „Bereiche schalten“ einen Bereich wählen – dann den Effekt starten.','err');return;}startFx(id);};g.appendChild(b);
  }
  const sel=$('fxSelect');
  if(!sel.options.length)Object.entries(EFFEKTE).forEach(([id,e])=>sel.add(new Option(e.name,id)));
@@ -576,6 +589,9 @@ function renderFx(){
  $('fxZeit').hidden=!!e0.statisch;
  if(!$('segWdh').children.length)WDH.forEach(n=>{const b=document.createElement('button');b.dataset.wdh=n;b.textContent=n?n+'×':'Endlos';$('segWdh').appendChild(b);});
  if(document.activeElement!==$('slDauer'))$('slDauer').value=w0.dauer;
+ $('fxRichtungBox').hidden=!e0.richtungen;
+ if(e0.richtungen){const sr=$('segRichtung');sr.innerHTML='';
+  e0.richtungen.forEach(r=>{const b=document.createElement('button');b.dataset.richtung=r;b.textContent=RICHTUNGEN[r];b.classList.toggle('on',r===w0.richtung);sr.appendChild(b);});}
  const {bilder,ms}=durchlauf(e0,Object.keys(lamps),w0),pp=w0.ablauf==='pingpong'&&bilder.length>2;
  $('lblDauer').textContent='Dauer eines Durchlaufs'+(pp?' (hin und zurück)':'');
  $('valDauer').textContent=String(w0.dauer).replace('.',',')+' s';
@@ -600,6 +616,7 @@ function fxWertGeaendert(neu){
 $('slHoch').oninput=$('slTief').oninput=$('slDauer').oninput=()=>fxWertGeaendert();
 $('segAblauf').onclick=e=>{const b=e.target.closest('button');if(b)fxWertGeaendert({ablauf:b.dataset.ablauf});};
 $('segWdh').onclick=e=>{const b=e.target.closest('button');if(b)fxWertGeaendert({wdh:+b.dataset.wdh});};
+$('segRichtung').onclick=e=>{const b=e.target.closest('button');if(b)fxWertGeaendert({richtung:b.dataset.richtung});};
 $('fxReset').onclick=()=>{delete fxWerte[fxSel];try{localStorage.setItem(FX_KEY,JSON.stringify(fxWerte));}catch(_){}
  $('slHoch').blur();$('slTief').blur();$('slDauer').blur();render();if(fx?.id===fxSel)startFx(fxSel,true);};
 $('scopeAll').onclick=()=>{scope='alle';render();};
@@ -614,7 +631,7 @@ async function startFx(id,neustart=false){
  stopFxLocal(false);resetIdle();
  if(live()){
   msg('Effekt wird gestartet …');
-  try{const r=await befehl({aktion:'effekt',effekt:id,leuchten:keys.map(keyName),hoch:w.hoch,tief:w.tief,dauer:w.dauer,ablauf:w.ablauf,wdh:e.statisch?0:w.wdh},code);
+  try{const r=await befehl({aktion:'effekt',effekt:id,leuchten:keys.map(keyName),hoch:w.hoch,tief:w.tief,dauer:w.dauer,ablauf:w.ablauf,wdh:e.statisch?0:w.wdh,...(w.richtung&&w.richtung!==e.std.richtung?{richtung:w.richtung}:{})},code);
    if(r.status==='ausgefuehrt')msg('✓ Effekt '+e.name+' läuft','ok');
    else if(r.status==='abgelehnt')lock('Code nicht mehr gültig – bitte neu eingeben');
    else msg(r.detail||'Effekt konnte nicht gestartet werden','err');

@@ -34,7 +34,9 @@ jobs:
           node --check functions/booking.js
           node --check functions/mail.js
           node --check functions/beleg.js
+          node --check functions/sicherung.js
           node functions/test/run.js
+          node functions/test/sicherung.js
 
   deploy:
     name: Bereitstellen in Google Cloud
@@ -76,7 +78,7 @@ jobs:
         run: |
           # Eine Mail-Funktion wird nur bereitgestellt, wenn ihr Kennwort hinterlegt werden konnte –
           # sonst würde die gesamte Bereitstellung (auch die Reservierung) scheitern.
-          list="functions:ecwBahnreservierung"
+          list="functions:ecwBahnreservierung,functions:ecwSicherungsstatus"
           setsecret() {
             if [ -z "$2" ]; then
               echo "Secret $1 fehlt – $3 wird noch nicht bereitgestellt." >> "$GITHUB_STEP_SUMMARY"
