@@ -10,6 +10,13 @@
 <meta name="mobile-web-app-capable" content="yes">
 <link rel="icon" type="image/png" href="bilder/icon-verwaltung-mobil-32.png">
 <link rel="apple-touch-icon" href="bilder/icon-verwaltung-mobil-180.png">
+<meta property="og:type" content="website">
+<meta property="og:title" content="EC Wegscheid – Mobilzugang Verwaltung">
+<meta property="og:description" content="Mobiler Verwaltungszugang des EC Wegscheid · Anmeldung erforderlich">
+<meta property="og:url" content="https://ecwegscheid.github.io/Vereinsverwaltung-Aktuell/mobile-zugang.html">
+<meta property="og:image" content="https://ecwegscheid.github.io/Vereinsverwaltung-Aktuell/bilder/icon-verwaltung-mobil-og.jpg">
+<meta property="og:image:width" content="512"><meta property="og:image:height" content="512">
+
 <link rel="manifest" href="manifest-verwaltung-mobil.webmanifest">
 <meta name="apple-mobile-web-app-title" content="Verw. Mobil">
 <style>
@@ -2647,7 +2654,8 @@ let smartphoneSettings;
 const SHARE_LINKS=[
  {k:'mitglieder',file:'smartphone-mitglieder.html',title:'Mitglieder',text:'Hallo! Hier ist der Link zum Mitgliederbereich des EC Wegscheid. Einfach öffnen und anmelden:'},
  {k:'startseite',file:'startseite.html',title:'Startseite',text:'Hier ist der Link zur Startseite des EC Wegscheid Informationssystems. Bitte mit deinem Benutzer anmelden:'},
- {k:'verwaltung',file:'verwaltung.html',title:'Verwaltung',text:'Hier ist der Link zum Verwaltungsmenü des EC Wegscheid. Bitte mit deinem Benutzer anmelden:'}
+ {k:'verwaltung',file:'verwaltung.html',title:'Verwaltung',text:'Hier ist der Link zum Verwaltungsmenü des EC Wegscheid. Bitte mit deinem Benutzer anmelden:'},
+ {k:'verwaltung-mobil',file:'mobile-zugang.html',title:'Mobilzugang',text:'Hier ist der Link zum Mobilzugang der Verwaltung des EC Wegscheid (Handy/Tablet). Bitte mit deinem Benutzer anmelden:'}
 ];
 function renderShareLinks(){
  const host=$('linksList');host.replaceChildren();
