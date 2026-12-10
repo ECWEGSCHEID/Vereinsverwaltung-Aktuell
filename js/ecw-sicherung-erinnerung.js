@@ -84,7 +84,53 @@
     }
   }
 
-  window.ecwSicherungErinnerung = { pruefen, erledigt: schliessen };
+  /* ---------- Anzeige im Verwaltungsmenü: letzte ZIP- und Cloud-Sicherung ---------- */
+  const CLOUD_CACHE = 'ecw-cloud-sicherung-status', CLOUD_CACHE_MS = 30 * 60000;
+  const datum = t => new Date(t).toLocaleDateString('de-DE', {timeZone: 'Europe/Berlin', day: '2-digit', month: '2-digit', year: 'numeric'});
+  const vorTagen = t => { const d = Math.floor((Date.now() - (typeof t === 'number' ? t : Date.parse(t))) / TAG); return d <= 0 ? 'heute' : d === 1 ? 'gestern' : 'vor ' + d + ' Tagen'; };
+  const zeile = (label, text, warn) => '<div style="margin-top:3px">' + label + ': <b style="color:' + (warn ? '#ff8a80' : '#9be7a6') + '">' + text + '</b></div>';
+  const esc = t => String(t ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+
+  async function cloudStatus() {
+    try { const c = JSON.parse(sessionStorage.getItem(CLOUD_CACHE) || 'null'); if (c && Date.now() - c.t < CLOUD_CACHE_MS) return c.r; } catch (e) {}
+    const fb = window.firebase;
+    if (!fb?.app?.()?.functions) throw Error('Server-Verbindung nicht verfügbar');
+    const r = (await fb.app().functions('europe-west3').httpsCallable('ecwSicherungsstatus')({})).data;
+    try { sessionStorage.setItem(CLOUD_CACHE, JSON.stringify({t: Date.now(), r})); } catch (e) {}
+    return r;
+  }
+
+  let statusLaeuft = false, statusGezeigt = false;
+  async function statusAnzeigen(neu) {
+    const el = document.getElementById('sicherungsStatus');
+    if (!el || !admin() || !db() || statusLaeuft || (statusGezeigt && !neu)) return;
+    statusLaeuft = true;
+    let html = '<b>Datensicherung</b>';
+    try {
+      const snap = await db().collection('appSettings').doc('datensicherung').get();
+      const d = snap.exists ? snap.data() : {};
+      const t = Date.parse(d.letzteZip || '');
+      html += Number.isFinite(t)
+        ? zeile('ZIP', datum(t) + ' (' + vorTagen(t) + ')', Date.now() - t > TAGE_BIS_ERINNERUNG * TAG)
+        : zeile('ZIP', 'noch keine', true);
+    } catch (e) { html += zeile('ZIP', 'nicht abrufbar', true); }
+    try {
+      if (neu) try { sessionStorage.removeItem(CLOUD_CACHE); } catch (e) {}
+      const c = await cloudStatus();
+      const plan = (c.zeitplan || []).map(z => z.rhythmus).join(', ') || 'kein Zeitplan';
+      html += c.letzte
+        ? zeile('Cloud', datum(c.letzte.zeit) + ' (' + vorTagen(c.letzte.zeit) + ') · ' + plan + ' · ' + c.anzahl + ' vorhanden', Date.now() - Date.parse(c.letzte.zeit) > 9 * TAG)
+        : zeile('Cloud', 'noch keine · ' + plan + (c.inArbeit ? ' · läuft gerade' : ''), !(c.zeitplan || []).length);
+    } catch (e) {
+      html += zeile('Cloud', 'Status nicht abrufbar', true) + '<div class="small" style="opacity:.8">' + esc(e?.message || e) + '</div>';
+    }
+    el.innerHTML = html;
+    statusGezeigt = true; statusLaeuft = false;
+  }
+
+  window.ecwSicherungErinnerung = { pruefen, erledigt: () => { schliessen(); statusAnzeigen(true); }, status: statusAnzeigen };
+  setTimeout(() => statusAnzeigen(), 5000);
+  setInterval(() => statusAnzeigen(), 15000);
   setTimeout(pruefen, 4000);
   setInterval(pruefen, 15000);
 })();

@@ -288,7 +288,7 @@ if (window.self !== window.top && new URLSearchParams(location.search).get('smar
       <button type="button" data-menu-icon="▣" data-global-admin hidden style="width:100%;margin-bottom:8px" onclick="ECWSmartphoneNavigation.open()">Smartphonezugänge</button>
       <button type="button" data-menu-icon="≡" data-global-admin hidden style="width:100%;margin-bottom:8px" onclick="adminSection('checklists')">To-do- und Testliste</button>
       <button data-menu-icon="⚙" data-global-admin hidden style="width:100%;margin-bottom:8px" onclick="adminSection('sysconfig')">⚙ Systemeinstellungen</button>
-      <hr><div class="small">Lokale Sicherung: Texte/Einstellungen in localStorage, Bilder/PDF-Seiten in IndexedDB.</div><div id="firebaseStatus" class="small" style="margin-top:10px"></div>
+      <hr><div class="small">Lokale Sicherung: Texte/Einstellungen in localStorage, Bilder/PDF-Seiten in IndexedDB.</div><div id="sicherungsStatus" class="small" data-global-admin hidden style="margin-top:10px"></div><div id="firebaseStatus" class="small" style="margin-top:10px"></div>
     </div>
     <div id="adminMain" class="admin-main"></div>
   </div>
