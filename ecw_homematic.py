@@ -9,11 +9,20 @@ freigegebene Befehle aus heizungBefehle ausgeführt (Soll-Temperatur, Boost).
   --publish            Status nach Firebase schreiben
   --publish --befehle  zusätzlich offene Befehle ausführen
 
+Schonender Abruf (gegen „Drosselung REST aktiv“ der Homematic-Cloud):
+  Der Dienst läuft weiter jede Minute, fragt die Homematic-Cloud aber nur ab,
+  wenn ein Heizungsbefehl wartet oder der letzte Status älter als 10 Minuten ist.
+  Offene Befehle werden nur in Firebase nachgesehen (kostet keine Homematic-Abfrage).
+  Schlägt die Homematic-Abfrage fehl (z. B. Drosselung), pausiert der Dienst
+  5 → 10 → 20 → 40 → 60 Minuten und meldet das in „Aktivität Halle“.
+
 Homematic-Zugang: config.ini aus hmip_generate_auth_token in
 ~/.homematicip-rest-api/config.ini (chmod 600). Nie ins Repository legen.
 Schnittstelle: Bibliothek „homematicip“ (inoffiziell, Cloud des Access Points).
 """
 import argparse
+import json
+import os
 import sys
 import time
 
@@ -26,6 +35,29 @@ OPTIONAL = set()
 SOLL_MIN, SOLL_MAX = 5.0, 22.0
 BEFEHL_MAX_ALTER = 600  # Sekunden; ältere Befehle werden verworfen
 MAX_BEFEHLE = 10
+STATUS_INTERVALL = 600          # Sekunden zwischen zwei Statusabrufen ohne Befehl
+PAUSE_MIN, PAUSE_MAX = 300, 3600  # Pause nach Fehlern (Sekunden), verdoppelt sich je Fehler
+ZUSTAND = os.path.expanduser('~/.ecw_homematic_zustand.json')
+
+
+def zustand_laden():
+    try:
+        with open(ZUSTAND, encoding='utf-8') as f:
+            z = json.load(f)
+        return z if isinstance(z, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def zustand_speichern(z):
+    tmp = ZUSTAND + '.tmp'
+    with open(tmp, 'w', encoding='utf-8') as f:
+        json.dump(z, f)
+    os.replace(tmp, ZUSTAND)
+
+
+def uhrzeit(ts):
+    return time.strftime('%H:%M', time.localtime(ts))
 
 
 def lade_home():
@@ -128,6 +160,16 @@ def veroeffentlichen(token, daten):
     }]})
 
 
+def hinweis_veroeffentlichen(token, hinweis, pause_bis):
+    """Nur Hinweis und Pause ändern, Raumwerte bleiben stehen."""
+    from ecw_druckserver import rest, fb
+    name = f'projects/{fb.PROJECT}/databases/(default)/documents/technik/homematicStatus'
+    rest('POST', ':commit', token, {'writes': [{
+        'update': {'name': name, 'fields': {'hinweis': fs_wert(hinweis), 'pauseBis': fs_wert(pause_bis)}},
+        'updateMask': {'fieldPaths': ['hinweis', 'pauseBis']}
+    }]})
+
+
 def offene_befehle(token):
     from ecw_druckserver import rest
     q = {'structuredQuery': {
@@ -174,10 +216,10 @@ def befehl_ausfuehren(gruppen, f, erstellt):
     return 'fehler', 'Befehl unbekannt'
 
 
-def befehle_verarbeiten(token, gruppen):
+def befehle_verarbeiten(token, gruppen, befehle):
     from ecw_druckserver import field
     ausgefuehrt = 0
-    for d in offene_befehle(token):
+    for d in befehle:
         f = {k: field(v) for k, v in d.get('fields', {}).items()}
         try:
             status, detail = befehl_ausfuehren(gruppen, f, zeit_sekunden(d['createTime']))
@@ -189,14 +231,15 @@ def befehle_verarbeiten(token, gruppen):
     return ausgefuehrt
 
 
-def main():
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    mode = ap.add_mutually_exclusive_group(required=True)
-    mode.add_argument('--dry-run', action='store_true')
-    mode.add_argument('--publish', action='store_true')
-    ap.add_argument('--befehle', action='store_true', help='offene Heizungsbefehle ausführen (nur mit --publish)')
-    args = ap.parse_args()
-    home, gruppen, daten = sammeln()
+def befehle_ablehnen(token, befehle, detail):
+    for d in befehle:
+        try:
+            befehl_status(token, d, 'fehler', detail)
+        except Exception as exc:
+            print('Befehl konnte nicht quittiert werden:', exc, file=sys.stderr)
+
+
+def ausgabe(daten):
     for k, r in daten['raeume'].items():
         print(f"{r['name']}: Ist {r['ist']} °C · Soll {r['soll']} °C · Feuchte {r['luftfeuchte']} % · "
               f"Ventil {r['ventil']} % · Tür/Fenster {'offen' if r['fensterOffen'] else 'zu'} · Boost {'an' if r['boost'] else 'aus'}")
@@ -208,16 +251,70 @@ def main():
     gd = daten['geraete']
     print(f"Geräte: {gd['gesamt']} · nicht erreichbar: {', '.join(gd['nichtErreichbar']) or 'keine'}"
           f" · Batterie leer: {', '.join(gd['batterieLeer']) or 'keine'}")
-    if not args.publish:
-        print('Test: keine Firebase-Änderung, keine Befehle')
-        return
+
+
+def lauf_publish(args):
     from ecw_druckserver import auth_token
+    jetzt = time.time()
+    z = zustand_laden()
     token = auth_token()
-    if args.befehle and befehle_verarbeiten(token, gruppen):
-        time.sleep(3)  # neuen Zustand nach Befehl gleich mit veröffentlichen
+    befehle = offene_befehle(token) if args.befehle else []
+
+    pause_bis = float(z.get('pauseBis') or 0)
+    if jetzt < pause_bis:
+        if befehle:
+            befehle_ablehnen(token, befehle, f'Homematic-Cloud pausiert bis {uhrzeit(pause_bis)} Uhr – bitte danach erneut senden')
+        print(f'Pause bis {uhrzeit(pause_bis)} Uhr – keine Homematic-Abfrage')
+        return
+
+    if not befehle and jetzt - float(z.get('letzterStatus') or 0) < STATUS_INTERVALL:
+        print('Kein Befehl, Status noch aktuell – keine Homematic-Abfrage')
+        return
+
+    try:
         home, gruppen, daten = sammeln()
+        if befehle and befehle_verarbeiten(token, gruppen, befehle):
+            time.sleep(3)  # neuen Zustand nach Befehl gleich mit veröffentlichen (ohne neue Anmeldung)
+            home.get_current_state()
+            gruppen = heizgruppen(home)
+            daten['raeume'] = {k: raum_status(g) for k, g in gruppen.items()}
+    except Exception as exc:
+        fehler = int(z.get('fehler') or 0) + 1
+        pause = min(PAUSE_MAX, PAUSE_MIN * 2 ** (fehler - 1))
+        z.update(fehler=fehler, pauseBis=jetzt + pause, letzterFehler=str(exc)[:300])
+        zustand_speichern(z)
+        text = str(exc)
+        grund = 'Drosselung durch die Homematic-Cloud' if any(w in text.lower() for w in ('drossel', 'throttl', '429', 'too many')) else 'Homematic-Cloud nicht erreichbar'
+        hinweis = f'{grund} – nächster Versuch {uhrzeit(jetzt + pause)} Uhr'
+        print(hinweis + ':', text, file=sys.stderr)
+        befehle_ablehnen(token, [d for d in befehle], f'{grund} – bitte nach {uhrzeit(jetzt + pause)} Uhr erneut senden')
+        try:
+            hinweis_veroeffentlichen(token, hinweis, int((jetzt + pause) * 1000))
+        except Exception as e2:
+            print('Hinweis nicht veröffentlicht:', e2, file=sys.stderr)
+        return
+
+    ausgabe(daten)
+    daten['hinweis'] = ''
+    daten['pauseBis'] = None
     veroeffentlichen(token, daten)
+    zustand_speichern({'letzterStatus': jetzt, 'fehler': 0, 'pauseBis': 0})
     print('Homematic-Status in Firebase aktualisiert')
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    mode = ap.add_mutually_exclusive_group(required=True)
+    mode.add_argument('--dry-run', action='store_true')
+    mode.add_argument('--publish', action='store_true')
+    ap.add_argument('--befehle', action='store_true', help='offene Heizungsbefehle ausführen (nur mit --publish)')
+    args = ap.parse_args()
+    if args.publish:
+        lauf_publish(args)
+        return
+    home, gruppen, daten = sammeln()
+    ausgabe(daten)
+    print('Test: keine Firebase-Änderung, keine Befehle')
 
 
 if __name__ == '__main__':
