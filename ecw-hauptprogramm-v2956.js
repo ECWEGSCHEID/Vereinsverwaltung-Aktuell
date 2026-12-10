@@ -1062,6 +1062,25 @@ const APP_BACKUP_COLLECTIONS=['users','tournamentPlanner','tournamentInvitations
 // Ab V3.1.199 ergänzt; fehlt hier eine Berechtigung, wird der Bereich übersprungen statt die ganze Sicherung abzubrechen.
 const APP_BACKUP_OPTIONAL=['turnierWirtschaftlichkeit','turnierWirtschaftlichkeitSicherungen','finanzen','finanzpruefung','versammlungen','versammlungenChunks','versammlungenMobile','schussbewertung','wechselSpielsystem','meisterschaftsFotos','smartphoneFreigaben','smartphoneBetrieb','adminChecklists'];
 let appBackupBusy=false;
+// ZIP-Sicherungen: fester Unterordner im OneDrive-Ordner, nur die neuesten APP_BACKUP_KEEP behalten.
+const APP_BACKUP_FOLDER='Datensicherung',APP_BACKUP_KEEP=2,APP_BACKUP_NAME=/^EC_Wegscheid_App_Datensicherung_.*\.zip$/i;
+async function backupKeepNewest(root){
+ const dir=await root.getDirectoryHandle(APP_BACKUP_FOLDER,{create:true}),list=[];
+ for await(const [name,h] of dir.entries()){if(h.kind==='file'&&APP_BACKUP_NAME.test(name)){const f=await h.getFile();list.push({name,t:f.lastModified});}}
+ list.sort((a,b)=>b.t-a.t);
+ const alt=list.slice(APP_BACKUP_KEEP);for(const x of alt)await dir.removeEntry(x.name);
+ return Math.min(list.length,APP_BACKUP_KEEP)+' Sicherungen vorhanden'+(alt.length?', '+alt.length+' ältere gelöscht':'');
+}
+async function appBackupOrtAnzeigen(){
+ const el=document.getElementById('appBackupOrt');if(!el)return;
+ const o=window.ecwOneDriveOrdner;if(!o?.supported?.()){el.textContent='Ablageort: Downloadordner (direktes Speichern in OneDrive nur mit Chrome/Edge am PC). Danach bitte nach OneDrive\\ECWegscheid\\'+APP_BACKUP_FOLDER+' verschieben.';return;}
+ let ord='';try{ord=(await o.info()).folder;}catch(e){}
+ let dauer='';try{const d=(await firestoreDb.collection('appSettings').doc('datensicherung').get()).data();if(d?.dauerSek)dauer=' Letzte Sicherung dauerte '+backupDauerText(d.dauerSek)+'.';}catch(e){}
+ el.innerHTML='Ablageort: <b>'+escapeHtmlBackup(ord?ord+'\\'+APP_BACKUP_FOLDER:'noch nicht gewählt – beim ersten Sichern den Ordner OneDrive\\ECWegscheid auswählen')+'</b>. Es bleiben immer die '+APP_BACKUP_KEEP+' neuesten Sicherungen, ältere werden automatisch gelöscht.'+escapeHtmlBackup(dauer)+' <button type="button" id="appBackupOrtWechseln">Ordner ändern</button>';
+ document.getElementById('appBackupOrtWechseln').onclick=async()=>{try{await o.choose();appBackupOrtAnzeigen();}catch(e){el.insertAdjacentText('beforeend',' '+e.message);}};
+}
+function escapeHtmlBackup(t){return String(t??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+function backupDauerText(sek){sek=Math.round(Number(sek)||0);return sek<60?sek+' Sekunden':Math.round(sek/60)+' Minute'+(Math.round(sek/60)===1?'':'n');}
 function backupDateLabel(){return new Intl.DateTimeFormat('de-DE',{timeZone:'Europe/Berlin',day:'2-digit',month:'2-digit',year:'numeric'}).format(new Date()).replace(/\./g,'_');}
 function backupEncode(value){
  if(value===null||typeof value!=='object')return value;
@@ -1116,8 +1135,9 @@ function renderStorageAdminHtml(){
 
 function renderBackupAdmin(){
  if(appPermissions.admin!==true)return;
- document.getElementById('adminMain').innerHTML='<h2>Datensicherung – Version '+APP_VERSION+'</h2><div class="card"><p>Die App-Sicherung enthält alle von dieser App verwendeten Firestore-Sammlungen, Benutzerprofile mit Rechten, die vollständigen Mitgliederdaten und die lokalen Einstellungen und Medien dieses Browsers.</p><button class="primary" id="appBackupButton" onclick="exportAppBackup()">App-Daten als ZIP sichern</button> <button id="memberBackupButton" onclick="exportMemberBackup()">Mitglieder als JSON sichern</button><p id="appBackupStatus" role="status"></p><p class="small">Die Dateien tragen das Sicherungsdatum. Firebase-Anmeldekonten samt Passwort-Hashes, veröffentlichte Regeln, Indizes und eventuell separat verwendete Storage-Dateien sind zusätzlich nach der Anleitung im Sicherungspaket zu sichern. Während des Exports bitte keine Daten ändern.</p></div><details class="card" style="margin-top:12px"><summary>Lokale Browserdaten wiederherstellen</summary><p>Aus der Sicherungs-ZIP Lokale_Einstellungen und Lokale_Medien auswählen. Firebase-Daten werden hierdurch nicht geändert.</p><label>Lokale Einstellungen (JSON)<input type="file" accept=".json" onchange="selectAppLocalRestore(\'settings\',this.files[0])"></label><label>Lokale Medien (JSON)<input type="file" accept=".json" onchange="selectAppLocalRestore(\'media\',this.files[0])"></label><button onclick="restoreAppLocalBackup()">Lokale Daten wiederherstellen und App neu laden</button><p id="localRestoreStatus" role="status"></p></details>' +renderStorageAdminHtml();
+ document.getElementById('adminMain').innerHTML='<h2>Datensicherung – Version '+APP_VERSION+'</h2><div class="card"><p>Die App-Sicherung enthält alle von dieser App verwendeten Firestore-Sammlungen, Benutzerprofile mit Rechten, die vollständigen Mitgliederdaten und die lokalen Einstellungen und Medien dieses Browsers.</p><button class="primary" id="appBackupButton" onclick="exportAppBackup()">App-Daten als ZIP sichern</button> <button id="memberBackupButton" onclick="exportMemberBackup()">Mitglieder als JSON sichern</button><p id="appBackupStatus" role="status"></p><p class="small" id="appBackupOrt">Ablageort wird geprüft …</p><p class="small">Die Dateien tragen das Sicherungsdatum. Firebase-Anmeldekonten samt Passwort-Hashes, veröffentlichte Regeln, Indizes und eventuell separat verwendete Storage-Dateien sind zusätzlich nach der Anleitung im Sicherungspaket zu sichern. Während des Exports bitte keine Daten ändern.</p></div><details class="card" style="margin-top:12px"><summary>Lokale Browserdaten wiederherstellen</summary><p>Aus der Sicherungs-ZIP Lokale_Einstellungen und Lokale_Medien auswählen. Firebase-Daten werden hierdurch nicht geändert.</p><label>Lokale Einstellungen (JSON)<input type="file" accept=".json" onchange="selectAppLocalRestore(\'settings\',this.files[0])"></label><label>Lokale Medien (JSON)<input type="file" accept=".json" onchange="selectAppLocalRestore(\'media\',this.files[0])"></label><button onclick="restoreAppLocalBackup()">Lokale Daten wiederherstellen und App neu laden</button><p id="localRestoreStatus" role="status"></p></details>' +renderStorageAdminHtml();
  showStorageInfo();
+ appBackupOrtAnzeigen();
 }
 async function exportMemberBackup(){
  if(appPermissions.admin!==true||appBackupBusy)return;
@@ -1129,6 +1149,11 @@ async function exportMemberBackup(){
 async function exportAppBackup(){
  if(appPermissions.admin!==true||appBackupBusy)return;
  appBackupBusy=true;const status=document.getElementById('appBackupStatus'),button=document.getElementById('appBackupButton');if(button)button.disabled=true;
+ // Fester Ablageort: OneDrive\ECWegscheid\Datensicherung (einmal je PC gewählt, im Browser gemerkt).
+ // Muss als erstes im Klick passieren, sonst erlaubt der Browser den Ordnerzugriff nicht.
+ let ordner=null,ordnerHinweis='';
+ if(window.ecwOneDriveOrdner?.supported?.()){try{ordner=await window.ecwOneDriveOrdner.ensure();}catch(e){ordnerHinweis=e.message+' Die Sicherung wird stattdessen heruntergeladen. ';}}
+ else ordnerHinweis='Dieser Browser kann nicht direkt in den OneDrive-Ordner speichern (nur Chrome/Edge am PC) – die Sicherung wird heruntergeladen. ';
  try{
   const startedAt=new Date().toISOString(),documents=[],counts={},skippedCollections=[];
   for(const name of APP_BACKUP_COLLECTIONS){
@@ -1186,10 +1211,17 @@ async function exportAppBackup(){
   add('Lokale_Medien_'+label+'.json',mediaEntries);
   add('Sicherungsprotokoll_'+label+'.json',{appVersion:APP_VERSION,projectId:firebaseConfig.projectId,startedAt,completedAt:new Date().toISOString(),collections:counts,skippedCollections,localMediaCount:media.length,scope:'Alle zugänglichen bekannten Sammlungen der App und lokale App-Daten dieses Browsers; nicht gesicherte Sammlungen stehen unter skippedCollections.',excluded:['Firebase Authentication samt Passwort-Hashes','veröffentlichte Regeln und Indizes','Cloud Storage außerhalb der App','Realtime Database','Hosting','andere Browser und Geräte'],consistentSnapshot:false});
   entries.push({name:'HINWEISE.txt',content:(skippedCollections.length?'ACHTUNG: Nicht gesicherte Sammlungen: '+skippedCollections.join(', ')+'. Diese Finanzdaten bitte separat sichern, sobald Firebase-Berechtigungen eingerichtet sind.\n\n':'')+'App-Datensicherung '+APP_VERSION+'. Mit dem Versionspaket gemeinsam aufbewahren. Authentication-Konten separat exportieren. Die Mitglieder-JSON kann bei fehlendem ecw/state über die Übernahmefunktion eingelesen werden. Für eine vollständige Wiederherstellung siehe Anleitung. Benutzerrechte sind Firestore-Profile; sie enthalten keine Firebase-Anmeldepasswörter.'});
-  backupDownload(backupZip(entries),'EC_Wegscheid_App_Datensicherung_'+label+'.zip');
-   // Zeitpunkt für die Erinnerung beim Öffnen der Vereinsverwaltung merken (js/ecw-sicherung-erinnerung.js)
-   try{await firestoreDb.collection('appSettings').doc('datensicherung').set({letzteZip:new Date().toISOString(),von:String(firebaseAuthUser?.email||''),appVersion:APP_VERSION,uebersprungen:skippedCollections},{merge:true});window.ecwSicherungErinnerung?.erledigt?.();}catch(e){console.warn('Sicherungszeitpunkt nicht gespeichert:',e);}
-  if(status)status.textContent=(skippedCollections.length?'Teilsicherung erstellt! NICHT gesichert: '+skippedCollections.join(', ')+'. ':'Sicherung erstellt: ')+documents.length+' Dokumente, '+members.data.members.length+' Mitglieder, '+media.length+' lokale Mediendateien. ZIP im Downloadordner gemeinsam mit dem Versionspaket ablegen.';
+  const zipName='EC_Wegscheid_App_Datensicherung_'+label+'.zip',zipBlob=backupZip(entries);let ablage='';
+  if(ordner){
+   if(status)status.textContent='Speichere in den OneDrive-Ordner …';
+   try{ablage=await window.ecwOneDriveOrdner.write(ordner,APP_BACKUP_FOLDER,zipName,zipBlob);ablage+=' · '+await backupKeepNewest(ordner);}
+   catch(e){ordnerHinweis='Speichern im OneDrive-Ordner fehlgeschlagen ('+e.message+') – die Sicherung wird heruntergeladen. ';ablage='';}
+  }
+  if(!ablage)backupDownload(zipBlob,zipName);
+  const dauerSek=Math.max(1,Math.round((Date.now()-Date.parse(startedAt))/1000));
+   // Zeitpunkt und Dauer für die Erinnerung beim Öffnen der Vereinsverwaltung merken (js/ecw-sicherung-erinnerung.js)
+   try{await firestoreDb.collection('appSettings').doc('datensicherung').set({letzteZip:new Date().toISOString(),dauerSek,von:String(firebaseAuthUser?.email||''),appVersion:APP_VERSION,uebersprungen:skippedCollections,ablage:ablage?'onedrive':'download'},{merge:true});window.ecwSicherungErinnerung?.erledigt?.();}catch(e){console.warn('Sicherungszeitpunkt nicht gespeichert:',e);}
+  if(status)status.textContent=(skippedCollections.length?'Teilsicherung erstellt! NICHT gesichert: '+skippedCollections.join(', ')+'. ':'Sicherung erstellt: ')+documents.length+' Dokumente, '+members.data.members.length+' Mitglieder, '+media.length+' lokale Mediendateien, Dauer '+backupDauerText(dauerSek)+'. '+ordnerHinweis+(ablage?'Gespeichert: '+ablage:'ZIP liegt im Downloadordner – bitte in den OneDrive-Ordner ECWegscheid\\'+APP_BACKUP_FOLDER+' verschieben.');
  }catch(e){if(status)status.textContent='Sicherung abgebrochen: '+e.message;}
  finally{appBackupBusy=false;if(button)button.disabled=false;}
 }

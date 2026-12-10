@@ -23,7 +23,15 @@
 
   function schliessen() { if (box) { box.remove(); box = null; } }
 
-  function zeigen(tage) {
+  function dauerText(sek) {
+    sek = Math.round(Number(sek) || 0);
+    if (!sek) return 'Dauer: etwa 1–2 Minuten.';
+    if (sek < 60) return 'Dauer: etwa ' + Math.max(10, Math.ceil(sek / 10) * 10) + ' Sekunden.';
+    const min = Math.ceil(sek / 60);
+    return 'Dauer: etwa ' + min + ' Minute' + (min === 1 ? '' : 'n') + '.';
+  }
+
+  function zeigen(tage, dauerSek) {
     schliessen();
     box = document.createElement('div');
     box.setAttribute('role', 'status');
@@ -32,8 +40,9 @@
       + 'box-shadow:0 10px 30px rgba(0,0,0,.45);font:15px/1.4 system-ui,sans-serif';
     const text = document.createElement('div');
     text.textContent = tage === null
-      ? 'Es gibt noch keine ZIP-Datensicherung. Bitte eine erstellen und im Vereins-OneDrive ablegen (zusätzlich zur automatischen Cloud-Sicherung).'
-      : 'Die letzte ZIP-Datensicherung ist ' + tage + ' Tage her. Bitte eine neue erstellen und im Vereins-OneDrive ablegen.';
+      ? 'Es gibt noch keine ZIP-Datensicherung (zusätzlich zur automatischen Cloud-Sicherung). '
+      : 'Die letzte ZIP-Datensicherung ist ' + tage + ' Tage her. ';
+    text.textContent += 'Gespeichert wird in OneDrive\\ECWegscheid\\Datensicherung, die 2 neuesten bleiben erhalten. ' + dauerText(dauerSek);
     const reihe = document.createElement('div');
     reihe.style.cssText = 'display:flex;gap:8px;flex-wrap:wrap;margin-top:10px';
     const knopf = (label, rot, fn) => {
@@ -65,10 +74,11 @@
     if (spaeterAktiv()) return;
     try {
       const snap = await db().collection('appSettings').doc('datensicherung').get();
-      const letzte = Date.parse(snap.exists ? snap.data().letzteZip : '');
-      if (!Number.isFinite(letzte)) { zeigen(null); return; }
+      const d = snap.exists ? snap.data() : {};
+      const letzte = Date.parse(d.letzteZip || '');
+      if (!Number.isFinite(letzte)) { zeigen(null, d.dauerSek); return; }
       const tage = Math.floor((Date.now() - letzte) / TAG);
-      if (tage >= TAGE_BIS_ERINNERUNG) zeigen(tage);
+      if (tage >= TAGE_BIS_ERINNERUNG) zeigen(tage, d.dauerSek);
     } catch (e) {
       console.warn('Sicherungserinnerung:', e);
     }
