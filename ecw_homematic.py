@@ -11,7 +11,7 @@ freigegebene Befehle aus heizungBefehle ausgeführt (Soll-Temperatur, Boost).
 
 Schonender Abruf (gegen „Drosselung REST aktiv“ der Homematic-Cloud):
   Der Dienst läuft weiter jede Minute, fragt die Homematic-Cloud aber nur ab,
-  wenn ein Heizungsbefehl wartet oder der letzte Status älter als 10 Minuten ist.
+  wenn ein Heizungsbefehl wartet oder der letzte Status älter als 20 Minuten ist.
   Offene Befehle werden nur in Firebase nachgesehen (kostet keine Homematic-Abfrage).
   Schlägt die Homematic-Abfrage fehl (z. B. Drosselung), pausiert der Dienst
   5 → 10 → 20 → 40 → 60 Minuten und meldet das in „Aktivität Halle“.
@@ -35,7 +35,7 @@ OPTIONAL = set()
 SOLL_MIN, SOLL_MAX = 5.0, 22.0
 BEFEHL_MAX_ALTER = 600  # Sekunden; ältere Befehle werden verworfen
 MAX_BEFEHLE = 10
-STATUS_INTERVALL = 600          # Sekunden zwischen zwei Statusabrufen ohne Befehl
+STATUS_INTERVALL = 1200         # Sekunden zwischen zwei Statusabrufen ohne Befehl (20 Min., schont die Cloud)
 PAUSE_MIN, PAUSE_MAX = 300, 3600  # Pause nach Fehlern (Sekunden), verdoppelt sich je Fehler
 ZUSTAND = os.path.expanduser('~/.ecw_homematic_zustand.json')
 
@@ -284,7 +284,7 @@ def lauf_publish(args):
         z.update(fehler=fehler, pauseBis=jetzt + pause, letzterFehler=str(exc)[:300])
         zustand_speichern(z)
         text = str(exc)
-        grund = 'Drosselung durch die Homematic-Cloud' if any(w in text.lower() for w in ('drossel', 'throttl', '429', 'too many')) else 'Homematic-Cloud nicht erreichbar'
+        grund = 'Drosselung durch die Homematic-Cloud' if any(w in text.lower() for w in ('drossel', 'throttl', '429', '418', 'teapot', 'too many')) else 'Homematic-Cloud nicht erreichbar'
         hinweis = f'{grund} – nächster Versuch {uhrzeit(jetzt + pause)} Uhr'
         print(hinweis + ':', text, file=sys.stderr)
         befehle_ablehnen(token, [d for d in befehle], f'{grund} – bitte nach {uhrzeit(jetzt + pause)} Uhr erneut senden')
