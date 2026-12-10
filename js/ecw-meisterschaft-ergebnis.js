@@ -20,7 +20,8 @@ const canEdit=()=>typeof tpCanEditPlanner==='function'&&tpCanEditPlanner()&&!(ty
 
 function hasResult(x){const e=x&&x.ergebnis;return !!(e&&Number(e.platz)>0);}
 // Vergangene Meisterschaft ab 2027 ohne Ergebnis = noch nicht abgeschlossen.
-function isOpen(x){return isChamp(x)&&dateOf(x)&&dateOf(x)<today()&&dateOf(x)>=PFLICHT_AB&&!hasResult(x);}
+// V3.1.202: keine Pflicht mehr – Ergebnisse und Fotos werden unter „Ergebnisse eintragen“ erfasst.
+function isOpen(x){return false;}
 function resultText(e){
   if(!e||!(Number(e.platz)>0))return '';
   return Number(e.platz)+'.'+(Number(e.von)>0?' von '+Number(e.von):'');
@@ -28,19 +29,12 @@ function resultText(e){
 // Kachel im Terminplaner (nur Meisterschaften, ab dem Spieltag).
 // Turniere (extern und als Ausrichter) zeigen ihr Ergebnis ebenfalls kompakt an, sobald eines eingetragen ist.
 const isTournament=x=>{const t=String(x&&x.type||'').toLowerCase();return /turnier/.test(t)&&!/intern/.test(t)&&x.internal!==true;};
+// V3.1.202: Im Terminplaner wird ein vorhandenes Ergebnis nur noch angezeigt (eingetragen über „Ergebnisse eintragen“).
+// Eintragen von Ergebnis und Foto direkt am Termin entfällt.
 function cardHtml(x){
-  const id=JSON.stringify(String(x.id)).replace(/"/g,'&quot;');
-  if(!isChamp(x)){
-    if(!isTournament(x)||!hasResult(x))return '';
-    return '<button type="button" class="tp-result tp-result-done" onclick="ECWMeisterschaftErgebnis.open('+id+')" title="Ergebnis ansehen'+(canEdit()?' / ändern':'')+'">🏆 '+esc(resultText(x.ergebnis))+(x.ergebnis.foto?' · 📷':'')+'</button>';
-  }
-  if(!dateOf(x)||dateOf(x)>today())return '';
-  if(hasResult(x)){
-    return '<button type="button" class="tp-result tp-result-done" onclick="ECWMeisterschaftErgebnis.open('+id+')" title="Ergebnis ansehen'+(canEdit()?' / ändern':'')+'">🏆 '+esc(resultText(x.ergebnis))+(x.ergebnis.foto?' · 📷':'')+'</button>';
-  }
-  const open=isOpen(x);
-  if(!canEdit())return open?'<span class="tp-result tp-result-open">Ergebnis fehlt</span>':'';
-  return '<button type="button" class="tp-result '+(open?'tp-result-open':'tp-result-add')+'" onclick="ECWMeisterschaftErgebnis.open('+id+')">'+(open?'⚠ Ergebnis eintragen':'Ergebnis eintragen')+'</button>';
+  if(!hasResult(x))return '';
+  if(isChamp(x)?(!dateOf(x)||dateOf(x)>today()):!isTournament(x))return '';
+  return '<span class="tp-result tp-result-done" title="Ergebnis aus „Ergebnisse eintragen“">🏆 '+esc(resultText(x.ergebnis))+'</span>';
 }
 
 /* ---------- Foto ---------- */
