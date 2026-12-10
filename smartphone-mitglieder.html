@@ -359,7 +359,8 @@ main:has(#menu:not([hidden])){
 <div id="myresults-content"></div>
 </div>
 <div id="hall-panel" hidden>
-<div class="hall-status"><span>Hallenstatus</span><strong>Unbekannt</strong></div>
+<div class="hall-status"><span>Hallenstatus</span><strong id="hall-status-text">Wird geladen …</strong></div>
+<p class="hint" id="hall-status-detail"></p>
 <h2 class="temperature-title">Temperaturanzeige</h2>
 <dl class="readings">
 <div><dt>Außen</dt><dd id="aussen">–</dd><dd class="hall-humidity">Luftfeuchtigkeit: <span id="aussen-humidity">–</span></dd></div>
@@ -1198,7 +1199,43 @@ for (const nav of [results, moduleResults]) {
   });
 }
 
+// V3.1.204: Hallenstatus wie in „Aktivität Halle“ – aus der Bahnbeleuchtung (technik/lichtStatus vom Raspberry).
+const lightStatusUrl = 'https://firestore.googleapis.com/v1/projects/ec-wegscheid-verwaltung-neu/databases/(default)/documents/technik/lichtStatus';
+const restNumber = x => x?.integerValue !== undefined ? Number(x.integerValue) : x?.doubleValue !== undefined ? Number(x.doubleValue) : NaN;
+async function loadHallStatus(signal) {
+  const text = document.getElementById('hall-status-text');
+  const detail = document.getElementById('hall-status-detail');
+  const show = (label, color, info) => { text.textContent = label; text.style.color = color || ''; detail.textContent = info || ''; };
+  show('Wird geladen …');
+  try {
+    const response = await fetch(lightStatusUrl, {signal, cache: 'no-store'});
+    if (!response.ok) throw new Error('Lichtstatus nicht erreichbar');
+    const {fields} = await response.json();
+    if (signal.aborted) return;
+    const updated = new Date(fields?.updatedAt?.timestampValue);
+    const age = Date.now() - updated.getTime();
+    if (!Number.isFinite(age) || age > 330000 || age < -60000) {
+      show('Unbekannt', '', Number.isFinite(age) ? 'Kein aktueller Lichtstatus (zuletzt ' + dateFormat.format(updated) + ' Uhr).' : 'Kein Lichtstatus vorhanden.');
+      return;
+    }
+    const groups = fields?.gruppen?.mapValue?.fields || {};
+    const states = [1, 2, 3, 4].map(n => {
+      const g = groups['licht' + n]?.mapValue?.fields;
+      const an = restNumber(g?.an), gesamt = restNumber(g?.gesamt);
+      if (!g || !Number.isFinite(an) || !Number.isFinite(gesamt) || gesamt <= 0) return {n, state: 'unknown'};
+      return {n, state: an <= 0 ? 'off' : 'on'};
+    });
+    const lit = states.filter(x => x.state === 'on').map(x => x.n);
+    if (lit.length) show('Geöffnet', '#7ee07e', 'Licht an: Bahn ' + lit.join(', ') + ' · Stand ' + dateFormat.format(updated) + ' Uhr');
+    else if (states.every(x => x.state === 'off')) show('Geschlossen', '#ff9b9b', 'Alle Bahnbeleuchtungen aus · Stand ' + dateFormat.format(updated) + ' Uhr');
+    else show('Unbekannt', '', 'Mindestens ein Lichtstatus fehlt.');
+  } catch {
+    if (!signal.aborted) show('Unbekannt', '', 'Hallenstatus derzeit nicht verfügbar.');
+  }
+}
+
 async function loadTemperatures(signal) {
+  void loadHallStatus(signal);
   temperatureStatus.textContent = 'Temperaturen werden geladen …';
   for (const field of temperatureFields) {
     document.getElementById(field).textContent = '–';
