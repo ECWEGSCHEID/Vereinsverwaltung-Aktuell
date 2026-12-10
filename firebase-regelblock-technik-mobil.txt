@@ -1,0 +1,27 @@
+// Mobilzugang › Technik (js/ecw-technik.js) – Stand V3.1.203
+// In die vorhandenen Firestore-Regeln unter match /databases/{database}/documents einfügen
+// (direkt nach dem Block match /technik/stockTvStatus). ecwPrintServer(), isAdmin() sind vorhanden.
+
+    // Druckstatus: meldet der ECWDRUCKSERVER (ecw_druckserver.py), lesen nur Administratoren.
+    match /technik/druckStatus {
+      allow get: if isAdmin();
+      allow create, update: if ecwPrintServer()
+        && request.resource.data.keys().hasOnly(['offeneAuftraege', 'letzteAuftraege', 'updatedAt'])
+        && request.resource.data.offeneAuftraege is list && request.resource.data.offeneAuftraege.size() <= 20
+        && request.resource.data.letzteAuftraege is list && request.resource.data.letzteAuftraege.size() <= 20
+        && request.resource.data.updatedAt == request.time;
+      allow list, delete: if false;
+    }
+
+    // StockTV-Schaltanfrage: legt nur ein Administrator an. Ausgeführt wird sie erst,
+    // wenn der Pi „steuerungBereit“ meldet (derzeit nicht eingerichtet → Knöpfe gesperrt).
+    match /technik/stockTvSteuerung {
+      allow get: if isAdmin();
+      allow create, update: if isAdmin()
+        && request.resource.data.keys().hasOnly(['aktiv', 'anfrageId', 'angefordertVon', 'angefordertAm'])
+        && request.resource.data.aktiv is bool
+        && request.resource.data.anfrageId is string && request.resource.data.anfrageId.size() <= 40
+        && request.resource.data.angefordertVon == request.auth.uid
+        && request.resource.data.angefordertAm == request.time;
+      allow list, delete: if false;
+    }

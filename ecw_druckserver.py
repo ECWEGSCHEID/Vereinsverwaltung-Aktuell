@@ -15,6 +15,7 @@ import re
 import subprocess
 import sys
 import tempfile
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -170,6 +171,61 @@ def render_pdf_pages(filename, directory):
     return pages
 
 
+# ---- Status für „Mobilzugang › Technik“ (technik/druckStatus) ----
+# Offene Aufträge kommen aus der Warteschlange, der Verlauf wird hier lokal mitgeschrieben
+# (die Firestore-Regeln erlauben dem Druckserver nur wartende Aufträge aufzulisten).
+STATUS_FILE = PATH / 'druckstatus.json'
+STATUS_NEU_MELDEN = 240   # spätestens alle 4 Minuten melden (Anzeige gilt 10 Minuten als aktuell)
+
+
+def status_laden():
+    try:
+        z = json.loads(STATUS_FILE.read_text(encoding='utf-8'))
+        return z if isinstance(z, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def status_speichern(z):
+    PATH.mkdir(parents=True, exist_ok=True, mode=0o700)
+    tmp = STATUS_FILE.with_suffix('.tmp')
+    tmp.write_text(json.dumps(z, ensure_ascii=False), encoding='utf-8')
+    os.replace(tmp, STATUS_FILE)
+
+
+def _fs(v):
+    if isinstance(v, bool): return {'booleanValue': v}
+    if isinstance(v, int): return {'integerValue': str(v)}
+    if isinstance(v, list): return {'arrayValue': {'values': [_fs(x) for x in v]}}
+    if isinstance(v, dict): return {'mapValue': {'fields': {k: _fs(x) for k, x in v.items()}}}
+    return {'stringValue': str(v)}
+
+
+def titel_zu(token, jobs):
+    try:
+        files = {f.get('id'): f.get('title') or f.get('name') for f in metadata(token).get('files', []) if isinstance(f, dict)}
+    except Exception:
+        files = {}
+    aus = []
+    for d in jobs:
+        f = {k: field(v) for k, v in d.get('fields', {}).items()}
+        aus.append({'titel': str(files.get(f.get('pdfId')) or 'Druckauftrag')[:80], 'status': 'wartend',
+                    'zeit': d.get('createTime', '')})
+    return aus
+
+
+def druckstatus_melden(token, offene, zustand):
+    inhalt = {'offeneAuftraege': offene[:20], 'letzteAuftraege': zustand.get('verlauf', [])[:20]}
+    sig = json.dumps(inhalt, sort_keys=True, ensure_ascii=False)
+    if sig == zustand.get('sig') and time.time() - float(zustand.get('gemeldet') or 0) < STATUS_NEU_MELDEN:
+        return
+    name = f'projects/{fb.PROJECT}/databases/(default)/documents/technik/druckStatus'
+    rest('POST', ':commit', token, {'writes': [{
+        'update': {'name': name, 'fields': {k: _fs(v) for k, v in inhalt.items()}},
+        'updateTransforms': [{'fieldPath': 'updatedAt', 'setToServerValue': 'REQUEST_TIME'}]}]})
+    zustand.update(sig=sig, gemeldet=time.time())
+
+
 def process_one(token, d, printer):
     name = d['name'].rsplit('/',1)[-1]
     if not JOB_PATTERN.fullmatch(name): raise ValueError('Ungültige Auftrags-ID')
@@ -244,9 +300,23 @@ def main():
         for d in jobs: print('Auftrag:', d['name'].rsplit('/',1)[-1])
         print('DRY RUN: Kein Druck und keine Änderung.')
         return
-    for d in jobs:
-        try: process_one(token, d, args.printer)
-        except Exception as e: print('AUFTRAGSFEHLER:', e)
+    zustand = status_laden()
+    offene = titel_zu(token, jobs)
+    for d, info in zip(jobs, offene):
+        try:
+            process_one(token, d, args.printer)
+            ergebnis = 'an Drucker übergeben'
+        except Exception as e:
+            print('AUFTRAGSFEHLER:', e)
+            ergebnis = 'Fehler'
+        eintrag = {'titel': info['titel'], 'status': ergebnis, 'zeit': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime())}
+        zustand['verlauf'] = [eintrag] + list(zustand.get('verlauf', []))[:19]
+    try:
+        verbleibend = titel_zu(token, query_waiting(token)) if jobs else []
+        druckstatus_melden(token, verbleibend, zustand)
+    except Exception as e:
+        print('Druckstatus nicht gemeldet:', e)
+    status_speichern(zustand)
 
 
 if __name__ == '__main__':
