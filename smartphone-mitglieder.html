@@ -65,8 +65,13 @@ main:has(#detail:not([hidden]) > #hall-panel:not([hidden])) header{
   margin:0 0 8px;
   font-size:clamp(20px,5vw,26px);
 }
-#hall-panel .hall-status{padding:6px 9px}
-#hall-panel .hall-lanes{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin:2px 0 6px}
+#hall-panel .hall-status{flex-direction:column;align-items:stretch;gap:2px;padding:10px 12px;text-align:center}
+#hall-panel .hall-status span{font-size:13px;color:#ccb;text-transform:uppercase;letter-spacing:.06em}
+#hall-panel .hall-status strong{font-size:34px;line-height:1.15;font-weight:800;letter-spacing:.02em}
+#hall-panel .hall-status.on{border-color:#3f8f3f;background:#1f3a22}
+#hall-panel .hall-status.off{border-color:#8f3f3f;background:#3a1f1f}
+#hall-status-detail,#hall-tv-detail{margin:4px 0 0}
+#hall-panel .hall-lanes{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin:8px 0 6px}
 #hall-panel .hall-lanes div{border:1px solid #665047;border-radius:8px;padding:4px 2px;text-align:center;font-size:12px;line-height:1.5;background:#302725}
 #hall-panel .hall-lanes b{display:block;font-size:12px}
 #hall-panel .hall-lanes .on{color:#7ee07e}#hall-panel .hall-lanes .off{color:#ff9b9b}#hall-panel .hall-lanes .unk{color:#aaa}
@@ -268,7 +273,7 @@ main:has(#menu:not([hidden])){
 #invitation-prev{margin:0 0 10px;background:#302529;border-color:#6f626b}
 [hidden]{display:none!important}
 </style>
-<script src="ecw-site-base.js?v=3.1.204.101226"></script>
+<script src="ecw-site-base.js?v=3.1.205.101226"></script>
 <script src="ecw-cup-results.js?v=20261121-meine"></script>
 <script src="js/ecw-meine-ergebnisse.js?v=18-antippen"></script>
 <script src="js/ecw-mein-ueberblick.js?v=9-pyramide-damen"></script>
@@ -365,6 +370,7 @@ main:has(#menu:not([hidden])){
 <div id="hall-panel" hidden>
 <div class="hall-status"><span>Hallenstatus</span><strong id="hall-status-text">Wird geladen …</strong></div>
 <p class="hint" id="hall-status-detail"></p>
+<p class="hint" id="hall-tv-detail"></p>
 <div id="hall-lanes" class="hall-lanes"></div>
 <h2 class="temperature-title">Temperaturanzeige</h2>
 <dl class="readings">
@@ -1238,7 +1244,7 @@ const restNumber = x => x?.integerValue !== undefined ? Number(x.integerValue) :
 async function loadHallStatus(signal) {
   const text = document.getElementById('hall-status-text');
   const detail = document.getElementById('hall-status-detail');
-  const show = (label, color, info) => { text.textContent = label; text.style.color = color || ''; detail.textContent = info || ''; };
+  const show = (label, color, info) => { text.textContent = label; text.style.color = color || ''; detail.textContent = info || ''; const box = text.parentElement; box.classList.toggle('on', label === 'Geöffnet'); box.classList.toggle('off', label === 'Geschlossen'); };
   show('Wird geladen …');
   const tvPromise = loadStockTv(signal);
   const lightByLane = {};
@@ -1269,7 +1275,12 @@ async function loadHallStatus(signal) {
     if (!signal.aborted) show('Unbekannt', '', 'Hallenstatus derzeit nicht verfügbar.');
   } finally {
     const tv = await tvPromise;
-    if (!signal.aborted) renderLanes(lightByLane, tv);
+    if (!signal.aborted) {
+      renderLanes(lightByLane, tv);
+      const tvOn = [1, 2, 3, 4].filter(n => tv[n] === 'on');
+      document.getElementById('hall-tv-detail').textContent = tvOn.length ? 'StockTV an: Bahn ' + tvOn.join(', ')
+        : [1, 2, 3, 4].every(n => tv[n] === 'off') ? 'StockTV: alle aus' : 'StockTV: kein aktueller Status';
+    }
   }
 }
 
