@@ -260,10 +260,10 @@ hr{border:0;border-top:1px solid var(--line);margin:18px 0}
     <label>Spieler *</label><select id="jmPlayer"><option value="">– Spieler wählen –</option></select>
     <label>Wertungsblatt *</label><select id="jmPeriod"></select>
     <div class="row">
-      <div><label>Durchgang 1</label><input id="jmD1" type="number" min="0" step="1" inputmode="numeric"></div>
-      <div><label>Durchgang 2</label><input id="jmD2" type="number" min="0" step="1" inputmode="numeric"></div>
-      <div><label>Durchgang 3</label><input id="jmD3" type="number" min="0" step="1" inputmode="numeric"></div>
-      <div><label>Durchgang 4</label><input id="jmD4" type="number" min="0" step="1" inputmode="numeric"></div>
+      <div><label>Durchgang 1</label><input id="jmD1" type="number" min="0" step="1" inputmode="numeric" placeholder="0"></div>
+      <div><label>Durchgang 2</label><input id="jmD2" type="number" min="0" step="1" inputmode="numeric" placeholder="0"></div>
+      <div><label>Durchgang 3</label><input id="jmD3" type="number" min="0" step="1" inputmode="numeric" placeholder="0"></div>
+      <div><label>Durchgang 4</label><input id="jmD4" type="number" min="0" step="1" inputmode="numeric" placeholder="0"></div>
     </div>
     <div class="sum">Gesamt: <span id="jmSum">0</span> Punkte</div>
     <div class="actions"><button class="primary" id="saveJmBtn" type="button">Ergebnis speichern</button></div>
@@ -2952,7 +2952,10 @@ async function saveJm(){
       },{merge:true});
       jmState=state;
     });
-    setStatus('jmStatus','Ergebnis erfolgreich gespeichert ✓ · Gesamt '+vals.reduce((a,b)=>a+b,0)+' Punkte','ok');
+    const name=(jmState.players[pi]&&jmState.players[pi].n)||$('jmPlayer').selectedOptions[0]?.textContent||'';
+    // Für den nächsten Eintrag leeren: Spieler zurücksetzen, die 4 Durchgänge auf 0 (leer), Wertungsblatt bleibt.
+    $('jmPlayer').value='';['jmD1','jmD2','jmD3','jmD4'].forEach(id=>$(id).value='');updateJmSum();
+    setStatus('jmStatus','Gespeichert ✓ '+name+' · Gesamt '+vals.reduce((a,b)=>a+b,0)+' Punkte – bereit für den nächsten Eintrag','ok');
   }catch(e){console.error(e);setStatus('jmStatus','Speichern fehlgeschlagen: '+(e.message||e),'err')}
 }
 
