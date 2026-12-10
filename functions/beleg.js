@@ -67,7 +67,7 @@ exports.ecwBelegLesen = onCall({region: 'europe-west3', maxInstances: 2, timeout
   await berechtigt(request);
   const e = eingabe(request.data);
   const key = ANTHROPIC_API_KEY.value();
-  if (!key) throw new HttpsError('failed-precondition', 'Die KI-Belegerkennung ist noch nicht eingerichtet (Secret ANTHROPIC_API_KEY fehlt).');
+  if (!key || key === 'nicht-eingerichtet') throw new HttpsError('failed-precondition', 'Die KI-Belegerkennung ist noch nicht eingerichtet (Secret ANTHROPIC_API_KEY fehlt).');
   const res = await fetch('https://api.anthropic.com/v1/messages', {
     method: 'POST',
     headers: {'content-type': 'application/json', 'x-api-key': key, 'anthropic-version': '2023-06-01'},

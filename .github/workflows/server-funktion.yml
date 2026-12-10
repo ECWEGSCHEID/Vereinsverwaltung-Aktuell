@@ -92,6 +92,13 @@ jobs:
           setsecret SMTP_PASSWORT_TURNIER "$SMTP_PASSWORT_TURNIER" ecwTurnierMail
           # KI-Belegerkennung der Finanzverwaltung (Anthropic-API-Schlüssel)
           setsecret ANTHROPIC_API_KEY "$ANTHROPIC_API_KEY" ecwBelegLesen
+          # Ohne KI-Schlüssel verlangt firebase-tools trotzdem einen Wert für ANTHROPIC_API_KEY, sonst scheitert
+          # die gesamte Bereitstellung. Dann einmalig einen Platzhalter hinterlegen (ecwBelegLesen meldet „nicht eingerichtet“).
+          if [ -z "$ANTHROPIC_API_KEY" ] && ! npx --yes firebase-tools@14 functions:secrets:access ANTHROPIC_API_KEY --project ec-wegscheid-verwaltung-neu >/dev/null 2>&1; then
+            if printf 'nicht-eingerichtet' | npx --yes firebase-tools@14 functions:secrets:set ANTHROPIC_API_KEY --data-file=- --project ec-wegscheid-verwaltung-neu --non-interactive --force; then
+              echo "Platzhalter für ANTHROPIC_API_KEY gesetzt – KI-Belegerkennung bleibt aus, alle anderen Funktionen werden bereitgestellt." >> "$GITHUB_STEP_SUMMARY"
+            fi
+          fi
           echo "list=$list" >> "$GITHUB_OUTPUT"
       - name: Server-Funktionen bereitstellen
         if: steps.secret.outputs.ok == 'true'

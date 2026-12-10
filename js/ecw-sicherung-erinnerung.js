@@ -122,7 +122,8 @@
         ? zeile('Cloud', datum(c.letzte.zeit) + ' (' + vorTagen(c.letzte.zeit) + ') · ' + plan + ' · ' + c.anzahl + ' vorhanden', Date.now() - Date.parse(c.letzte.zeit) > 9 * TAG)
         : zeile('Cloud', 'noch keine · ' + plan + (c.inArbeit ? ' · läuft gerade' : ''), !(c.zeitplan || []).length);
     } catch (e) {
-      html += zeile('Cloud', 'Status nicht abrufbar', true) + '<div class="small" style="opacity:.8">' + esc(e?.message || e) + '</div>';
+      const fehlt = /internal|not-found/i.test(String(e?.code || '') + ' ' + String(e?.message || ''));
+      html += zeile('Cloud', 'Status nicht abrufbar', true) + '<div class="small" style="opacity:.8">' + esc(fehlt ? 'Server-Funktion ecwSicherungsstatus ist noch nicht bereitgestellt.' : (e?.message || e)) + '</div>';
     }
     el.innerHTML = html;
     statusGezeigt = true; statusLaeuft = false;
