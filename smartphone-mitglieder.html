@@ -70,7 +70,8 @@ main:has(#detail:not([hidden]) > #hall-panel:not([hidden])) header{
 #hall-panel .hall-status strong{font-size:34px;line-height:1.15;font-weight:800;letter-spacing:.02em}
 #hall-panel .hall-status.on{border-color:#3f8f3f;background:#1f3a22}
 #hall-panel .hall-status.off{border-color:#8f3f3f;background:#3a1f1f}
-#hall-panel .hall-lanes{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin:2px 0 6px}
+#hall-status-detail,#hall-tv-detail{margin:4px 0 0}
+#hall-panel .hall-lanes{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin:8px 0 6px}
 #hall-panel .hall-lanes div{border:1px solid #665047;border-radius:8px;padding:4px 2px;text-align:center;font-size:12px;line-height:1.5;background:#302725}
 #hall-panel .hall-lanes b{display:block;font-size:12px}
 #hall-panel .hall-lanes .on{color:#7ee07e}#hall-panel .hall-lanes .off{color:#ff9b9b}#hall-panel .hall-lanes .unk{color:#aaa}
@@ -369,6 +370,7 @@ main:has(#menu:not([hidden])){
 <div id="hall-panel" hidden>
 <div class="hall-status"><span>Hallenstatus</span><strong id="hall-status-text">Wird geladen …</strong></div>
 <p class="hint" id="hall-status-detail"></p>
+<p class="hint" id="hall-tv-detail"></p>
 <div id="hall-lanes" class="hall-lanes"></div>
 <h2 class="temperature-title">Temperaturanzeige</h2>
 <dl class="readings">
@@ -1273,7 +1275,12 @@ async function loadHallStatus(signal) {
     if (!signal.aborted) show('Unbekannt', '', 'Hallenstatus derzeit nicht verfügbar.');
   } finally {
     const tv = await tvPromise;
-    if (!signal.aborted) renderLanes(lightByLane, tv);
+    if (!signal.aborted) {
+      renderLanes(lightByLane, tv);
+      const tvOn = [1, 2, 3, 4].filter(n => tv[n] === 'on');
+      document.getElementById('hall-tv-detail').textContent = tvOn.length ? 'StockTV an: Bahn ' + tvOn.join(', ')
+        : [1, 2, 3, 4].every(n => tv[n] === 'off') ? 'StockTV: alle aus' : 'StockTV: kein aktueller Status';
+    }
   }
 }
 
