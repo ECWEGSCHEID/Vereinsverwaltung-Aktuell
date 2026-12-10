@@ -101,7 +101,7 @@ function connectTelemetry(){
 }
 // ---------- Temperaturen: ThermoBeacon (Außen, Halle, Vereinsheim = Theke) + Homematic IP ----------
 let hmReport=null,hmError='Heizungsdaten werden geladen …',hmCached=false;
-const HM_ROOMS=[['anbau','Anbau'],['kueche','Küche'],['toiletten','Toiletten'],['theke','Theke']],HM_OPTIONAL=new Set(),TUER_RAEUME=new Set(['kueche','theke']),HM_FRESH=1500000/* Status kommt alle 10 Minuten (schont die Homematic-Cloud) */,SOLL_MIN=5,SOLL_MAX=22;
+const HM_ROOMS=[['anbau','Anbau'],['kueche','Küche'],['toiletten','Toiletten'],['theke','Theke']],HM_OPTIONAL=new Set(),TUER_RAEUME=new Set(['kueche','theke']),HM_FRESH=1800000/* Status kommt alle 20 Minuten (schont die Homematic-Cloud) */,SOLL_MIN=5,SOLL_MAX=22;
 const hmDraft={},hmMsg={};
 function parentWin(){try{return window.parent!==window?window.parent:null}catch(_){return null}}
 function canHeat(){const p=parentWin()?.appPermissions||{};return !infoOnly&&(p.admin===true||p.heizung===true);}
