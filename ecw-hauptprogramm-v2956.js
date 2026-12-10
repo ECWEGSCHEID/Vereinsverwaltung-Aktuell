@@ -1193,13 +1193,16 @@ async function exportAppBackup(){
       const st=documents.find(d=>d.path==='versammlungen/state')?.data;
       fixedDocs.versammlungenChunks=Array.isArray(st?.chunks)?st.chunks.filter(x=>typeof x==='string'):[];
     }
+    // Finanzen: Regeln erlauben nur state und archiv-JJJJ einzeln (keine Sammlungsabfrage)
+    if(name==='finanzen')fixedDocs.finanzen=['state'];
     if(name==='smartphoneFreigaben')fixedDocs.smartphoneFreigaben=documents.filter(d=>d.path.startsWith('users/')).map(d=>d.path.slice(6));
     if(Object.prototype.hasOwnProperty.call(fixedDocs,name)){
       counts[name]=0;
       for(const id of fixedDocs[name]){
         if(status)status.textContent='Sichere '+name+'/'+id+' …';
         const doc=await firestoreDb.collection(name).doc(id).get({source:'server'});
-        if(doc.exists){counts[name]++;documents.push({path:name+'/'+id,data:backupEncode(doc.data())});}
+        if(doc.exists){counts[name]++;documents.push({path:name+'/'+id,data:backupEncode(doc.data())});
+          if(name==='finanzen'&&id==='state')Object.keys(doc.data()?.data?.archiv||{}).forEach(y=>fixedDocs.finanzen.push('archiv-'+y));}
       }
     }else{
       const snap=await firestoreDb.collection(name).get({source:'server'});
@@ -1238,6 +1241,7 @@ async function exportAppBackup(){
    catch(e){ordnerHinweis='Speichern im Sicherungsordner fehlgeschlagen ('+e.message+') – die Sicherung wird heruntergeladen. ';ablage='';}
   }
   if(!ablage)backupDownload(zipBlob,zipName);
+  try{appBackupOrtAnzeigen();}catch(e){}
   const dauerSek=Math.max(1,Math.round((Date.now()-Date.parse(startedAt))/1000));
    // Zeitpunkt und Dauer für die Erinnerung beim Öffnen der Vereinsverwaltung merken (js/ecw-sicherung-erinnerung.js)
    try{await firestoreDb.collection('appSettings').doc('datensicherung').set({letzteZip:new Date().toISOString(),dauerSek,von:String(firebaseAuthUser?.email||''),appVersion:APP_VERSION,uebersprungen:skippedCollections,ablage:ablage?'onedrive':'download'},{merge:true});window.ecwSicherungErinnerung?.erledigt?.();}catch(e){console.warn('Sicherungszeitpunkt nicht gespeichert:',e);}
