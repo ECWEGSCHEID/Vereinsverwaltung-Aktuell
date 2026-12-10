@@ -1057,7 +1057,10 @@ function applyAppPermissionsUI(){
   updateWhiteboardKioskUI();
   try{if(typeof shRender==='function')shRender()}catch(e){}
 }
-const APP_BACKUP_COLLECTIONS=['users','tournamentPlanner','tournamentInvitations','ownTournamentInvitations','pressReports','news','photos','sponsorPhotos','teams','turniere','vereine','meldungen','einstellungen','ecw','linkPreferences','appSettings','soloPyramide','liveStartlisten','turnierauswertung','turnierWirtschaftlichkeit','turnierWirtschaftlichkeitSicherungen','finanzen'];
+const APP_BACKUP_COLLECTIONS=['users','tournamentPlanner','tournamentInvitations','ownTournamentInvitations','pressReports','news','photos','sponsorPhotos','teams','turniere','vereine','meldungen','einstellungen','ecw','linkPreferences','appSettings','soloPyramide','liveStartlisten','turnierauswertung','turnierWirtschaftlichkeit','turnierWirtschaftlichkeitSicherungen','finanzen',
+ 'finanzpruefung','versammlungen','versammlungenChunks','versammlungenMobile','schussbewertung','wechselSpielsystem','meisterschaftsFotos','smartphoneFreigaben','smartphoneBetrieb','adminChecklists'];
+// Ab V3.1.199 ergänzt; fehlt hier eine Berechtigung, wird der Bereich übersprungen statt die ganze Sicherung abzubrechen.
+const APP_BACKUP_OPTIONAL=['turnierWirtschaftlichkeit','turnierWirtschaftlichkeitSicherungen','finanzen','finanzpruefung','versammlungen','versammlungenChunks','versammlungenMobile','schussbewertung','wechselSpielsystem','meisterschaftsFotos','smartphoneFreigaben','smartphoneBetrieb','adminChecklists'];
 let appBackupBusy=false;
 function backupDateLabel(){return new Intl.DateTimeFormat('de-DE',{timeZone:'Europe/Berlin',day:'2-digit',month:'2-digit',year:'numeric'}).format(new Date()).replace(/\./g,'_');}
 function backupEncode(value){
@@ -1136,8 +1139,17 @@ async function exportAppBackup(){
     const fixedDocs={
       ecw:['state','publicMembers'],
       linkPreferences:['config'],
-      soloPyramide:['state']
+      soloPyramide:['state','frauen'],
+      versammlungen:['state'],
+      smartphoneBetrieb:['soloPyramide','soloPyramideFrauen','wettbewerbe'],
+      adminChecklists:['state']
     };
+    // Versammlungs-Blöcke (versammlungenChunks) und Smartphone-Freigaben je Benutzer dürfen nur einzeln gelesen werden.
+    if(name==='versammlungenChunks'){
+      const st=documents.find(d=>d.path==='versammlungen/state')?.data;
+      fixedDocs.versammlungenChunks=Array.isArray(st?.chunks)?st.chunks.filter(x=>typeof x==='string'):[];
+    }
+    if(name==='smartphoneFreigaben')fixedDocs.smartphoneFreigaben=documents.filter(d=>d.path.startsWith('users/')).map(d=>d.path.slice(6));
     if(Object.prototype.hasOwnProperty.call(fixedDocs,name)){
       counts[name]=0;
       for(const id of fixedDocs[name]){
@@ -1153,7 +1165,7 @@ async function exportAppBackup(){
    }catch(collectionError){
      const reason=collectionError?.message||String(collectionError);
      const code=collectionError?.code||'unbekannter Fehler';
-     if(['turnierWirtschaftlichkeit','turnierWirtschaftlichkeitSicherungen','finanzen'].includes(name) && (code==='permission-denied'||/missing or insufficient permissions/i.test(reason))){
+     if(APP_BACKUP_OPTIONAL.includes(name) && (code==='permission-denied'||/missing or insufficient permissions/i.test(reason))){
        skippedCollections.push(name);counts[name]='NICHT GESICHERT (Firebase-Berechtigung fehlt)';continue;
      }
      throw new Error('Firestore-Zugriff bei „'+name+'“ fehlgeschlagen ('+code+'): '+reason);
@@ -1175,6 +1187,8 @@ async function exportAppBackup(){
   add('Sicherungsprotokoll_'+label+'.json',{appVersion:APP_VERSION,projectId:firebaseConfig.projectId,startedAt,completedAt:new Date().toISOString(),collections:counts,skippedCollections,localMediaCount:media.length,scope:'Alle zugänglichen bekannten Sammlungen der App und lokale App-Daten dieses Browsers; nicht gesicherte Sammlungen stehen unter skippedCollections.',excluded:['Firebase Authentication samt Passwort-Hashes','veröffentlichte Regeln und Indizes','Cloud Storage außerhalb der App','Realtime Database','Hosting','andere Browser und Geräte'],consistentSnapshot:false});
   entries.push({name:'HINWEISE.txt',content:(skippedCollections.length?'ACHTUNG: Nicht gesicherte Sammlungen: '+skippedCollections.join(', ')+'. Diese Finanzdaten bitte separat sichern, sobald Firebase-Berechtigungen eingerichtet sind.\n\n':'')+'App-Datensicherung '+APP_VERSION+'. Mit dem Versionspaket gemeinsam aufbewahren. Authentication-Konten separat exportieren. Die Mitglieder-JSON kann bei fehlendem ecw/state über die Übernahmefunktion eingelesen werden. Für eine vollständige Wiederherstellung siehe Anleitung. Benutzerrechte sind Firestore-Profile; sie enthalten keine Firebase-Anmeldepasswörter.'});
   backupDownload(backupZip(entries),'EC_Wegscheid_App_Datensicherung_'+label+'.zip');
+   // Zeitpunkt für die Erinnerung beim Öffnen der Vereinsverwaltung merken (js/ecw-sicherung-erinnerung.js)
+   try{await firestoreDb.collection('appSettings').doc('datensicherung').set({letzteZip:new Date().toISOString(),von:String(firebaseAuthUser?.email||''),appVersion:APP_VERSION,uebersprungen:skippedCollections},{merge:true});window.ecwSicherungErinnerung?.erledigt?.();}catch(e){console.warn('Sicherungszeitpunkt nicht gespeichert:',e);}
   if(status)status.textContent=(skippedCollections.length?'Teilsicherung erstellt! NICHT gesichert: '+skippedCollections.join(', ')+'. ':'Sicherung erstellt: ')+documents.length+' Dokumente, '+members.data.members.length+' Mitglieder, '+media.length+' lokale Mediendateien. ZIP im Downloadordner gemeinsam mit dem Versionspaket ablegen.';
  }catch(e){if(status)status.textContent='Sicherung abgebrochen: '+e.message;}
  finally{appBackupBusy=false;if(button)button.disabled=false;}
