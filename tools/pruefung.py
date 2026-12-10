@@ -8,11 +8,13 @@ Prüft das Repository auf
     - neue Dateien über 1 MB, die nicht in tools/pruefung-ausnahmen.txt stehen
     - beschädigte Bilder (PNG mit falscher Prüfsumme, JPEG ohne Anfang/Ende),
       auch in eingebetteten data:image-Bildern
-    - JavaScript-Dateien mit Syntaxfehlern (wenn node vorhanden ist)
+    - JavaScript-Dateien und Skripte in HTML-Seiten mit Syntaxfehlern (wenn node vorhanden ist)
+    - ecw-site-base.js ohne Versionsparameter ?v=…
     - ungültige JSON-Dateien
   HINWEIS (Prüfung läuft weiter):
     - Dateien mit identischem Inhalt
     - große eingebettete Bilder (data:image über 100 KB)
+    - dieselbe Datei mit unterschiedlichem ?v=… auf verschiedenen Seiten
 
 Aufruf:  python3 tools/pruefung.py [Ordner]
 """
@@ -193,6 +195,43 @@ def main():
                 fehler.append(f'{rel(p)}: JavaScript-Syntaxfehler – {zeile}')
     else:
         hinweise.append('node nicht gefunden – JavaScript-Syntax nicht geprüft')
+
+    # Skripte direkt in HTML-Seiten (<script>…</script> ohne src) ebenfalls auf Syntax prüfen.
+    if shutil.which('node'):
+        import tempfile
+        with tempfile.TemporaryDirectory() as tmp:
+            for p in alle_dateien():
+                if not p.endswith(('.html', '.htm')):
+                    continue
+                text = open(p, encoding='utf-8', errors='replace').read()
+                for i, m in enumerate(re.finditer(r'<script(?![^>]*\bsrc=)([^>]*)>(.*?)</script>', text, re.S | re.I)):
+                    attrs, code = m.group(1).lower(), m.group(2)
+                    if not code.strip() or 'json' in attrs or 'text/template' in attrs:
+                        continue
+                    datei = os.path.join(tmp, f'inline_{i}' + ('.mjs' if 'module' in attrs else '.js'))
+                    open(datei, 'w', encoding='utf-8').write(code)
+                    e = subprocess.run(['node', '--check', datei], capture_output=True, text=True)
+                    if e.returncode:
+                        zeile = text.count('\n', 0, m.start()) + 1
+                        meldung = next((z for z in e.stderr.splitlines() if 'Error' in z), '?')
+                        fehler.append(f'{rel(p)}: Skript ab Zeile {zeile} – JavaScript-Syntaxfehler – {meldung}')
+
+    # ecw-site-base.js trägt die Versionsnummer und ändert sich bei jeder Version:
+    # ohne ?v=… zeigen Browser nach einem Update kurzzeitig noch die alte Version.
+    for p in alle_dateien():
+        if p.endswith('.html') and re.search(r'src="ecw-site-base\.js"', open(p, encoding='utf-8', errors='replace').read()):
+            fehler.append(f'{rel(p)}: ecw-site-base.js ohne ?v=… eingebunden (tools/version-erhoehen.py pflegt den Parameter)')
+
+    # Dieselbe Datei auf verschiedenen Seiten mit unterschiedlichem ?v=… deutet auf ein vergessenes Update hin.
+    versionen = {}
+    for p in alle_dateien():
+        if p.endswith('.html'):
+            for m in re.finditer(r'(?:src|href)="([^":?]+\.(?:js|mjs|css))\?v=([^"]+)"', open(p, encoding='utf-8', errors='replace').read()):
+                ziel = os.path.normpath(os.path.join(os.path.dirname(p), m.group(1)))
+                versionen.setdefault(rel(ziel), set()).add(m.group(2))
+    for datei, vs in sorted(versionen.items()):
+        if len(vs) > 1 and not datei.endswith('ecw-site-base.js'):
+            hinweise.append(f'{datei} wird mit unterschiedlichen Versionen geladen: ' + ', '.join(sorted(vs)))
 
     # Versionsstand: version.json und ecw-site-base.js müssen übereinstimmen,
     # sonst zeigen Handys eine falsche Version bzw. laden Änderungen nicht neu.

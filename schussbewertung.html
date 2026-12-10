@@ -11,11 +11,11 @@
 <link rel="icon" type="image/png" sizes="512x512" href="icon-512.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <title>EC Wegscheid – Schussbewertung</title>
-<!-- Schussbewertung V0.4 TEST für Handy und Tablet (nicht Whiteboard).
+<!-- Schussbewertung V0.5 TEST für Handy und Tablet (nicht Whiteboard).
      Ebenen und Punkte laut Dokument „Schussbewertung – Punktevergabe“ (Maß, Wabbeln, Ansteller, Schuss).
      Mehrere Spiele (1–8) derselben Mannschaften, Kehrenergebnis 0–4 je Mannschaft, Gegner bewerten Ja/Nein.
      Speicherung: Firebase schussbewertung/spiel-JJJJMMTT-hhmmss-xxxx + Zwischenspeicher im Browser. -->
-<script src="ecw-site-base.js?v=3.1.195.081226"></script>
+<script src="ecw-site-base.js?v=3.1.197.101226"></script>
 <script src="https://www.gstatic.com/firebasejs/12.1.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/12.1.0/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/12.1.0/firebase-firestore-compat.js"></script>
@@ -109,7 +109,7 @@ nav.bottom button.on{background:#ffffff14;border-color:#ff5555}
 <body>
 <header>
   <button type="button" id="back" aria-label="Zurück">←</button>
-  <h1>Schussbewertung<small id="sub">EC Wegscheid · V0.4 TEST</small></h1>
+  <h1>Schussbewertung<small id="sub">EC Wegscheid · V0.5 TEST</small></h1>
   <div id="cloud" role="status" aria-live="polite">Speicher wird geprüft …</div>
 </header>
 <main>
@@ -193,6 +193,13 @@ const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const pad=n=>String(n).padStart(2,'0');
 const today=()=>{const d=new Date();return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())};
 const LOCAL='ecw-schussbewertung-v2';
+/* Ein Spiel wird immer nur auf EINEM Gerät bewertet. Das Gerät, das bewertet, trägt sich im Spiel ein
+   (geraet.id) und meldet sich jede Minute. Andere Geräte können das Spiel nur ansehen, bis das Spiel
+   beendet ist oder sich das Gerät 3 Minuten nicht mehr gemeldet hat. */
+const SPERRE_MS=180000;
+const GERAET=(()=>{try{let g=localStorage.getItem('ecw-schussbewertung-geraet');if(!g){g=Math.random().toString(36).slice(2,12);localStorage.setItem('ecw-schussbewertung-geraet',g)}return g}catch(e){return Math.random().toString(36).slice(2,12)}})();
+const fremdGesperrt=s=>!!(s&&!s.finished&&s.geraet&&s.geraet.id!==GERAET&&Date.now()-Number(s.geraet.ts||0)<SPERRE_MS);
+let nurAnsicht=false;
 
 /* ---------- Ebenen und Punkte (Dokument „Schussbewertung – Punktevergabe“) ---------- */
 const HAT=(a,b)=>({q:'Hat er das Maß?',opts:[{k:'hat',l:'Hat',p:a},{k:'hatnicht',l:'Hat nicht',p:b}]});
@@ -243,6 +250,7 @@ function newId(d){const n=new Date(),r=Math.random().toString(36).slice(2,6).rep
 
 function show(v){
   if(v==='play'&&!S)v='start';
+  if(v==='play'&&nurAnsicht){v='stats';sperrHinweis()}
   view=v;['start','play','stats'].forEach(x=>$('#v-'+x).hidden=x!==v);
   $$('nav.bottom button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));
   $('nav.bottom [data-v="play"]').disabled=!S;
@@ -293,7 +301,7 @@ $('#startBtn').onclick=()=>{
   if(new Set(all).size!==all.length){err.textContent='Jeder Spieler darf nur einmal vorkommen.';return}
   const date=$('#date').value||today();
   S={v:2,id:newId(date),date,teams,rate,oppStocks:rateOpp?0:+($('#oppStocks')?.dataset.stocks||4),spiele:+$('#spiele').value,kehren:+$('#kehren').value,cur:{g:1,k:1},throws:[],results:{},finished:false,createdAt:Date.now()};
-  save();show('play');
+  nurAnsicht=false;save();show('play');
 };
 
 /* ---------- Erfassung ---------- */
@@ -416,11 +424,15 @@ $('#printBtn').onclick=()=>{try{window.print()}catch(e){}};
 
 /* ---------- Spieleliste ---------- */
 function renderStart(){
-  $('#sub').textContent='EC Wegscheid · V0.4 TEST';
+  $('#sub').textContent='EC Wegscheid · V0.5 TEST';
   const map=new Map(allGames.map(s=>[s.id,s]));if(S)map.set(S.id,S);
   const list=[...map.values()].sort((a,b)=>String(b.date).localeCompare(String(a.date))||(b.createdAt||0)-(a.createdAt||0)).slice(0,30);
   $('#games').innerHTML=list.length?list.map(s=>'<button type="button" data-g="'+esc(s.id)+'"><span><b>'+esc(s.teams[0].name)+' – '+esc(s.teams[1].name)+'</b><br><small>'+new Date(s.date).toLocaleDateString('de-DE')+' · '+s.throws.filter(w=>!w.opp).length+' Stöcke · '+(s.finished?'beendet':'Spiel '+s.cur.g+', Kehre '+s.cur.k)+'</small></span><span>'+(S&&S.id===s.id?'geöffnet':'öffnen ›')+'</span></button>').join(''):'<p class="hint">Noch keine Spiele.</p>';
-  $$('#games [data-g]').forEach(b=>b.onclick=()=>{const s=map.get(b.dataset.g);if(!s)return;S=JSON.parse(JSON.stringify(s));saveLocal();show(s.finished?'stats':'play')});
+  $$('#games [data-g]').forEach(b=>b.onclick=async()=>{let s=map.get(b.dataset.g);if(!s)return;
+    if(S&&S.id!==s.id&&!nurAnsicht)freigeben();
+    if(cloud.ready){try{const d=await cloud.db.collection('schussbewertung').doc(s.id).get({source:'server'});if(d.exists){const f=JSON.parse(d.data().data);if(valid(f))s=f}}catch(e){}}
+    S=JSON.parse(JSON.stringify(s));nurAnsicht=fremdGesperrt(S);if(!nurAnsicht)saveLocal();
+    if(nurAnsicht){show('stats');sperrHinweis()}else{if(!S.finished)save();show(S.finished?'stats':'play')}});
 }
 
 /* ---------- Speicherung ---------- */
@@ -429,15 +441,28 @@ const cloud={db:null,user:null,ready:false};
 function cloudState(t,c){const e=$('#cloud');e.textContent=t;e.className=c||''}
 function valid(s){return s&&s.v===2&&typeof s.id==='string'&&/^spiel-\d{8}-\d{6}-[a-z0-9]{4}$/.test(s.id)&&Array.isArray(s.teams)&&s.teams.length===2&&Array.isArray(s.throws)&&s.cur}
 function saveLocal(){try{localStorage.setItem(LOCAL,JSON.stringify({current:S}))}catch(e){}}
+function sperrHinweis(){cloudState('🔒 Dieses Spiel wird gerade auf einem anderen Gerät bewertet – hier nur Ansicht','err')}
+function freigeben(){/* eigene Sperre beim Wechsel zu einem anderen Spiel aufheben */
+  if(!S||!cloud.ready||nurAnsicht||!S.geraet||S.geraet.id!==GERAET)return;const s=JSON.parse(JSON.stringify(S));s.geraet=null;
+  const ref=cloud.db.collection('schussbewertung').doc(s.id);
+  cloud.db.runTransaction(async tx=>{const d=await tx.get(ref);if(d.exists){const f=JSON.parse(d.data().data);if(f.geraet&&f.geraet.id!==GERAET)return}
+    tx.set(ref,{data:JSON.stringify(s),revision:Math.max(1,s.throws.length),updatedAt:firebase.firestore.FieldValue.serverTimestamp(),updatedBy:cloud.user.uid})}).catch(()=>{});
+}
 let saveTimer=0;
 function save(){
-  if(!S)return;S.updatedAt=Date.now();saveLocal();
+  if(!S||nurAnsicht)return;S.updatedAt=Date.now();S.geraet=S.finished?null:{id:GERAET,ts:Date.now()};saveLocal();
   if(!cloud.ready){cloudState('Nur in diesem Browser gespeichert','warn');return}
   clearTimeout(saveTimer);cloudState('Speichere …');const s=JSON.parse(JSON.stringify(S));
-  saveTimer=setTimeout(()=>{cloud.db.collection('schussbewertung').doc(s.id).set({data:JSON.stringify(s),revision:Math.max(1,s.throws.length),updatedAt:firebase.firestore.FieldValue.serverTimestamp(),updatedBy:cloud.user.uid})
+  saveTimer=setTimeout(()=>{const ref=cloud.db.collection('schussbewertung').doc(s.id);
+    cloud.db.runTransaction(async tx=>{const d=await tx.get(ref);
+      if(d.exists){let f=null;try{f=JSON.parse(d.data().data)}catch(e){}if(fremdGesperrt(f)){const x=Error('gesperrt');x.spiel=f;throw x}}
+      tx.set(ref,{data:JSON.stringify(s),revision:Math.max(1,s.throws.length),updatedAt:firebase.firestore.FieldValue.serverTimestamp(),updatedBy:cloud.user.uid})})
     .then(()=>{cloudState('☁ Gespeichert '+new Date().toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'}));const i=allGames.findIndex(x=>x.id===s.id);if(i>=0)allGames[i]=s;else allGames.push(s)})
-    .catch(e=>{console.error('Schussbewertung – Speichern',e);cloudState(e.code==='permission-denied'?'Kein Firebase-Zugriff · nur im Browser':'Speichern fehlgeschlagen · nur im Browser','err')})},400);
+    .catch(e=>{if(e.message==='gesperrt'&&e.spiel&&S&&S.id===s.id){S=e.spiel;nurAnsicht=true;try{localStorage.removeItem(LOCAL)}catch(x){}show('stats');sperrHinweis();return}
+      console.error('Schussbewertung – Speichern',e);cloudState(e.code==='permission-denied'?'Kein Firebase-Zugriff · nur im Browser':'Speichern fehlgeschlagen · nur im Browser','err')})},400);
 }
+/* Lebenszeichen: solange hier bewertet wird, jede Minute die Sperre erneuern. */
+setInterval(()=>{if(S&&!S.finished&&!nurAnsicht&&cloud.ready&&view==='play'&&!document.hidden)save()},60000);
 async function loadRoster(){
   try{const s=await cloud.db.collection('appSettings').doc('playerList').get();const rows=s.exists&&Array.isArray(s.data().players)?s.data().players:[],names=new Map();
     for(const r of rows){const n=typeof r==='string'?r:r&&r.name;if(typeof n!=='string')continue;const c=n.trim().replace(/\s+/g,' ').slice(0,40);if(!c||/^x$/i.test(c))continue;names.set(c.toLocaleLowerCase('de'),c)}
@@ -445,7 +470,7 @@ async function loadRoster(){
 }
 async function loadGames(){
   try{const snap=await cloud.db.collection('schussbewertung').limit(500).get();const list=[];snap.forEach(d=>{try{const s=JSON.parse(d.data().data);if(valid(s))list.push(s)}catch(e){}});allGames=list;
-    if(S){const r=allGames.find(x=>x.id===S.id);if(!r||(S.updatedAt||0)>(r.updatedAt||0))save()}
+    if(S&&!nurAnsicht){const r=allGames.find(x=>x.id===S.id);if(r&&fremdGesperrt(r)){S=r;nurAnsicht=true;if(view==='play')show('stats');sperrHinweis()}else if(!r||(S.updatedAt||0)>(r.updatedAt||0))save()}
     if(view==='start')renderStart();if(view==='stats')renderStats();
   }catch(e){cloud.ready=false;cloudState(e.code==='permission-denied'?'Kein Firebase-Zugriff · nur im Browser':'Firebase nicht erreichbar · nur im Browser','err')}
 }

@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="de">
 <head>
-<script src="ecw-site-base.js?v=3.1.195.081226"></script>
+<script src="ecw-site-base.js?v=3.1.197.101226"></script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Finanzverwaltung EC Wegscheid</title>
@@ -175,6 +175,7 @@ tr.u td{color:var(--mut)}
 <section id="v-bericht">
   <details class="fi-help noprint"><summary><span class="fi-info" aria-hidden="true">i</span> Bedienung &amp; Steuerhinweise</summary><div class="fi-help-body"><div><h3>So geht's</h3><ol><li>Berichtsjahr wählen. Alle Buchungen, Kategorien, Anfangs- und Endbestände kontrollieren.</li><li>Kontenabgleich prüfen und gegebenenfalls Differenzen klären.</li><li>PDF erstellen: Im Druckdialog „Als PDF speichern“ wählen. CSV exportiert das Kassabuch für das Steuerbüro.</li><li>Anfangsbestände des Folgejahres werden übernommen, sofern keine manuelle Vorgabe besteht.</li></ol></div><div><h3>Steuertipps für den Verein</h3><ul><li>Die Aufteilung nach steuerlichen Bereichen und die USt-Quartalsübersicht sind Arbeitsunterlagen, keine fertige Steuererklärung.</li><li>Die errechnete Vorsteuer vor Übernahme in die Umsatzsteuererklärung prüfen.</li><li>Buchungsbelege regelmäßig acht Jahre, Bücher und Jahresabschlüsse grundsätzlich zehn Jahre, bestimmte sonstige Unterlagen sechs Jahre aufbewahren; Ausnahmen und offene Verfahren beachten.</li></ul><p class="note">Quellen: <a href="https://www.gesetze-im-internet.de/ao_1977/__147.html" target="_blank" rel="noopener noreferrer">§ 147 AO</a> · <a href="https://www.gesetze-im-internet.de/ustg_1980/__15.html" target="_blank" rel="noopener noreferrer">§ 15 UStG</a></p></div><p class="fi-help-note">Rechtsstand: 07.12.2026 (Deutschland). Orientierung, keine individuelle Steuerberatung. Zuordnung, Steuersätze und Sonderfälle bitte mit dem Steuerbüro abstimmen; für Folgejahre Rechtsstand prüfen.</p></div></details><div class="rbar noprint"><button class="pri" id="r-print">Drucken / als PDF speichern</button><button id="r-pdf" title="PDF im Druckdialog speichern">PDF erstellen</button><button id="r-csv">Kassabuch als CSV</button><span class="note" id="r-msg"></span></div>
   <div class="rep" id="rep"></div>
+  <div class="box noprint" id="abschluss"></div>
 </section>
 
 <style>
@@ -256,14 +257,55 @@ function guard(title,text,actions=[]){document.documentElement.classList.remove(
 function unlock(){document.documentElement.classList.add('fi-ok');$('#guard').hidden=true;fiReady=true;fiErr=false;
   $('#s-imp').disabled=!fiAdmin;$('#s-file').disabled=!fiAdmin;$('#s-clear').disabled=!fiAdmin;$('#s-filelabel').title=fiAdmin?'':'Nur Administratoren';
   $$('#nav a').forEach(a=>a.hidden=fiReviewer&&a.getAttribute('href')!=='#pruefung');$('#audit-save').disabled=!fiAudit;status('Firebase verbunden · '+(fiUser.email||fiUser.uid)+' · '+(fiAdmin?'Administrator':fiReviewer?'Kassenprüfung':'Berechtigung Finanzen'));Y=null;renderAll();route();kiStatus();ordnerStatus();if(!fiReviewer&&autoRecurring())renderAll()}
+/* ---- Einzelzugriff: immer nur EIN Gerät/Benutzer arbeitet in der Finanzverwaltung ----
+   Das arbeitende Gerät trägt sich in finanzen/state als „sitzung“ ein und meldet sich jede Minute.
+   Ein zweites Gerät bekommt eine Meldung und kann das Modul nicht laden, bis die Sitzung beendet
+   ist oder sich 3 Minuten nicht mehr gemeldet hat. Kassenprüfer schreiben nicht und belegen nichts. */
+const SITZUNG_MS=180000;
+const GERAET=(()=>{try{let g=sessionStorage.getItem('ecw-finanzen-geraet');if(!g){g=uid()+uid();sessionStorage.setItem('ecw-finanzen-geraet',g)}return g}catch(e){return uid()+uid()}})();
+let sitzungTimer=0;
+const sitzungFremd=x=>!!(x&&x.geraet&&x.geraet!==GERAET&&Date.now()-Number(x.ts||0)<SITZUNG_MS);
+const sitzungDaten=()=>({uid:fiUser.uid,name:String(fiUser.email||fiUser.uid).slice(0,80),geraet:GERAET,ts:Date.now()});
+const zeitText=ms=>new Date(Number(ms)||0).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'});
+async function sitzungBelegen(){
+  if(fiReviewer){const x=(await fiRef().get({source:'server'})).data()?.sitzung;return sitzungFremd(x)?x:null}
+  let fremd=null;
+  await fiDb.runTransaction(async tx=>{const x=(await tx.get(fiRef())).data()?.sitzung;if(sitzungFremd(x)){fremd=x;return}tx.update(fiRef(),{sitzung:sitzungDaten()})});
+  return fremd;
+}
+function sitzungBesetzt(x){guard('Finanzverwaltung bereits geöffnet','Die Finanzverwaltung ist gerade von '+(x.name||'einem anderen Benutzer')+' geöffnet (zuletzt aktiv '+zeitText(x.ts)+' Uhr). Es kann immer nur eine Person gleichzeitig damit arbeiten. Bitte später erneut versuchen – spätestens 3 Minuten nach dem Schließen ist sie wieder frei.',[['Erneut versuchen',()=>location.reload()],['Zur Vereinsverwaltung',()=>{location.href='index.html'},'']]);status('Bereits geöffnet von '+(x.name||'anderem Benutzer'))}
+function sitzungVerloren(x){fiErr=true;fiReady=false;clearInterval(sitzungTimer);guard('Finanzverwaltung auf anderem Gerät geöffnet','Die Finanzverwaltung wurde inzwischen von '+(x.name||'einem anderen Benutzer')+' geöffnet. Hier wird nichts mehr gespeichert.',[['Seite neu laden',()=>location.reload()]])}
+function sitzungHalten(){clearInterval(sitzungTimer);if(fiReviewer)return;
+  sitzungTimer=setInterval(async()=>{if(!fiReady||fiErr)return;try{let verloren=null;
+    await fiDb.runTransaction(async tx=>{const x=(await tx.get(fiRef())).data()?.sitzung;if(x&&x.geraet!==GERAET){verloren=x;return}tx.update(fiRef(),{sitzung:sitzungDaten()})});
+    if(verloren)sitzungVerloren(verloren)}catch(e){}},60000)}
+window.addEventListener('pagehide',()=>{if(fiReady&&!fiErr&&!fiReviewer&&fiDb){try{fiRef().update({sitzung:null})}catch(e){}}});
+
+/* ---- Jahressperre: gesperrte Jahre (S.gesperrt) sind unveränderlich ---- */
+const gesperrt=y=>!!(S.gesperrt&&S.gesperrt[String(y)]);
+const archiviert=y=>!!(S.archiv&&S.archiv[String(y)]);
+const buchungKern=b=>JSON.stringify([b.d,b.art,b.k,b.zk,b.kat,b.betrag,b.beleg,b.text,b.ust]);
+function sperrVerstoss(before){
+  const vorher=before.gesperrt||{},war=y=>!!vorher[String(y)];
+  for(const y of Object.keys(vorher))if(!S.gesperrt||!S.gesperrt[y])return y;
+  for(const y of Object.keys(vorher))if(JSON.stringify((before.anf||{})[y]??null)!==JSON.stringify((S.anf||{})[y]??null))return y;
+  const prev=new Map((before.b||[]).map(b=>[b.id,b]));
+  for(const b of S.b){const p=prev.get(b.id);prev.delete(b.id);
+    if(!p){if(war(b.d.slice(0,4)))return b.d.slice(0,4)}
+    else if(buchungKern(p)!==buchungKern(b)&&(war(b.d.slice(0,4))||war(p.d.slice(0,4))))return war(p.d.slice(0,4))?p.d.slice(0,4):b.d.slice(0,4)}
+  for(const p of prev.values())if(war(p.d.slice(0,4)))return p.d.slice(0,4);
+  return '';
+}
 function save(){
   if(!fiReady||fiErr||fiReviewer)return;
+  {const v=sperrVerstoss(JSON.parse(lastFinanceSnapshot||'{}'));if(v){S=JSON.parse(lastFinanceSnapshot);alert('Das Jahr '+v+' ist abgeschlossen und gesperrt. Die Änderung wurde NICHT gespeichert.');renderAll();return}}
   const before=JSON.parse(lastFinanceSnapshot||'{}'),prev=new Map((before.b||[]).map(b=>[b.id,b])),next=new Map(S.b.map(b=>[b.id,b])),changes=[];for(const [id,b] of next){if(!prev.has(id))changes.push('Buchung angelegt: '+b.beleg);else if(JSON.stringify(b)!==JSON.stringify(prev.get(id)))changes.push('Buchung geändert: '+b.beleg)}for(const [id,b] of prev)if(!next.has(id))changes.push('Buchung entfernt: '+b.beleg);S.log=[...(S.log||[]),{t:new Date().toISOString(),u:fiUser.uid,a:changes.length?changes.slice(0,20).join('; ')+(changes.length>20?' …':''):'Einstellungen / Planwerte / Vorlagen geändert'}].slice(-200);lastFinanceSnapshot=JSON.stringify(S);
   const payload=JSON.parse(JSON.stringify(S));
   status('Speichere in Firebase …');
   fiChain=fiChain.then(async()=>{
     if(fiErr)return;const next=fiRev+1;
     await fiDb.runTransaction(async tx=>{const snap=await tx.get(fiRef());
+      if(snap.exists&&snap.data().sitzung&&snap.data().sitzung.geraet!==GERAET)throw Error('Die Finanzverwaltung wurde inzwischen auf einem anderen Gerät geöffnet. Zum Schutz der Daten wird nichts überschrieben.');
       if(!snap.exists||Number(snap.data().revision)!==fiRev)throw Error('Zwischenzeitliche Änderung durch einen anderen Benutzer erkannt. Zum Schutz der Daten wird nichts überschrieben. Bitte neu laden.');
       tx.update(fiRef(),{data:payload,revision:next,updatedAt:firebase.firestore.FieldValue.serverTimestamp(),updatedBy:fiUser.uid})});
     fiRev=next;status('In Firebase gespeichert · '+new Date().toLocaleTimeString('de-DE'));
@@ -276,8 +318,8 @@ async function anlegen(daten,frage){
   if(!confirm(frage))return;
   guard('Ersteinrichtung','Finanzdaten werden in Firebase angelegt …');
   try{await fiDb.runTransaction(async tx=>{const snap=await tx.get(fiRef());if(snap.exists)throw Error('Ein anderer Benutzer hat die Finanzverwaltung bereits eingerichtet. Bitte neu laden.');
-      tx.set(fiRef(),{data:daten,revision:1,updatedAt:firebase.firestore.FieldValue.serverTimestamp(),updatedBy:fiUser.uid})});
-    S=daten;lastFinanceSnapshot=JSON.stringify(S);fiRev=1;unlock();
+      tx.set(fiRef(),{data:daten,revision:1,sitzung:sitzungDaten(),updatedAt:firebase.firestore.FieldValue.serverTimestamp(),updatedBy:fiUser.uid})});
+    S=daten;lastFinanceSnapshot=JSON.stringify(S);fiRev=1;unlock();sitzungHalten();
   }catch(e){guard('Ersteinrichtung fehlgeschlagen',e.message||String(e),[['Erneut laden',()=>location.reload()]])}
 }
 function dateiWaehlen(){return new Promise(res=>{const i=document.createElement('input');i.type='file';i.accept='.json,application/json';i.onchange=async()=>{const f=i.files?.[0];if(!f)return res(null);try{res(JSON.parse(await f.text()))}catch(e){alert('Die Datei ist keine gültige Sicherung.');res(null)}};i.click()})}
@@ -293,7 +335,9 @@ async function laden(epoch){
     status('Ersteinrichtung erforderlich');return;
   }
   const d=snap.data();if(!gueltig(d.data))throw Error('Die gespeicherten Finanzdaten haben ein ungültiges Format.');
-  S=d.data;S.vl=S.vl||[];lastFinanceSnapshot=JSON.stringify(S);fiRev=Number(d.revision)||0;unlock();
+  const fremd=await sitzungBelegen();if(epoch!==fiEpoch)return;
+  if(fremd){sitzungBesetzt(fremd);return}
+  S=d.data;S.vl=S.vl||[];lastFinanceSnapshot=JSON.stringify(S);fiRev=Number(d.revision)||0;unlock();sitzungHalten();
 }
 function start(){
   try{
@@ -476,8 +520,8 @@ function renderKB(){
   const qk=$('#q-kat').value;$('#q-kat').innerHTML='<option value="">Alle Kategorien</option><option value="_U"'+(qk==='_U'?' selected':'')+'>Umbuchungen</option>'+S.kat.map(k=>`<option value="${esc(k.id)}"${k.id===qk?' selected':''}>${k.art==='E'?'E':'A'} · ${esc(k.name)}</option>`).join('');
   const q=$('#q').value.trim().toLowerCase(),fk=$('#q-k').value,fc=$('#q-kat').value;
   const L=inY(Y).filter(b=>(!fk||b.k===fk||b.zk===fk)&&(!fc||(fc==='_U'?b.art==='U':b.kat===fc))&&(!q||[b.text,b.beleg,katOf(b.kat).name,eur(b.betrag),String(b.betrag).replace('.',',')].join(' ').toLowerCase().includes(q))).sort((a,b)=>b.d.localeCompare(a.d)||b.beleg.localeCompare(a.beleg));
-  $('#kb-sum').innerHTML=`<span>${L.length} Buchungen</span><span class="e">Einnahmen ${eur(summe(L,'E'))}</span><span class="a">Ausgaben ${eur(summe(L,'A'))}</span>`;
-  $('#kb').innerHTML=L.map(b=>`<tr class="${b.art==='U'?'u':''}"><td>${dfmt(b.d)}</td><td>${esc(b.beleg)}</td><td>${b.art==='U'?'Umbuchung':esc(katOf(b.kat).name)}</td><td>${esc(b.text)}</td><td>${esc(kontoOf(b.k))}${b.art==='U'?' → '+esc(kontoOf(b.zk)):''}</td><td class="num ${b.art==='E'?'e':b.art==='A'?'a':''}">${b.art==='A'?'−':''}${eur(b.betrag)}</td><td style="white-space:nowrap">${b.foto?`<button class="sm" data-foto="${esc(b.id)}" title="${typeof b.foto==='string'?'OneDrive: '+esc(b.foto):'Noch nicht in OneDrive'}">Beleg${typeof b.foto==='string'?' ☁':''}</button> `:''}<button class="sm" data-ed="${esc(b.id)}">Ändern</button> <button class="sm ${delId===b.id?'warn':''}" data-del="${esc(b.id)}">${delId===b.id?'Wirklich löschen?':'Löschen'}</button></td></tr>`).join('')||`<tr><td colspan="7" class="mut">Keine Buchungen für ${esc(Y)}${q||fk||fc?' mit diesem Filter':''}.</td></tr>`;
+  $('#kb-sum').innerHTML=(archiviert(Y)?'<span>🗄️ '+esc(Y)+' ist archiviert – Buchungen unter Jahresbericht › Archiv</span>':gesperrt(Y)?'<span>🔒 '+esc(Y)+' ist gesperrt</span>':'')+`<span>${L.length} Buchungen</span><span class="e">Einnahmen ${eur(summe(L,'E'))}</span><span class="a">Ausgaben ${eur(summe(L,'A'))}</span>`;
+  $('#kb').innerHTML=L.map(b=>`<tr class="${b.art==='U'?'u':''}"><td>${dfmt(b.d)}</td><td>${esc(b.beleg)}</td><td>${b.art==='U'?'Umbuchung':esc(katOf(b.kat).name)}</td><td>${esc(b.text)}</td><td>${esc(kontoOf(b.k))}${b.art==='U'?' → '+esc(kontoOf(b.zk)):''}</td><td class="num ${b.art==='E'?'e':b.art==='A'?'a':''}">${b.art==='A'?'−':''}${eur(b.betrag)}</td><td style="white-space:nowrap">${b.foto?`<button class="sm" data-foto="${esc(b.id)}" title="${typeof b.foto==='string'?'OneDrive: '+esc(b.foto):'Noch nicht in OneDrive'}">Beleg${typeof b.foto==='string'?' ☁':''}</button> `:''}${gesperrt(Y)?'<span title="Jahr gesperrt">🔒</span>':`<button class="sm" data-ed="${esc(b.id)}">Ändern</button> <button class="sm ${delId===b.id?'warn':''}" data-del="${esc(b.id)}">${delId===b.id?'Wirklich löschen?':'Löschen'}</button>`}</td></tr>`).join('')||`<tr><td colspan="7" class="mut">Keine Buchungen für ${esc(Y)}${q||fk||fc?' mit diesem Filter':''}.</td></tr>`;
 }
 ['#q','#q-k','#q-kat'].forEach(s=>$(s).addEventListener('input',renderKB));
 $('#kb').addEventListener('click',e=>{const ed=e.target.dataset.ed,del=e.target.dataset.del,fo=e.target.dataset.foto;if(fo){const b=S.b.find(x=>x.id===fo);if(b)zeigeFoto(b);return}
@@ -489,7 +533,7 @@ const vlDate=v=>v.start||((v.ab||today().slice(0,7))+'-15');
 const interval=v=>Math.max(1,Math.min(120,Number(v.every)||({M:1,Q:3,H:6,J:12}[v.r]||1)));
 function dueDate(v,ym){const start=vlDate(v);if(!/^\d{4}-\d{2}-\d{2}$/.test(start)||!/^\d{4}-\d{2}$/.test(ym))return null;const delta=(+ym.slice(0,4)-+start.slice(0,4))*12+(+ym.slice(5,7)-+start.slice(5,7));if(delta<0||delta%interval(v))return null;const day=Math.min(+start.slice(8,10),new Date(+ym.slice(0,4),+ym.slice(5,7),0).getDate()),d=ym+'-'+String(day).padStart(2,'0');return v.end&&d>v.end?null:d;}
 const faellig=(v,ym)=>!!dueDate(v,ym);
-function postRecurring(v,ym,amount){const d=dueDate(v,ym),kat=S.kat.find(k=>k.id===v.kat);if(!d||d>today()||!kat||!S.konten.some(k=>k.id===v.k)||!(amount>0)||S.skipped?.includes(v.id+'|'+ym)||S.b.some(b=>b.vk===v.id+'|'+ym))return false;
+function postRecurring(v,ym,amount){const d=dueDate(v,ym),kat=S.kat.find(k=>k.id===v.kat);if(!d||gesperrt(d.slice(0,4))||d>today()||!kat||!S.konten.some(k=>k.id===v.k)||!(amount>0)||S.skipped?.includes(v.id+'|'+ym)||S.b.some(b=>b.vk===v.id+'|'+ym))return false;
  const b={id:uid(),d,art:kat.art,kat:v.kat,k:v.k,zk:'',betrag:r2(amount),text:v.name+' '+MONL[+ym.slice(5,7)-1],beleg:nextBeleg(ym.slice(0,4)),ust:kat.ust||0,vk:v.id+'|'+ym};
  reserveBeleg(b);S.b.push(b);return true;}
 function autoRecurring(){if(!fiReady||fiReviewer)return 0;let n=0;for(const v of S.vl.filter(x=>x.auto===true)){const start=vlDate(v);if(!/^\d{4}-\d{2}-\d{2}$/.test(start))continue;const dt=new Date(+start.slice(0,4),+start.slice(5,7)-1,1);for(let i=0;i<1200;i++,dt.setMonth(dt.getMonth()+1)){const ym=dt.getFullYear()+'-'+String(dt.getMonth()+1).padStart(2,'0');if(ym>today().slice(0,7))break;if(postRecurring(v,ym,v.betrag))n++;}}if(n)save();return n;}
@@ -589,7 +633,53 @@ $('#audit-save').onclick=async()=>{if(!fiReady||!fiAudit)return;const y=Y,vermer
 $('#audit-list').onclick=async e=>{const b=S.b.find(x=>x.id===e.target.dataset.af);if(!b)return;const url=await idb.get(b.id);if(url){await zeigeFoto(b,url);$('#ov-save').hidden=true}else alert(typeof b.foto==='string'?'OneDrive: '+b.foto:'Kein Beleg auf diesem Gerät.')};
 $('#audit-print').onclick=()=>{document.body.classList.add('audit-print');window.print();document.body.classList.remove('audit-print')};
 
-function renderAll(){fillJahre();$('#demo').hidden=!S.demo;delId=null;renderUe();renderKB();renderAb();renderRep();renderSet();renderBank();renderMb();renderBudget();renderLog();renderAudit();if(!editId)resetForm()}
+function renderAbschluss(){const el=$('#abschluss');if(!el)return;const y=String(Y),darf=fiReady&&!fiReviewer;
+  let h='<h3>Jahresabschluss '+esc(y)+'</h3>';
+  if(archiviert(y)){const a=S.archiv[y];h+='<p>🗄️ Archiviert am '+dfmt(String(a.am).slice(0,10))+' – '+a.anzahl+' Buchungen, Einnahmen '+eur(a.einnahmen)+', Ausgaben '+eur(a.ausgaben)+'. Die Buchungen liegen im Archiv und sind nicht mehr änderbar.</p>'}
+  else if(gesperrt(y)){const g=S.gesperrt[y];h+='<p>🔒 Gesperrt seit '+dfmt(String(g.am).slice(0,10))+'. Buchungen und Anfangsbestände dieses Jahres können nicht mehr geändert werden.</p>'+(darf?'<p><button type="button" class="pri" data-jahr-archiv="'+esc(y)+'">Jahr '+esc(y)+' archivieren</button></p><p class="note">Archivieren verschiebt die Buchungen in ein eigenes Archiv. Die Endbestände bleiben als Anfangsbestände des Folgejahres erhalten, die Finanzverwaltung bleibt schlank. Ansehen, Drucken und Herunterladen ist jederzeit möglich.</p>':'')}
+  else if(y<today().slice(0,4)){h+='<p>Offen – Buchungen können noch geändert werden.</p>'+(darf?'<p><button type="button" class="pri" data-jahr-sperren="'+esc(y)+'">Jahr '+esc(y)+' abschließen und sperren</button></p><p class="note">Nach dem Sperren kann niemand mehr Buchungen oder Anfangsbestände dieses Jahres ändern. Das lässt sich nicht rückgängig machen.</p>':'')}
+  else h+='<p class="note">Das laufende Jahr kann erst nach Jahresende gesperrt werden.</p>';
+  const list=Object.keys(S.archiv||{}).sort().reverse();
+  if(list.length)h+='<h3>Archiv</h3><table><tbody>'+list.map(j=>'<tr><td>'+esc(j)+'</td><td>'+S.archiv[j].anzahl+' Buchungen</td><td><button type="button" class="sm" data-arch-zeigen="'+esc(j)+'">Ansehen / Drucken</button> <button type="button" class="sm" data-arch-laden="'+esc(j)+'">Herunterladen</button></td></tr>').join('')+'</tbody></table>';
+  el.innerHTML=h}
+function jahrSperren(y){if(!fiReady||fiReviewer||gesperrt(y)||y>=today().slice(0,4))return;
+  const offen=jahre().filter(j=>j<y&&!gesperrt(j)&&inY(j).length);
+  if(offen.length){alert('Bitte zuerst '+(offen.length>1?'die Jahre '+offen.join(', '):'das Jahr '+offen[0])+' sperren. Jahre werden der Reihe nach abgeschlossen.');return}
+  if(!confirm('Jahr '+y+' endgültig abschließen und sperren?\n\nDanach kann niemand mehr Buchungen oder Anfangsbestände '+y+' ändern. Das lässt sich nicht rückgängig machen.'))return;
+  S.anf=S.anf||{};const a={...(S.anf[y]||{})};S.konten.forEach(k=>{if(a[k.id]==null||a[k.id]==='')a[k.id]=startB(y,k.id)});S.anf[y]=a;
+  S.gesperrt={...(S.gesperrt||{}),[y]:{am:new Date().toISOString(),von:fiUser.uid}};save();renderAll()}
+async function jahrArchivieren(y){if(!fiReady||fiReviewer||!gesperrt(y)||archiviert(y))return;
+  const B=inY(y);if(!confirm('Jahr '+y+' mit '+B.length+' Buchungen archivieren?\n\nDie Buchungen werden aus dem laufenden Kassabuch in das Archiv verschoben.'))return;
+  const ny=String(+y+1),jetzt=new Date().toISOString(),anfang={},ende={};S.konten.forEach(k=>{anfang[k.id]=startB(y,k.id);ende[k.id]=endB(y,k.id)});
+  const neu=JSON.parse(JSON.stringify(S));neu.anf=neu.anf||{};neu.anf[y]={...anfang};
+  const folge={...(neu.anf[ny]||{})};S.konten.forEach(k=>{if(folge[k.id]==null||folge[k.id]==='')folge[k.id]=ende[k.id]});neu.anf[ny]=folge;
+  neu.b=neu.b.filter(b=>b.d.slice(0,4)!==y);
+  neu.archiv={...(neu.archiv||{}),[y]:{am:jetzt,von:fiUser.uid,anzahl:B.length,einnahmen:summe(B,'E'),ausgaben:summe(B,'A')}};
+  neu.log=[...(neu.log||[]),{t:jetzt,u:fiUser.uid,a:'Jahr '+y+' archiviert ('+B.length+' Buchungen)'}].slice(-200);
+  const archiv={jahr:y,b:B,anfang,ende,konten:S.konten,kat:S.kat,archiviertAm:jetzt,von:fiUser.uid};
+  const aRef=fiDb.collection('finanzen').doc('archiv-'+y);
+  status('Archiviere '+y+' …');
+  try{await fiDb.runTransaction(async tx=>{const snap=await tx.get(fiRef()),alt=await tx.get(aRef);
+      if(snap.data()?.sitzung&&snap.data().sitzung.geraet!==GERAET)throw Error('Die Finanzverwaltung wurde auf einem anderen Gerät geöffnet.');
+      if(Number(snap.data()?.revision)!==fiRev)throw Error('Zwischenzeitliche Änderung erkannt. Bitte neu laden.');
+      if(alt.exists)throw Error('Für '+y+' gibt es bereits ein Archiv.');
+      tx.set(aRef,{data:archiv,erstellt:firebase.firestore.FieldValue.serverTimestamp(),von:fiUser.uid});
+      tx.update(fiRef(),{data:neu,revision:fiRev+1,updatedAt:firebase.firestore.FieldValue.serverTimestamp(),updatedBy:fiUser.uid})});
+    fiRev++;S=neu;lastFinanceSnapshot=JSON.stringify(S);B.forEach(b=>idb.del(b.id));status('Jahr '+y+' archiviert · '+new Date().toLocaleTimeString('de-DE'));renderAll();
+  }catch(e){status('Archivieren fehlgeschlagen');alert('Archivieren fehlgeschlagen: '+(e.code==='permission-denied'?'Keine Berechtigung – bitte die Firebase-Regeln für das Archiv ergänzen.':(e.message||e)))}}
+async function archivHolen(y){const d=await fiDb.collection('finanzen').doc('archiv-'+y).get({source:'server'});if(!d.exists)throw Error('Archiv '+y+' nicht gefunden.');return d.data().data}
+function archivHtml(a){const kn=id=>(a.konten.find(k=>k.id===id)||{name:'–'}).name,kt=id=>(a.kat.find(k=>k.id===id)||{name:'–'}).name,B=[...a.b].sort((x,z)=>x.d.localeCompare(z.d)||String(x.beleg).localeCompare(String(z.beleg)));
+  return '<!doctype html><html lang="de"><meta charset="utf-8"><title>Archiv Finanzen '+esc(a.jahr)+'</title><style>body{font:13px system-ui,sans-serif;margin:24px}table{border-collapse:collapse;width:100%;margin:12px 0}td,th{border:1px solid #bbb;padding:4px 6px;text-align:left}.n{text-align:right;white-space:nowrap}</style>'
+  +'<h1>EC Wegscheid – Kassabuch '+esc(a.jahr)+' (Archiv)</h1><p>Archiviert am '+dfmt(String(a.archiviertAm).slice(0,10))+' · '+B.length+' Buchungen · Einnahmen '+eur(summe(B,'E'))+' · Ausgaben '+eur(summe(B,'A'))+'</p>'
+  +'<table><tr><th>Konto</th><th class="n">Anfang</th><th class="n">Ende</th></tr>'+a.konten.map(k=>'<tr><td>'+esc(k.name)+'</td><td class="n">'+eur(a.anfang[k.id]||0)+'</td><td class="n">'+eur(a.ende[k.id]||0)+'</td></tr>').join('')+'</table>'
+  +'<table><tr><th>Datum</th><th>Beleg</th><th>Kategorie</th><th>Text</th><th>Konto</th><th class="n">Betrag</th></tr>'+B.map(b=>'<tr><td>'+dfmt(b.d)+'</td><td>'+esc(b.beleg)+'</td><td>'+(b.art==='U'?'Umbuchung':esc(kt(b.kat)))+'</td><td>'+esc(b.text)+'</td><td>'+esc(kn(b.k))+(b.art==='U'?' → '+esc(kn(b.zk)):'')+'</td><td class="n">'+(b.art==='A'?'−':'')+eur(b.betrag)+'</td></tr>').join('')+'</table><script>print()<\/script></html>'}
+$('#v-bericht').addEventListener('click',async e=>{const t=e.target.dataset;
+  if(t.jahrSperren)jahrSperren(t.jahrSperren);
+  if(t.jahrArchiv)jahrArchivieren(t.jahrArchiv);
+  if(t.archZeigen||t.archLaden){const w=t.archZeigen?window.open('','_blank'):null;try{const a=await archivHolen(t.archZeigen||t.archLaden);
+      if(w){w.document.write(archivHtml(a));w.document.close()}else await dl('Finanzen_Archiv_'+a.jahr+'_EC_Wegscheid.json',JSON.stringify(a,null,1),'application/json')}
+    catch(err){if(w)w.close();alert(err.code==='permission-denied'?'Keine Berechtigung für das Archiv (Firebase-Regeln).':(err.message||err))}}});
+function renderAll(){fillJahre();$('#demo').hidden=!S.demo;delId=null;renderUe();renderKB();renderAb();renderRep();renderSet();renderBank();renderMb();renderBudget();renderLog();renderAudit();renderAbschluss();if(!editId)resetForm()}
 $('#ab-m').value=today().slice(0,7);setInterval(()=>{if(fiReady&&!fiReviewer&&autoRecurring())renderAll()},60000);
 start();
 }

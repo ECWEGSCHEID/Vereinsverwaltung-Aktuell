@@ -1,4 +1,4 @@
-// Finanzverwaltung (Kassabuch, Abschläge, Jahresabschluss) – Firestore-Regeln, Stand V3.1.187
+// Finanzverwaltung (Kassabuch, Abschläge, Jahresabschluss, Archiv) – Firestore-Regeln, Stand V3.1.197
 // In die vorhandenen Firestore-Regeln unter match /databases/{database}/documents einfügen.
 // isAdmin(), canEdit() und isWhiteboard() stammen aus den bestehenden Projektregeln.
 // Zugriff: Administratoren oder Benutzer mit der Berechtigung „Finanzverwaltung“ (users/{uid}.fi), nie das Whiteboard.
@@ -9,6 +9,15 @@
         && (isAdmin() || canEdit('fi') || canEdit('fiPruefer'));
       allow write: if id == 'state' && !isWhiteboard()
         && (isAdmin() || canEdit('fi'));
+      // NEU V3.1.197: archivierte Jahre (archiv-JJJJ) – lesen wie oben, einmal anlegen,
+      // danach weder ändern noch löschen.
+      allow read: if id.matches('^archiv-[0-9]{4}$') && !isWhiteboard()
+        && (isAdmin() || canEdit('fi') || canEdit('fiPruefer'));
+      allow create: if id.matches('^archiv-[0-9]{4}$') && !isWhiteboard()
+        && (isAdmin() || canEdit('fi'))
+        && request.resource.data.keys().hasOnly(['data', 'erstellt', 'von'])
+        && request.resource.data.von == request.auth.uid
+        && request.resource.data.erstellt == request.time;
     }
 
 // Zusätzlich in der bestehenden Funktion safeNewProfile(uid) die Liste bei

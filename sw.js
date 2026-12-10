@@ -1,4 +1,4 @@
-/* EC Wegscheid – Service Worker (V3.1.165)
+/* EC Wegscheid – Service Worker (seit V3.1.165)
    Zweck: Die Seiten lassen sich als App installieren (Startseite, Verwaltung, Mitglieder, Verwaltung mobil).
    Es wird bewusst NICHTS zwischengespeichert: Seitenaufrufe kommen immer frisch aus dem Internet,
    nur ohne Verbindung erscheint ein kurzer Hinweis. Firebase- und alle anderen Anfragen laufen unverändert. */
