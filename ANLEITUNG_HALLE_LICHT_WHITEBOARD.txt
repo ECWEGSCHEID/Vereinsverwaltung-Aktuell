@@ -116,6 +116,6 @@ Einmalig auf dem ECWDRUCKSERVER (als Benutzer administrator):
      sudo systemctl enable --now ecw-homematic.timer
 7. Berechtigung vergeben: Admin → Benutzer & Rechte → „Heizung steuern (Aktivität Halle)“.
    Administratoren dürfen immer steuern.
-Steuerung: Soll-Temperatur 5–22 °C in 0,5-Schritten und Boost. Befehle älter als
+Steuerung: Soll-Temperatur 5–30 °C in 0,5-Schritten und Boost. Befehle älter als
 10 Minuten werden verworfen. Im Automatikbetrieb gilt eine geänderte Soll-Temperatur
 bis zum nächsten Schaltpunkt des Zeitprofils.

@@ -27,7 +27,7 @@ match /heizungBefehle/{id} {
     && request.resource.data.uid == request.auth.uid
     && request.resource.data.name is string && request.resource.data.name.size() <= 80
     && ((request.resource.data.art == 'soll' && request.resource.data.wert is number
-          && request.resource.data.wert >= 5 && request.resource.data.wert <= 22)
+          && request.resource.data.wert >= 5 && request.resource.data.wert <= 30)
         || (request.resource.data.art == 'boost' && request.resource.data.wert is bool));
   allow update: if ecwPrintServer()
     && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','detail','erledigt'])
