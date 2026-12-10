@@ -30,7 +30,7 @@ function summarize(records,year){
  for(const e of selected){const k=e.type==='Turnier'?'tournaments':'championships';if(k==='tournaments')tournaments++;else championships++;if(!e.players.length)withoutPlayers++;
   const seen=new Set();for(const name of e.players){const key=clean(name).toLocaleLowerCase('de');if(seen.has(key))continue;seen.add(key);if(!players.has(key))players.set(key,{name,tournaments:0,championships:0,total:0});const p=players.get(key);p[k]++;p.total++;}
  }
- return {year:+year,tournaments,championships,total:selected.length,withoutPlayers,records:selected,players:[...players.values()].sort((a,b)=>b.tournaments-a.tournaments||b.championships-a.championships||a.name.localeCompare(b.name,'de'))};
+ return {year:+year,tournaments,championships,total:selected.length,withoutPlayers,records:selected,players:[...players.values()].sort((a,b)=>b.total-a.total||b.tournaments-a.tournaments||a.name.localeCompare(b.name,'de'))/* Reihenfolge: Teilnahmen gesamt, bei Gleichstand mehr Turniere */};
 }
 function report(summary){
  const s=summary,lines=[`Ausgewertetes Vereinsjahr: ${s.year}`,`• Turnierteilnahmen (Mannschaftsmeldungen): ${s.tournaments}`,`• Meisterschaftsteilnahmen (Mannschaftsmeldungen): ${s.championships}`,`• Teilnahmen insgesamt: ${s.total}`,'','Turnier- und Meisterschaftsteilnahmen je Spieler'];
