@@ -66,6 +66,10 @@ main:has(#detail:not([hidden]) > #hall-panel:not([hidden])) header{
   font-size:clamp(20px,5vw,26px);
 }
 #hall-panel .hall-status{padding:6px 9px}
+#hall-panel .hall-lanes{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin:2px 0 6px}
+#hall-panel .hall-lanes div{border:1px solid #665047;border-radius:8px;padding:4px 2px;text-align:center;font-size:12px;line-height:1.5;background:#302725}
+#hall-panel .hall-lanes b{display:block;font-size:12px}
+#hall-panel .hall-lanes .on{color:#7ee07e}#hall-panel .hall-lanes .off{color:#ff9b9b}#hall-panel .hall-lanes .unk{color:#aaa}
 #hall-panel .temperature-title{margin:8px 0 5px;font-size:16px}
 #hall-panel .readings{gap:4px}
 #hall-panel .readings div{padding:5px 3px}
@@ -361,6 +365,7 @@ main:has(#menu:not([hidden])){
 <div id="hall-panel" hidden>
 <div class="hall-status"><span>Hallenstatus</span><strong id="hall-status-text">Wird geladen …</strong></div>
 <p class="hint" id="hall-status-detail"></p>
+<div id="hall-lanes" class="hall-lanes"></div>
 <h2 class="temperature-title">Temperaturanzeige</h2>
 <dl class="readings">
 <div><dt>Außen</dt><dd id="aussen">–</dd><dd class="hall-humidity">Luftfeuchtigkeit: <span id="aussen-humidity">–</span></dd></div>
@@ -1201,12 +1206,42 @@ for (const nav of [results, moduleResults]) {
 
 // V3.1.204: Hallenstatus wie in „Aktivität Halle“ – aus der Bahnbeleuchtung (technik/lichtStatus vom Raspberry).
 const lightStatusUrl = 'https://firestore.googleapis.com/v1/projects/ec-wegscheid-verwaltung-neu/databases/(default)/documents/technik/lichtStatus';
+const stockTvUrl = 'https://firestore.googleapis.com/v1/projects/ec-wegscheid-verwaltung-neu/databases/(default)/documents/technik/stockTvStatus';
+async function loadStockTv(signal) {
+  try {
+    const response = await fetch(stockTvUrl, {signal, cache: 'no-store'});
+    if (!response.ok) return {};
+    const {fields} = await response.json();
+    const age = Date.now() - new Date(fields?.updatedAt?.timestampValue).getTime();
+    if (!Number.isFinite(age) || age > 180000 || age < -60000) return {};
+    const a = fields?.anzeigen?.mapValue?.fields || {};
+    return Object.fromEntries([1, 2, 3, 4].map(n => [n, a[n]?.booleanValue === true ? 'on' : a[n]?.booleanValue === false ? 'off' : 'unknown']));
+  } catch { return {}; }
+}
+function renderLanes(light, tv) {
+  const host = document.getElementById('hall-lanes');
+  const cell = (icon, st) => {
+    const span = document.createElement('span');
+    span.className = st === 'on' ? 'on' : st === 'off' ? 'off' : 'unk';
+    span.textContent = icon + ' ' + (st === 'on' ? 'An' : st === 'off' ? 'Aus' : '–');
+    return span;
+  };
+  host.replaceChildren(...[1, 2, 3, 4].map(n => {
+    const box = document.createElement('div');
+    const head = document.createElement('b');
+    head.textContent = 'Bahn ' + n;
+    box.append(head, cell('💡', light[n] || 'unknown'), document.createElement('br'), cell('📺', tv[n] || 'unknown'));
+    return box;
+  }));
+}
 const restNumber = x => x?.integerValue !== undefined ? Number(x.integerValue) : x?.doubleValue !== undefined ? Number(x.doubleValue) : NaN;
 async function loadHallStatus(signal) {
   const text = document.getElementById('hall-status-text');
   const detail = document.getElementById('hall-status-detail');
   const show = (label, color, info) => { text.textContent = label; text.style.color = color || ''; detail.textContent = info || ''; };
   show('Wird geladen …');
+  const tvPromise = loadStockTv(signal);
+  const lightByLane = {};
   try {
     const response = await fetch(lightStatusUrl, {signal, cache: 'no-store'});
     if (!response.ok) throw new Error('Lichtstatus nicht erreichbar');
@@ -1225,12 +1260,16 @@ async function loadHallStatus(signal) {
       if (!g || !Number.isFinite(an) || !Number.isFinite(gesamt) || gesamt <= 0) return {n, state: 'unknown'};
       return {n, state: an <= 0 ? 'off' : 'on'};
     });
+    states.forEach(x => { lightByLane[x.n] = x.state; });
     const lit = states.filter(x => x.state === 'on').map(x => x.n);
     if (lit.length) show('Geöffnet', '#7ee07e', 'Licht an: Bahn ' + lit.join(', ') + ' · Stand ' + dateFormat.format(updated) + ' Uhr');
     else if (states.every(x => x.state === 'off')) show('Geschlossen', '#ff9b9b', 'Alle Bahnbeleuchtungen aus · Stand ' + dateFormat.format(updated) + ' Uhr');
     else show('Unbekannt', '', 'Mindestens ein Lichtstatus fehlt.');
   } catch {
     if (!signal.aborted) show('Unbekannt', '', 'Hallenstatus derzeit nicht verfügbar.');
+  } finally {
+    const tv = await tvPromise;
+    if (!signal.aborted) renderLanes(lightByLane, tv);
   }
 }
 
