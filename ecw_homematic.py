@@ -32,7 +32,7 @@ sys.path.insert(0, '/home/administrator')
 RAEUME = {'Anbau': 'anbau', 'Küche': 'kueche', 'Toiletten': 'toiletten', 'Theke': 'theke'}
 # Räume, die fehlen dürfen, ohne als Fehler gemeldet zu werden
 OPTIONAL = set()
-SOLL_MIN, SOLL_MAX = 5.0, 30.0
+SOLL_MIN, SOLL_MAX = 5.0, 26.0
 BEFEHL_MAX_ALTER = 600  # Sekunden; ältere Befehle werden verworfen
 MAX_BEFEHLE = 10
 STATUS_INTERVALL = 1200         # Sekunden zwischen zwei Statusabrufen ohne Befehl (20 Min., schont die Cloud)
