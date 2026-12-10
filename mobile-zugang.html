@@ -162,6 +162,7 @@ hr{border:0;border-top:1px solid var(--line);margin:18px 0}
         <button class="tile hidden" id="tileTechnik" type="button" disabled><span class="ico" aria-hidden="true">⚙️</span><span><h2>Technik</h2><p>Temperaturen, StockTV und Druckaufträge.</p></span></button>
         <button class="tile" id="tileSchuss" type="button"><span class="ico">🥌</span><span><h2>Schussbewertung</h2><p>Jeden Stock bewerten: Maß, Ansteller, Schuss – Quoten je Spieler.</p></span></button>
         <button class="tile" id="tileJm" type="button"><span class="ico">🎯</span><span><h2>Ziel Jahresmeisterschaft</h2><p>Ergebnis für Spieler und Wertungsblatt eingeben.</p></span></button>
+        <button class="tile hidden" id="tileCups" type="button" disabled><span class="ico">🏆</span><span><h2>Interne Cups</h2><p>Cups aufrufen, Gruppen und Spiele ansehen, falsche Ergebnisse korrigieren.</p></span></button>
         <button class="tile hidden" id="tileLinks" type="button" disabled><span class="ico">🔗</span><span><h2>Links versenden</h2><p>Startseite, Verwaltung und Mitglieder teilen.</p></span></button>
       </div>
       <div id="homeStatus" class="status"></div>
@@ -254,6 +255,16 @@ hr{border:0;border-top:1px solid var(--line);margin:18px 0}
     <div id="plannerStatus" class="status"></div>
   </section>
 
+  <section id="cupsView" class="panel hidden" aria-labelledby="cupsHeading">
+    <div class="section-head"><h2 id="cupsHeading" tabindex="-1">🏆 Interne Cups</h2><button class="secondary back" data-home type="button">← Übersicht</button></div>
+    <div id="cupsList"></div>
+    <div id="cupsStatus" class="status"></div>
+    <div id="cupsEditor" class="hidden">
+      <div class="row" style="align-items:center;gap:8px;margin:6px 0"><button class="secondary" id="cupsBackList" type="button">← Cup-Liste</button><b id="cupsTitle"></b></div>
+      <p class="small">Spiele antippen, um Ergebnisse zu ändern. Gespeichert wird direkt in Firebase – die Tabellen aktualisieren sich überall.</p>
+      <iframe id="cupsFrame" title="Cup bearbeiten" style="width:100%;height:calc(100vh - 170px);min-height:480px;border:0;border-radius:12px;background:#fff"></iframe>
+    </div>
+  </section>
   <section id="jmView" class="panel hidden">
     <div class="section-head"><h2>🎯 Ziel Jahresmeisterschaft</h2><button class="secondary back" data-home type="button">← Übersicht</button></div>
     <div id="jmCompetition" class="small"></div>
@@ -2589,7 +2600,7 @@ function setStatus(id,text,type=''){
   const el=$(id);if(!el)return;el.textContent=text||'';el.className='status'+(type?' '+type:'');
 }
 function show(id){
-  ['qrView','loginView','homeView','newsView','plannerView','jmView','moreView','mobilePointView','technikView','linksView'].forEach(x=>$(x)?.classList.add('hidden'));
+  ['qrView','loginView','homeView','newsView','plannerView','jmView','cupsView','moreView','mobilePointView','technikView','linksView'].forEach(x=>$(x)?.classList.add('hidden'));
   $(id)?.classList.remove('hidden');
   window.ecwTechnik?.setVisible(id==='technikView');
   if(id==='technikView')$('technikHeading').focus();
@@ -2664,6 +2675,8 @@ function applyTiles(){
   });
   $('tileTechnik').classList.toggle('hidden',!can('admin'));
   $('tileTechnik').disabled=!can('admin');
+  $('tileCups').classList.toggle('hidden',!can('admin'));
+  $('tileCups').disabled=!can('admin');
   $('tileLinks').classList.toggle('hidden',!can('admin'));
   $('tileLinks').disabled=!can('admin');
   $('userLine').textContent=(currentUser?.email||'')+(profile?.admin?' · Administrator':'');
@@ -2959,6 +2972,43 @@ async function saveJm(){
   }catch(e){console.error(e);setStatus('jmStatus','Speichern fehlgeschlagen: '+(e.message||e),'err')}
 }
 
+/* ---------- Interne Cups (nur Administratoren) ----------
+   Liste aus turnierauswertung/cup; Bearbeiten im bestehenden Cup-Editor (turnierauswertung.html),
+   eingebettet wie in der Vereinsverwaltung: der Editor nutzt Anmeldung und Datenbank dieser Seite. */
+function cupEmbedParent(){
+  // Schnittstelle, die turnierauswertung.html im eingebetteten Admin-Modus beim Elternfenster erwartet
+  window.firebaseAuthUser=currentUser;window.firestoreDb=db;window.appPermissions={...(profile||{}),admin:can('admin')};
+}
+async function loadCups(){
+  $('cupsEditor').classList.add('hidden');$('cupsList').classList.remove('hidden');
+  setStatus('cupsStatus','Cups werden geladen …');
+  try{
+    const snap=await db.collection('turnierauswertung').doc('cup').get();
+    const t=snap.exists?(snap.data().tournaments||{}):{};
+    const list=Object.entries(t).filter(([,x])=>x&&typeof x==='object'&&x.name)
+      .sort((a,b)=>String(b[0]).localeCompare(String(a[0]),'de',{numeric:true}));
+    $('cupsList').innerHTML=list.length?list.map(([id,x])=>{
+      const groups=x.groups&&typeof x.groups==='object'?Object.values(x.groups):[];
+      let spiele=0,fertig=0;groups.forEach(g=>{const m=g&&g.matches&&typeof g.matches==='object'?Object.values(g.matches):[];spiele+=m.length;fertig+=m.filter(y=>y&&y.completed).length});
+      return '<button class="tile" type="button" data-cup="'+escapeHtml(id)+'"><span class="ico">🏆</span><span><h2>'+escapeHtml(x.name)+'</h2><p>'
+        +groups.length+' Gruppe(n) · '+fertig+' von '+spiele+' Spielen gespielt</p></span></button>';
+    }).join(''):'<p class="small">Noch kein Cup angelegt.</p>';
+    $('cupsList').querySelectorAll('[data-cup]').forEach(b=>b.onclick=()=>openCup(b.dataset.cup,b.querySelector('h2').textContent));
+    setStatus('cupsStatus',list.length?'':'');
+  }catch(e){console.error(e);setStatus('cupsStatus','Cups konnten nicht geladen werden: '+(e.code==='permission-denied'?'keine Berechtigung':(e.message||e)),'err')}
+}
+function openCup(id,name){
+  if(!can('admin'))return;
+  cupEmbedParent();
+  const u=new URL('turnierauswertung.html',location.href);
+  u.searchParams.set('v',String(window.ECW_APP_VERSION||Date.now()));
+  u.searchParams.set('mode','admin-embedded');u.searchParams.set('seite','cup');u.searchParams.set('bearbeiten','1');u.searchParams.set('turnier',id);
+  $('cupsTitle').textContent=name;$('cupsList').classList.add('hidden');$('cupsEditor').classList.remove('hidden');setStatus('cupsStatus','');
+  $('cupsFrame').src=u.href;
+}
+// „Zurück“ im Cup-Editor führt zur Cup-Liste
+window.addEventListener('message',e=>{if(e.origin===location.origin&&e.data?.type==='ecw-close-external'&&!$('cupsEditor').classList.contains('hidden'))$('cupsBackList').click();});
+
 async function initApp(){
   if(QR_MODE){renderQrMode();return}
   firebase.initializeApp(firebaseConfig);
@@ -3012,6 +3062,8 @@ document.addEventListener('DOMContentLoaded',()=>{
   $('tileNews').onclick=()=>{if(can('n'))show('newsView')};
   $('tilePlanner').onclick=()=>{if(can('tp')){show('plannerView');void loadPlannerRoster();if(!$('tpDate').value)$('tpDate').value=todayIso()}};
   $('tileJm').onclick=()=>{if(can('jm')){show('jmView');loadJm()}};
+  $('tileCups').onclick=()=>{if(can('admin')){show('cupsView');loadCups()}};
+  $('cupsBackList').onclick=()=>{$('cupsFrame').src='about:blank';$('cupsEditor').classList.add('hidden');$('cupsList').classList.remove('hidden');loadCups()};
   $('tileLinks').onclick=()=>{if(can('admin')){renderShareLinks();show('linksView')}};
   $('saveNewsBtn').onclick=saveNews;
   $('tpType').onchange=resetPlannerClass;
