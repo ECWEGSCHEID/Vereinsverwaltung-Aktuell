@@ -1062,22 +1062,41 @@ const APP_BACKUP_COLLECTIONS=['users','tournamentPlanner','tournamentInvitations
 // Ab V3.1.199 ergänzt; fehlt hier eine Berechtigung, wird der Bereich übersprungen statt die ganze Sicherung abzubrechen.
 const APP_BACKUP_OPTIONAL=['turnierWirtschaftlichkeit','turnierWirtschaftlichkeitSicherungen','finanzen','finanzpruefung','versammlungen','versammlungenChunks','versammlungenMobile','schussbewertung','wechselSpielsystem','meisterschaftsFotos','smartphoneFreigaben','smartphoneBetrieb','adminChecklists'];
 let appBackupBusy=false;
-// ZIP-Sicherungen: fester Unterordner im OneDrive-Ordner, nur die neuesten APP_BACKUP_KEEP behalten.
-const APP_BACKUP_FOLDER='Datensicherung',APP_BACKUP_KEEP=2,APP_BACKUP_NAME=/^EC_Wegscheid_App_Datensicherung_.*\.zip$/i;
-async function backupKeepNewest(root){
- const dir=await root.getDirectoryHandle(APP_BACKUP_FOLDER,{create:true}),list=[];
+// ZIP-Sicherungen: fester, vom Admin selbst gewählter Ordner (z. B. in OneDrive), nur die neuesten APP_BACKUP_KEEP behalten.
+const APP_BACKUP_KEEP=2,APP_BACKUP_NAME=/^EC_Wegscheid_App_Datensicherung_.*\.zip$/i;
+const backupOrdnerSupported=()=>typeof window.showDirectoryPicker==='function';
+function backupOrdnerIdb(mode,fn){return new Promise((res,rej)=>{const r=indexedDB.open('ecw-datensicherung-ordner',1);r.onupgradeneeded=()=>r.result.createObjectStore('h');r.onerror=()=>rej(r.error);
+ r.onsuccess=()=>{const d=r.result,tx=d.transaction('h',mode),q=fn(tx.objectStore('h'));tx.oncomplete=()=>{d.close();res(q&&q.result);};tx.onerror=tx.onabort=()=>{d.close();rej(tx.error);};};});}
+const backupOrdnerGet=()=>backupOrdnerIdb('readonly',s=>s.get('ordner')).catch(()=>null);
+async function backupOrdnerChoose(){
+ if(!backupOrdnerSupported())throw Error('Ordnerauswahl geht nur am Computer mit Chrome oder Edge.');
+ // Startet im OneDrive-Ordner der Vereinsverwaltung, falls schon einer gewählt ist. Im Fenster kann mit „Neuer Ordner“ ein Ordner angelegt werden.
+ let start='documents';try{const od=await (async()=>{const r=indexedDB.open('ecw-onedrive-ordner-v1',1);return await new Promise(ok=>{r.onupgradeneeded=()=>r.result.createObjectStore('h');r.onerror=()=>ok(null);r.onsuccess=()=>{const tx=r.result.transaction('h','readonly'),q=tx.objectStore('h').get('root');tx.oncomplete=()=>{r.result.close();ok(q.result||null);};tx.onerror=()=>ok(null);};});})();if(od)start=od;}catch(e){}
+ let h;try{h=await window.showDirectoryPicker({id:'ecwDatensicherung',mode:'readwrite',startIn:start});}
+ catch(e){if(e.name==='AbortError')throw Error('Kein Sicherungsordner ausgewählt.');throw e;}
+ await backupOrdnerIdb('readwrite',s=>s.put(h,'ordner'));return h;
+}
+async function backupOrdnerEnsure(){
+ const h=await backupOrdnerGet();if(!h)return backupOrdnerChoose();
+ const opt={mode:'readwrite'};if(await h.queryPermission(opt)==='granted')return h;if(await h.requestPermission(opt)==='granted')return h;
+ throw Error('Kein Zugriff auf den Sicherungsordner erlaubt.');
+}
+async function backupKeepNewest(dir){
+ const list=[];
  for await(const [name,h] of dir.entries()){if(h.kind==='file'&&APP_BACKUP_NAME.test(name)){const f=await h.getFile();list.push({name,t:f.lastModified});}}
  list.sort((a,b)=>b.t-a.t);
  const alt=list.slice(APP_BACKUP_KEEP);for(const x of alt)await dir.removeEntry(x.name);
- return Math.min(list.length,APP_BACKUP_KEEP)+' Sicherungen vorhanden'+(alt.length?', '+alt.length+' ältere gelöscht':'');
+ return Math.min(list.length,APP_BACKUP_KEEP)+' Sicherungen im Ordner'+(alt.length?', '+alt.length+' ältere gelöscht':'');
 }
 async function appBackupOrtAnzeigen(){
  const el=document.getElementById('appBackupOrt');if(!el)return;
- const o=window.ecwOneDriveOrdner;if(!o?.supported?.()){el.textContent='Ablageort: Downloadordner (direktes Speichern in OneDrive nur mit Chrome/Edge am PC). Danach bitte nach OneDrive\\ECWegscheid\\'+APP_BACKUP_FOLDER+' verschieben.';return;}
- let ord='';try{ord=(await o.info()).folder;}catch(e){}
+ if(!backupOrdnerSupported()){el.textContent='Sicherungsordner: Downloadordner (direktes Speichern in einen Ordner nur mit Chrome/Edge am PC). Danach bitte in den Sicherungsordner in OneDrive verschieben.';return;}
+ const h=await backupOrdnerGet();
  let dauer='';try{const d=(await firestoreDb.collection('appSettings').doc('datensicherung').get()).data();if(d?.dauerSek)dauer=' Letzte Sicherung dauerte '+backupDauerText(d.dauerSek)+'.';}catch(e){}
- el.innerHTML='Ablageort: <b>'+escapeHtmlBackup(ord?ord+'\\'+APP_BACKUP_FOLDER:'noch nicht gewählt – beim ersten Sichern den Ordner OneDrive\\ECWegscheid auswählen')+'</b>. Es bleiben immer die '+APP_BACKUP_KEEP+' neuesten Sicherungen, ältere werden automatisch gelöscht.'+escapeHtmlBackup(dauer)+' <button type="button" id="appBackupOrtWechseln">Ordner ändern</button>';
- document.getElementById('appBackupOrtWechseln').onclick=async()=>{try{await o.choose();appBackupOrtAnzeigen();}catch(e){el.insertAdjacentText('beforeend',' '+e.message);}};
+ el.innerHTML='Sicherungsordner: <b>'+escapeHtmlBackup(h?h.name:'noch nicht gewählt')+'</b>. Es bleiben immer die '+APP_BACKUP_KEEP+' neuesten Sicherungen, ältere werden automatisch gelöscht.'+escapeHtmlBackup(dauer)
+  +' <button type="button" id="appBackupOrtWechseln">'+(h?'Ordner ändern':'Ordner auswählen oder anlegen')+'</button>'
+  +'<br><span class="small">Im Auswahlfenster in OneDrive wechseln, bei Bedarf mit „Neuer Ordner“ einen Ordner anlegen (z. B. „Datensicherung“) und „Ordner auswählen“ klicken.</span>';
+ document.getElementById('appBackupOrtWechseln').onclick=async()=>{try{await backupOrdnerChoose();appBackupOrtAnzeigen();}catch(e){el.insertAdjacentText('beforeend',' '+e.message);}};
 }
 function escapeHtmlBackup(t){return String(t??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 function backupDauerText(sek){sek=Math.round(Number(sek)||0);return sek<60?sek+' Sekunden':Math.round(sek/60)+' Minute'+(Math.round(sek/60)===1?'':'n');}
@@ -1149,11 +1168,11 @@ async function exportMemberBackup(){
 async function exportAppBackup(){
  if(appPermissions.admin!==true||appBackupBusy)return;
  appBackupBusy=true;const status=document.getElementById('appBackupStatus'),button=document.getElementById('appBackupButton');if(button)button.disabled=true;
- // Fester Ablageort: OneDrive\ECWegscheid\Datensicherung (einmal je PC gewählt, im Browser gemerkt).
+ // Fester Sicherungsordner, den der Admin einmal je PC selbst auswählt oder neu anlegt (im Browser gemerkt).
  // Muss als erstes im Klick passieren, sonst erlaubt der Browser den Ordnerzugriff nicht.
  let ordner=null,ordnerHinweis='';
- if(window.ecwOneDriveOrdner?.supported?.()){try{ordner=await window.ecwOneDriveOrdner.ensure();}catch(e){ordnerHinweis=e.message+' Die Sicherung wird stattdessen heruntergeladen. ';}}
- else ordnerHinweis='Dieser Browser kann nicht direkt in den OneDrive-Ordner speichern (nur Chrome/Edge am PC) – die Sicherung wird heruntergeladen. ';
+ if(backupOrdnerSupported()){try{ordner=await backupOrdnerEnsure();}catch(e){ordnerHinweis=e.message+' Die Sicherung wird stattdessen heruntergeladen. ';}}
+ else ordnerHinweis='Dieser Browser kann nicht direkt in einen Ordner speichern (nur Chrome/Edge am PC) – die Sicherung wird heruntergeladen. ';
  try{
   const startedAt=new Date().toISOString(),documents=[],counts={},skippedCollections=[];
   for(const name of APP_BACKUP_COLLECTIONS){
@@ -1214,14 +1233,15 @@ async function exportAppBackup(){
   const zipName='EC_Wegscheid_App_Datensicherung_'+label+'.zip',zipBlob=backupZip(entries);let ablage='';
   if(ordner){
    if(status)status.textContent='Speichere in den OneDrive-Ordner …';
-   try{ablage=await window.ecwOneDriveOrdner.write(ordner,APP_BACKUP_FOLDER,zipName,zipBlob);ablage+=' · '+await backupKeepNewest(ordner);}
-   catch(e){ordnerHinweis='Speichern im OneDrive-Ordner fehlgeschlagen ('+e.message+') – die Sicherung wird heruntergeladen. ';ablage='';}
+   try{const fh=await ordner.getFileHandle(zipName,{create:true}),w=await fh.createWritable();try{await w.write(zipBlob);await w.close();}catch(e){await w.abort().catch(()=>{});throw e;}
+    ablage=ordner.name+'\\'+zipName+' · '+await backupKeepNewest(ordner);}
+   catch(e){ordnerHinweis='Speichern im Sicherungsordner fehlgeschlagen ('+e.message+') – die Sicherung wird heruntergeladen. ';ablage='';}
   }
   if(!ablage)backupDownload(zipBlob,zipName);
   const dauerSek=Math.max(1,Math.round((Date.now()-Date.parse(startedAt))/1000));
    // Zeitpunkt und Dauer für die Erinnerung beim Öffnen der Vereinsverwaltung merken (js/ecw-sicherung-erinnerung.js)
    try{await firestoreDb.collection('appSettings').doc('datensicherung').set({letzteZip:new Date().toISOString(),dauerSek,von:String(firebaseAuthUser?.email||''),appVersion:APP_VERSION,uebersprungen:skippedCollections,ablage:ablage?'onedrive':'download'},{merge:true});window.ecwSicherungErinnerung?.erledigt?.();}catch(e){console.warn('Sicherungszeitpunkt nicht gespeichert:',e);}
-  if(status)status.textContent=(skippedCollections.length?'Teilsicherung erstellt! NICHT gesichert: '+skippedCollections.join(', ')+'. ':'Sicherung erstellt: ')+documents.length+' Dokumente, '+members.data.members.length+' Mitglieder, '+media.length+' lokale Mediendateien, Dauer '+backupDauerText(dauerSek)+'. '+ordnerHinweis+(ablage?'Gespeichert: '+ablage:'ZIP liegt im Downloadordner – bitte in den OneDrive-Ordner ECWegscheid\\'+APP_BACKUP_FOLDER+' verschieben.');
+  if(status)status.textContent=(skippedCollections.length?'Teilsicherung erstellt! NICHT gesichert: '+skippedCollections.join(', ')+'. ':'Sicherung erstellt: ')+documents.length+' Dokumente, '+members.data.members.length+' Mitglieder, '+media.length+' lokale Mediendateien, Dauer '+backupDauerText(dauerSek)+'. '+ordnerHinweis+(ablage?'Gespeichert: '+ablage:'ZIP liegt im Downloadordner – bitte in den Sicherungsordner in OneDrive verschieben.');
  }catch(e){if(status)status.textContent='Sicherung abgebrochen: '+e.message;}
  finally{appBackupBusy=false;if(button)button.disabled=false;}
 }

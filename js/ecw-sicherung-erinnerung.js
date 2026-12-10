@@ -42,7 +42,7 @@
     text.textContent = tage === null
       ? 'Es gibt noch keine ZIP-Datensicherung (zusätzlich zur automatischen Cloud-Sicherung). '
       : 'Die letzte ZIP-Datensicherung ist ' + tage + ' Tage her. ';
-    text.textContent += 'Gespeichert wird in OneDrive\\ECWegscheid\\Datensicherung, die 2 neuesten bleiben erhalten. ' + dauerText(dauerSek);
+    text.textContent += 'Gespeichert wird im gewählten Sicherungsordner, die 2 neuesten bleiben erhalten. ' + dauerText(dauerSek);
     const reihe = document.createElement('div');
     reihe.style.cssText = 'display:flex;gap:8px;flex-wrap:wrap;margin-top:10px';
     const knopf = (label, rot, fn) => {
