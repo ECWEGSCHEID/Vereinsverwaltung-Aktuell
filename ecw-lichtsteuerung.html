@@ -697,7 +697,11 @@ async function anfrageStarten(){
  if(!live()){$('pinMsg').textContent='Der Raspberry Pi hat die Whiteboard-Steuerung noch nicht freigegeben.';anfrageTimer=setTimeout(anfrageStarten,15000);return;}
  const id=neueId(),ref=db.collection('lichtFreigaben').doc(id);
  try{
-  await ref.set({status:'wartet',whiteboardUid:app.firebaseAuthUser.uid,erstellt:app.firebase.firestore.FieldValue.serverTimestamp()});
+  // Objekt im Fenster der Vereinsverwaltung anlegen: Firestore lehnt Objekte aus dem eingebetteten
+  // Fenster (anderer JavaScript-Bereich) mit „invalid-argument“ ab.
+  const daten=app.JSON.parse(JSON.stringify({status:'wartet',whiteboardUid:app.firebaseAuthUser.uid}));
+  daten.erstellt=app.firebase.firestore.FieldValue.serverTimestamp();
+  await ref.set(daten);
  }catch(e){$('pinMsg').textContent=e.code==='permission-denied'?'Keine Berechtigung (Firebase-Regeln für die QR-Freigabe fehlen)':'Fehler: '+(e.code||e.message);return;}
  anfrage=id;
  qrZeigen(new URL('licht-freigabe.html?id='+id,location.href).href);
