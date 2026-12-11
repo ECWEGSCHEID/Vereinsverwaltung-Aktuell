@@ -1009,7 +1009,8 @@ function updateWhiteboardKioskUI(){
  const loginBtn=document.getElementById('shUserLogin');
  if(loginBtn){
    loginBtn.hidden=false;
-   loginBtn.textContent=publicWb?'Benutzer anmelden':'Neuen Benutzer anmelden';
+   // V3.1.208: am Whiteboard nur noch per QR-Code und Handy (js/ecw-qr-anmeldung.js)
+   loginBtn.textContent='Verwaltungsmenü öffnen';
  }
 }
 function isWhiteboardUser(){
@@ -1367,6 +1368,12 @@ function adminPreviewOpen(kind){
 }
 let userSwitchPending=false;
 async function switchUserLogin(){
+ // V3.1.208: Whiteboard → Verwaltungsmenü nur per QR-Code und Handy (Fingerabdruck), kein Kennwort am großen Bildschirm.
+ if(window.ECWQrAnmeldung){
+   if(ECWQrAnmeldung.aktiv()&&firebaseAuthUser&&!isWhiteboardUser()){window.__adminPreviewMode=false;showView('admin');return;}
+   const kiosk=typeof isWhiteboardKioskAccount==='function'&&isWhiteboardKioskAccount();
+   if(isPublicWhiteboardMode()||isWhiteboardUser()||kiosk){ECWQrAnmeldung.start();return;}
+ }
  window.__ecwAdminHomeReturn=false;
  if(isPublicWhiteboardMode()){
    try{
@@ -3836,6 +3843,8 @@ function returnToPowerPoint(){
 }
 async function logout(){
  window.__ecwAdminHomeReturn=false;
+ // V3.1.208: per QR-Code am Whiteboard angemeldet → zurück zum Whiteboard-Konto bzw. zur öffentlichen Ansicht
+ if(window.ECWQrAnmeldung&&ECWQrAnmeldung.aktiv()){await ECWQrAnmeldung.zurueck('abmelden');return;}
  if(isWhiteboardKioskAccount()){
    showView('startseite');
    return;

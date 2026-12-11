@@ -131,7 +131,7 @@ if (window.self !== window.top && new URLSearchParams(location.search).get('smar
       <button type="button" class="ecw-temp-cell ecw-temp-open" aria-label="Vereinsheim – Messwerte im Detail" aria-haspopup="dialog"><span class="ecw-sensor-title"><svg aria-hidden="true" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"><path d="M1.5 7.5 8 2l6.5 5.5M3 7v7h10V7M6.5 14v-4.5h3V14"/></svg>Vereinsheim</span><strong id="ecwTempVereinsheim">--,- °C</strong><span id="ecwHumidityVereinsheim" class="ecw-ribbon-humidity" aria-label="Luftfeuchte: kein Messwert">–</span></button>
       <button id="ecwRibbonClock" class="ecw-ribbon-clock" type="button" aria-label="Kalender öffnen" aria-haspopup="dialog"><span id="ecwHomeDate">--.--.----</span><strong id="ecwHomeClock">--:--</strong></button>
       <div id="ecwHomeLoginStatus" role="status" aria-live="polite"><span>Angemeldet als:</span><strong id="ecwHomeLoginName">Nicht angemeldet</strong></div>
-      <button id="shUserLogin" type="button">Benutzer anmelden</button>
+      <button id="shUserLogin" type="button">Verwaltungsmenü öffnen</button>
       <div id="ecwTempStatus" role="status" title="Temperaturstatus">Sensorwerte noch nicht verbunden</div>
     </div>
   </div>
@@ -618,7 +618,7 @@ if (window.self !== window.top && new URLSearchParams(location.search).get('smar
 </div>
 <script src="systemeinstellungen.js?v=3.1.208.111226"></script>
 <script src="js/admin-menu-design.js?v=2.9.29"></script>
-<script src="js/versammlungen-firebase.js?v=2.9.54"></script><script src="ecw-vs-teilnahmen-bridge.js?v=1"></script><script src="ecw-vs-mobile-merge.js?v=auto-2"></script><script src="ecw-vs-mobile-inbox-bridge.js?v=auto-2"></script><script src="js/ecw-technik-config.js?v=20261114a"></script><script src="js/ecw-technik-bridge.js?v=20261114a"></script><script src="js/ecw-temperaturen.js?v=20261116-luftfeuchte"></script><script src="js/ecw-startleiste.js?v=20261116-kalender"></script><script src="js/ecw-qr-code.js?v=1"></script><script src="js/ecw-aktivierung.js?v=2"></script><script src="ecw-smartphone-einstellungen.js?v=3.1.168"></script>
+<script src="js/versammlungen-firebase.js?v=2.9.54"></script><script src="ecw-vs-teilnahmen-bridge.js?v=1"></script><script src="ecw-vs-mobile-merge.js?v=auto-2"></script><script src="ecw-vs-mobile-inbox-bridge.js?v=auto-2"></script><script src="js/ecw-technik-config.js?v=20261114a"></script><script src="js/ecw-technik-bridge.js?v=20261114a"></script><script src="js/ecw-temperaturen.js?v=20261116-luftfeuchte"></script><script src="js/ecw-startleiste.js?v=20261116-kalender"></script><script src="js/ecw-qr-code.js?v=1"></script><script src="js/ecw-qr-anmeldung.js?v=3.1.208.111226"></script><script src="js/ecw-aktivierung.js?v=2"></script><script src="ecw-smartphone-einstellungen.js?v=3.1.168"></script>
 <script>
 function openECWHallActivity(preview=false){
   if(isWhiteboardUser() || (appPermissions.admin!==true && appPermissions.heizung!==true) || (!firebaseAuthUser && currentUser!=='admin')){

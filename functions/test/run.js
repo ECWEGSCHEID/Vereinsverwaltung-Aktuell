@@ -15,6 +15,7 @@ let handler;
 const mocks={'firebase-admin/app':{initializeApp(){}},'firebase-admin/firestore':{getFirestore:()=>db},
  'firebase-functions/v2/https':{HttpsError,onCall:(o,f)=>{handler=handler||f;return f}},
  'firebase-functions/params':{defineSecret:()=>({value:()=>''})},
+ 'firebase-admin/auth':{getAuth:()=>null},
 };
 const orig=Module._load;Module._load=function(r,...a){return mocks[r]??orig.call(this,r,...a)};
 require(path.join(__dirname,'..','index.js'));

@@ -1,8 +1,9 @@
 <!DOCTYPE html>
 <html lang="de"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><meta name="theme-color" content="#a70d16">
 <link rel="icon" type="image/png" sizes="512x512" href="icon-512.png"><link rel="apple-touch-icon" href="apple-touch-icon.png">
-<title>EC Wegscheid Licht freigeben</title>
-<!-- Lichtsteuerung am Whiteboard per Handy freigeben (V3.1.208).
+<title>EC Wegscheid Freigabe per Handy</title>
+<!-- Lichtsteuerung bzw. Verwaltungsmenü am Whiteboard per Handy freigeben (V3.1.208).
+     ?art=verwaltung&id=… → anmeldeFreigaben (Verwaltungsmenü öffnen), sonst lichtFreigaben (Lichtsteuerung).
      Aufruf über den QR-Code der Lichtsteuerung: licht-freigabe.html?id=<20 Zeichen>.
      Freigeben dürfen Administratoren und Benutzer mit dem Recht „licht“ (Firestore-Regeln lichtFreigaben).
      Vor dem Freigeben bestätigt das Handy den Benutzer mit Fingerabdruck / Gesichtserkennung (WebAuthn,
@@ -59,7 +60,17 @@ button:disabled{opacity:.55}
 'use strict';
 const $=id=>document.getElementById(id);
 const msg=(t,c)=>{$('msg').textContent=t||'';$('msg').className='msg '+(c||'');};
-const id=new URLSearchParams(location.search).get('id')||'';
+const qs=new URLSearchParams(location.search),id=qs.get('id')||'';
+const VERWALTUNG=qs.get('art')==='verwaltung';
+const ART=VERWALTUNG?{sammlung:'anmeldeFreigaben',icon:'🔐',titel:'Verwaltungsmenü öffnen',knopf:'👆 Mit Fingerabdruck bestätigen',
+  ok:'Bestätigt – das Verwaltungsmenü wird am Whiteboard geöffnet.',
+  recht:p=>p.whiteboard!==true&&(p.admin===true||Object.entries(p).some(([k,v])=>v===true&&!/View$/.test(k)&&k!=='whiteboard')),
+  keinRecht:'Dein Konto hat keine Rechte für das Verwaltungsmenü.'}
+ :{sammlung:'lichtFreigaben',icon:'💡',titel:'Lichtsteuerung freigeben',knopf:'👆 Mit Fingerabdruck freigeben',
+  ok:'Freigegeben – das Whiteboard wird in wenigen Sekunden entsperrt.',
+  recht:p=>p.admin===true||p.licht===true,
+  keinRecht:'Dein Konto darf die Lichtsteuerung nicht freigeben. Ein Administrator kann das Recht „Lichtsteuerung am Whiteboard per Handy freigeben“ vergeben.'};
+document.title='EC Wegscheid '+ART.titel;$('icon').textContent=ART.icon;document.querySelector('h1').textContent=ART.titel;$('goBtn').textContent=ART.knopf;
 const firebaseConfig={apiKey:"AIzaSyDmK54G30_JK8ma8tJ7YWyza-OrdrUC24I",authDomain:"ec-wegscheid-verwaltung-neu.firebaseapp.com",projectId:"ec-wegscheid-verwaltung-neu",storageBucket:"ec-wegscheid-verwaltung-neu.firebasestorage.app",messagingSenderId:"558472054725",appId:"1:558472054725:web:10145e2d8d6f168b056dac"};
 if(!/^[A-Za-z0-9]{20}$/.test(id)){$('icon').textContent='⚠️';msg('Ungültiger QR-Code. Bitte am Whiteboard „Neuer QR-Code“ drücken und erneut scannen.','err');return;}
 let auth,db,user=null,name='';
@@ -67,7 +78,7 @@ try{firebase.initializeApp(firebaseConfig);auth=firebase.auth();db=firebase.fire
 catch(e){msg('Firebase konnte nicht geladen werden.','err');return;}
 auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL).catch(()=>{});
 
-const ref=()=>db.collection('lichtFreigaben').doc(id);
+const ref=()=>db.collection(ART.sammlung).doc(id);
 const keyName=uid=>'ecw_licht_passkey_'+uid;
 const b64u={enc:buf=>btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,''),
             dec:s=>Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/')+'==='.slice((s.length+3)%4)),c=>c.charCodeAt(0))};
@@ -100,10 +111,10 @@ async function freigeben(){
   try{
     const snap=await ref().get();
     if(!snap.exists){$('icon').textContent='⌛';$('approve').hidden=true;msg('Dieser QR-Code ist abgelaufen. Bitte am Whiteboard „Neuer QR-Code“ drücken.','err');return;}
-    if(snap.data().status==='freigegeben'){$('icon').textContent='✅';$('approve').hidden=true;msg('Die Lichtsteuerung ist bereits freigegeben.','ok');return;}
+    if(snap.data().status!=='wartet'){$('icon').textContent='✅';$('approve').hidden=true;msg('Dieser QR-Code wurde bereits bestätigt.','ok');return;}
     await ref().update({status:'freigegeben',freigegebenVon:user.uid,freigegebenAm:firebase.firestore.FieldValue.serverTimestamp(),name:String(name||user.email||'').slice(0,80)});
     $('icon').textContent='✅';$('approve').hidden=true;
-    msg('Freigegeben – das Whiteboard wird in wenigen Sekunden entsperrt.','ok');
+    msg(ART.ok,'ok');
   }catch(e){
     msg(e.code==='permission-denied'?'Freigabe nicht möglich: keine Berechtigung oder QR-Code abgelaufen.':'Fehler: '+(e.code||e.message),'err');
   }finally{$('goBtn').disabled=false;$('pwBtn').disabled=false;}
@@ -116,6 +127,7 @@ $('goBtn').onclick=async()=>{
   catch(e){msg(e.name==='NotAllowedError'?'Fingerabdruck abgebrochen.':'Fingerabdruck nicht möglich ('+(e.name||e.message)+').','err');$('pwAgain').hidden=false;return;}
   await freigeben();
 };
+$('pwBtn').textContent=VERWALTUNG?'Mit Kennwort bestätigen':'Mit Kennwort freigeben';
 $('pwBtn').onclick=async()=>{
   const pw=$('pw2').value;if(!pw){msg('Bitte das Kennwort eingeben.','err');return;}
   try{await user.reauthenticateWithCredential(firebase.auth.EmailAuthProvider.credential(user.email,pw));}
@@ -136,7 +148,7 @@ auth.onAuthStateChanged(async u=>{
   let p={};
   try{const s=await db.collection('users').doc(u.uid).get();p=s.exists?s.data():{};}catch(_){}
   name=String(p.name||u.email||'');$('whoName').textContent=name;
-  if(p.admin!==true&&p.licht!==true){$('icon').textContent='🔒';msg('Dein Konto darf die Lichtsteuerung nicht freigeben. Ein Administrator kann das Recht „Lichtsteuerung am Whiteboard per Handy freigeben“ vergeben.','err');return;}
+  if(!ART.recht(p)){$('icon').textContent='🔒';msg(ART.keinRecht,'err');return;}
   $('sub').textContent='Whiteboard in der Stocksporthalle';
   $('approve').hidden=false;
   if(!(await biometrieMoeglich())){$('goBtn').hidden=true;$('pwAgain').hidden=false;}
