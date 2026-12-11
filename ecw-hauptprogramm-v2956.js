@@ -1826,6 +1826,17 @@ function ecwRebaseLocalTournamentUrl(value){
  }catch(e){return value;}
 }
 var shOpen=-1;
+// V3.1.208: StockTV-Seiten (http://stocktvN.fritz.box) lassen sich nicht in die https-Vereinsverwaltung einbetten.
+// Sie öffnen sich deshalb im selben Fenster über eine kleine Seite auf dem Raspberry Pi (Dienst ecw-web)
+// mit großem „Zurück“-Knopf – kein zweites Fenster, kein falsches X.
+const ECW_STOCKTV_SEITE='http://ecwdruckserver.fritz.box:8090/stocktv.html';
+function ecwIstStockTv(u){try{const x=new URL(u);return x.protocol==='http:'&&/^stocktv[1-9]\.fritz\.box$/i.test(x.hostname);}catch(e){return false;}}
+function ecwStockTvOeffnen(u,titel){
+ const back=new URL(location.href);back.hash='';
+ const z=new URL(ECW_STOCKTV_SEITE);
+ z.searchParams.set('url',u);z.searchParams.set('titel',String(titel||'Stock TV').replace(/\n/g,' '));z.searchParams.set('zurueck',back.href);
+ location.href=z.href;
+}
 function shMakeBtn(b,idx){
  try{
   b=b||{};
@@ -1878,6 +1889,9 @@ function shMakeBtn(b,idx){
     }else{
       a.onclick=e=>{e.preventDefault();openExternalPage(u,b.t);};
     }
+   }else if(ecwIstStockTv(u)){
+    // V3.1.208: StockTV (nur http im Hallennetz) im selben Fenster über die Pi-Seite mit Zurück-Knopf
+    a.onclick=e=>{e.preventDefault();ecwStockTvOeffnen(u,b.t);};
    }else if(shouldEmbedExternal(u,b.t)){
     // V2.9.3: Die gespeicherte Link-Einstellung gilt auch fuer angemeldete
     // Whiteboards. Einbettung darf nicht durch die Benutzerrolle ueberschrieben werden.

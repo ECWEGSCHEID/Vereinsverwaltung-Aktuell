@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="de"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>EC Wegscheid · Stock TV</title>
+<!-- Läuft auf dem Raspberry Pi (http://ecwdruckserver.fritz.box:8090/stocktv.html, Dienst ecw-web).
+     Zeigt die StockTV-Eingabe einer Bahn (http://stocktvN.fritz.box:8080/…) im selben Browserfenster
+     mit einem Zurück-Knopf zur Vereinsverwaltung. Die StockTV-Seiten sind nur per http erreichbar und
+     lassen sich deshalb nicht direkt in die (https-)Vereinsverwaltung einbetten. -->
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:#151618;color:#fff;font-family:system-ui,"Segoe UI",Arial,sans-serif}
+body{display:flex;flex-direction:column}
+.bar{display:flex;align-items:center;gap:14px;padding:10px 14px;background:linear-gradient(110deg,#8c080e,#c91b23 65%,#65090c);border-bottom:3px solid #ef4949}
+.bar a{display:inline-flex;align-items:center;gap:8px;padding:12px 20px;border-radius:12px;background:#fff;color:#7a0f19;font-weight:800;font-size:18px;text-decoration:none;white-space:nowrap}
+.bar h1{margin:0;font-size:22px;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bar .direkt{background:transparent;color:#fff;border:1px solid rgba(255,255,255,.6);font-size:14px;padding:8px 12px}
+iframe{flex:1;width:100%;border:0;background:#fff}
+.fehler{padding:30px;font-size:18px;text-align:center}
+</style></head><body>
+<div class="bar"><a id="zurueck" href="#">← Zurück</a><h1 id="titel">Stock TV</h1><a id="direkt" class="direkt" href="#">Seite lädt nicht? Direkt öffnen</a></div>
+<script>
+(function(){
+const q=new URLSearchParams(location.search);
+const ERLAUBT=/^stocktv[1-9]\.fritz\.box$/i;                       // nur die StockTV-Geräte der Halle
+const ZURUECK=/^https:\/\/ecwegscheid\.github\.io\/Vereinsverwaltung-Aktuell\//i;
+let ziel=null,zurueck='https://ecwegscheid.github.io/Vereinsverwaltung-Aktuell/index.html';
+try{const u=new URL(q.get('url')||'');if(u.protocol==='http:'&&ERLAUBT.test(u.hostname))ziel=u.href;}catch(e){}
+try{const z=new URL(q.get('zurueck')||'');if(ZURUECK.test(z.href))zurueck=z.href;}catch(e){}
+document.getElementById('zurueck').href=zurueck;
+const titel=(q.get('titel')||'Stock TV').replace(/\s+/g,' ').slice(0,60);
+document.getElementById('titel').textContent=titel;document.title='EC Wegscheid · '+titel;
+if(!ziel){document.getElementById('direkt').hidden=true;document.body.insertAdjacentHTML('beforeend','<div class="fehler">Unbekannte StockTV-Adresse.</div>');return;}
+document.getElementById('direkt').href=ziel;
+const f=document.createElement('iframe');f.src=ziel;f.title=titel;f.setAttribute('allow','fullscreen');document.body.appendChild(f);
+})();
+</script>
+</body></html>

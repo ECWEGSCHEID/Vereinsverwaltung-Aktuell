@@ -1,0 +1,17 @@
+[Unit]
+Description=EC Wegscheid lokale Webseiten (StockTV mit Zurück-Knopf) auf Port 8090
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=simple
+User=administrator
+WorkingDirectory=/home/administrator/ecw-web
+ExecStart=/usr/bin/python3 -m http.server 8090 --bind 0.0.0.0 --directory /home/administrator/ecw-web
+Restart=always
+RestartSec=5
+NoNewPrivileges=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target
