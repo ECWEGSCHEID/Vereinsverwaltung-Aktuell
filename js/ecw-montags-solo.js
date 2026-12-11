@@ -95,6 +95,7 @@ function buildSchedule(b,teams){
   }
   xText(b,'Spielplan','0');xText(b,'AnzahlAussetzer',n%2);xText(b,'SpielRunden','1');
 }
+let lastSkmr=null;   // zuletzt erstellte SKMR-Datei (für „In OneDrive speichern“)
 async function createSkmr(name,date,players){
   if(players.length<2||players.length>15)throw Error('Für die StockTV-Datei werden 2 bis 15 Spieler benötigt.');
   const response=await fetch('assets/stockapp-vorlage-9-teams.skmr?v=2.5.2c',{cache:'no-store'});
@@ -111,6 +112,7 @@ async function createSkmr(name,date,players){
   const blob=new Blob(['<?xml version="1.0" encoding="utf-8"?>\n'+text.replace(/^<\?xml[^>]*>\s*/,'')],{type:'application/xml;charset=utf-8'});
   const file='ECW_StockTV_'+name.replace(/[^a-zA-Z0-9äöüÄÖÜß_-]+/g,'_').slice(0,60)+'_'+players.length+'_Spieler.skmr';
   const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=file;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);
+  lastSkmr={file,blob};
   return file+(players.length===9?'':' (Spielplan für '+players.length+' Spieler bitte in StockTV prüfen)');
 }
 
@@ -262,7 +264,7 @@ function roundCard(k){
     +'<div class="ms-players">'+(r.players.length?r.players.map((p,i)=>'<div class="ms-player"><span class="ms-n">'+(i+1)+'.</span><span class="ms-name">'+esc(p.name)+(other(p.name).length?' <span class="small">(auch '+other(p.name).join(', ')+')</span>':'')+'</span><label class="ms-paid"><input type="checkbox" data-ms-paid="'+k+'" data-i="'+i+'"'+(p.paid?' checked':'')+'> bezahlt</label>'+(r.result?'':'<button type="button" class="ms-x" data-ms-remove="'+k+'" data-i="'+i+'" title="Entfernen">✕</button>')+'</div>').join(''):'<div class="small">Noch keine Spieler eingetragen.</div>')+'</div>'
     +(r.players.length<MAX_PLAYERS&&!r.result?'<div class="row ms-add"><select data-ms-pick="'+k+'"><option value="">Spieler aus der Spielerliste …</option>'+opts.map(n=>'<option>'+esc(n)+'</option>').join('')+'</select><input type="text" data-ms-free="'+k+'" placeholder="oder Name eingeben"><button type="button" data-ms-add="'+k+'">Hinzufügen</button></div>':'')
     +'<div class="small">'+r.players.length+' von '+MAX_PLAYERS+' Spielern · bezahlt '+paid+' · kassiert '+euro(paid*state.fee)+'</div>'
-    +'<div class="row ms-actions"><button type="button" data-ms-skmr="'+k+'"'+(r.players.length<2?' disabled':'')+'>StockTV-Datei (.skmr) erstellen</button><button type="button" data-ms-cash="'+k+'">Kassenliste drucken</button><label class="ms-file">Ergebnis-Datei (.skmr) einlesen<input type="file" accept=".skmr,.xml" data-ms-result="'+k+'"></label>'+(r.result?'<button type="button" data-ms-clear="'+k+'">Ergebnis entfernen</button>':'')+'</div>'
+    +'<div class="row ms-actions"><button type="button" data-ms-skmr="'+k+'"'+(r.players.length<2?' disabled':'')+'>StockTV-Datei (.skmr) erstellen</button><button type="button" data-ms-od="'+k+'"'+(r.players.length<2?' disabled':'')+'>☁ In OneDrive speichern</button><button type="button" data-ms-cash="'+k+'">Kassenliste drucken</button><label class="ms-file">Ergebnis-Datei (.skmr) einlesen<input type="file" accept=".skmr,.xml" data-ms-result="'+k+'"></label>'+(r.result?'<button type="button" data-ms-clear="'+k+'">Ergebnis entfernen</button>':'')+'</div>'
     +resultTable(r.result,k)+'</div>';
 }
 function finaleCard(){
@@ -281,7 +283,7 @@ function finaleCard(){
     +'<div class="small">Die besten '+FINAL_PER_ROUND+' jeder Vorrunde werden automatisch eingetragen. Kann ein Spieler nicht, „Kann nicht“ drücken und einen vorgemerkten Nachrücker derselben Vorrunde wählen.</div>'
     +'<div class="ms-players">'+f.slots.map(slotRow).join('')+'</div>'
     +'<div class="small">'+finaleNames().length+' von '+f.slots.length+' Finalplätzen besetzt · im Finale ist kein Startgeld zu bezahlen</div>'
-    +'<div class="row ms-actions"><button type="button" data-ms-skmr="finale"'+(complete?'':' disabled title="Erst möglich, wenn alle Finalplätze besetzt sind"')+'>StockTV-Datei (.skmr) erstellen</button><label class="ms-file">Ergebnis-Datei (.skmr) einlesen<input type="file" accept=".skmr,.xml" data-ms-result="finale"></label>'+(f.result?'<button type="button" data-ms-clear="finale">Ergebnis entfernen</button>':'')+'</div>'
+    +'<div class="row ms-actions"><button type="button" data-ms-skmr="finale"'+(complete?'':' disabled title="Erst möglich, wenn alle Finalplätze besetzt sind"')+'>StockTV-Datei (.skmr) erstellen</button><button type="button" data-ms-od="finale"'+(complete?'':' disabled')+'>☁ In OneDrive speichern</button><label class="ms-file">Ergebnis-Datei (.skmr) einlesen<input type="file" accept=".skmr,.xml" data-ms-result="finale"></label>'+(f.result?'<button type="button" data-ms-clear="finale">Ergebnis entfernen</button>':'')+'</div>'
     +(complete?'':'<div class="small">StockTV-Datei für das Finale erst, wenn das Finale komplett ist.</div>')
     +resultTable(f.result,'finale')+'</div>';
 }
@@ -333,6 +335,22 @@ async function onClick(e){
       if(isF&&!finaleComplete())return toast('Das Finale ist noch nicht komplett.');
       const file=await createSkmr(state.title+' '+ROUND_LABEL[k],isF?state.finale.date:state.rounds[k].date,names);
       toast('StockTV-Datei erstellt: '+file,7000);
+    }else if('msOd' in d){
+      // V3.1.222: SKMR in OneDrive (ECWegscheid/Montags Solo) – am PC in den OneDrive-Ordner, sonst über den Hallen-Server
+      const k=d.msOd,isF=k==='finale';
+      const names=isF?finaleNames():state.rounds[k].players.map(p=>p.name);
+      if(isF&&!finaleComplete())return toast('Das Finale ist noch nicht komplett.');
+      let dir=null;
+      if(window.ecwOneDriveOrdner?.supported()){try{dir=await ecwOneDriveOrdner.ensure();}catch(err){return toast(err.message,8000);}}
+      await createSkmr(state.title+' '+ROUND_LABEL[k],isF?state.finale.date:state.rounds[k].date,names);
+      const {file,blob}=lastSkmr;
+      try{
+        if(dir){const w=await ecwOneDriveOrdner.write(dir,'Montags Solo',file,blob);toast('In OneDrive gespeichert: '+w+' – die OneDrive-App lädt sie hoch.',8000);}
+        else if(window.ecwOneDriveServer){toast('Wird über den Hallen-Server in OneDrive gespeichert …',5000);
+          const r=await ecwOneDriveServer.speichern({name:file,ordner:'Montags Solo',text:await blob.text()});
+          toast(r.status==='gespeichert'?'✓ In OneDrive gespeichert: '+r.detail:r.status==='fehler'?'Nicht in OneDrive gespeichert: '+r.detail:r.detail,9000);}
+        else toast('OneDrive ist auf diesem Gerät nicht verfügbar.',6000);
+      }catch(err){toast('Nicht in OneDrive gespeichert: '+err.message,9000);}
     }else if('msCash' in d){printCashList(d.msCash);}
     else if('msClear' in d){
       const k=d.msClear;if(!confirm('Ergebnis der '+ROUND_LABEL[k]+' entfernen?'))return;

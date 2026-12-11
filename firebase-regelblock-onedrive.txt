@@ -1,0 +1,71 @@
+// OneDrive über den Hallen-Server (js/ecw-onedrive-server.js, ecw_onedrive_sync.py) – Stand V3.1.222
+// In die vorhandenen Firestore-Regeln unter match /databases/{database}/documents einfügen.
+// ecwPrintServer(), isInformationssystem(), profileExists(), isAdmin() stammen aus den bestehenden Regeln,
+// ecwWerbungRecht() aus dem Werbe-Block (firebase-regelblock-werbung.txt).
+
+    // Aufträge: Whiteboard (Informationssystem) und angemeldete Benutzer legen an,
+    // nur der ECWDRUCKSERVER liest die Liste und setzt das Ergebnis. Der Inhalt wird danach geleert.
+    match /onedriveAuftraege/{id} {
+      allow get: if ecwPrintServer()
+        || (request.auth != null && resource.data.uid == request.auth.uid)
+        || isAdmin();
+      allow list: if ecwPrintServer() && request.query.limit <= 10
+        && resource.data.status == 'offen';
+      allow create: if request.auth != null
+        && (isInformationssystem() || profileExists())
+        && id.matches('^[A-Za-z0-9]{20}$')
+        && request.resource.data.keys().hasOnly(['name', 'ordner', 'inhalt', 'kodierung', 'status', 'uid', 'erstellt'])
+        && request.resource.data.name is string && request.resource.data.name.size() <= 150
+        && request.resource.data.ordner is string && request.resource.data.ordner.size() <= 300
+        && request.resource.data.ordner.matches('^(02[.]Auslosungen|StockTV|Montags Solo|Turniere|Ergebnisse|Rechnungen|Spendenbestaetigungen|Belege)(/[^/]{1,80}){0,4}$')
+        && !request.resource.data.ordner.matches('.*/[.]{1,2}(/.*)?$')
+        && request.resource.data.get('kodierung', 'text') in ['text', 'base64']
+        && request.resource.data.inhalt is string && request.resource.data.inhalt.size() <= 950000
+        && request.resource.data.status == 'offen'
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.erstellt == request.time;
+      allow update: if ecwPrintServer()
+        && resource.data.status == 'offen'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'detail', 'inhalt', 'erledigt'])
+        && request.resource.data.status in ['gespeichert', 'fehler']
+        && request.resource.data.inhalt == ''
+        && request.resource.data.detail is string && request.resource.data.detail.size() <= 250
+        && request.resource.data.erledigt == request.time;
+      allow delete: if isAdmin();
+    }
+
+    // Zustand der OneDrive-Verbindung am Hallen-Server
+    match /technik/onedriveStatus {
+      allow get: if request.auth != null;
+      allow create, update: if ecwPrintServer()
+        && request.resource.data.keys().hasOnly(['bereit', 'ziel', 'updatedAt'])
+        && request.resource.data.bereit is bool
+        && request.resource.data.ziel is string && request.resource.data.ziel.size() <= 100
+        && request.resource.data.updatedAt == request.time;
+      allow list, delete: if false;
+    }
+
+    // Werbung: Videos aus dem Werbe-Ordner in OneDrive anzeigen / verlinken (nur über den Hallen-Server).
+    // Der Pi zeigt ausschließlich seinen festgelegten Werbe-Ordner (WERBE_ORDNER in ecw_onedrive_sync.py).
+    match /onedriveAnfragen/{id} {
+      allow get: if ecwPrintServer()
+        || (request.auth != null && resource.data.uid == request.auth.uid);
+      allow list: if ecwPrintServer() && request.query.limit <= 10
+        && resource.data.status == 'offen';
+      allow create: if (ecwWerbungRecht() || isInformationssystem())
+        && id.matches('^[A-Za-z0-9]{20}$')
+        && request.resource.data.keys().hasOnly(['art', 'pfad', 'status', 'uid', 'erstellt'])
+        && request.resource.data.art in ['liste', 'link']
+        && request.resource.data.pfad is string && request.resource.data.pfad.size() <= 300
+        && request.resource.data.status == 'offen'
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.erstellt == request.time;
+      allow update: if ecwPrintServer()
+        && resource.data.status == 'offen'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'detail', 'ergebnis', 'erledigt'])
+        && request.resource.data.status in ['erledigt', 'fehler']
+        && request.resource.data.ergebnis is string && request.resource.data.ergebnis.size() <= 200000
+        && request.resource.data.detail is string && request.resource.data.detail.size() <= 250
+        && request.resource.data.erledigt == request.time;
+      allow delete: if isAdmin();
+    }

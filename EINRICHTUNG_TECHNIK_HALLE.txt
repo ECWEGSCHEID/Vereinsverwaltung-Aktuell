@@ -112,6 +112,11 @@ C) ABLAUF AM TERMIN
 [BEIDE] Testliste „Licht: …“ in der Vereinsverwaltung abarbeiten. Claude hakt ab, was
       bestanden ist, und behebt Fehler direkt in GitHub.
 
+7b. OneDrive vom Whiteboard (Auslosung speichern) – ANLEITUNG_ONEDRIVE_HALLENSERVER.txt
+[C]   rclone installieren und einrichten, ecw_onedrive_sync.py + Timer auf dem Pi.
+[DU]  Am Vereins-PC einmal  rclone authorize "onedrive"  mit dem Vereinskonto, Token am Pi einfügen.
+[BEIDE] Test: Auslosung am Whiteboard → „In OneDrive speichern“.
+
 8. Abschluss
 [C]   Alles in GitHub dokumentieren (Anleitungen, Versionen), To-do „Technik Halle einbinden“
       auf „Fertig“ setzen, offene Punkte neu eintragen.

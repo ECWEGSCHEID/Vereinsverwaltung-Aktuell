@@ -74,9 +74,9 @@ Bilder: „+ Werbung einfügen“ öffnet den Editor (js/ecw-werbung-editor.js):
   - Überschrift (optional), Fußleiste mit Text und EC-Logo (an/aus)
   Gespeichert wird ein fertiges Bild 1920×1080 (werbung_medien) und zusätzlich das Original mit den
   Einstellungen (werbung_quellen, nur für Verwalter lesbar) – „Bearbeiten“ öffnet es wieder.
-Videos aus OneDrive: „+ Video aus OneDrive“ → eigener Tab mit Microsoft-Anmeldung (wie beim Speichern
-        der Auslosungen) → Ordner ECWegscheid/Werbung (oder anderen) öffnen → Video antippen. Es wird ein
-        Freigabe-Link „Jeder mit dem Link“ angelegt und geprüft, ob das Video ohne Anmeldung abspielbar ist.
+Videos aus OneDrive: „+ Video aus OneDrive“ → der Hallen-Server (ECWDRUCKSERVER, rclone) zeigt nur den
+        Werbe-Ordner „Infotafel Testordner/Whiteboard“ → Video antippen → Freigabe-Link wird angelegt und geprüft.
+        Keine Microsoft-Anmeldung am Gerät, kein Azure. Einrichtung: ANLEITUNG_ONEDRIVE_HALLENSERVER.txt.
 Videos aus GitHub: MP4 (H.264), am besten 1280×720 und unter 50 MB, in GitHub in den Ordner „werbung/“ hochladen
         (Code → Datei hinzufügen → Dateien hochladen), dann in der Steuerung „+ Video per Adresse“ →
         werbung/dateiname.mp4. Videos laufen ohne Ton bis zum Ende.

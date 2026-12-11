@@ -1,0 +1,71 @@
+{
+ "topics": [
+  {
+   "title": "Fernzugriff auf den Raspberry Pi (ECWDRUCKSERVER) einrichten",
+   "description": "VPN in die Halle: FRITZ!Box der Halle → Internet → Freigaben → VPN (WireGuard) → Einzelgerät (PC zu Hause) hinzufügen, WireGuard am PC installieren und Konfiguration importieren. Test: ssh administrator@ECWDRUCKSERVER.fritz.box von zu Hause. Ohne öffentliche IPv4 in der Halle stattdessen Tailscale auf Pi und PC. Danach Pi-Einrichtung (OneDrive/rclone, Werbung) mit Claude über die Desktop-App von zu Hause.",
+   "status": 0
+  },
+  {
+   "title": "OneDrive: Firestore-Regeln veröffentlichen",
+   "description": "Block aus firebase-regelblock-onedrive.txt einfügen und veröffentlichen.",
+   "status": 0
+  },
+  {
+   "title": "OneDrive: rclone auf dem ECWDRUCKSERVER einrichten",
+   "description": "rclone installieren, Remote „onedrive“ mit dem Vereinskonto (rclone authorize am PC), Test rclone lsd onedrive:. Siehe ANLEITUNG_ONEDRIVE_HALLENSERVER.txt.",
+   "status": 0
+  },
+  {
+   "title": "OneDrive: Dienst ecw-onedrive-sync einrichten",
+   "description": "ecw_onedrive_sync.py --test, dann Service und Timer aktivieren.",
+   "status": 0
+  }
+ ],
+ "tests": [
+  {
+   "title": "OneDrive: Auslosung am Whiteboard speichern",
+   "description": "Auslosung → SKMR befüllen → „In OneDrive speichern“ → nach ≤ 30 s „✓ In OneDrive gespeichert“, Datei liegt in ECWegscheid/02.Auslosungen.",
+   "status": 0
+  },
+  {
+   "title": "OneDrive: Pi aus",
+   "description": "Pi ausgeschaltet → Meldung „Hallen-Server hat noch nicht geantwortet“; nach dem Einschalten wird die Datei nachträglich gespeichert.",
+   "status": 0
+  },
+  {
+   "title": "OneDrive: Auslosung am PC",
+   "description": "Am PC (Chrome/Edge) wird weiterhin direkt in den OneDrive-Ordner gespeichert.",
+   "status": 0
+  },
+  {
+   "title": "OneDrive: Werbevideo auswählen",
+   "description": "Werbung → „+ Video aus OneDrive“ zeigt nur „Infotafel Testordner / Whiteboard“ (mit Unterordnern). Video antippen → wird übernommen und läuft in der Vorschau und auf dem Fernseher.",
+   "status": 0
+  },
+  {
+   "title": "OneDrive: Turnierverwaltung SKMR",
+   "description": "Turnier öffnen → „☁ StockApp-Datei in OneDrive“ → Datei in ECWegscheid/StockTV.",
+   "status": 0
+  },
+  {
+   "title": "OneDrive: Montags Solo SKMR",
+   "description": "Runde → „☁ In OneDrive speichern“ → am PC im OneDrive-Ordner, am Whiteboard über den Hallen-Server → ECWegscheid/Montags Solo.",
+   "status": 0
+  },
+  {
+   "title": "OneDrive: Ergebnisse vom Whiteboard/Handy",
+   "description": "Ergebnisse eingeben → Haken OneDrive („über den Hallen-Server“) → Dateien in ECWegscheid/Turniere/…",
+   "status": 0
+  },
+  {
+   "title": "OneDrive: Sponsoren-Rechnung vom Tablet/Handy",
+   "description": "Rechnung erstellen → „☁ In OneDrive ablegen“ → ECWegscheid/Rechnungen/Jahr.",
+   "status": 0
+  },
+  {
+   "title": "OneDrive: Belegfoto vom Handy",
+   "description": "Finanzverwaltung am Handy → Beleg fotografieren und buchen → Foto in ECWegscheid/Belege/Jahr/… (großes Foto wird verkleinert).",
+   "status": 0
+  }
+ ]
+}

@@ -153,7 +153,7 @@ button.b,label.b{min-height:52px;touch-action:manipulation}
     <div class="hinweis" id="medienHinweis">
       „Werbung einfügen“ öffnet den Editor: Bild wählen, hineinziehen oder mit Strg+V einfügen, dann zuschneiden, zoomen, drehen,
       Hintergrund, Überschrift und Sponsoren-Fußleiste mit EC-Logo festlegen. Gespeichert wird ein fertiges Full-HD-Bild; mit „Bearbeiten“ lässt es sich jederzeit ändern.
-      Videos: „+ Video aus OneDrive“ öffnet einen eigenen Tab mit Microsoft-Anmeldung – Video im Ordner <b>ECWegscheid/Werbung</b> (oder einem anderen) antippen, es wird per Freigabe-Link übernommen. Alternativ als MP4 im GitHub-Ordner <b>werbung/</b> ablegen und per Adresse <b>werbung/name.mp4</b> eintragen. Am besten MP4 (H.264), 1280×720, unter 50 MB.
+      Videos: „+ Video aus OneDrive“ zeigt den Werbe-Ordner in OneDrive (über den Hallen-Server, ohne Microsoft-Anmeldung am Gerät) – Video antippen, es wird per Freigabe-Link übernommen. Alternativ als MP4 im GitHub-Ordner <b>werbung/</b> ablegen und per Adresse <b>werbung/name.mp4</b> eintragen. Am besten MP4 (H.264), 1280×720, unter 50 MB.
       Videos laufen ohne Ton bis zum Ende, dann kommt das nächste Medium. Im Durchlauf gilt für alle Bilder die Wechselzeit; Videos laufen dort in Schleife, bis gewechselt wird.
     </div>
   </section>
@@ -161,6 +161,7 @@ button.b,label.b{min-height:52px;touch-action:manipulation}
 <div id="meldung"></div>
 
 <script src="js/ecw-qr-code.js?v=1"></script>
+<script src="js/ecw-onedrive-server.js?v=3.1.222"></script>
 <script src="js/ecw-werbung-plan.js?v=3.1.214"></script>
 <script src="js/ecw-werbung-editor.js?v=3.1.214"></script>
 <script>
@@ -337,31 +338,53 @@ $('startpaket').onclick=async()=>{
   }catch(err){fehler(err);}finally{$('startpaket').disabled=false;}
 };
 
-/* ---------- Video aus OneDrive (Auswahl im eigenen Tab: ecw-onedrive.html#auswahl=werbung) ---------- */
-const OD_KEY='ecwWerbungVideoAuswahl',OD_ERL='ecwWerbungVideoAuswahlErledigt';
-const lsGet=k=>{try{return localStorage.getItem(k)}catch(_){return null}},lsSet=(k,v)=>{try{localStorage.setItem(k,v)}catch(_){}};
-$('videoOneDrive').onclick=async()=>{
-  if(!darfVerwalten())return;
-  const tab=window.open('about:blank','_blank');          // direkt im Klick öffnen, sonst blockiert der Browser
-  if(!tab)return meldung('Bitte neue Tabs / Pop-ups für die Vereinsverwaltung erlauben.');
-  try{tab.document.title='EC Wegscheid – OneDrive';tab.document.body.textContent='OneDrive wird geöffnet …';}catch(_){}
-  try{if(app.ECWOneDrive)await app.ECWOneDrive.loadConfig();}catch(_){}   // Anwendungs-ID und Hauptordner übernehmen
-  tab.location.replace(new URL('ecw-onedrive.html#auswahl=werbung',location.href).href);
-  meldung('Video im neuen Tab auswählen – es erscheint danach hier automatisch.');
-};
-async function odUebernehmen(){
-  let a=null;try{a=JSON.parse(lsGet(OD_KEY)||'null');}catch(_){}
-  if(!a||!a.src||!/^https:\/\//.test(a.src)||!a.t||Date.now()-a.t>15*60000)return;
-  if(String(a.t)===lsGet(OD_ERL))return;
-  if(!darfVerwalten()){meldung('Video aus OneDrive wartet – bitte zuerst freigeben bzw. anmelden.');return;}
-  lsSet(OD_ERL,String(a.t));
-  try{
-    await col().add(mit({typ:'video',name:String(a.name||'Video').slice(0,80),src:a.src,dauer:0,aktiv:true,reihenfolge:naechste(),erstellt:FV.serverTimestamp()}));
-    meldung('Video „'+a.name+'“ aus OneDrive hinzugefügt');
-  }catch(e){lsSet(OD_ERL,'');fehler(e);}
+/* ---------- Video aus OneDrive (über den Hallen-Server, nur der Werbe-Ordner) ---------- */
+function abspielbar(url){return new Promise(ok=>{const v=document.createElement('video');let f=false;
+  const ende=x=>{if(f)return;f=true;clearTimeout(t);v.removeAttribute('src');v.load();ok(x);};
+  const t=setTimeout(()=>ende(false),25000);v.muted=true;v.preload='metadata';v.onloadedmetadata=()=>ende(true);v.onerror=()=>ende(false);v.src=url;});}
+let odPfad='';
+function odDialog(){
+  let d=document.getElementById('odDialog');
+  if(!d){d=document.createElement('div');d.id='odDialog';d.className='we';d.innerHTML='<div class="we-box" style="grid-template-columns:1fr;max-width:820px"><div class="we-kopf"><h2>Video aus OneDrive</h2><button type="button" class="we-b gross" id="odZu">Schließen</button></div><div><p id="odPfadAnz" style="font-weight:700;margin:0 0 10px"></p><div id="odListe" style="display:flex;flex-direction:column;gap:8px"></div><p id="odMeld" style="color:#ffe4a7;font-weight:700;min-height:1.4em"></p><p class="hinweis" style="color:#ffd2d6">Gezeigt wird nur der Werbe-Ordner in OneDrive (am Hallen-Server festgelegt). Beim Übernehmen wird ein Link „Jeder mit dem Link kann anzeigen“ angelegt, damit die StockTV-Raspberrys das Video ohne Anmeldung abspielen können. Am besten MP4 (H.264), 1280×720, unter 50 MB.</p></div></div>';
+    document.body.append(d);d.querySelector('#odZu').onclick=()=>{d.hidden=true;};}
+  d.hidden=false;return d;
 }
-window.addEventListener('storage',e=>{if(e.key===OD_KEY)odUebernehmen();});
-setTimeout(odUebernehmen,2500);
+const odMeld=t=>{const m=document.getElementById('odMeld');if(m)m.textContent=t;};
+function odKnopf(html,fn){const b=document.createElement('button');b.type='button';b.className='b';b.style.textAlign='left';b.innerHTML=html;b.onclick=fn;return b;}
+async function odListe(){
+  const l=document.getElementById('odListe');l.innerHTML='';odMeld('Hallen-Server wird gefragt …');
+  document.getElementById('odPfadAnz').textContent='OneDrive › Werbe-Ordner'+(odPfad?' › '+odPfad.split('/').join(' › '):'');
+  try{
+    const r=await window.ecwOneDriveServer.anfrage('liste',odPfad);odMeld('');
+    if(odPfad)l.append(odKnopf('⬆️ Ordner höher',()=>{odPfad=odPfad.split('/').slice(0,-1).join('/');odListe();}));
+    const e=r.eintraege||[];
+    e.filter(x=>x.ordner).forEach(x=>l.append(odKnopf('📁 '+esc(x.name),()=>{odPfad=(odPfad?odPfad+'/':'')+x.name;odListe();})));
+    e.filter(x=>!x.ordner).forEach(x=>l.append(odKnopf('🎬 '+esc(x.name)+' <span style="font-weight:400">('+((x.groesse||0)/1048576).toFixed(1)+' MB)</span>',()=>odWaehlen(x))));
+    if(!e.length)odMeld('In diesem Ordner sind keine Videos (MP4, WebM, MOV).');
+    l.append(odKnopf('🔄 Neu laden',odListe));
+  }catch(err){odMeld(err.message);l.append(odKnopf('🔄 Erneut versuchen',odListe));}
+}
+async function odWaehlen(x){
+  if(!darfVerwalten())return odMeld('Bitte zuerst freigeben bzw. anmelden.');
+  if(x.groesse>150*1048576&&!confirm('Das Video ist '+(x.groesse/1048576).toFixed(0)+' MB groß. Die Raspberrys spielen große Videos oft ruckelig. Trotzdem verwenden?'))return;
+  document.querySelectorAll('#odListe button').forEach(b=>b.disabled=true);
+  try{
+    odMeld('Freigabe-Link für „'+x.name+'“ wird am Hallen-Server angelegt …');
+    const r=await window.ecwOneDriveServer.anfrage('link',(odPfad?odPfad+'/':'')+x.name,90000);
+    if(!r.src||!/^https:\/\//.test(r.src))throw Error('Keine abspielbare Adresse erhalten.');
+    odMeld('Prüfe, ob das Video abspielbar ist …');
+    if(!await abspielbar(r.src))throw Error('Das Video lässt sich über den OneDrive-Link nicht abspielen. Bitte als MP4 (H.264) speichern oder über GitHub (werbung/) einbinden.');
+    const name=x.name.replace(/\.[^.]+$/,'').slice(0,80);
+    await col().add(mit({typ:'video',name,src:r.src,dauer:0,aktiv:true,reihenfolge:naechste(),erstellt:FV.serverTimestamp()}));
+    meldung('Video „'+name+'“ aus OneDrive hinzugefügt');document.getElementById('odDialog').hidden=true;
+  }catch(err){odMeld('Nicht übernommen: '+err.message);}
+  finally{document.querySelectorAll('#odListe button').forEach(b=>b.disabled=false);}
+}
+$('videoOneDrive').onclick=()=>{
+  if(!darfVerwalten())return;
+  if(!window.ecwOneDriveServer)return meldung('Die OneDrive-Verbindung konnte nicht geladen werden. Bitte neu laden.');
+  odDialog();odListe();
+};
 
 /* ---------- Löschen (vom Whiteboard zuerst Freigabe-ID setzen, die Regel prüft sie beim Löschen) ---------- */
 async function loeschen(id){
@@ -423,7 +446,7 @@ async function anfrageStarten(){
   anfrageStop=fcol().doc(id).onSnapshot(s=>{const d=s.data();
     if(anfrage===id&&d&&d.status==='freigegeben'&&!s.metadata.fromCache){
       anfrageStop();anfrageStop=()=>{};anfrage=null;fid=id;freiName=d.name||'';clearTimeout(anfrageTimer);
-      meldung(freiName?'Freigegeben von '+freiName:'Freigegeben');sperrAnzeige();aktiv();odUebernehmen();}
+      meldung(freiName?'Freigegeben von '+freiName:'Freigegeben');sperrAnzeige();aktiv();}
   },()=>{});
   anfrageTimer=setTimeout(anfrageStarten,QR_GUELTIG_MS);
 }

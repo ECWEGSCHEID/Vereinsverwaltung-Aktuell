@@ -147,8 +147,8 @@ function folderNode(pathIds,newChild){
   if(newChild){let c=(n.children||[]).find(x=>x.t===newChild);if(!c){c={id:'result-'+Date.now().toString(36),t:newChild,u:'',body:'',links:[],children:[]};(n.children=n.children||[]).push(c);}n=c;}
   n.links=n.links||[];return n;
 }
-function odReady(){return !!(st.od&&(st.od.local||st.od.configured));}
-function odRootName(){return st.od?.local?(st.od.folder||'ECWegscheid'):(window.ECWOneDrive?.config?.root||'ECWegscheid');}
+function odReady(){return !!(st.od&&(st.od.local||st.od.server||st.od.configured));}
+function odRootName(){return st.od?.local?(st.od.folder||'ECWegscheid'):st.od?.server?'ECWegscheid':(window.ECWOneDrive?.config?.root||'ECWegscheid');}
 function odPath(){const parts=folderLabel().split(' / ').filter(x=>x&&x!=='…');return [(st.kind2==='intern'||st.kind2==='veranstalter')?'Turniere':'Ergebnisse',...parts].join('/');}
 function folderLabel(){const f=folders().find(x=>x.path.join('>')===st?.folder);return [f?f.label:'',st?.subfolder||''].filter(Boolean).join(' / ')||'…';}
 // Spielernamen mit der Spielerliste abgleichen (nur für die Vereinsrangliste nötig)
@@ -229,7 +229,7 @@ function renderMain(){
     +'<div class="ea-target'+(st.toHomepage?' on':'')+'"><label class="ea-check"><input type="checkbox" id="eaToHomepage"'+(st.toHomepage?' checked':'')+'> <b>🌐 Ergebnisse / Homepage</b><span class="ea-hint">Listen als PDF + PNG, Fotos und die Liste als Text</span></label>'
     +'<div class="ea-grid ea-target-body"><label>Ordner<select id="eaFolder"><option value="">– bitte wählen –</option><option value="/"'+(st.folder==='/'?' selected':'')+'>Ergebnisse (Hauptebene – neuen Ordner rechts eintragen)</option>'+fl.map(f=>'<option value="'+esc(f.path.join('>'))+'"'+(st.folder===f.path.join('>')?' selected':'')+'>'+esc(f.label)+'</option>').join('')+'</select></label>'
     +'<label>Neuer Unterordner (optional)<input id="eaSubfolder" type="text" value="'+esc(st.subfolder)+'" placeholder="z. B. '+esc(String(st.date||'').slice(0,4)||'2027')+'"></label></div></div>'
-    +'<div class="ea-target'+(st.toOneDrive?' on':'')+'"><label class="ea-check"><input type="checkbox" id="eaToOneDrive"'+(st.toOneDrive?' checked':'')+(odReady()?'':' disabled')+'> <b>☁ OneDrive</b><span class="ea-hint">„'+esc(odRootName()+'/'+odPath())+'“ · '+(st.od?.local?(st.od.folder?'OneDrive-Ordner am PC':'beim ersten Speichern den Ordner „OneDrive\\ECWegscheid“ auswählen'):(st.od?.configured?'öffnet einen eigenen Tab mit Microsoft-Anmeldung':'nur am Computer mit Chrome oder Edge'))+'</span></label></div>'
+    +'<div class="ea-target'+(st.toOneDrive?' on':'')+'"><label class="ea-check"><input type="checkbox" id="eaToOneDrive"'+(st.toOneDrive?' checked':'')+(odReady()?'':' disabled')+'> <b>☁ OneDrive</b><span class="ea-hint">„'+esc(odRootName()+'/'+odPath())+'“ · '+(st.od?.local?(st.od.folder?'OneDrive-Ordner am PC':'beim ersten Speichern den Ordner „OneDrive\\ECWegscheid“ auswählen'):(st.od?.server?'über den Hallen-Server (Whiteboard/Handy)':st.od?.configured?'öffnet einen eigenen Tab mit Microsoft-Anmeldung':'nur am Computer mit Chrome oder Edge'))+'</span></label></div>'
     +(st.eventId?'<div class="ea-target'+(st.toPlanner?' on':'')+'"><label class="ea-check"><input type="checkbox" id="eaToPlanner"'+(st.toPlanner?' checked':'')+'> <b>📅 Terminplaner</b><span class="ea-hint">Ergebnis beim Termin: Platz <input id="eaOwnPlace" type="number" min="1" value="'+esc(st.ownPlace)+'" style="width:64px;display:inline-block;margin:0 4px"> von '+st.rows.length+(own.length>1?' <span class="small">(mehrere EC-Wegscheid-Mannschaften: '+esc(own.map(r=>r.rank+'. '+r.team).join(', '))+')</span>':'')+'</span></label></div>':'')
     +(st.internal?'<div class="ea-target'+(st.toRanking?' on':'')+'"><label class="ea-check"><input type="checkbox" id="eaToRanking"'+(st.toRanking?' checked':'')+'> <b>🏆 Vereinsrangliste</b><span class="ea-hint">Punkte für die Rangliste Herren / Damen</span></label><div class="ea-grid ea-target-body"><label>Kategorie<select id="eaCat">'+cats.map(c=>'<option'+(st.category===c?' selected':'')+'>'+esc(c)+'</option>').join('')+'</select></label>'
       +'<label>Wertung<select id="eaType">'+Object.entries(types).map(([k,v])=>'<option value="'+k+'"'+(st.type===k?' selected':'')+'>'+esc(v)+'</option>').join('')+'</select></label><label>Saison<input id="eaSeason" type="text" value="'+esc(st.season)+'"></label></div></div>':'')
@@ -356,6 +356,12 @@ async function saveAll(od){
       for(const [blob,name] of files){st.msg='OneDrive: '+name+' …';render();await ecwOneDriveOrdner.write(od.dir,path,name,blob);}
       done.push('OneDrive: '+files.length+' Datei(en) in „'+od.dir.name+'/'+path+'“ gespeichert – die OneDrive-App lädt sie hoch');
     }
+    // V3.1.222: Whiteboard/Handy – über den Hallen-Server (ECWDRUCKSERVER, rclone)
+    if(st.toOneDrive&&od?.server){
+      const title=st.name+(st.date?' '+st.date:'');const files=await outputFiles(rows,title),path=odPath();
+      const r=await ecwOneDriveServer.speichernAlle(files.map(([blob,name])=>({blob,name})),path,m=>{st.msg=m;render();});
+      if(r.text)done.push(r.text);
+    }
     if(st.toOneDrive&&tab){
       const title=st.name+(st.date?' '+st.date:'');const files=await outputFiles(rows,title),path=odPath();
       await ECWOneDrive.send(tab,files.map(([blob,name])=>({blob,name,path})),title);tab=null;
@@ -432,13 +438,14 @@ function onClick(e){
   else if('eaSave' in d){st._out=null;readForm();
     if(!st.toOneDrive)return saveAll(null);
     if(st.od?.local)return ecwOneDriveOrdner.ensure().then(dir=>{st.od.folder=dir.name;saveAll({dir});}).catch(err=>toast(err.message,8000));
+    if(st.od?.server)return saveAll({server:true});
     if(window.ECWOneDrive){try{return saveAll({tab:ECWOneDrive.openTab()});}catch(err){return toast(err.message,8000);}}
     saveAll(null);}
   else if('eaOdpick' in d){readForm();ecwOneDriveOrdner.choose().then(dir=>{st.od.folder=dir.name;render();toast('OneDrive-Ordner gewählt: '+dir.name);}).catch(err=>toast(err.message,8000));}
   else if('eaOdsave' in d){readForm();ECWOneDrive.saveConfig({clientId:$('eaOdClient').value,root:$('eaOdFolder').value}).then(refreshOd).then(()=>toast('OneDrive-Einstellungen gespeichert.')).catch(e=>toast(e.message,7000));}
 }
 async function refreshOd(){if(!st)return;const c=window.ECWOneDrive?await ECWOneDrive.loadConfig():{};const i=window.ecwOneDriveOrdner?await ecwOneDriveOrdner.info():{supported:false,folder:''};
-  st.od={configured:!!c.clientId,local:i.supported,folder:i.folder};if(st.toOneDrive===undefined)st.toOneDrive=!!(i.supported&&i.folder);render();}
+  st.od={configured:!!c.clientId,local:i.supported,folder:i.folder,server:!i.supported&&!!window.ecwOneDriveServer};if(st.toOneDrive===undefined)st.toOneDrive=!!(i.supported&&i.folder);render();}
 function open(){
   if(!isAdmin())return toast('Der Ergebnis-Assistent ist nur für Administratoren.');
   const a=$('adminMain');if(!a)return;css();

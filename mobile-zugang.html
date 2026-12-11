@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="de">
-<head><script src="ecw-site-base.js?v=3.1.218.111226"></script>
+<head><script src="ecw-site-base.js?v=3.1.223.111226"></script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#650000">
@@ -2929,13 +2929,39 @@ async function loadJm(){
     jmState=decodeFs(pack.state||null);
     if(!jmState||!Array.isArray(jmState.players))throw new Error('Keine gültigen Jahresmeisterschaftsdaten gefunden.');
     $('jmCompetition').textContent=jmState.title||'Ziel Jahresmeisterschaft';
-    $('jmPlayer').innerHTML='<option value="">– Spieler wählen –</option>'+jmState.players
-      .map((p,i)=>'<option value="'+i+'">'+escapeHtml(p.n||('Spieler '+(i+1)))+'</option>').join('');
-    const rounds=Math.max(1,...jmState.players.map(p=>Array.isArray(p.r)?p.r.length:0));
-    $('jmPeriod').innerHTML=Array.from({length:rounds},(_,i)=>'<option value="'+i+'">Wertungsblatt '+(i+1)+'</option>').join('');
-    setStatus('jmStatus','Daten geladen. Spieler und Wertungsblatt auswählen.','ok');
+    // V3.1.223: Wertungsblätter mit Zeitraum, aktuelles vorausgewählt; Spieler mit Ergebnis im Zeitraum ausgeblendet
+    const per=jmPerioden(),rounds=Math.max(per.length,...jmState.players.map(p=>Array.isArray(p.r)?p.r.length:0));
+    const heute=jmHeute(),cur=jmAktuellePeriode(per,heute);
+    $('jmPeriod').innerHTML=Array.from({length:rounds},(_,i)=>'<option value="'+i+'">Wertungsblatt '+(i+1)+(per[i]?' · '+per[i].l+(i===cur&&heute>=per[i].s&&heute<=per[i].e?' (aktuell)':''):'')+'</option>').join('');
+    $('jmPeriod').value=String(cur);
+    jmSpielerListe();
+    setStatus('jmStatus','Daten geladen. Spieler auswählen – Spieler mit Ergebnis in diesem Wertungsblatt sind ausgeblendet.','ok');
     loadJmValues();
   }catch(e){console.error(e);setStatus('jmStatus','Laden fehlgeschlagen: '+(e.message||e),'err')}
+}
+// Wertungsperioden wie im Jahreszielschießen: Saison Y = Nov/Dez (Y-1), Jan/Feb … Sep/Okt Y
+function jmPerioden(){
+  const y=Number(jmState&&jmState.seasonYear)||2026,pad=n=>String(n).padStart(2,'0');
+  const ende=(yy,m)=>yy+'-'+pad(m)+'-'+pad(new Date(yy,m,0).getDate());
+  const def=[[y-1,11,'Nov–Dez'],[y,1,'Jan–Feb'],[y,3,'Mär–Apr'],[y,5,'Mai–Jun'],[y,7,'Jul–Aug'],[y,9,'Sep–Okt']];
+  return def.map(([yy,m,n])=>({s:yy+'-'+pad(m)+'-01',e:ende(yy,m+1),l:n+' '+yy}));
+}
+function jmHeute(){const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
+function jmAktuellePeriode(per,heute){
+  const i=per.findIndex(p=>heute>=p.s&&heute<=p.e);if(i>=0)return i;
+  for(let k=per.length-1;k>=0;k--)if(heute>per[k].e)return k;
+  return 0;
+}
+function jmHatErgebnis(p,ri){const r=p&&Array.isArray(p.r)?p.r[ri]:null;return Array.isArray(r)&&r.some(v=>v!==null&&v!==undefined&&v!=='');}
+function jmSpielerListe(){
+  if(!jmState)return;
+  const ri=Number($('jmPeriod').value)||0,alt=$('jmPlayer').value;
+  const frei=jmState.players.map((p,i)=>[p,i]).filter(([p])=>!jmHatErgebnis(p,ri));
+  const fertig=jmState.players.length-frei.length;
+  $('jmPlayer').innerHTML='<option value="">'+(frei.length?'– Spieler wählen –':'– alle Spieler haben ein Ergebnis –')+'</option>'
+    +frei.map(([p,i])=>'<option value="'+i+'">'+escapeHtml(p.n||('Spieler '+(i+1)))+'</option>').join('');
+  $('jmPlayer').value=frei.some(([,i])=>String(i)===alt)?alt:'';
+  $('jmCompetition').textContent=(jmState.title||'Ziel Jahresmeisterschaft')+' · '+fertig+' von '+jmState.players.length+' Spielern haben in diesem Wertungsblatt bereits ein Ergebnis';
 }
 function escapeHtml(x){return String(x??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
 function loadJmValues(){
@@ -2981,6 +3007,7 @@ async function saveJm(){
     const name=(jmState.players[pi]&&jmState.players[pi].n)||$('jmPlayer').selectedOptions[0]?.textContent||'';
     // Für den nächsten Eintrag leeren: Spieler zurücksetzen, die 4 Durchgänge auf 0 (leer), Wertungsblatt bleibt.
     $('jmPlayer').value='';['jmD1','jmD2','jmD3','jmD4'].forEach(id=>$(id).value='');updateJmSum();
+    jmSpielerListe();   // gespeicherter Spieler verschwindet aus der Auswahl
     setStatus('jmStatus','Gespeichert ✓ '+name+' · Gesamt '+vals.reduce((a,b)=>a+b,0)+' Punkte – bereit für den nächsten Eintrag','ok');
   }catch(e){console.error(e);setStatus('jmStatus','Speichern fehlgeschlagen: '+(e.message||e),'err')}
 }
@@ -3088,14 +3115,14 @@ document.addEventListener('DOMContentLoaded',()=>{
   $('tpTime').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();e.target.blur();}};
   $('savePlannerBtn').onclick=savePlanner;
   $('jmPlayer').onchange=loadJmValues;
-  $('jmPeriod').onchange=loadJmValues;
+  $('jmPeriod').onchange=()=>{jmSpielerListe();loadJmValues();};
   ['jmD1','jmD2','jmD3','jmD4'].forEach(id=>$(id).addEventListener('input',updateJmSum));
   $('saveJmBtn').onclick=saveJm;
   initApp();
 });
 </script>
-<script src="ecw-smartphone-einstellungen.js?v=3.1.218.111226"></script>
-<script src="ecw-mobile-navigation.js?v=auto-2"></script>
+<script src="ecw-smartphone-einstellungen.js?v=3.1.223.111226"></script>
+<script src="ecw-mobile-navigation.js?v=3.1.223"></script>
 <script>
 (function(){
  const toggle=document.getElementById('ecwMobileTempDetailsToggle');

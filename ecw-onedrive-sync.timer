@@ -1,0 +1,11 @@
+[Unit]
+Description=EC Wegscheid OneDrive-Aufträge alle 20 Sekunden abholen
+
+[Timer]
+OnBootSec=60s
+OnUnitActiveSec=20s
+AccuracySec=2s
+Unit=ecw-onedrive-sync.service
+
+[Install]
+WantedBy=timers.target

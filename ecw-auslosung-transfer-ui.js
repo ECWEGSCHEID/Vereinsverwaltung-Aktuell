@@ -131,20 +131,21 @@ $('transfer-onedrive-save').onclick=async()=>{
   finally{busy=false;$('transfer-onedrive-save').disabled=false;}
   return;
  }
- let tab=null;
+ // Whiteboard/Handy (kein OneDrive-Ordner): über den Hallen-Server (ECWDRUCKSERVER + rclone), ohne Microsoft-Anmeldung
  try{
+  if(!window.ecwOneDriveServer)throw Error('Die OneDrive-Übertragung konnte nicht geladen werden. Bitte die Seite neu laden.');
   const r=skmrResult();renderMapping(r.mapping);
-  if(!window.ecwOneDriveStore)throw Error('Die OneDrive-Dateiübergabe konnte nicht geladen werden. Bitte alle Update-Dateien hochladen und die Seite neu laden.');
-  if(!confirm(r.withPlayers?'Die befüllte SKMR-Datei in OneDrive (ECWegscheid/02.Auslosungen) speichern?':'Nur Mannschaftsnamen für OneDrive bereitstellen? Die Spielernamen werden nicht übernommen.'))return;
-  tab=window.open('about:blank','_blank');
-  if(!tab)throw Error('Bitte neue Tabs / Pop-ups für die Vereinsverwaltung erlauben und den OneDrive-Button erneut antippen.');
-  tab.document.title='EC Wegscheid – OneDrive';tab.document.body.textContent='SKMR-Datei wird für OneDrive vorbereitet …';
+  if(!confirm(r.withPlayers?'Die befüllte SKMR-Datei in OneDrive (ECWegscheid/02.Auslosungen) speichern?':'Nur Mannschaftsnamen in OneDrive speichern? Die Spielernamen werden nicht übernommen.'))return;
   busy=true;$('transfer-onedrive-save').disabled=true;
-  const id=await window.ecwOneDriveStore.put(r.xml,filename.replace(/\.skmr$/i,'')+'_Auslosung.skmr');
-  const target=new URL('ecw-onedrive.html',document.baseURI);target.hash='job='+id;
-  tab.opener=null;tab.location.replace(target.href);
-  status('OneDrive-Seite geöffnet: Die Datei wird in „ECWegscheid/02.Auslosungen“ gespeichert (beim ersten Mal mit Microsoft anmelden).');
- }catch(e){if(tab&&!tab.closed)tab.close();status('OneDrive nicht gestartet: '+e.message);}
+  const stamp=new Date().toISOString().replace(/[:.]/g,'-').replace('T','_').slice(0,19);
+  const name=filename.replace(/\.skmr$/i,'')+'_Auslosung_'+stamp+'.skmr';
+  const bereit=await window.ecwOneDriveServer.bereit();
+  status(bereit?'Wird über den Hallen-Server in OneDrive gespeichert …':'Auftrag wird abgelegt – der Hallen-Server meldet sich gerade nicht, die Datei wird gespeichert, sobald er erreichbar ist …');
+  const erg=await window.ecwOneDriveServer.speichern({name,ordner:'02.Auslosungen',text:r.xml});
+  status(erg.status==='gespeichert'?'✓ In OneDrive gespeichert: '+(erg.detail||'ECWegscheid/02.Auslosungen/'+name)+(r.withPlayers?'':' (nur Mannschaftsnamen)')
+    :erg.status==='fehler'?'Nicht in OneDrive gespeichert: '+erg.detail
+    :erg.detail);
+ }catch(e){status('Nicht in OneDrive gespeichert: '+e.message);}
  finally{busy=false;$('transfer-onedrive-save').disabled=false;}
 };
 const finish=finishDrawProcessWithDelay;
