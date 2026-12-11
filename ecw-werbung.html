@@ -141,6 +141,7 @@ button.b,label.b{min-height:52px;touch-action:manipulation}
     <div class="zeile" id="medienAktionen">
       <button class="b" type="button" id="einfuegen">+ Werbung einfügen</button>
       <button class="b" type="button" id="videoHinzu">+ Video hinzufügen</button>
+      <button class="b" type="button" id="startpaket">5 Sponsoren aus der Sponsorleiste übernehmen</button>
     </div>
     <div class="fstd" id="fstdZeile"><label for="fussStd" style="font-weight:700">Text unter den Bildern (Fußleiste)</label>
       <input type="text" id="fussStd" maxlength="60">
@@ -180,7 +181,15 @@ const wb=()=>typeof app.isWhiteboardUser==='function'&&app.isWhiteboardUser()===
 let fid=null;                                   // Freigabe-ID per Handy (nur Whiteboard-Konto)
 const darfVerwalten=()=>!!uid()&&(wb()?!!fid:(admin()||(app.appPermissions&&app.appPermissions.werbung===true)));
 const darfSchalten=darfVerwalten;
-const mit=p=>wb()&&fid?{...p,freigabe:fid}:p;  // jede Änderung vom Whiteboard trägt die Freigabe-ID
+// Firebase gehört zur Vereinsverwaltung (übergeordnetes Fenster) und nimmt nur Objekte aus deren Fenster an
+// („custom Object object“). Deshalb jede Schreib-Nutzlast dort neu aufbauen; FieldValue-Platzhalter bleiben.
+function imP(v){
+  if(v===null||typeof v!=='object')return v;
+  if(v instanceof app.firebase.firestore.FieldValue)return v;
+  if(Array.isArray(v)){const a=new app.Array();v.forEach(x=>a.push(imP(x)));return a;}
+  const o=new app.Object();for(const k of Object.keys(v))o[k]=imP(v[k]);return o;
+}
+const mit=p=>imP(wb()&&fid?{...p,freigabe:fid}:p);  // jede Änderung vom Whiteboard trägt die Freigabe-ID
 
 let status={},medien=[],anzeigen={},stock=null;
 
@@ -238,6 +247,7 @@ const naechste=()=>medien.reduce((m,x)=>Math.max(m,(x.reihenfolge??0)+1),0);
 const col=()=>db.collection('werbung_medien');
 function zeichneMedien(){
   const v=darfVerwalten(),l=sortiert();
+  $('startpaket').hidden=STARTPAKET.every(([n])=>medien.some(m=>m.name===n));
   $('medienAktionen').style.display=v?'':'none';$('medienHinweis').style.display=v?'':'none';$('fstdZeile').style.display=v?'':'none';
   if(!l.length){$('medien').innerHTML='<div class="leer">Noch keine Werbung angelegt.'+(v?'':' Bilder und Videos legt ein Administrator an.')+'</div>';return;}
   $('medien').innerHTML=l.map((m,i)=>'<div class="med'+(m.aktiv===false?' inaktiv':'')+'" data-id="'+esc(m.id)+'">'
@@ -297,9 +307,36 @@ $('videoHinzu').onclick=()=>{
   col().add(mit({typ:'video',name,src,dauer:0,aktiv:true,reihenfolge:naechste(),erstellt:FV.serverTimestamp()})).then(()=>meldung('Video hinzugefügt')).catch(fehler);
 };
 
+/* ---------- Startpaket: die 5 Sponsoren aus der Sponsorleiste (assets/werbung-start) ---------- */
+const STARTPAKET=[
+  ['Raiffeisenbank Wegscheid eG','raiffeisenbank-wegscheid'],['Löwenbrauerei Passau','loewenbrauerei-passau'],
+  ['Hacklberg','hacklberg'],['Bauunternehmen Josef Schichl','bauunternehmen-schichl'],['Stocksport Obermüller','stocksport-obermueller']];
+function alsJpeg(url){return new Promise((ok,nok)=>{const i=new Image();i.onload=()=>{const c=document.createElement('canvas');c.width=i.width;c.height=i.height;
+  const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(i,0,0);ok(c.toDataURL('image/jpeg',.9));};i.onerror=()=>nok(Error('Bild fehlt: '+url));i.src=url;});}
+$('startpaket').onclick=async()=>{
+  if(!darfVerwalten())return;
+  const fehlt=STARTPAKET.filter(([n])=>!medien.some(m=>m.name===n));
+  if(!fehlt.length)return meldung('Die 5 Sponsoren sind schon vorhanden.');
+  if(!confirm(fehlt.length+' Sponsoren-Werbung'+(fehlt.length===1?'':'en')+' anlegen?\n'+fehlt.map(f=>'· '+f[0]).join('\n')))return;
+  $('startpaket').disabled=true;let r=naechste(),n=0;
+  try{
+    for(const [name,datei] of fehlt){
+      meldung('Lege „'+name+'“ an … ('+(++n)+'/'+fehlt.length+')');
+      const quelle=await alsJpeg('assets/werbung-start/'+datei+'.jpg?v=1');
+      const einst={hinter:'weiss',fuss:true,ecLogo:true,fussText:fussStandard(),titel:'',rand:6,zoom:1,ox:0,oy:0,rot:0};
+      const bild=await editor.rendern(quelle,einst);
+      const ref=col().doc(),b=db.batch();
+      b.set(ref,mit({typ:'bild',name,src:bild,dauer:10,aktiv:true,reihenfolge:r++,erstellt:FV.serverTimestamp()}));
+      b.set(qcol().doc(ref.id),mit({src:quelle,einstellungen:einst,geaendert:FV.serverTimestamp()}));
+      await b.commit();
+    }
+    meldung(fehlt.length+' Sponsoren-Werbungen angelegt');
+  }catch(err){fehler(err);}finally{$('startpaket').disabled=false;}
+};
+
 /* ---------- Löschen (vom Whiteboard zuerst Freigabe-ID setzen, die Regel prüft sie beim Löschen) ---------- */
 async function loeschen(id){
-  if(wb()&&fid){await col().doc(id).update({freigabe:fid});try{await qcol().doc(id).update({freigabe:fid});}catch(_){}}
+  if(wb()&&fid){await col().doc(id).update(imP({freigabe:fid}));try{await qcol().doc(id).update(imP({freigabe:fid}));}catch(_){}}
   const b=db.batch();b.delete(col().doc(id));b.delete(qcol().doc(id));await b.commit();
 }
 
@@ -349,7 +386,7 @@ async function anfrageStarten(){
   if(!wb()||fid)return;
   qrZeigen('');
   const id=neueId();
-  try{await fcol().doc(id).set({status:'wartet',whiteboardUid:uid(),erstellt:FV.serverTimestamp()});}
+  try{await fcol().doc(id).set(imP({status:'wartet',whiteboardUid:uid(),erstellt:FV.serverTimestamp()}));}
   catch(e){$('qrMsg').textContent=e.code==='permission-denied'?'Keine Berechtigung (Firebase-Regeln für die Werbung fehlen).':'Fehler: '+(e.code||e.message);return;}
   anfrage=id;
   qrZeigen(new URL('licht-freigabe.html?art=werbung&id='+id,location.href).href);
