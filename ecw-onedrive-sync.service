@@ -1,0 +1,13 @@
+[Unit]
+Description=EC Wegscheid Dateien aus der Vereinsverwaltung in OneDrive speichern
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=administrator
+WorkingDirectory=/home/administrator
+ExecStart=/usr/bin/python3 /home/administrator/ecw_onedrive_sync.py --once
+UMask=0077
+PrivateTmp=true
+TimeoutStartSec=600
