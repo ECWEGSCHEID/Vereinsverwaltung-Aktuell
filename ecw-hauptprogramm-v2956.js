@@ -2200,7 +2200,7 @@ function ecwZurueckUpdate(){
   const normal=['tournamentPlanner','teams','teamDetail','tournaments','tournamentMonths','news','photos','sponsorPhotos','links','druckdokumente','externalPage'];
   if(v==='startseite'){
    if(shOpen>=0)knoepfe.push(['Zurück zum Startmenü',ecwZumStartmenue]);
-  }else if(normal.includes(v)&&!ausVerwaltung&&!(ext&&extPage?.classList.contains('ecw-reservation-embed'))){
+  }else if(normal.includes(v)&&!ausVerwaltung){
    const zweite=(ext&&externalPreviousView==='startseite'&&externalPreviousSubmenu>=0)||v==='teamDetail'
      ||(v==='tournaments'&&window.__ecwVorAnsicht==='tournamentMonths')||(!ext&&window.__ecwVonGruppe>=0);
    if(zweite)knoepfe.push(['Eine Ebene zurück',ecwEineEbeneZurueck]);
@@ -2502,7 +2502,6 @@ async function shCopy(btn){const i=document.getElementById('shLinkField');try{aw
 /* ===== Ende Startseite ===== */
 function goToStartseite(){
  if(isWhiteboardUser()||isPublicWhiteboardMode()){window.__adminPreviewMode=false;showView('startseite');return;}
-  try{leavePresentationFullscreen()}catch(e){}
   let c='';try{c=(localStorage.getItem('verein_startseite_url')||'').trim()}catch(e){}
   if(c&&!/^startseite\.html$/i.test(c))location.href=c;else{window.__adminPreviewMode=false;showView('startseite')}
 }
@@ -3615,7 +3614,7 @@ async function openExternalPage(value,title){
    frameUrl=wu.href;
   }catch(e){}
  }
- const direct=document.getElementById('externalNewTab');direct.href=frameUrl;
+ const direct=document.getElementById('externalNewTab');if(direct)direct.href=frameUrl;
  showView('externalPage');
  const frame=document.getElementById('externalFrame');
  frame.setAttribute('sandbox',isEcwInternalApp?'allow-scripts allow-forms allow-same-origin allow-popups allow-popups-to-escape-sandbox allow-downloads allow-modals':(isWhiteboardUser()?'allow-scripts allow-forms allow-same-origin allow-modals':'allow-scripts allow-forms allow-same-origin allow-popups allow-popups-to-escape-sandbox allow-downloads allow-modals'));
@@ -3717,7 +3716,9 @@ function showView(id){
  }catch(e){}
  if(isWhiteboardUser()||['externalPage','tournamentMonths','tournaments','news','photos','sponsorPhotos','tournamentPlanner','teams','teamDetail'].includes(id)){
    enterPresentationFullscreen();
- }else{
+ }else if(['admin','login','userPassword'].includes(id)){
+   // V3.1.210: Vollbild nur beim Wechsel in die Verwaltung beenden – innerhalb des Informationssystems
+   // (Startseite, Untermenüs, Links, Dokumente …) bleibt der Vollbildmodus bestehen.
    leavePresentationFullscreen();
  }
  if(['tournamentMonths','tournaments'].includes(id))updateTournamentTitles();
