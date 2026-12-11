@@ -332,18 +332,23 @@ const lamps={};
 for(let b=1;b<=BAHNEN;b++)for(let l=1;l<=LEUCHTEN;l++)lamps[`${b}-${l}`]={on:false,level:STANDARD};
 const keyName=k=>{const [b,l]=k.split('-').map(Number);return casambiName(b,l);};
 let mode='wandschalter', unlocked=false, lastSection=null, idleTimer=null, freigabeId=null;
-let report=null, reportCached=true;
+let report=null, reportCached=true, empfangenT=null, letzteT=null, zeitVersatz=0;
 
 
 function live(){
- const t=report?.updatedAt?.toMillis?.(),age=Date.now()-t;
- return whiteboardKonto()&&report?.whiteboardSteuerung===true&&Number.isFinite(t)&&age>=-60000&&age<=PI_FRISCH&&!reportCached&&report?.leuchten&&typeof report.leuchten==='object';
+ // V3.1.226: Frische nach dem Empfangszeitpunkt messen (eigene Uhr), nicht nach der Uhrzeit des Pi –
+ // sonst meldet ein Whiteboard mit falsch gehender Uhr „Raspberry Pi hat … noch nicht freigegeben“.
+ const t=report?.updatedAt?.toMillis?.(),age=Date.now()-(empfangenT??NaN);
+ return whiteboardKonto()&&report?.whiteboardSteuerung===true&&Number.isFinite(t)&&Number.isFinite(age)&&age>=0&&age<=PI_FRISCH&&!reportCached&&report?.leuchten&&typeof report.leuchten==='object';
 }
 
 /* ---------- Live-Zustand vom Pi ---------- */
 if(db){
  db.collection('technik').doc('lichtStatus').onSnapshot({includeMetadataChanges:true},snap=>{
   report=snap.exists?snap.data():null;reportCached=snap.metadata.fromCache;
+  if(!reportCached){const t=report?.updatedAt?.toMillis?.();
+   // neuer Stand vom Pi: Empfangszeit merken (beim ersten Laden nur, wenn der Stand nicht offensichtlich alt ist)
+   if(Number.isFinite(t)&&t!==letzteT){if(letzteT!==null||Math.abs(Date.now()+zeitVersatz-t)<10*60000)empfangenT=Date.now();letzteT=t;}}
   if(report?.leuchten&&!reportCached){
    for(const k of Object.keys(lamps)){
     const s=report.leuchten[keyName(k)];
@@ -680,7 +685,7 @@ $('fxStop').onclick=async()=>{
    gibt ein Administrator oder ein Benutzer mit dem Recht „licht“ nach Fingerabdruck frei.
    Jeder Lichtbefehl trägt die Freigabe-ID; Firebase-Regeln und Raspberry Pi prüfen sie. */
 const QR_GUELTIG_MS=5*60000;
-let anfrage=null,anfrageStop=()=>{},anfrageTimer=null,checking=false,zeitVersatz=0;
+let anfrage=null,anfrageStop=()=>{},anfrageTimer=null,checking=false;
 const neueId=()=>{const z='ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789',r=crypto.getRandomValues(new Uint8Array(20));return Array.from(r,x=>z[x%62]).join('');};
 function qrZeigen(text){
  const box=$('qrBox');
