@@ -5,7 +5,7 @@
 'use strict';
 const $=id=>document.getElementById(id),SCOPE='https://graph.microsoft.com/Files.ReadWrite',GRAPH='https://graph.microsoft.com/v1.0';
 const CONFIG='ecwOneDriveClientId',ROOT='ecwOneDriveRoot',JOB='ecwOneDriveJobId',redirectUri=new URL('ecw-onedrive.html',location.href).href.split(/[?#]/)[0];
-let app=null,job=null,id='',busy=false,account=null,authResult=null,done=false;
+let app=null,job=null,id='',busy=false,account=null,authResult=null,done=false,auswahl='';   // auswahl: Video für die Werbung wählen (ecw-onedrive-auswahl.js)
 const guid=s=>/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(s);
 const clean=s=>String(s||'').replace(/["*:<>?\\|#%\x00-\x1f]/g,'_').replace(/[. ]+$/,'').replace(/\s+/g,' ').trim();
 const rootFolder=()=>String(localStorage.getItem(ROOT)||'ECWegscheid').split('/').map(clean).filter(Boolean).join('/')||'ECWegscheid';
@@ -17,7 +17,7 @@ function filename(f){
  return base+'_'+new Date(job.createdAt).toISOString().replace(/[:.]/g,'-').replace('T','_').replace('Z','')+'_'+job.id.slice(0,12)+ext;
 }
 const target=f=>[rootFolder(),...String(f.path||'').split('/').map(clean).filter(Boolean)].join('/');
-function buttons(){ $('login').disabled=busy||!job||!app||done;$('upload').disabled=busy||!job||!account||done;$('saveSetup').disabled=busy;$('cancel').disabled=busy; }
+function buttons(){ $('login').disabled=busy||!(job||auswahl)||!app||done;$('upload').disabled=busy||!job||!account||done;$('saveSetup').disabled=busy;$('cancel').disabled=busy; }
 function showJob(){
  $('title').textContent=job.title||'Dateien';
  $('files').innerHTML='';
@@ -27,9 +27,11 @@ async function init(){
  if(window.top!==window.self)throw Error('Bitte die OneDrive-Seite in einem eigenen Tab öffnen.');
  if(location.protocol!=='https:'||!window.crypto?.subtle)throw Error('Die Microsoft-Anmeldung benötigt HTTPS und einen Browser mit Web-Crypto-Unterstützung.');
  $('redirectUri').value=redirectUri;$('clientId').value=localStorage.getItem(CONFIG)||'';$('rootFolder').value=rootFolder();
- id=new URLSearchParams(location.hash.slice(1)).get('job')||sessionStorage.getItem(JOB)||'';
+ auswahl=new URLSearchParams(location.hash.slice(1)).get('auswahl')||sessionStorage.getItem('ecwOneDriveAuswahl')||'';
+ if(auswahl)sessionStorage.setItem('ecwOneDriveAuswahl',auswahl);
+ id=auswahl?'':new URLSearchParams(location.hash.slice(1)).get('job')||sessionStorage.getItem(JOB)||'';
  if(id)sessionStorage.setItem(JOB,id);
- job=await window.ecwOneDriveStore.get(id);showJob();
+ if(!auswahl){job=await window.ecwOneDriveStore.get(id);showJob();}else{$('title').textContent='Video für die Werbung auswählen';$('files').hidden=true;$('upload').hidden=true;$('cancel').hidden=true;}
  if(!guid($('clientId').value)){$('setup').open=true;status('Bitte zuerst die einmalige Microsoft-Einrichtung durchführen und die Anwendungs-ID eintragen (oder in der Vereinsverwaltung unter „Ergebnisse eingeben → OneDrive-Einstellungen“).');buttons();return;}
  if(!window.msal)throw Error('Die Microsoft-Anmeldebibliothek konnte nicht geladen werden. Bitte die Seite neu laden.');
  app=new msal.PublicClientApplication({auth:{clientId:$('clientId').value,authority:'https://login.microsoftonline.com/common',redirectUri,navigateToLoginRequestUrl:false},cache:{cacheLocation:'localStorage'},system:{loggerOptions:{piiLoggingEnabled:false,loggerCallback:()=>{}}}});
@@ -37,8 +39,8 @@ async function init(){
  account=authResult?.account||app.getActiveAccount()||app.getAllAccounts()[0]||null;if(account)app.setActiveAccount(account);
  $('account').textContent=account?'Verbunden mit: '+(account.username||account.name||'Microsoft-Konto'):'Noch nicht mit Microsoft verbunden.';
  buttons();
- if(account)return upload();
- status('Dateien bereit. Bitte mit Microsoft anmelden – danach wird automatisch gespeichert.');
+ if(account)return auswahl?auswahlStarten():upload();
+ status(auswahl?'Bitte mit Microsoft anmelden – danach kannst du das Video aus OneDrive auswählen.':'Dateien bereit. Bitte mit Microsoft anmelden – danach wird automatisch gespeichert.');
 }
 async function graph(path,token,options={}){
  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),120000);
@@ -65,7 +67,7 @@ $('saveSetup').onclick=()=>{
  localStorage.setItem(CONFIG,value);localStorage.setItem(ROOT,$('rootFolder').value.trim()||'ECWegscheid');location.reload();
 };
 $('login').onclick=async()=>{
- if(busy||!app||!job)return;busy=true;buttons();
+ if(busy||!app||!(job||auswahl))return;busy=true;buttons();
  try{await app.loginRedirect({scopes:[SCOPE],prompt:'select_account'});}catch(e){status('Microsoft-Anmeldung konnte nicht gestartet werden: '+e.message);busy=false;buttons();}
 };
 async function upload(){
@@ -89,6 +91,17 @@ async function upload(){
   if(lastUrl){try{const url=new URL(lastUrl);if(url.protocol==='https:'){$('resultLink').href=url.href;$('resultLink').hidden=false;}}catch{}}
  }catch(e){authResult=null;status('Nicht gespeichert: '+e.message);if(e.status===401){account=null;app.setActiveAccount(null);$('account').textContent='Bitte erneut mit Microsoft anmelden.';}}
  finally{busy=false;buttons();}
+}
+async function auswahlStarten(){
+ try{
+  let result;
+  try{result=authResult?.accessToken?authResult:await app.acquireTokenSilent({account,scopes:[SCOPE]});}
+  catch(e){if(e instanceof msal.InteractionRequiredAuthError){status('Microsoft benötigt eine erneute Anmeldung …');await app.acquireTokenRedirect({account,scopes:[SCOPE]});return;}throw e;}
+  if(!result.accessToken)throw Error('Microsoft hat keinen Zugriff auf OneDrive bestätigt.');
+  if(!window.ecwOneDriveAuswahl)throw Error('Die Auswahl konnte nicht geladen werden. Bitte die Seite neu laden.');
+  $('login').hidden=true;
+  await window.ecwOneDriveAuswahl.start({graph,token:result.accessToken,status,root:rootFolder()});
+ }catch(e){status('Auswahl nicht möglich: '+e.message);}
 }
 $('upload').onclick=upload;
 $('cancel').onclick=async()=>{

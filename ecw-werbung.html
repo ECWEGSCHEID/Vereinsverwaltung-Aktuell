@@ -87,7 +87,9 @@ button.b,label.b{min-height:52px;touch-action:manipulation}
 .vfuss{width:22%;height:10px;background:linear-gradient(#2b2b2e,#151517);border-radius:0 0 6px 6px}
 .vlab{margin-top:8px;text-align:center;font-weight:800;font-size:19px}.vlab small{display:block;font-weight:600;font-size:14px;color:var(--muted);min-height:1.3em}
 .vsim{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:14px}
+.vsim .b{min-width:190px;text-align:left}
 .vsim .b.an{background:#1f8f55;border-color:#9ff0c4}
+.vsim .b:not(.an){background:#2b2b2e;border-color:#777;color:#ddd}
 #fehlt{display:none;text-align:center;font-size:22px;padding:60px 20px}
 </style>
 </head>
@@ -131,8 +133,8 @@ button.b,label.b{min-height:52px;touch-action:manipulation}
   <section class="card" id="vorschauKarte">
     <h2>Vorschau – so sieht es auf den Fernsehern aus</h2>
     <div class="vw" id="vw"></div>
-    <div class="vsim"><b>Simulation StockTV eingeschaltet:</b><span id="vsimKnoepfe" style="display:flex;gap:8px;flex-wrap:wrap"></span></div>
-    <div class="hinweis">Die Vorschau rechnet mit den aktuellen Einstellungen (Ein/Aus, Bahnen, Ablauf, Wechselzeit, Bilder), unabhängig davon, ob die Raspberrys schon eingerichtet sind. Mit den Knöpfen oben lässt sich ein ausgeschalteter StockTV-Raspberry simulieren – an den echten Fernsehern ändert das nichts. Die StockTV-Anzeige ist ein nachgebautes Beispiel.</div>
+    <div class="vsim"><b>Zum Testen: StockTV je Bahn in der Vorschau ein-/ausschalten</b><span id="vsimKnoepfe" style="display:flex;gap:8px;flex-wrap:wrap"></span></div>
+    <div class="hinweis">Die Vorschau rechnet mit den aktuellen Einstellungen (Ein/Aus, Bahnen, Ablauf, Wechselzeit, Bilder), unabhängig davon, ob die Raspberrys schon eingerichtet sind. Mit den Knöpfen oben lässt sich ein ausgeschalteter StockTV-Raspberry simulieren (grün = an, grau = aus; Drücken schaltet um) – an den echten Fernsehern ändert das nichts. Die StockTV-Anzeige ist ein nachgebautes Beispiel.</div>
   </section>
 
   <section class="card" id="medienKarte">
@@ -140,7 +142,8 @@ button.b,label.b{min-height:52px;touch-action:manipulation}
     <div class="medien" id="medien"></div>
     <div class="zeile" id="medienAktionen">
       <button class="b" type="button" id="einfuegen">+ Werbung einfügen</button>
-      <button class="b" type="button" id="videoHinzu">+ Video hinzufügen</button>
+      <button class="b" type="button" id="videoOneDrive">+ Video aus OneDrive</button>
+      <button class="b" type="button" id="videoHinzu">+ Video per Adresse</button>
       <button class="b" type="button" id="startpaket">5 Sponsoren aus der Sponsorleiste übernehmen</button>
     </div>
     <div class="fstd" id="fstdZeile"><label for="fussStd" style="font-weight:700">Text unter den Bildern (Fußleiste)</label>
@@ -150,7 +153,7 @@ button.b,label.b{min-height:52px;touch-action:manipulation}
     <div class="hinweis" id="medienHinweis">
       „Werbung einfügen“ öffnet den Editor: Bild wählen, hineinziehen oder mit Strg+V einfügen, dann zuschneiden, zoomen, drehen,
       Hintergrund, Überschrift und Sponsoren-Fußleiste mit EC-Logo festlegen. Gespeichert wird ein fertiges Full-HD-Bild; mit „Bearbeiten“ lässt es sich jederzeit ändern.
-      Videos als MP4 (H.264, am besten 1280×720) im GitHub-Ordner <b>werbung/</b> ablegen und hier mit <b>werbung/name.mp4</b> eintragen.
+      Videos: „+ Video aus OneDrive“ öffnet einen eigenen Tab mit Microsoft-Anmeldung – Video im Ordner <b>ECWegscheid/Werbung</b> (oder einem anderen) antippen, es wird per Freigabe-Link übernommen. Alternativ als MP4 im GitHub-Ordner <b>werbung/</b> ablegen und per Adresse <b>werbung/name.mp4</b> eintragen. Am besten MP4 (H.264), 1280×720, unter 50 MB.
       Videos laufen ohne Ton bis zum Ende, dann kommt das nächste Medium. Im Durchlauf gilt für alle Bilder die Wechselzeit; Videos laufen dort in Schleife, bis gewechselt wird.
     </div>
   </section>
@@ -334,6 +337,32 @@ $('startpaket').onclick=async()=>{
   }catch(err){fehler(err);}finally{$('startpaket').disabled=false;}
 };
 
+/* ---------- Video aus OneDrive (Auswahl im eigenen Tab: ecw-onedrive.html#auswahl=werbung) ---------- */
+const OD_KEY='ecwWerbungVideoAuswahl',OD_ERL='ecwWerbungVideoAuswahlErledigt';
+const lsGet=k=>{try{return localStorage.getItem(k)}catch(_){return null}},lsSet=(k,v)=>{try{localStorage.setItem(k,v)}catch(_){}};
+$('videoOneDrive').onclick=async()=>{
+  if(!darfVerwalten())return;
+  const tab=window.open('about:blank','_blank');          // direkt im Klick öffnen, sonst blockiert der Browser
+  if(!tab)return meldung('Bitte neue Tabs / Pop-ups für die Vereinsverwaltung erlauben.');
+  try{tab.document.title='EC Wegscheid – OneDrive';tab.document.body.textContent='OneDrive wird geöffnet …';}catch(_){}
+  try{if(app.ECWOneDrive)await app.ECWOneDrive.loadConfig();}catch(_){}   // Anwendungs-ID und Hauptordner übernehmen
+  tab.location.replace(new URL('ecw-onedrive.html#auswahl=werbung',location.href).href);
+  meldung('Video im neuen Tab auswählen – es erscheint danach hier automatisch.');
+};
+async function odUebernehmen(){
+  let a=null;try{a=JSON.parse(lsGet(OD_KEY)||'null');}catch(_){}
+  if(!a||!a.src||!/^https:\/\//.test(a.src)||!a.t||Date.now()-a.t>15*60000)return;
+  if(String(a.t)===lsGet(OD_ERL))return;
+  if(!darfVerwalten()){meldung('Video aus OneDrive wartet – bitte zuerst freigeben bzw. anmelden.');return;}
+  lsSet(OD_ERL,String(a.t));
+  try{
+    await col().add(mit({typ:'video',name:String(a.name||'Video').slice(0,80),src:a.src,dauer:0,aktiv:true,reihenfolge:naechste(),erstellt:FV.serverTimestamp()}));
+    meldung('Video „'+a.name+'“ aus OneDrive hinzugefügt');
+  }catch(e){lsSet(OD_ERL,'');fehler(e);}
+}
+window.addEventListener('storage',e=>{if(e.key===OD_KEY)odUebernehmen();});
+setTimeout(odUebernehmen,2500);
+
 /* ---------- Löschen (vom Whiteboard zuerst Freigabe-ID setzen, die Regel prüft sie beim Löschen) ---------- */
 async function loeschen(id){
   if(wb()&&fid){await col().doc(id).update(imP({freigabe:fid}));try{await qcol().doc(id).update(imP({freigabe:fid}));}catch(_){}}
@@ -394,7 +423,7 @@ async function anfrageStarten(){
   anfrageStop=fcol().doc(id).onSnapshot(s=>{const d=s.data();
     if(anfrage===id&&d&&d.status==='freigegeben'&&!s.metadata.fromCache){
       anfrageStop();anfrageStop=()=>{};anfrage=null;fid=id;freiName=d.name||'';clearTimeout(anfrageTimer);
-      meldung(freiName?'Freigegeben von '+freiName:'Freigegeben');sperrAnzeige();aktiv();}
+      meldung(freiName?'Freigegeben von '+freiName:'Freigegeben');sperrAnzeige();aktiv();odUebernehmen();}
   },()=>{});
   anfrageTimer=setTimeout(anfrageStarten,QR_GUELTIG_MS);
 }
@@ -425,8 +454,9 @@ function stockTvSvg(n){const [sp,ke,l,r,kl,kr,sl,srr]=BEISPIEL[n];
   <text x="450" y="790" font-family="Arial,Helvetica,sans-serif" font-size="110" fill="#7dc142" text-anchor="middle">${sl}</text>
   <text x="1150" y="790" font-family="Arial,Helvetica,sans-serif" font-size="110" fill="#ff2a2a" text-anchor="middle">${srr}</text></svg>`);}
 $('vw').innerHTML=[0,1,2,3].map(i=>'<div class="vtv"><div class="vbez"><div class="vsc" id="vsc'+i+'"><img class="vstv an" alt="StockTV Bahn '+(i+1)+'" src="'+stockTvSvg(i)+'"><div class="vaus">Fernseher aus</div></div></div><div class="vfuss"></div><div class="vlab">Bahn '+(i+1)+'<small id="vlab'+i+'"></small></div></div>').join('');
-$('vsimKnoepfe').innerHTML=[0,1,2,3].map(i=>'<button type="button" class="b k an" data-sim="'+i+'">Bahn '+(i+1)+'</button>').join('');
-$('vsimKnoepfe').onclick=ev=>{const b=ev.target.closest('[data-sim]');if(!b)return;const i=+b.dataset.sim;sim[i]=!sim[i];b.classList.toggle('an',sim[i]);vzeigt.fill(null);vorschau();};
+function simKnoepfe(){$('vsimKnoepfe').innerHTML=[0,1,2,3].map(i=>'<button type="button" class="b k'+(sim[i]?' an':'')+'" data-sim="'+i+'" aria-pressed="'+sim[i]+'">'+(sim[i]?'✔':'✖')+' Bahn '+(i+1)+': StockTV '+(sim[i]?'an':'aus')+'</button>').join('');}
+simKnoepfe();
+$('vsimKnoepfe').onclick=ev=>{const b=ev.target.closest('[data-sim]');if(!b)return;const i=+b.dataset.sim;sim[i]=!sim[i];simKnoepfe();vzeigt.fill(null);vorschau();};
 function vEbene(i,art,m){
   const sc=$('vsc'+i),schl=art+(m?':'+m.id+':'+String(m.src).length:'');
   if(vzeigt[i]===schl)return;vzeigt[i]=schl;

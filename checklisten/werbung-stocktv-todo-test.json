@@ -111,6 +111,11 @@
    "title": "Werbung: Vorschau in der Steuerung",
    "description": "Abschnitt „Vorschau“: vier Fernseher zeigen Werbung bzw. StockTV passend zu Ein/Aus, Bahnen, Ablauf und Wechselzeit; Simulations-Knöpfe schalten einzelne Fernseher in der Vorschau aus (ohne Wirkung auf die echten Fernseher).",
    "status": 0
+  },
+  {
+   "title": "Werbung: Video aus OneDrive",
+   "description": "„+ Video aus OneDrive“ → Microsoft-Anmeldung → Video in ECWegscheid/Werbung antippen → erscheint in der Liste und in der Vorschau. Am Raspberry prüfen, dass das Video ohne Anmeldung läuft.",
+   "status": 0
   }
  ]
 }
