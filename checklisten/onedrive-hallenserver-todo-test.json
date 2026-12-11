@@ -1,6 +1,11 @@
 {
  "topics": [
   {
+   "title": "Fernzugriff auf den Raspberry Pi (ECWDRUCKSERVER) einrichten",
+   "description": "VPN in die Halle: FRITZ!Box der Halle → Internet → Freigaben → VPN (WireGuard) → Einzelgerät (PC zu Hause) hinzufügen, WireGuard am PC installieren und Konfiguration importieren. Test: ssh administrator@ECWDRUCKSERVER.fritz.box von zu Hause. Ohne öffentliche IPv4 in der Halle stattdessen Tailscale auf Pi und PC. Danach Pi-Einrichtung (OneDrive/rclone, Werbung) mit Claude über die Desktop-App von zu Hause.",
+   "status": 0
+  },
+  {
    "title": "OneDrive: Firestore-Regeln veröffentlichen",
    "description": "Block aus firebase-regelblock-onedrive.txt einfügen und veröffentlichen.",
    "status": 0
