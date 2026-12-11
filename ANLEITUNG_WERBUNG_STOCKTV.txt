@@ -29,9 +29,18 @@ Hintergrund normal weiter. Ist Firebase 2 Minuten nicht erreichbar, wird die Wer
 
 RECHTE
 ------
-Ein/Aus + Bahnen:          Administrator, Recht „Werbung“, Whiteboard-Konto (Informationssystem)
-Bilder/Videos verwalten:   Administrator oder Recht „Werbung“ (nicht am Whiteboard-Konto)
+Am PC/Handy angemeldet:  Administrator oder Recht „Werbung“ – alles (Ein/Aus, Bahnen, Bilder, Editor).
+Am Whiteboard (Konto Informationssystem): gesperrt, bis per QR-Code am Handy freigegeben
+  (licht-freigabe.html?art=werbung, Fingerabdruck). Freigeben dürfen Administratoren und Personen mit
+  dem Recht „Werbung“. Danach alles bedienbar; nach 2 Minuten ohne Bedienung wieder gesperrt.
+  Jede Änderung vom Whiteboard trägt die Freigabe-ID (werbungFreigaben), die Firebase-Regeln prüfen sie.
 Recht „Werbung“ vergeben:  Verwaltung → Benutzer & Rechte.
+
+TEXT UNTER DEN BILDERN
+----------------------
+Je Bild im Editor änderbar. Zusätzlich in der Steuerung: „Text unter den Bildern“ →
+„Als Standard speichern“ (gilt für neue Bilder) oder „Auf alle Bilder anwenden“ (zeichnet alle Bilder
+mit Fußleiste neu). Der Text steht immer mittig, das EC-Logo links.
 
 EINRICHTEN (einmalig, am besten beim Termin „Technik Halle“ – Claude macht die [C]-Schritte per SSH)
 -----------------------------------------------------------------------------------------------
@@ -57,7 +66,7 @@ BILDER UND VIDEOS
 -----------------
 Bilder: „+ Werbung einfügen“ öffnet den Editor (js/ecw-werbung-editor.js):
   - Bild wählen, ins Fenster ziehen oder kopiertes Bild mit Strg+V einfügen
-  - Zuschneiden: im Bild verschieben, Mausrad/Regler zoomen, „Ganz zeigen“, „Fläche füllen“,
+  - Zuschneiden: im Bild mit einem Finger verschieben, mit zwei Fingern / + / − / Mausrad zoomen, „Ganz zeigen“, „Fläche füllen“,
     „Zentrieren“, „Drehen“, Rand
   - Hintergrund: Weiß, Schwarz, Vereinsrot oder das Bild unscharf
   - Überschrift (optional), Fußleiste mit Text und EC-Logo (an/aus)

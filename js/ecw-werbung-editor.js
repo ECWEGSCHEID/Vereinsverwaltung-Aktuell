@@ -1,6 +1,8 @@
-/* EC Wegscheid · Werbung auf StockTV – Bild-Editor (V3.1.213)
+/* EC Wegscheid · Werbung auf StockTV – Bild-Editor (V3.1.214)
    Einfügen (Datei, Strg+V, Hineinziehen), Zuschneiden per Zoom/Verschieben, Drehen,
-   Hintergrund, Überschrift, Sponsoren-Fußleiste mit EC-Logo. Ergebnis: 1920×1080 JPEG.
+   Hintergrund, Überschrift, Sponsoren-Fußleiste mit EC-Logo (Text immer mittig). Ergebnis: 1920×1080 JPEG.
+   Touch: Bild mit einem Finger verschieben, mit zwei Fingern zoomen; große Knöpfe für das Whiteboard.
+   ed.rendern(quelle, einstellungen) zeichnet ein Bild ohne Dialog neu (z. B. neuer Fußleisten-Text für alle).
    Benutzung: const ed=ecwWerbungEditor({onSave:async(ergebnis)=>{…}});
               ed.open({quelle:<Bild-URL|null>, einstellungen:{…}|null, name, dauer, id})
    ergebnis = {id, name, dauer, bild:<dataURL 1920×1080>, quelle:<dataURL Original verkleinert>, einstellungen} */
@@ -25,11 +27,14 @@ const css=`
 .we-st legend{font-weight:800;font-size:13px;letter-spacing:.08em;text-transform:uppercase;padding:0 4px}
 .we-z{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .we-st label{font-size:15px}
-.we-st input[type=text],.we-st input[type=number]{width:100%;padding:8px;border-radius:8px;border:1px solid #d9dde2;background:#2a0308;color:#fff;font-size:16px}
-.we-st input[type=range]{flex:1;min-width:120px;accent-color:#ffd16e}
-.we-b{background:rgba(25,0,4,.7);color:#fff;border:2px solid #d9dde2;border-radius:10px;padding:8px 13px;font:700 15px system-ui,Arial;cursor:pointer;min-height:40px}
+.we-st input[type=text],.we-st input[type=number]{width:100%;min-height:50px;padding:10px 12px;border-radius:10px;border:1px solid #d9dde2;background:#2a0308;color:#fff;font-size:18px}
+.we-st input[type=range]{flex:1;min-width:120px;height:48px;accent-color:#ffd16e}
+.we-st input[type=range]::-webkit-slider-thumb{width:34px;height:34px}
+.we-st label{font-size:16px}
+.we-b.we-rund{width:56px;padding:0;font-size:30px;line-height:1}
+.we-b{background:rgba(25,0,4,.7);color:#fff;border:2px solid #d9dde2;border-radius:12px;padding:10px 16px;font:700 17px system-ui,Arial;cursor:pointer;min-height:52px;touch-action:manipulation;user-select:none}
 .we-b:hover{background:rgba(120,10,20,.8)}.we-b.an{background:#ffd16e;color:#2a0308;border-color:#ffd16e}
-.we-b.gross{font-size:17px;padding:11px 20px}.we-b.gold{background:#ffd16e;color:#2a0308;border-color:#ffd16e}
+.we-b.gross{font-size:19px;padding:12px 26px;min-height:58px}.we-b.gold{background:#ffd16e;color:#2a0308;border-color:#ffd16e}
 .we-b:disabled{opacity:.45;cursor:not-allowed}
 .we-meld{color:#ffe4a7;font-weight:700}`;
 function ladeBild(src){return new Promise((ok,nok)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=()=>nok(Error('Bild konnte nicht geladen werden'));i.src=src;});}
@@ -43,10 +48,10 @@ g.ecwWerbungEditor=function({onSave,ecLogo='assets/werbung-ec-logo.png'}){
    <div class="we-kopf"><h2 data-r="titel">Werbung bearbeiten</h2><span class="we-meld" data-r="meld"></span><button type="button" class="we-b gross" data-a="abbr">Abbrechen</button><button type="button" class="we-b gross gold" data-a="speich">Speichern</button></div>
    <div><div class="we-vor"><canvas width="${W}" height="${H}" data-r="cv"></canvas>
      <div class="we-leer" data-r="leer"><b>Bild einfügen</b><span>Datei wählen, Bild hierher ziehen<br>oder kopiertes Bild mit Strg+V einfügen</span><label class="we-b gold">Bild auswählen<input type="file" accept="image/*" hidden data-r="datei"></label></div></div>
-     <div class="we-tipp">Zuschneiden: Bild mit der Maus/dem Finger verschieben, mit dem Mausrad oder dem Regler zoomen. So sieht es später auf dem Fernseher aus.</div></div>
+     <div class="we-tipp">Zuschneiden: Bild mit dem Finger oder der Maus verschieben, mit zwei Fingern, + / − oder dem Mausrad zoomen. So sieht es später auf dem Fernseher aus.</div></div>
    <div class="we-st">
     <fieldset><legend>Ausschnitt</legend>
-     <div class="we-z"><label>Zoom</label><input type="range" min="0.2" max="4" step="0.01" data-r="zoom"></div>
+     <div class="we-z"><label>Zoom</label><button type="button" class="we-b we-rund" data-a="minus" aria-label="Verkleinern">−</button><input type="range" min="0.2" max="4" step="0.01" data-r="zoom"><button type="button" class="we-b we-rund" data-a="plus" aria-label="Vergrößern">+</button></div>
      <div class="we-z" style="margin-top:8px">
       <button type="button" class="we-b" data-a="ganz">Ganz zeigen</button>
       <button type="button" class="we-b" data-a="fuell">Fläche füllen</button>
@@ -97,9 +102,9 @@ g.ecwWerbungEditor=function({onSave,ecLogo='assets/werbung-ec-logo.png'}){
     if(e.fuss){
       const y=H-FUSS,gr=cx.createLinearGradient(0,0,W,0);gr.addColorStop(0,'#8e0f19');gr.addColorStop(1,'#c8202f');
       cx.fillStyle=gr;cx.fillRect(0,y,W,FUSS);cx.fillStyle='rgba(255,255,255,.65)';cx.fillRect(0,y,W,4);
-      let x=60;
-      if(e.ecLogo&&logo){const lh=FUSS-44,lw=logo.width*lh/logo.height;cx.fillStyle='#fff';rund(x-8,y+14,lw+16,lh+16,10);cx.fill();cx.drawImage(logo,x,y+22,lw,lh);x+=lw+50;}
-      if(e.fussText){cx.fillStyle='#fff';cx.textAlign='left';cx.textBaseline='middle';passend(e.fussText,W-x-60,64,700);cx.fillText(e.fussText,x,y+FUSS/2+4);}
+      let platz=60;                                   // Text immer mittig; Logo links, gleicher Abstand rechts frei
+      if(e.ecLogo&&logo){const lh=FUSS-44,lw=logo.width*lh/logo.height;cx.fillStyle='#fff';rund(52,y+14,lw+16,lh+16,10);cx.fill();cx.drawImage(logo,60,y+22,lw,lh);platz=60+lw+40;}
+      if(e.fussText){cx.fillStyle='#fff';cx.textAlign='center';cx.textBaseline='middle';passend(e.fussText,W-2*platz,68,700);cx.fillText(e.fussText,W/2,y+FUSS/2+4);}
     }
     cx.restore();
     r('leer').hidden=!!bild;
@@ -112,7 +117,7 @@ g.ecwWerbungEditor=function({onSave,ecLogo='assets/werbung-ec-logo.png'}){
     r('zoom').value=e.zoom;r('rand').value=e.rand;r('ueber').value=e.titel;r('ftext').value=e.fussText;
     a('fuss').classList.toggle('an',e.fuss);a('logo').classList.toggle('an',e.ecLogo);
     r('hinter').querySelectorAll('[data-h]').forEach(b=>b.classList.toggle('an',b.dataset.h===e.hinter));
-    ['zoom','rand'].forEach(n=>r(n).disabled=!bild);['ganz','fuell','mitte','dreh'].forEach(n=>a(n).disabled=!bild);
+    ['zoom','rand'].forEach(n=>r(n).disabled=!bild);['ganz','fuell','mitte','dreh','plus','minus'].forEach(n=>a(n).disabled=!bild);
     a('speich').disabled=!bild;
   }
   const neu=()=>{zeichne();ui();};
@@ -123,6 +128,8 @@ g.ecwWerbungEditor=function({onSave,ecLogo='assets/werbung-ec-logo.png'}){
   r('name').oninput=ev=>{meta.name=ev.target.value;};
   r('dauer').oninput=ev=>{meta.dauer=ev.target.value;};
   r('hinter').onclick=ev=>{const b=ev.target.closest('[data-h]');if(b){e.hinter=b.dataset.h;neu();}};
+  const zoomen=f=>{e.zoom=Math.min(4,Math.max(.2,e.zoom*f));r('zoom').value=e.zoom;zeichne();};
+  a('plus').onclick=()=>zoomen(1.12);a('minus').onclick=()=>zoomen(1/1.12);
   a('ganz').onclick=()=>{e.zoom=1;e.ox=e.oy=0;neu();};
   a('fuell').onclick=()=>{e.zoom=+fuellZoom().toFixed(3);e.ox=e.oy=0;neu();};
   a('mitte').onclick=()=>{e.ox=e.oy=0;neu();};
@@ -132,13 +139,30 @@ g.ecwWerbungEditor=function({onSave,ecLogo='assets/werbung-ec-logo.png'}){
   a('abbr').onclick=()=>schliessen();
   root.addEventListener('keydown',ev=>{if(ev.key==='Escape')schliessen();});
 
-  /* Verschieben / Zoomen direkt im Bild */
-  let zug=null;
-  cv.addEventListener('pointerdown',ev=>{if(!bild)return;cv.setPointerCapture(ev.pointerId);cv.classList.add('zieht');zug={x:ev.clientX,y:ev.clientY,ox:e.ox,oy:e.oy};});
-  cv.addEventListener('pointermove',ev=>{if(!zug)return;const k=W/cv.clientWidth;e.ox=zug.ox+(ev.clientX-zug.x)*k;e.oy=zug.oy+(ev.clientY-zug.y)*k;zeichne();});
-  const los=()=>{zug=null;cv.classList.remove('zieht');};
+  /* Verschieben (1 Finger/Maus) und Zoomen (2 Finger, Mausrad) direkt im Bild */
+  const finger=new Map();let zug=null;
+  function zugStart(){
+    const p=[...finger.values()],k=W/cv.clientWidth;
+    if(p.length===1)zug={art:1,x:p[0].x,y:p[0].y,ox:e.ox,oy:e.oy,k};
+    else if(p.length>=2){const d=Math.hypot(p[0].x-p[1].x,p[0].y-p[1].y)||1;
+      zug={art:2,d,zoom:e.zoom,mx:(p[0].x+p[1].x)/2,my:(p[0].y+p[1].y)/2,ox:e.ox,oy:e.oy,k};}
+    else zug=null;
+  }
+  cv.addEventListener('pointerdown',ev=>{if(!bild)return;ev.preventDefault();cv.setPointerCapture(ev.pointerId);finger.set(ev.pointerId,{x:ev.clientX,y:ev.clientY});cv.classList.add('zieht');zugStart();});
+  cv.addEventListener('pointermove',ev=>{
+    if(!zug||!finger.has(ev.pointerId))return;finger.set(ev.pointerId,{x:ev.clientX,y:ev.clientY});
+    const p=[...finger.values()];
+    if(zug.art===1&&p.length===1){e.ox=zug.ox+(p[0].x-zug.x)*zug.k;e.oy=zug.oy+(p[0].y-zug.y)*zug.k;}
+    else if(zug.art===2&&p.length>=2){
+      const d=Math.hypot(p[0].x-p[1].x,p[0].y-p[1].y)||1,f=d/zug.d;
+      e.zoom=Math.min(4,Math.max(.2,zug.zoom*f));
+      const mx=(p[0].x+p[1].x)/2,my=(p[0].y+p[1].y)/2,real=e.zoom/zug.zoom;
+      e.ox=zug.ox*real+(mx-zug.mx)*zug.k;e.oy=zug.oy*real+(my-zug.my)*zug.k;r('zoom').value=e.zoom;}
+    zeichne();
+  });
+  const los=ev=>{finger.delete(ev.pointerId);if(!finger.size){zug=null;cv.classList.remove('zieht');}else zugStart();};
   cv.addEventListener('pointerup',los);cv.addEventListener('pointercancel',los);
-  cv.addEventListener('wheel',ev=>{if(!bild)return;ev.preventDefault();e.zoom=Math.min(4,Math.max(.2,e.zoom*(ev.deltaY<0?1.06:1/1.06)));r('zoom').value=e.zoom;zeichne();},{passive:false});
+  cv.addEventListener('wheel',ev=>{if(!bild)return;ev.preventDefault();zoomen(ev.deltaY<0?1.06:1/1.06);},{passive:false});
 
   /* Einfügen: Datei, Ziehen, Strg+V */
   async function setzeQuelle(src,neuStart){
@@ -173,14 +197,25 @@ g.ecwWerbungEditor=function({onSave,ecLogo='assets/werbung-ec-logo.png'}){
   };
 
   function schliessen(){root.hidden=true;bild=null;quelle=null;}
+  let standardText=STANDARD.fussText;
   return {
     open({quelle:src=null,einstellungen=null,name='',dauer=10,id=null}={}){
-      e={...STANDARD,...(einstellungen||{})};meta={name,dauer,id};bild=null;
+      e={...STANDARD,fussText:standardText,...(einstellungen||{})};meta={name,dauer,id};bild=null;
       r('titel').textContent=id?'Werbung bearbeiten':'Neue Werbung einfügen';
       r('name').value=name||'';r('dauer').value=dauer||10;
       meldung('');root.hidden=false;neu();
       if(src)setzeQuelle(src,!einstellungen);
       root.querySelector('.we-box').scrollIntoView({block:'start'});
+    },
+    schliessen(){schliessen();},
+    setzeStandardText(t){standardText=String(t||'').slice(0,60);},
+    offen(){return !root.hidden;},
+    /* Ohne Dialog neu zeichnen (nur wenn der Editor geschlossen ist) */
+    async rendern(src,einst){
+      if(!root.hidden)throw Error('Editor ist geöffnet');
+      if(!logo)try{logo=await ladeBild(ecLogo);}catch(_){}
+      bild=await ladeBild(src);e={...STANDARD,...(einst||{})};
+      try{zeichne();return jpeg(cv,900000);}finally{bild=null;}
     }
   };
 };

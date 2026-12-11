@@ -43,11 +43,6 @@
    "status": 0
   },
   {
-   "title": "Werbung: Whiteboard-Konto",
-   "description": "Am Whiteboard darf Ein/Aus und Bahnwahl geschaltet werden, Bilder/Videos sind nur sichtbar (nicht bearbeitbar).",
-   "status": 0
-  },
-  {
    "title": "Werbung: Bilder und Videos",
    "description": "Bild hochladen, Dauer ändern, deaktivieren, Reihenfolge ändern, löschen – Fernseher übernimmt die Änderung. Video läuft bis zum Ende, ohne Ton.",
    "status": 0
@@ -90,6 +85,26 @@
   {
    "title": "Werbung: Editor – erneut bearbeiten",
    "description": "„Bearbeiten“ bei einem gespeicherten Bild öffnet Original mit allen Einstellungen; Änderung speichern → Fernseher zeigt neue Fassung.",
+   "status": 0
+  },
+  {
+   "title": "Werbung: Freigabe per Handy",
+   "description": "Am Whiteboard Nützliches › Werbung: gesperrt mit QR-Code. Mit dem Handy scannen, Fingerabdruck → Steuerung entsperrt. Nach 2 Minuten ohne Bedienung wieder gesperrt; „Sperren“ sperrt sofort.",
+   "status": 0
+  },
+  {
+   "title": "Werbung: Freigabe ohne Recht",
+   "description": "Handy-Konto ohne Recht „Werbung“ scannt den QR-Code → Meldung „darf die Werbung nicht freigeben“.",
+   "status": 0
+  },
+  {
+   "title": "Werbung: Touch-Bedienung am Whiteboard",
+   "description": "Editor am Whiteboard: mit einem Finger verschieben, mit zwei Fingern zoomen, +/− und alle Knöpfe gut treffbar.",
+   "status": 0
+  },
+  {
+   "title": "Werbung: Text unter den Bildern",
+   "description": "Standardtext ändern und speichern → neues Bild übernimmt ihn. „Auf alle Bilder anwenden“ → alle Bilder mit Fußleiste zeigen den neuen Text, mittig.",
    "status": 0
   }
  ]

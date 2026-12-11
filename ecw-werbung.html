@@ -42,7 +42,16 @@ header h1{font-size:30px;font-weight:800;margin:2px 0 0;text-shadow:0 2px 6px rg
 .zeile{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px;align-items:center}
 button.b,label.b{background:rgba(25,0,4,.7);color:#fff;border:2px solid var(--silver);border-radius:10px;padding:10px 18px;font:700 16px system-ui,Arial;cursor:pointer}
 button.b:hover,label.b:hover{background:rgba(120,10,20,.8)}button.b:disabled{opacity:.45;cursor:not-allowed}
-button.k{padding:6px 11px;font-size:14px}
+button.k{padding:10px 16px;font-size:16px;min-height:50px;min-width:50px}
+button.b,label.b{min-height:52px;touch-action:manipulation}
+.sperre{display:grid;grid-template-columns:auto minmax(0,1fr);gap:22px;align-items:center}
+@media(max-width:700px){.sperre{grid-template-columns:1fr}}
+#qrBox{width:230px;height:230px;background:#fff;border-radius:12px;padding:8px;display:flex;align-items:center;justify-content:center;color:#333}
+#qrBox svg{width:100%;height:100%}
+.frei{display:flex;align-items:center;gap:14px;flex-wrap:wrap;font-weight:700;font-size:18px}
+.gesperrt .app>section:not(#sperre){opacity:.45;pointer-events:none}
+.fstd{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:16px}
+.fstd input{flex:1;min-width:220px;min-height:52px;padding:10px 12px;border-radius:10px;border:2px solid var(--silver);background:#2a0308;color:#fff;font-size:18px}
 .medien{display:flex;flex-direction:column;gap:10px}
 .med{display:grid;grid-template-columns:150px 1fr auto;gap:14px;align-items:center;background:rgba(25,0,4,.55);border:2px solid rgba(255,255,255,.25);border-radius:12px;padding:10px}
 .med.inaktiv{opacity:.45}
@@ -50,8 +59,9 @@ button.k{padding:6px 11px;font-size:14px}
 .vs{width:100%;aspect-ratio:16/9;background:#000;border-radius:8px;overflow:hidden;display:flex}
 .vs img,.vs video{width:100%;height:100%;object-fit:contain}
 .mn{font-weight:800;font-size:17px;word-break:break-all}.md{display:flex;gap:16px;flex-wrap:wrap;align-items:center;margin-top:6px;color:var(--muted);font-size:15px}
-.md input[type=number]{width:70px;padding:5px;border-radius:6px;border:1px solid var(--silver);background:#2a0308;color:#fff;font-size:15px}
-.md input[type=checkbox]{width:20px;height:20px;vertical-align:middle}
+.md input[type=number]{width:84px;min-height:44px;padding:6px;border-radius:6px;border:1px solid var(--silver);background:#2a0308;color:#fff;font-size:15px}
+.md input[type=checkbox]{width:30px;height:30px;vertical-align:middle}
+.md label{display:inline-flex;align-items:center;gap:8px;min-height:44px}
 .akt{display:flex;gap:6px;justify-content:flex-end;flex-wrap:wrap}
 .hinweis{font-size:14px;color:var(--muted);margin-top:12px;line-height:1.5}
 .leer{color:var(--muted);font-style:italic}
@@ -75,6 +85,16 @@ button.k{padding:6px 11px;font-size:14px}
   <header>
     <div><small>EC Wegscheid · Nützliches</small><h1>Werbung auf StockTV</h1></div>
   </header>
+
+  <section class="card" id="sperre" hidden>
+    <h2>Freigabe per Handy</h2>
+    <div class="sperre"><div id="qrBox">…</div>
+      <div><p style="font-size:20px;font-weight:700;margin:0 0 8px">Die Werbe-Steuerung ist am Whiteboard gesperrt.</p>
+        <p class="hinweis" style="font-size:17px;margin:0 0 14px">QR-Code mit dem Handy scannen und mit Fingerabdruck freigeben. Freigeben dürfen Administratoren und Personen mit dem Recht „Werbung“. Nach 2 Minuten ohne Bedienung wird wieder gesperrt.</p>
+        <p id="qrMsg" style="font-weight:700;color:var(--gold);min-height:1.4em"></p>
+        <button class="b" type="button" id="qrNeu">Neuer QR-Code</button></div></div>
+  </section>
+  <section class="card" id="freiKarte" hidden><div class="frei"><span id="freiText">Freigegeben</span><button class="b" type="button" id="sperrenBtn">🔒 Sperren</button></div></section>
 
   <section class="card">
     <h2>Werbung einblenden</h2>
@@ -103,6 +123,10 @@ button.k{padding:6px 11px;font-size:14px}
       <button class="b" type="button" id="einfuegen">+ Werbung einfügen</button>
       <button class="b" type="button" id="videoHinzu">+ Video hinzufügen</button>
     </div>
+    <div class="fstd" id="fstdZeile"><label for="fussStd" style="font-weight:700">Text unter den Bildern (Fußleiste)</label>
+      <input type="text" id="fussStd" maxlength="60">
+      <button class="b" type="button" id="fussSpeichern">Als Standard speichern</button>
+      <button class="b" type="button" id="fussAlle">Auf alle Bilder anwenden</button></div>
     <div class="hinweis" id="medienHinweis">
       „Werbung einfügen“ öffnet den Editor: Bild wählen, hineinziehen oder mit Strg+V einfügen, dann zuschneiden, zoomen, drehen,
       Hintergrund, Überschrift und Sponsoren-Fußleiste mit EC-Logo festlegen. Gespeichert wird ein fertiges Full-HD-Bild; mit „Bearbeiten“ lässt es sich jederzeit ändern.
@@ -113,8 +137,9 @@ button.k{padding:6px 11px;font-size:14px}
 </div>
 <div id="meldung"></div>
 
-<script src="js/ecw-werbung-plan.js?v=3.1.213"></script>
-<script src="js/ecw-werbung-editor.js?v=3.1.213"></script>
+<script src="js/ecw-qr-code.js?v=1"></script>
+<script src="js/ecw-werbung-plan.js?v=3.1.214"></script>
+<script src="js/ecw-werbung-editor.js?v=3.1.214"></script>
 <script>
 'use strict';
 const P=window.ecwWerbungPlan;
@@ -133,15 +158,17 @@ const db=app.firestoreDb, FV=app.firebase.firestore.FieldValue;
 const uid=()=>app.firebaseAuthUser&&app.firebaseAuthUser.uid;
 const admin=()=>app.appPermissions&&app.appPermissions.admin===true;
 const wb=()=>typeof app.isWhiteboardUser==='function'&&app.isWhiteboardUser()===true;
-const darfVerwalten=()=>!!uid()&&(admin()||(!wb()&&app.appPermissions&&app.appPermissions.werbung===true));
-const darfSchalten=()=>!!uid()&&(darfVerwalten()||wb());
+let fid=null;                                   // Freigabe-ID per Handy (nur Whiteboard-Konto)
+const darfVerwalten=()=>!!uid()&&(wb()?!!fid:(admin()||(app.appPermissions&&app.appPermissions.werbung===true)));
+const darfSchalten=darfVerwalten;
+const mit=p=>wb()&&fid?{...p,freigabe:fid}:p;  // jede Änderung vom Whiteboard trägt die Freigabe-ID
 
 let status={},medien=[],anzeigen={},stock=null;
 
 /* ---------- Ein/Aus und Bahnen ---------- */
 function setStatus(p){
   if(!darfSchalten())return meldung('Keine Berechtigung zum Schalten der Werbung.');
-  const neu={aktiv:status.aktiv===true,bahnen:(status.bahnen||[]).map(Number),modus:status.modus==='durchlauf'?'durchlauf':'einzeln',wechselSek:P.wechselMs(status)/1000,...p,geaendertVon:uid(),geaendert:FV.serverTimestamp()};
+  const neu=mit({aktiv:status.aktiv===true,bahnen:(status.bahnen||[]).map(Number),modus:status.modus==='durchlauf'?'durchlauf':'einzeln',wechselSek:P.wechselMs(status)/1000,fussText:fussStandard(),...p,geaendertVon:uid(),geaendert:FV.serverTimestamp()});
   return db.collection('werbung').doc('status').set(neu).catch(fehler);
 }
 $('schalter').onclick=()=>{
@@ -180,7 +207,7 @@ function zeichneKopf(){
     return '<button type="button" class="bahn'+(b.includes(n)?' gew':'')+'" data-n="'+n+'"'+(schalten?'':' disabled')+'><div class="nr">Bahn '+n+'</div><div class="wahl">'+(b.includes(n)?'✔ ausgewählt':'&nbsp;')+'</div><div class="st">'+st+'</div>'+mini+'</button>';
   }).join('');
   $('bahnen').querySelectorAll('.bahn').forEach(el=>el.onclick=()=>bahnKlick(+el.dataset.n));
-  $('rechteHinweis').textContent=schalten?'':'Zum Schalten bitte anmelden (Administrator, Recht „Werbung“ oder Whiteboard).';
+  $('rechteHinweis').textContent=schalten||wb()?'':'Zum Schalten bitte anmelden (Administrator oder Recht „Werbung“) oder am Whiteboard per Handy freigeben.';
 }
 let letzterTakt=-1;
 setInterval(()=>{if(status.modus==='durchlauf'&&status.aktiv){const k=P.takt(status,Date.now());if(k!==letzterTakt){letzterTakt=k;zeichneKopf();}else{const t=Date.now(),l=P.laufendeBahnen(status,anzeigen,t,0);$('naechster').textContent=l.length?'· nächster Wechsel in '+Math.ceil(P.restMs(status,t)/1000)+' s · im Durchlauf: Bahn '+l.join(', '):'';}}},1000);
@@ -192,7 +219,7 @@ const naechste=()=>medien.reduce((m,x)=>Math.max(m,(x.reihenfolge??0)+1),0);
 const col=()=>db.collection('werbung_medien');
 function zeichneMedien(){
   const v=darfVerwalten(),l=sortiert();
-  $('medienAktionen').style.display=v?'':'none';$('medienHinweis').style.display=v?'':'none';
+  $('medienAktionen').style.display=v?'':'none';$('medienHinweis').style.display=v?'':'none';$('fstdZeile').style.display=v?'':'none';
   if(!l.length){$('medien').innerHTML='<div class="leer">Noch keine Werbung angelegt.'+(v?'':' Bilder und Videos legt ein Administrator an.')+'</div>';return;}
   $('medien').innerHTML=l.map((m,i)=>'<div class="med'+(m.aktiv===false?' inaktiv':'')+'" data-id="'+esc(m.id)+'">'
     +'<div class="vs">'+(m.typ==='video'?'<video src="'+esc(m.src)+'" muted preload="metadata"></video>':'<img src="'+esc(m.src)+'" alt="">')+'</div>'
@@ -205,19 +232,19 @@ function zeichneMedien(){
   if(!v)return;
   $('medien').querySelectorAll('.med').forEach(el=>{
     const id=el.dataset.id;
-    el.querySelector('[data-f=aktiv]').onchange=e=>col().doc(id).update({aktiv:e.target.checked}).catch(fehler);
+    el.querySelector('[data-f=aktiv]').onchange=e=>col().doc(id).update(mit({aktiv:e.target.checked})).catch(fehler);
     const d=el.querySelector('[data-f=dauer]');
-    if(d)d.onchange=e=>col().doc(id).update({dauer:Math.min(300,Math.max(3,Math.round(+e.target.value)||10))}).catch(fehler);
+    if(d)d.onchange=e=>col().doc(id).update(mit({dauer:Math.min(300,Math.max(3,Math.round(+e.target.value)||10))})).catch(fehler);
     el.querySelector('[data-a=hoch]').onclick=()=>schieben(id,-1);
     el.querySelector('[data-a=runter]').onclick=()=>schieben(id,1);
-    el.querySelector('[data-a=weg]').onclick=()=>{if(!confirm('Dieses Medium löschen?'))return;const b=db.batch();b.delete(col().doc(id));b.delete(qcol().doc(id));b.commit().catch(fehler);};
+    el.querySelector('[data-a=weg]').onclick=()=>{if(!confirm('Dieses Medium löschen?'))return;loeschen(id).catch(fehler);};
     const be=el.querySelector('[data-a=bearb]');if(be)be.onclick=()=>bearbeiten(id);
   });
 }
 async function schieben(id,r){
   const l=sortiert(),i=l.findIndex(m=>m.id===id),j=i+r;if(j<0||j>=l.length)return;
   [l[i],l[j]]=[l[j],l[i]];
-  const batch=db.batch();l.forEach((m,k)=>{if(m.reihenfolge!==k)batch.update(col().doc(m.id),{reihenfolge:k});});
+  const batch=db.batch();l.forEach((m,k)=>{if(m.reihenfolge!==k)batch.update(col().doc(m.id),mit({reihenfolge:k}));});
   batch.commit().catch(fehler);
 }
 /* ---------- Editor: Einfügen, Zuschneiden, Gestalten ---------- */
@@ -225,14 +252,14 @@ const qcol=()=>db.collection('werbung_quellen');      // Original + Einstellunge
 const editor=window.ecwWerbungEditor({onSave:async x=>{
   if(x.id){
     const b=db.batch();
-    b.update(col().doc(x.id),{src:x.bild,name:x.name,dauer:x.dauer});
-    b.set(qcol().doc(x.id),{src:x.quelle,einstellungen:x.einstellungen,geaendert:FV.serverTimestamp()});
+    b.update(col().doc(x.id),mit({src:x.bild,name:x.name,dauer:x.dauer}));
+    b.set(qcol().doc(x.id),mit({src:x.quelle,einstellungen:x.einstellungen,geaendert:FV.serverTimestamp()}));
     await b.commit();meldung('Werbung „'+x.name+'“ gespeichert');
   }else{
     const ref=col().doc();
     const b=db.batch();
-    b.set(ref,{typ:'bild',name:x.name,src:x.bild,dauer:x.dauer,aktiv:true,reihenfolge:naechste(),erstellt:FV.serverTimestamp()});
-    b.set(qcol().doc(ref.id),{src:x.quelle,einstellungen:x.einstellungen,geaendert:FV.serverTimestamp()});
+    b.set(ref,mit({typ:'bild',name:x.name,src:x.bild,dauer:x.dauer,aktiv:true,reihenfolge:naechste(),erstellt:FV.serverTimestamp()}));
+    b.set(qcol().doc(ref.id),mit({src:x.quelle,einstellungen:x.einstellungen,geaendert:FV.serverTimestamp()}));
     await b.commit();meldung('Werbung „'+x.name+'“ eingefügt');
   }
 }});
@@ -248,11 +275,87 @@ $('videoHinzu').onclick=()=>{
   if(!/^https:\/\//i.test(src)&&!/^werbung\/[\w .()-]+\.(mp4|webm)$/i.test(src))return meldung('Bitte werbung/name.mp4 oder eine https-Adresse angeben.');
   if(!/^https:/i.test(src))src=new URL(src,location.href).href;   // für die Raspberrys als volle Adresse speichern
   const name=(prompt('Name (z. B. Sponsor):',decodeURIComponent(src.split('/').pop()).replace(/\.[^.]+$/,''))||'').trim().slice(0,80);
-  col().add({typ:'video',name,src,dauer:0,aktiv:true,reihenfolge:naechste(),erstellt:FV.serverTimestamp()}).then(()=>meldung('Video hinzugefügt')).catch(fehler);
+  col().add(mit({typ:'video',name,src,dauer:0,aktiv:true,reihenfolge:naechste(),erstellt:FV.serverTimestamp()})).then(()=>meldung('Video hinzugefügt')).catch(fehler);
 };
 
+/* ---------- Löschen (vom Whiteboard zuerst Freigabe-ID setzen, die Regel prüft sie beim Löschen) ---------- */
+async function loeschen(id){
+  if(wb()&&fid){await col().doc(id).update({freigabe:fid});try{await qcol().doc(id).update({freigabe:fid});}catch(_){}}
+  const b=db.batch();b.delete(col().doc(id));b.delete(qcol().doc(id));await b.commit();
+}
+
+/* ---------- Text unter den Bildern (Fußleiste) ---------- */
+const STD_TEXT='Danke an unseren Sponsor';
+const fussStandard=()=>typeof status.fussText==='string'?status.fussText:STD_TEXT;
+$('fussSpeichern').onclick=()=>{const v=$('fussStd').value.trim().slice(0,60);setStatus({fussText:v});meldung('Standardtext gespeichert – gilt für neue Bilder');};
+$('fussAlle').onclick=async()=>{
+  if(!darfVerwalten())return;
+  const v=$('fussStd').value.trim().slice(0,60);
+  if(!confirm('Den Text „'+v+'“ in die Fußleiste aller Bilder übernehmen?'))return;
+  setStatus({fussText:v});
+  const bilder=sortiert().filter(m=>m.typ==='bild');let n=0,ohne=0;
+  $('fussAlle').disabled=true;
+  try{
+    for(const m of bilder){
+      const s=await qcol().doc(m.id).get();
+      if(!s.exists||!s.data().einstellungen||s.data().einstellungen.fuss===false){ohne++;continue;}
+      const q=s.data(),einst={...q.einstellungen,fussText:v};
+      meldung('Bild '+(++n)+' von '+bilder.length+' wird neu gezeichnet …');
+      const bild=await editor.rendern(q.src,einst);
+      const b=db.batch();
+      b.update(col().doc(m.id),mit({src:bild}));
+      b.set(qcol().doc(m.id),mit({src:q.src,einstellungen:einst,geaendert:FV.serverTimestamp()}));
+      await b.commit();
+    }
+    meldung(n+' Bild'+(n===1?'':'er')+' geändert'+(ohne?' · '+ohne+' ohne Fußleiste übersprungen':''));
+  }catch(err){fehler(err);}finally{$('fussAlle').disabled=false;}
+};
+
+/* ---------- Freigabe per QR-Code am Handy (nur Whiteboard-Konto) ---------- */
+const QR_GUELTIG_MS=5*60000,SPERRE_MS=2*60000;
+let anfrage=null,anfrageStop=()=>{},anfrageTimer=null,idle=null,freiName='';
+const fcol=()=>db.collection('werbungFreigaben');
+const neueId=()=>{const z='ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789',r=crypto.getRandomValues(new Uint8Array(20));return Array.from(r,x=>z[x%62]).join('');};
+function qrZeigen(text){const box=$('qrBox');if(!text){box.textContent='…';return;}
+  try{const q=window.qrcode(0,'M');q.addData(text);q.make();box.innerHTML=q.createSvgTag({cellSize:6,margin:2,scalable:true});}catch(e){box.textContent='QR-Code konnte nicht erstellt werden.';}}
+function sperrAnzeige(){
+  const g=wb()&&!fid;
+  document.body.classList.toggle('gesperrt',g);$('sperre').hidden=!g;
+  $('freiKarte').hidden=!(wb()&&fid);$('freiText').textContent='Freigegeben'+(freiName?' von '+freiName:'')+' · sperrt nach 2 Minuten ohne Bedienung';
+  zeichneKopf();zeichneMedien();
+}
+async function anfrageStarten(){
+  clearTimeout(anfrageTimer);anfrageStop();anfrageStop=()=>{};
+  if(anfrage){fcol().doc(anfrage).delete().catch(()=>{});anfrage=null;}
+  if(!wb()||fid)return;
+  qrZeigen('');
+  const id=neueId();
+  try{await fcol().doc(id).set({status:'wartet',whiteboardUid:uid(),erstellt:FV.serverTimestamp()});}
+  catch(e){$('qrMsg').textContent=e.code==='permission-denied'?'Keine Berechtigung (Firebase-Regeln für die Werbung fehlen).':'Fehler: '+(e.code||e.message);return;}
+  anfrage=id;
+  qrZeigen(new URL('licht-freigabe.html?art=werbung&id='+id,location.href).href);
+  $('qrMsg').textContent='Warte auf Freigabe am Handy …';
+  anfrageStop=fcol().doc(id).onSnapshot(s=>{const d=s.data();
+    if(anfrage===id&&d&&d.status==='freigegeben'&&!s.metadata.fromCache){
+      anfrageStop();anfrageStop=()=>{};anfrage=null;fid=id;freiName=d.name||'';clearTimeout(anfrageTimer);
+      meldung(freiName?'Freigegeben von '+freiName:'Freigegeben');sperrAnzeige();aktiv();}
+  },()=>{});
+  anfrageTimer=setTimeout(anfrageStarten,QR_GUELTIG_MS);
+}
+function sperren(){
+  const alt=fid;fid=null;freiName='';clearTimeout(idle);
+  if(alt)fcol().doc(alt).delete().catch(()=>{});
+  if(editor.offen())editor.schliessen();
+  sperrAnzeige();anfrageStarten();
+}
+function aktiv(){if(!fid)return;clearTimeout(idle);idle=setTimeout(sperren,SPERRE_MS);}
+['pointerdown','keydown','input'].forEach(ev=>document.addEventListener(ev,aktiv,true));
+$('sperrenBtn').onclick=sperren;$('qrNeu').onclick=anfrageStarten;
+window.addEventListener('pagehide',()=>{if(anfrage)fcol().doc(anfrage).delete().catch(()=>{});if(fid)fcol().doc(fid).delete().catch(()=>{});});
+if(wb()){sperrAnzeige();setTimeout(anfrageStarten,800);}
+
 /* ---------- Live-Daten ---------- */
-db.collection('werbung').doc('status').onSnapshot(s=>{status=s.exists?s.data():{};zeichneKopf();},e=>console.warn('werbung/status',e));
+db.collection('werbung').doc('status').onSnapshot(s=>{status=s.exists?s.data():{};editor.setzeStandardText(fussStandard());if(document.activeElement!==$('fussStd'))$('fussStd').value=fussStandard();zeichneKopf();},e=>console.warn('werbung/status',e));
 col().onSnapshot(q=>{medien=q.docs.map(d=>({id:d.id,...d.data()}));zeichneMedien();zeichneKopf();},e=>console.warn('werbung_medien',e));
 db.collection('werbung_anzeigen').onSnapshot(q=>{anzeigen={};q.docs.forEach(d=>anzeigen[d.id]=d.data());zeichneKopf();},e=>console.warn('werbung_anzeigen',e));
 db.collection('technik').doc('stockTvStatus').onSnapshot(s=>{stock=s.exists?s.data():null;zeichneKopf();},e=>console.warn('stockTvStatus',e));
