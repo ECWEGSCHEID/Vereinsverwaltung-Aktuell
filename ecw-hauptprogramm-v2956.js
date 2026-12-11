@@ -1382,7 +1382,14 @@ function adminPreviewOpen(kind){
   updateAdminPreviewBackButtons();
 }
 let userSwitchPending=false;
+function ecwHatVerwaltungsrecht(){
+ if(!firebaseAuthUser||isWhiteboardUser()||isWhiteboardKioskAccount())return false;
+ if(appPermissions.admin===true)return true;
+ return Object.keys(APP_PERMISSIONS).some(k=>k!=='licht'&&appPermissions[k]===true);
+}
 async function switchUserLogin(){
+ // V3.1.209: Ist das Gerät bereits mit einem Konto mit Verwaltungsrechten angemeldet, bleibt diese Anmeldung – direkt öffnen.
+ if(ecwHatVerwaltungsrecht()){window.__ecwAdminHomeReturn=false;window.__adminPreviewMode=false;showView('admin');return;}
  // V3.1.208: Whiteboard → Verwaltungsmenü nur per QR-Code und Handy (Fingerabdruck), kein Kennwort am großen Bildschirm.
  if(window.ECWQrAnmeldung){
    if(ECWQrAnmeldung.aktiv()&&firebaseAuthUser&&!isWhiteboardUser()){window.__adminPreviewMode=false;showView('admin');return;}
@@ -3679,7 +3686,7 @@ function showView(id){
  try{closeInvitationZoom()}catch(e){}
  if(id!=='news'){try{stopNews()}catch(e){}}
  if(id==='admin' && !firebaseAuthUser && currentUser!=='admin'){ showView('login'); return; }
- if(id==='login'&&loginPurpose!=='planner'&&window.ECWQrAnmeldung){
+ if(id==='login'&&loginPurpose!=='planner'&&window.ECWQrAnmeldung&&firebaseAuthUser){
    // V3.1.208: Anmeldung für das Verwaltungsmenü zuerst per QR-Code und Handy (am PC mit Kennwort als Ausweichweg)
    setTimeout(()=>{if(document.getElementById('login')?.classList.contains('active'))ECWQrAnmeldung.start();},0);
  }
@@ -3691,7 +3698,14 @@ function showView(id){
    if(t)t.textContent=isPlanner?'Termin- und Turnierplaner':'Verwaltung';
    if(s)s.textContent='Benutzer-Anmeldung';
    if(h)h.textContent=isPlanner?'Termin- und Turnierplaner – Zugang anmelden':'Benutzer anmelden';
-   if(hi)hi.textContent=isPlanner?'Für den Termin- und Turnierplaner ist eine einmalige Anmeldung mit E-Mail-Adresse und Kennwort erforderlich. Die Anmeldung bleibt danach bestehen.':'Bitte mit deiner E-Mail-Adresse und deinem Kennwort anmelden.';
+   if(!firebaseAuthUser&&!isPlanner){
+     // V3.1.209: einmalige Anmeldung dieses Geräts
+     if(t)t.textContent='Vereins-Informationssystem';
+     if(s)s.textContent='Einmalige Anmeldung';
+     if(h)h.textContent='Dieses Gerät anmelden';
+     if(hi)hi.textContent='Mit dem Konto des Informationssystems oder dem eigenen Konto anmelden. Die Anmeldung bleibt auf diesem Gerät gespeichert.';
+   }
+   else if(hi)hi.textContent=isPlanner?'Für den Termin- und Turnierplaner ist eine einmalige Anmeldung mit E-Mail-Adresse und Kennwort erforderlich. Die Anmeldung bleibt danach bestehen.':'Bitte mit deiner E-Mail-Adresse und deinem Kennwort anmelden.';
  }
  document.querySelectorAll('.view').forEach(v=>v.classList.remove('active'));
  document.getElementById(id).classList.add('active');
@@ -3783,7 +3797,11 @@ async function loginFirebaseAdmin(){
    // damit dort gemachte Eingaben auch nach einem Neuladen in Firebase gespeichert werden.
    const persistence=firebase.auth.Auth.Persistence.LOCAL;
    await window.firebaseAuth.setPersistence(persistence);
-   await window.firebaseAuth.signInWithEmailAndPassword(email,pw);
+   // V3.1.209: Wechsel ins Verwaltungsmenü ändert die gespeicherte Geräte-Anmeldung nicht dauerhaft
+   let gemerkt=false;
+   const vorher=window.firebaseAuth.currentUser;
+   if(vorher&&String(vorher.email||'').toLowerCase()!==email.toLowerCase()&&window.ECWQrAnmeldung?.merken){gemerkt=await ECWQrAnmeldung.merken();}
+   try{await window.firebaseAuth.signInWithEmailAndPassword(email,pw);}catch(e){if(gemerkt)ECWQrAnmeldung.vergessen();throw e;}
    firebaseAuthUser=window.firebaseAuth.currentUser; window.firebaseAuthUser=firebaseAuthUser;
    await loadAppPermissions(window.firebaseAuth.currentUser);
    if(isWhiteboardUser() || isWhiteboardKioskAccount()){
@@ -3932,6 +3950,13 @@ function returnToPowerPoint(){
  // aus Firebase abgemeldet. Abmelden erfolgt nur noch bewusst über die Logout-Funktion.
  // Das verhindert besonders am Whiteboard eine erneute Kennwortabfrage bei jedem Start.
  goToStartseite();
+}
+// V3.1.209: Verwaltung verlassen – nach einem Wechsel (QR-Code oder Kennwort) zurück zur gespeicherten Geräte-Anmeldung,
+// sonst angemeldet bleiben und die Startseite zeigen.
+async function ecwVerwaltungVerlassen(){
+ window.__ecwAdminHomeReturn=false;window.__adminPreviewMode=false;
+ if(window.ECWQrAnmeldung&&ECWQrAnmeldung.aktiv()){await ECWQrAnmeldung.zurueck('verlassen');return;}
+ shOpen=-1;showView('startseite');try{shRender()}catch(e){}
 }
 async function logout(){
  window.__ecwAdminHomeReturn=false;

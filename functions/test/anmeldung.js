@@ -62,6 +62,13 @@ const auth = {createCustomToken: async uid => 'TOKEN:' + uid};
   assert.strictEqual(z.token, 'TOKEN:WB');
   await assert.rejects(call('ADMIN', {aktion: 'zurueck', id: a.rueckkehr.id, geheim: a.rueckkehr.geheim}), e => e.code === 'not-found');
 
+  // V3.1.209: Konto vor Kennwort-Anmeldung merken und zurückkehren
+  const m = await call('WB', {aktion: 'merken'});
+  assert.ok(m.rueckkehr && m.rueckkehr.id);
+  const zm = await call('ADMIN', {aktion: 'zurueck', id: m.rueckkehr.id, geheim: m.rueckkehr.geheim});
+  assert.strictEqual(zm.token, 'TOKEN:WB');
+  await assert.rejects(call('', {aktion: 'merken'}), e => e.code === 'unauthenticated');
+
   // Freigabe zu alt
   const s2 = await call('WB', {aktion: 'start'});
   Object.assign(docs['anmeldeFreigaben/' + s2.id], {status: 'freigegeben', freigegebenVon: 'ADMIN', freigegebenAm: Timestamp.fromMillis(now)});
