@@ -8,6 +8,8 @@ Informationssystem → Nützliches → „Werbung“:
   - Bahn 1–4 einzeln antippen (oder „Alle Bahnen“)
   - je Bahn: Raspberry an/aus (aus technik/stockTvStatus) und „zeigt Werbung“
   - Bilder hochladen / Videos eintragen, Reihenfolge, Anzeigedauer, aktiv
+  - Vorschau: vier Fernseher zeigen, was nach den aktuellen Einstellungen auf den Bahnen läuft –
+    auch solange die Raspberrys noch nicht eingerichtet sind; ausgeschaltete StockTVs simulierbar
   - Ablauf wählen:
       „Jede Bahn einzeln“  – jeder Fernseher zeigt alle Bilder nacheinander (Anzeigedauer je Bild)
       „Durchlauf“          – Bild 1 auf Bahn 1, Bild 2 auf Bahn 2 … nach der Wechselzeit (5–600 s)

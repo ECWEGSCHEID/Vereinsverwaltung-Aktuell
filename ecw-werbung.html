@@ -49,7 +49,7 @@ button.b,label.b{min-height:52px;touch-action:manipulation}
 #qrBox{width:230px;height:230px;background:#fff;border-radius:12px;padding:8px;display:flex;align-items:center;justify-content:center;color:#333}
 #qrBox svg{width:100%;height:100%}
 .frei{display:flex;align-items:center;gap:14px;flex-wrap:wrap;font-weight:700;font-size:18px}
-.gesperrt .app>section:not(#sperre){opacity:.45;pointer-events:none}
+.gesperrt .app>section:not(#sperre):not(#vorschauKarte){opacity:.45;pointer-events:none}
 .fstd{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:16px}
 .fstd input{flex:1;min-width:220px;min-height:52px;padding:10px 12px;border-radius:10px;border:2px solid var(--silver);background:#2a0308;color:#fff;font-size:18px}
 .medien{display:flex;flex-direction:column;gap:10px}
@@ -76,6 +76,18 @@ button.b,label.b{min-height:52px;touch-action:manipulation}
 .bahn .mini{width:100%;aspect-ratio:16/9;background:#000;border-radius:8px;overflow:hidden;margin-top:8px;display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:13px}
 .bahn .mini img,.bahn .mini video{width:100%;height:100%;object-fit:contain}
 .bahn .mn2{font-size:13px;margin-top:4px;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.vw{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+@media(max-width:760px){.vw{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.vtv{display:flex;flex-direction:column;align-items:center}
+.vbez{width:100%;aspect-ratio:16/9;background:#0b0b0c;border-radius:10px;padding:6px;box-shadow:0 12px 24px rgba(20,0,3,.55),inset 0 0 0 1px #3a3a3e}
+.vsc{position:relative;width:100%;height:100%;overflow:hidden;border-radius:3px;background:#000}
+.vsc>*{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;opacity:0;transition:opacity .6s}
+.vsc>.an{opacity:1}
+.vsc .vaus{display:flex;align-items:center;justify-content:center;color:#777;font-size:15px;background:#050505}
+.vfuss{width:22%;height:10px;background:linear-gradient(#2b2b2e,#151517);border-radius:0 0 6px 6px}
+.vlab{margin-top:8px;text-align:center;font-weight:800;font-size:19px}.vlab small{display:block;font-weight:600;font-size:14px;color:var(--muted);min-height:1.3em}
+.vsim{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:14px}
+.vsim .b.an{background:#1f8f55;border-color:#9ff0c4}
 #fehlt{display:none;text-align:center;font-size:22px;padding:60px 20px}
 </style>
 </head>
@@ -114,6 +126,13 @@ button.b,label.b{min-height:52px;touch-action:manipulation}
     </div>
     <div class="takt" id="taktZeile">Wechselzeit im Durchlauf <input type="number" id="wechsel" min="5" max="600" step="1"> Sekunden <span id="naechster" style="font-weight:600;color:var(--muted)"></span></div>
     <div class="hinweis">Die Werbung erscheint im Vollbild über StockTV, solange sie eingeschaltet ist (Umschalten dauert bis ca. 30 Sekunden). Beim Ausschalten ist StockTV sofort wieder da – das laufende Spiel geht nicht verloren.</div>
+  </section>
+
+  <section class="card" id="vorschauKarte">
+    <h2>Vorschau – so sieht es auf den Fernsehern aus</h2>
+    <div class="vw" id="vw"></div>
+    <div class="vsim"><b>Simulation StockTV eingeschaltet:</b><span id="vsimKnoepfe" style="display:flex;gap:8px;flex-wrap:wrap"></span></div>
+    <div class="hinweis">Die Vorschau rechnet mit den aktuellen Einstellungen (Ein/Aus, Bahnen, Ablauf, Wechselzeit, Bilder), unabhängig davon, ob die Raspberrys schon eingerichtet sind. Mit den Knöpfen oben lässt sich ein ausgeschalteter StockTV-Raspberry simulieren – an den echten Fernsehern ändert das nichts. Die StockTV-Anzeige ist ein nachgebautes Beispiel.</div>
   </section>
 
   <section class="card" id="medienKarte">
@@ -353,6 +372,54 @@ function aktiv(){if(!fid)return;clearTimeout(idle);idle=setTimeout(sperren,SPERR
 $('sperrenBtn').onclick=sperren;$('qrNeu').onclick=anfrageStarten;
 window.addEventListener('pagehide',()=>{if(anfrage)fcol().doc(anfrage).delete().catch(()=>{});if(fid)fcol().doc(fid).delete().catch(()=>{});});
 if(wb()){sperrAnzeige();setTimeout(anfrageStarten,800);}
+
+/* ---------- Vorschau der 4 Fernseher (Simulation, schreibt nichts) ---------- */
+const sim=[true,true,true,true],vstart=Date.now(),vzeigt=[null,null,null,null];
+const BEISPIEL=[[2,3,5,6,0,2,'5-0-0','0-3-3'],[1,4,9,7,3,0,'3-2-4','2-5-0'],[3,2,4,4,1,1,'2-2-0','0-4-0'],[2,5,11,8,0,5,'4-3-4','3-0-5']];
+function stockTvSvg(n){const [sp,ke,l,r,kl,kr,sl,srr]=BEISPIEL[n];
+  return 'data:image/svg+xml,'+encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900"><rect width="1600" height="900" fill="#000"/>
+  <text x="660" y="95" font-family="Arial,Helvetica,sans-serif" font-size="70" fill="#ddd" text-anchor="middle">Spiel: ${sp}</text>
+  <text x="960" y="95" font-family="Arial,Helvetica,sans-serif" font-size="70" fill="#ddd" text-anchor="middle">Kehre: ${ke}</text>
+  <text x="430" y="560" font-family="Arial,Helvetica,sans-serif" font-weight="700" font-size="${l>9?320:420}" fill="#7dc142" text-anchor="middle">${l}</text>
+  <text x="1170" y="560" font-family="Arial,Helvetica,sans-serif" font-weight="700" font-size="${r>9?320:420}" fill="#ff2a2a" text-anchor="middle">${r}</text>
+  <circle cx="800" cy="390" r="16" fill="#fff"/>
+  <text x="735" y="560" font-family="Arial,Helvetica,sans-serif" font-size="170" fill="#7dc142" text-anchor="middle">${kl}</text>
+  <text x="865" y="560" font-family="Arial,Helvetica,sans-serif" font-size="170" fill="#ff2a2a" text-anchor="middle">${kr}</text>
+  <text x="450" y="790" font-family="Arial,Helvetica,sans-serif" font-size="110" fill="#7dc142" text-anchor="middle">${sl}</text>
+  <text x="1150" y="790" font-family="Arial,Helvetica,sans-serif" font-size="110" fill="#ff2a2a" text-anchor="middle">${srr}</text></svg>`);}
+$('vw').innerHTML=[0,1,2,3].map(i=>'<div class="vtv"><div class="vbez"><div class="vsc" id="vsc'+i+'"><img class="vstv an" alt="StockTV Bahn '+(i+1)+'" src="'+stockTvSvg(i)+'"><div class="vaus">Fernseher aus</div></div></div><div class="vfuss"></div><div class="vlab">Bahn '+(i+1)+'<small id="vlab'+i+'"></small></div></div>').join('');
+$('vsimKnoepfe').innerHTML=[0,1,2,3].map(i=>'<button type="button" class="b k an" data-sim="'+i+'">Bahn '+(i+1)+'</button>').join('');
+$('vsimKnoepfe').onclick=ev=>{const b=ev.target.closest('[data-sim]');if(!b)return;const i=+b.dataset.sim;sim[i]=!sim[i];b.classList.toggle('an',sim[i]);vzeigt.fill(null);vorschau();};
+function vEbene(i,art,m){
+  const sc=$('vsc'+i),schl=art+(m?':'+m.id+':'+String(m.src).length:'');
+  if(vzeigt[i]===schl)return;vzeigt[i]=schl;
+  let el;
+  if(art==='werbung'){
+    el=document.createElement(m.typ==='video'?'video':'img');
+    if(m.typ==='video'){el.muted=true;el.loop=true;el.autoplay=true;el.playsInline=true;}
+    el.src=m.src;el.className='vmed';
+    sc.append(el);requestAnimationFrame(()=>requestAnimationFrame(()=>el.classList.add('an')));
+  }else el=sc.querySelector(art==='aus'?'.vaus':'.vstv');
+  sc.querySelectorAll(':scope>*').forEach(x=>{if(x!==el){x.classList.remove('an');if(x.classList.contains('vmed'))setTimeout(()=>{if(!x.classList.contains('an'))x.remove();},700);}});
+  if(art!=='werbung')el.classList.add('an');
+}
+function einzelnMedium(l){              // alle Bahnen zeigen dieselbe Reihenfolge mit der Anzeigedauer je Bild
+  const dauer=l.map(m=>m.typ==='video'?15000:Math.max(2,Number(m.dauer)||10)*1000),summe=dauer.reduce((a,b)=>a+b,0);
+  let t=(Date.now()-vstart)%summe;for(let i=0;i<l.length;i++){if(t<dauer[i])return l[i];t-=dauer[i];}return l[0];
+}
+function vorschau(){
+  const an=status.aktiv===true,gew=(status.bahnen||[]).map(Number),l=P.aktiveMedien(medien);
+  const laufend=[1,2,3,4].filter(n=>gew.includes(n)&&sim[n-1]);
+  const plan=status.modus==='durchlauf'?P.durchlauf(medien,laufend,P.takt(status,Date.now())):null;
+  for(let i=0;i<4;i++){
+    const n=i+1,lab=$('vlab'+i);
+    if(!sim[i]){vEbene(i,'aus');lab.textContent='StockTV aus';continue;}
+    const m=an&&gew.includes(n)&&l.length?(plan?plan[n]:einzelnMedium(l)):null;
+    if(m){vEbene(i,'werbung',m);lab.textContent=m.name||'Werbung';}
+    else{vEbene(i,'stocktv');lab.textContent=an&&gew.includes(n)&&!l.length?'StockTV – keine Bilder aktiv':'StockTV';}
+  }
+}
+setInterval(vorschau,500);
 
 /* ---------- Live-Daten ---------- */
 db.collection('werbung').doc('status').onSnapshot(s=>{status=s.exists?s.data():{};editor.setzeStandardText(fussStandard());if(document.activeElement!==$('fussStd'))$('fussStd').value=fussStandard();zeichneKopf();},e=>console.warn('werbung/status',e));
