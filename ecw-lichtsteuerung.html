@@ -343,8 +343,7 @@ function live(){
 }
 
 /* ---------- Live-Zustand vom Pi ---------- */
-if(db){
- db.collection('technik').doc('lichtStatus').onSnapshot({includeMetadataChanges:true},snap=>{
+function statusVerarbeiten(snap){
   report=snap.exists?snap.data():null;reportCached=snap.metadata.fromCache;
   if(!reportCached){const t=report?.updatedAt?.toMillis?.();
    // neuer Stand vom Pi: Empfangszeit merken (beim ersten Laden nur, wenn der Stand nicht offensichtlich alt ist)
@@ -357,7 +356,23 @@ if(db){
    mode=report.modus==='whiteboard'?'whiteboard':'wandschalter';
   }
   render();
- },()=>{report=null;render();});
+}
+// V3.1.228: Bricht die Live-Verbindung ab (am Whiteboard beobachtet), Fehler merken, regelmäßig direkt
+// beim Server nachfragen und die Live-Verbindung neu aufbauen.
+let statusStop=()=>{},statusFehler=null;
+async function statusAbfragen(){
+ try{statusVerarbeiten(await db.collection('technik').doc('lichtStatus').get({source:'server'}));}
+ catch(e){statusFehler=e.code||e.message||'unbekannt';report=null;render();}
+}
+function statusHoeren(){
+ statusStop();
+ statusStop=db.collection('technik').doc('lichtStatus').onSnapshot(app.JSON.parse('{"includeMetadataChanges":true}'),
+  snap=>{statusFehler=null;statusVerarbeiten(snap);},
+  e=>{statusFehler=e.code||e.message||'unbekannt';statusAbfragen();setTimeout(statusHoeren,30000);});
+}
+if(db){
+ statusHoeren();
+ setInterval(()=>{if(statusFehler||!report)statusAbfragen();},20000);
  setInterval(()=>{if(unlocked&&!live())lock('Steuerung momentan nicht verfügbar.');else render();},5000);
 }
 
@@ -701,7 +716,7 @@ async function anfrageStarten(){
  qrZeigen('');
  if(!whiteboardKonto()){$('pinMsg').textContent='Bitte als Informationssystem anmelden und den Link eingebettet öffnen.';return;}
  if(!live()){
-   const grund=!report?'kein Status vom Pi':report.whiteboardSteuerung!==true?'Pi meldet: nicht bereit':reportCached?'keine Verbindung zu Firebase':empfangenT==null?'warte auf die nächste Meldung vom Pi (bis 1 Min.)':'letzte Meldung vor '+Math.round((Date.now()-empfangenT)/1000)+' s';
+   const grund=!report?'kein Status vom Pi'+(statusFehler?' – Fehler: '+statusFehler:''):report.whiteboardSteuerung!==true?'Pi meldet: nicht bereit':reportCached?'keine Verbindung zu Firebase':empfangenT==null?'warte auf die nächste Meldung vom Pi (bis 1 Min.)':'letzte Meldung vor '+Math.round((Date.now()-empfangenT)/1000)+' s';
    $('pinMsg').textContent='Der Raspberry Pi hat die Whiteboard-Steuerung noch nicht freigegeben ('+grund+').';anfrageTimer=setTimeout(anfrageStarten,15000);return;}
  const id=neueId(),ref=db.collection('lichtFreigaben').doc(id);
  try{
