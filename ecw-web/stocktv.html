@@ -34,7 +34,11 @@ const titel=(q.get('titel')||'Stock TV').replace(/\s+/g,' ').slice(0,60);
 document.getElementById('titel').textContent=titel;document.title='EC Wegscheid · '+titel;
 if(!ziel){document.getElementById('direkt').hidden=true;document.body.insertAdjacentHTML('beforeend','<div class="fehler">Unbekannte StockTV-Adresse.</div>');return;}
 document.getElementById('direkt').href=ziel;
-const f=document.createElement('iframe');f.src=ziel;f.title=titel;f.setAttribute('allow','fullscreen');document.body.appendChild(f);
+// StockTV verbietet das Einbetten (X-Frame-Options SAMEORIGIN). Der Pi reicht stocktvN über Port 809N
+// weiter (nginx, Dienst ecw-stocktv-proxy) und entfernt dabei nur diese Sperre.
+let rahmen=ziel;
+try{const u=new URL(ziel),n=u.hostname.match(/^stocktv([1-9])\./i)[1];rahmen='http://'+location.hostname+':809'+n+u.pathname+u.search+u.hash;}catch(e){}
+const f=document.createElement('iframe');f.src=rahmen;f.title=titel;f.setAttribute('allow','fullscreen');document.body.appendChild(f);
 })();
 </script>
 </body></html>
