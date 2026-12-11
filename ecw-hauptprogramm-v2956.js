@@ -1553,6 +1553,8 @@ function shEnsureSoloPyramide(d){
   if(target.sub.some(x=>new RegExp('[?&#]seite='+mode+'\\b|#'+mode+'\\b','i').test(String(x?.u||''))||re.test(norm(x?.t))))return;
   const item={t,u:SH_B+'turnierauswertung.html?v=2.5.2&seite='+mode};if(target.sub.some(x=>Number.isInteger(x.cell))){let c=0;const u=new Set(target.sub.map(x=>x.cell));while(u.has(c))c++;item.cell=c;}
   target.sub.push(item);});
+ // V3.1.207: Montags Solo (öffentliche Start-/Ergebnislisten, sichtbar nur wenn aktiv geschaltet)
+ if(!target.sub.some(x=>/montags-solo\.html/i.test(String(x?.u||'')))){const item={t:'Montags Solo',u:SH_B+'montags-solo.html'};if(target.sub.some(x=>Number.isInteger(x.cell))){let c=0;const u=new Set(target.sub.map(x=>x.cell));while(u.has(c))c++;item.cell=c;}target.sub.push(item);}
  // V3.1.121: Duo Cup und Frauencup als eigene Buttons (öffnen direkt die Tabelle des aktuellen Cups)
  const cupAt=target.sub.findIndex(x=>/seite=cup/i.test(String(x?.u||''))&&!/[?&]cup=/i.test(String(x?.u||'')));
  const used=new Set(target.sub.map(x=>x.cell).filter(Number.isInteger));const freeCell=()=>{let c=0;while(used.has(c))c++;used.add(c);return c;};
@@ -2034,7 +2036,11 @@ function shRender(){
  }
  g.replaceChildren(...els);shScreenFill();shIcFill();shSubFill();shRenderExternalLinks();shUpdateBack();updateWhiteboardScreenControls()}
 // ---------- Interne Cups: aktiv / nicht aktiv ----------
-const ECW_INTERN_ITEMS=[['cup','Cup Ergebnisse'],['cupDuo','Duo Cup'],['cupFrauen','Frauencup'],['jahresmeisterschaft','Jahresmeisterschaft Ziel'],['auslosung','Turnierauslosung'],['stockdart','Stockdartauswertung'],['soloHerren','Solo Pyramide Herren'],['soloDamen','Solo Pyramide Damen'],['doppelko','Doppel KO System']];
+// V3.1.207: Cup Ergebnisse, Stockdartauswertung und Doppel KO System stehen nicht mehr in der Liste
+// (Doppel KO liegt fest unter „Neue Spielmöglichkeiten“; gespeicherte Einstellungen gelten weiter).
+// V3.1.207: Montags Solo erscheint erst, wenn es ausdrücklich aktiv geschaltet ist.
+const ECW_INTERN_OPTIN=new Set(['montagsSolo']);
+const ECW_INTERN_ITEMS=[['cupDuo','Duo Cup'],['cupFrauen','Frauencup'],['jahresmeisterschaft','Jahresmeisterschaft Ziel'],['auslosung','Turnierauslosung'],['soloHerren','Solo Pyramide Herren'],['soloDamen','Solo Pyramide Damen'],['montagsSolo','Montags Solo Turnier']];
 const ECW_PYR_STATUS={soloHerren:'soloPyramide',soloDamen:'soloPyramideFrauen'};
 let ecwPyrActive=null,ecwPyrLoading=null;
 function ecwInternKey(item){
@@ -2045,6 +2051,7 @@ function ecwInternKey(item){
  // Adresse von einem anderen Rechner (z. B. 127.0.0.1) oder ohne erkannte Seite: über „seite=“ bzw. die Bezeichnung zuordnen
  const m=u.match(/turnierauswertung\.html[^#]*[?&]seite=(cup|doppelko|jahresmeisterschaft|auslosung|stockdart)/i);if(m){const c=m[1].toLowerCase()==='cup'&&(u.match(/[?&]cup=(duo|frauen)/i)||[])[1];if(c)return c.toLowerCase()==='duo'?'cupDuo':'cupFrauen';return m[1].toLowerCase();}
  if(/solo-pyramide/i.test(u))return /pyramide=frauen/i.test(u)?'soloDamen':'soloHerren';
+ if(/montags-solo\.html/i.test(u))return 'montagsSolo';
  const t=String(item?.t||'').toLowerCase().replace(/\s+/g,' ');
  if(/doppel\s*ko/.test(t))return 'doppelko';if(/stockdart/.test(t))return 'stockdart';if(/auslosung/.test(t))return 'auslosung';
  if(/jahresmeister/.test(t))return 'jahresmeisterschaft';if(/^cup|cup\s*(ergebnis|auswertung)/.test(t))return 'cup';
@@ -2066,8 +2073,9 @@ function ecwLoadPyrActive(force){
  return ecwPyrLoading;
 }
 function ecwInternActive(item){
- const key=ecwInternKey(item);if(!key)return true;
+ const key=ecwInternKey(item);if(!key||key==='doppelko')return true;
  if(ECW_PYR_STATUS[key]){if(!ecwPyrActive){ecwLoadPyrActive();return key==='soloHerren';}return ecwPyrActive[key]===true;}
+ if(ECW_INTERN_OPTIN.has(key))return SH.internActive?.[key]===true;
  return SH.internActive?.[key]!==false;
 }
 async function ecwSetInternActive(key,on){
@@ -2088,8 +2096,8 @@ async function renderInternActiveCard(){
  const box=document.getElementById('ecwInternActiveBody');if(!box)return;
  if(!ecwPyrActive)await ecwLoadPyrActive();
  setTimeout(shIcFill,0);
- box.innerHTML='<p class="small">Nicht aktive Bereiche werden unter „Ergebnisse Cups“ und „Neue Spielmöglichkeiten“ ausgeblendet. Die Pyramiden gelten zugleich für das Smartphone.</p>'
-  +ECW_INTERN_ITEMS.map(([key,label])=>{const on=key in ECW_PYR_STATUS?ecwPyrActive?.[key]===true:SH.internActive?.[key]!==false;
+ box.innerHTML='<p class="small">Nicht aktive Bereiche werden unter „Ergebnisse Cups“ ausgeblendet. Die Pyramiden gelten zugleich für das Smartphone. Das Doppel KO System steht immer unter „Neue Spielmöglichkeiten“.</p>'
+  +ECW_INTERN_ITEMS.map(([key,label])=>{const on=key in ECW_PYR_STATUS?ecwPyrActive?.[key]===true:ECW_INTERN_OPTIN.has(key)?SH.internActive?.[key]===true:SH.internActive?.[key]!==false;
    return '<div class="row" style="justify-content:space-between;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid rgba(255,255,255,.12)"><span>'+esc(label)+'</span><button type="button" style="min-width:150px;background:'+(on?'#1f7a3a':'#555')+'" onclick="ecwSetInternActive(\''+key+'\','+(!on)+')">'+(on?'🟢 Aktiv':'⚪ Nicht aktiv')+'</button></div>';}).join('');
 }
 function shNorm(u){return String(u).split('#')[0].split('?')[0].replace(/index\.html$/i,'')}
@@ -3842,6 +3850,14 @@ function monthLabel(k){const [y,m]=k.split('-').map(Number);return new Intl.Date
 function jsArg(v){return "'"+String(v).replace(/\\/g,'\\\\').replace(/'/g,"\\'").replace(/"/g,'&quot;').replace(/</g,'&lt;')+"'"}
 function esc(s){return String(s??'').replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]))}
 function tournamentInvitationVisible(x){return !!x&&(!x.endDate||x.endDate>=todayStr())}
+// V3.1.207: Darstellung wie in der Präsentationsseite – freie Plätze (vom Verschieben) bleiben frei,
+// abgelaufene Einladungen fallen heraus, freie Plätze am Ende werden abgeschnitten.
+function tournamentPresentationLayout(arr){
+ const out=[];const src=arr||[];
+ for(let i=0;i<src.length;i++){const x=src[i];if(!x)out.push(null);else if(tournamentInvitationVisible(x))out.push(x);}
+ while(out.length&&!out[out.length-1])out.pop();
+ return out;
+}
 function existingMonths(){if(tCollection==='pressReports')return [PRESS_REPORTS_GROUP];const st=tStore();return Object.keys(st).filter(k=>(st[k]||[]).some(Boolean)).sort()}
 function presentationTournamentMonths(){
  if(tCollection!=='tournaments')return existingMonths();
@@ -3959,10 +3975,21 @@ function setOwnEndDate(id,value){
  found.item.endDate=value;
  showToast('Enddatum geändert – bitte oben Speichern drücken');
 }
+// V3.1.207: Einladungen eines Monats nach „Anzeigen bis“ ordnen (früheste zuerst, ohne Datum am Ende).
+// Leere Platzhalter bleiben an ihrer Stelle, bei gleichem Datum bleibt die bisherige Reihenfolge.
+function sortTournamentMonthByEndDate(month){
+ const arr=(data.tournaments&&data.tournaments[month]);if(!Array.isArray(arr))return false;
+ const slots=[],items=[];arr.forEach((x,i)=>{if(x){slots.push(i);items.push(x)}});
+ const key=x=>/^\d{4}-\d{2}-\d{2}$/.test(String(x.endDate||''))?x.endDate:'9999-12-31';
+ const sorted=items.map((x,i)=>({x,i})).sort((a,b)=>key(a.x)<key(b.x)?-1:key(a.x)>key(b.x)?1:a.i-b.i).map(e=>e.x);
+ let changed=false;slots.forEach((slot,k)=>{if(arr[slot]!==sorted[k]){arr[slot]=sorted[k];changed=true}});
+ return changed;
+}
 function setTournamentInvitationEndDate(month,index,value){
  const arr=(data.tournaments&&data.tournaments[month])||[];
  const item=arr[index];if(!item)return;
  item.endDate=String(value||'');
+ if(sortTournamentMonthByEndDate(month)){try{renderTournamentAdminList();renderTournamentAdminPreview();renderTournamentRealView()}catch(e){console.warn(e)}}
  save();
  showToast('„Anzeigen bis“ geändert – bitte unten Speichern drücken');
 }
@@ -4280,7 +4307,7 @@ function renderTournaments(){
  const ms=tCollection==='tournaments'?presentationTournamentMonths():existingMonths();
  if(!currentMonth)currentMonth=ms[0]||(tCollection==='pressReports'?PRESS_REPORTS_GROUP:monthKey());
  const sourceItems=tStore()[currentMonth]||[];
- const rawItems=tCollection==='tournaments'?sourceItems.filter(tournamentInvitationVisible):sourceItems,items=[];
+ const rawItems=tCollection==='tournaments'?tournamentPresentationLayout(sourceItems):sourceItems,items=[];
  for(let i=0;i<rawItems.length;i++)items.push(rawItems[i]||null);
  const perPage=Math.max(1,Math.min(30,Number(data.settings.tournamentPerPage)||12));
  const totalPages=tCollection==='pressReports'?Math.max(1,items.length):Math.max(1,Math.ceil(items.length/perPage));currentPage=Math.max(0,Math.min(currentPage,totalPages-1));
@@ -7816,9 +7843,12 @@ function adminSection(s){
  if(s==='t'){
   tCollection='tournaments';
   const tmonths=existingMonths(); const selectedAdminMonth=tmonths.includes(currentMonth)?currentMonth:(tmonths[0]||monthKey());
+  // V3.1.207: Monate ohne angezeigte Einladung kennzeichnen; „Echte Ansicht“ zeigt nur Monate mit angezeigten Einladungen.
+  const tVisibleMonths=presentationTournamentMonths(),tMonthLbl=m=>monthLabel(m)+(tVisibleMonths.includes(m)?'':' – nur abgelaufene');
+  const tRealMonths=tVisibleMonths.length?tVisibleMonths:[monthKey()],tRealSel=tRealMonths.includes(selectedAdminMonth)?selectedAdminMonth:tRealMonths[0];
   a.innerHTML='<div class="n-admin-head"><h2>'+tCfg().label+'</h2><button class="primary" onclick="saveTournamentFiles()">💾 Speichern</button></div><div class="card"><label>Monat</label><select id="tm">'+tournamentMonthOptions().map(m=>'<option value="'+m+'" '+(m===selectedAdminMonth?'selected':'')+'>'+monthLabel(m)+'</option>').join('')+'</select><label style="margin-top:10px">Einladungen hinzufügen (PDF, PNG, JPG oder BMP)</label><input id="tfiles" type="file" multiple accept="application/pdf,.pdf,.png,.bmp,.jpg,.jpeg,image/png,image/bmp,image/jpeg"><div id="firebaseTournamentInfo" class="small" style="margin-top:10px"></div><p class="small" style="margin-top:10px">Die ausgewählten Dateien werden automatisch im Programm und in Firebase gespeichert. PDF-Dateien werden automatisch seitenweise übernommen.</p></div>'
-   +shDetails('tdPresent','Präsentationsseite – alle gespeicherten Einladungen','<label>Monat auswählen</label><select id="tadminmonth">'+(tmonths.length?tmonths.map(m=>'<option value="'+m+'" '+(m===selectedAdminMonth?'selected':'')+'>'+monthLabel(m)+'</option>').join(''):'<option value="'+monthKey()+'">'+monthLabel(monthKey())+'</option>')+'</select><div id="tAdminPreview" class="admin-preview"></div><div id="tAdminList" style="margin-top:10px"></div>','auch abgelaufene, zum Sortieren und Bearbeiten')
-   +shDetails('tdReal','Echte Ansicht – so erscheint es auf der Startseite','<label>Monat auswählen</label><select id="tRealMonth" data-no-dirty onchange="renderTournamentRealView()">'+(tmonths.length?tmonths.map(m=>'<option value="'+m+'" '+(m===selectedAdminMonth?'selected':'')+'>'+monthLabel(m)+'</option>').join(''):'<option value="'+monthKey()+'">'+monthLabel(monthKey())+'</option>')+'</select><div id="tRealView" style="margin-top:8px"></div>','nur die wirklich angezeigten Einladungen')
+   +shDetails('tdPresent','Präsentationsseite – alle gespeicherten Einladungen','<label>Monat auswählen</label><select id="tadminmonth">'+(tmonths.length?tmonths.map(m=>'<option value="'+m+'" '+(m===selectedAdminMonth?'selected':'')+'>'+tMonthLbl(m)+'</option>').join(''):'<option value="'+monthKey()+'">'+monthLabel(monthKey())+'</option>')+'</select><div id="tAdminPreview" class="admin-preview"></div><div id="tAdminList" style="margin-top:10px"></div>','auch abgelaufene, zum Sortieren und Bearbeiten')
+   +shDetails('tdReal','Echte Ansicht – so erscheint es auf der Startseite','<label>Monat auswählen</label><select id="tRealMonth" data-no-dirty onchange="renderTournamentRealView()">'+tRealMonths.map(m=>'<option value="'+m+'" '+(m===tRealSel?'selected':'')+'>'+monthLabel(m)+'</option>').join('')+'</select><div id="tRealView" style="margin-top:8px"></div>','nur die wirklich angezeigten Einladungen')
    +'<div class="card" style="margin-top:16px"><button class="primary" style="width:100%" onclick="saveTournamentFiles()">Speichern</button></div>';
   renderTournamentAdminList(); renderTournamentAdminPreview(); renderTournamentRealView();
   document.getElementById('tdReal')?.addEventListener('toggle',renderTournamentRealView);
@@ -7950,6 +7980,13 @@ function renderTournamentAdminList(){
    const h=document.createElement('h4');
    h.textContent=(tCollection==='pressReports'?'Zeitungsberichte':tGroupLabel(m))+' – '+count+' '+(tCollection==='pressReports'?'Bericht'+(count===1?'':'e'):'Einladung(en)');
    el.appendChild(h);
+   const expired=tCollection==='tournaments'?items.filter(x=>x&&!tournamentInvitationVisible(x)).length:0;
+   if(expired){
+     const b=document.createElement('div');b.className='row';b.style.cssText='gap:8px;align-items:center;margin:4px 0 8px';
+     b.innerHTML='<span class="small">'+expired+' abgelaufene Einladung(en) – werden nicht mehr angezeigt</span><button class="danger" type="button">🗑 Abgelaufene löschen</button>';
+     b.querySelector('button').onclick=()=>deleteExpiredTournaments(m);
+     el.appendChild(b);
+   }
    items.forEach((x,i)=>{
      if(!x)return;
      const d=document.createElement('div');d.className='list-item';
@@ -8012,12 +8049,12 @@ function renderTournamentRealView(){
  const slotH=Math.floor((H-2*pad-(rows-1)*gap)/rows),slotW=Math.max(40,Math.min(Math.floor(slotH*210/297),Math.floor((W-2*pad-(cols-1)*gap)/cols)));
  let h='<div class="small" style="margin-bottom:8px">'+(hidden?hidden+' abgelaufene Einladung(en) werden nicht mehr angezeigt':'Alle Einladungen dieses Monats werden angezeigt')+' · '+perPage+' pro Seite</div>';
  months.forEach(m=>{
-  const items=(st[m]||[]).filter(tournamentInvitationVisible),pages=Math.max(1,Math.ceil(items.length/perPage));
+  const items=tournamentPresentationLayout(st[m]),pages=Math.max(1,Math.ceil(items.length/perPage)),count=items.filter(Boolean).length;
   for(let pg=0;pg<pages;pg++){
    const shown=items.slice(pg*perPage,pg*perPage+perPage);
-   h+='<div class="t-real-label">'+esc(tGroupLabel(m))+(pages>1?' · Seite '+(pg+1)+' von '+pages:'')+' · '+items.length+' Einladung(en)</div>'
+   h+='<div class="t-real-label">'+esc(tGroupLabel(m))+(pages>1?' · Seite '+(pg+1)+' von '+pages:'')+' · '+count+' Einladung(en)</div>'
     +'<div class="t-real-page" style="height:'+H+'px;padding:'+pad+'px;grid-template-columns:repeat('+cols+','+slotW+'px);grid-template-rows:repeat('+rows+','+slotH+'px);column-gap:'+Math.max(gap,Math.floor((W-2*pad-cols*slotW)/Math.max(1,cols-1)))+'px;row-gap:'+gap+'px">'
-    +shown.map(x=>'<div class="t-real-slot'+(x.data2?' pair':'')+'" title="'+esc(x.name)+(x.endDate?' · bis '+esc(x.endDate.split('-').reverse().join('.')):'')+'"><img src="'+x.data+'" alt="">'+(x.data2?'<img src="'+x.data2+'" alt="">':'')+'</div>').join('')+'</div>';
+    +shown.map(x=>!x?'<div class="t-real-slot empty"></div>':'<div class="t-real-slot'+(x.data2?' pair':'')+'" title="'+esc(x.name)+(x.endDate?' · bis '+esc(x.endDate.split('-').reverse().join('.')):'')+'"><img src="'+x.data+'" alt="">'+(x.data2?'<img src="'+x.data2+'" alt="">':'')+'</div>').join('')+'</div>';
   }
  });
  el.innerHTML=h;
@@ -8222,6 +8259,7 @@ async function saveTournamentFiles(){
        added++;
      }catch(e){failed++;if(!firstError)firstError=file.name+': '+(e?.message||e);console.error('Datei:',file.name,e)}
    }
+   if(tCollection==='tournaments')sortTournamentMonthByEndDate(month);
    if(!save()){if(info)info.textContent='Fehler: lokales Speichern fehlgeschlagen';return}
    await hydrateMedia();
    currentMonth=month;currentPage=0;adminTournamentPage=0;
@@ -8243,6 +8281,20 @@ async function saveTournamentFiles(){
    if(info)info.textContent='Fehler: '+(e?.message||e);
    showToast('Speichern fehlgeschlagen: '+(e?.message||e),6000);
  }
+}
+// V3.1.207: alle abgelaufenen Einladungen eines Monats auf einmal löschen (Monat verschwindet, wenn danach leer).
+async function deleteExpiredTournaments(m){
+ const st=data.tournaments||{};const arr=st[m]||[];
+ const gone=arr.filter(x=>x&&!tournamentInvitationVisible(x));
+ if(!gone.length)return;
+ if(!confirm(gone.length+' abgelaufene Einladung(en) aus '+monthLabel(m)+' wirklich löschen?'))return;
+ for(const x of gone){try{if(x.mediaId)await mediaDelete(x.mediaId);if(x.mediaId2)await mediaDelete(x.mediaId2)}catch(e){console.error('Medienlöschung:',e)}}
+ const rest=arr.filter(x=>x&&tournamentInvitationVisible(x));
+ if(rest.length)st[m]=rest;else delete st[m];
+ save();
+ currentMonth=st[m]?m:'';
+ adminSection('t');
+ showToast(gone.length+' abgelaufene Einladung(en) gelöscht. Bitte jetzt unten auf „Speichern“ drücken.',6000);
 }
 async function deleteTournament(m,i){
  const st=tStore();const arr=st[m]||[];
