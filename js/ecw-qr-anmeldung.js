@@ -94,8 +94,8 @@ async function zurueck(grund){
   }catch(e){toast('Rückkehr zum Whiteboard-Konto nicht möglich: '+(e.message||e.code)+'. Bitte das Whiteboard-Konto neu anmelden.',9000);}
   try{await window.firebaseAuth.signOut();}catch(_){}
   const u=new URL('index.html',basis());
-  // V3.1.209: auch am PC zurück ins Informationssystem (ohne Anmeldung)
-  location.href=typeof ecwInfosystemUrl==='function'?ecwInfosystemUrl():(u.searchParams.set('whiteboard','1'),u.href);
+  if(s.pc){u.searchParams.set('ziel','verwaltung');u.searchParams.set('login','1');}else u.searchParams.set('whiteboard','1');
+  location.href=u.href;
   return true;
 }
 // Nach 15 Minuten ohne Bedienung automatisch zurück zum Whiteboard.
