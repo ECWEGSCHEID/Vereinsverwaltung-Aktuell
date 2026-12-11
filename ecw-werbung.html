@@ -87,7 +87,9 @@ button.b,label.b{min-height:52px;touch-action:manipulation}
 .vfuss{width:22%;height:10px;background:linear-gradient(#2b2b2e,#151517);border-radius:0 0 6px 6px}
 .vlab{margin-top:8px;text-align:center;font-weight:800;font-size:19px}.vlab small{display:block;font-weight:600;font-size:14px;color:var(--muted);min-height:1.3em}
 .vsim{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:14px}
+.vsim .b{min-width:190px;text-align:left}
 .vsim .b.an{background:#1f8f55;border-color:#9ff0c4}
+.vsim .b:not(.an){background:#2b2b2e;border-color:#777;color:#ddd}
 #fehlt{display:none;text-align:center;font-size:22px;padding:60px 20px}
 </style>
 </head>
@@ -131,8 +133,8 @@ button.b,label.b{min-height:52px;touch-action:manipulation}
   <section class="card" id="vorschauKarte">
     <h2>Vorschau – so sieht es auf den Fernsehern aus</h2>
     <div class="vw" id="vw"></div>
-    <div class="vsim"><b>Simulation StockTV eingeschaltet:</b><span id="vsimKnoepfe" style="display:flex;gap:8px;flex-wrap:wrap"></span></div>
-    <div class="hinweis">Die Vorschau rechnet mit den aktuellen Einstellungen (Ein/Aus, Bahnen, Ablauf, Wechselzeit, Bilder), unabhängig davon, ob die Raspberrys schon eingerichtet sind. Mit den Knöpfen oben lässt sich ein ausgeschalteter StockTV-Raspberry simulieren – an den echten Fernsehern ändert das nichts. Die StockTV-Anzeige ist ein nachgebautes Beispiel.</div>
+    <div class="vsim"><b>Zum Testen: StockTV je Bahn in der Vorschau ein-/ausschalten</b><span id="vsimKnoepfe" style="display:flex;gap:8px;flex-wrap:wrap"></span></div>
+    <div class="hinweis">Die Vorschau rechnet mit den aktuellen Einstellungen (Ein/Aus, Bahnen, Ablauf, Wechselzeit, Bilder), unabhängig davon, ob die Raspberrys schon eingerichtet sind. Mit den Knöpfen oben lässt sich ein ausgeschalteter StockTV-Raspberry simulieren (grün = an, grau = aus; Drücken schaltet um) – an den echten Fernsehern ändert das nichts. Die StockTV-Anzeige ist ein nachgebautes Beispiel.</div>
   </section>
 
   <section class="card" id="medienKarte">
@@ -425,8 +427,9 @@ function stockTvSvg(n){const [sp,ke,l,r,kl,kr,sl,srr]=BEISPIEL[n];
   <text x="450" y="790" font-family="Arial,Helvetica,sans-serif" font-size="110" fill="#7dc142" text-anchor="middle">${sl}</text>
   <text x="1150" y="790" font-family="Arial,Helvetica,sans-serif" font-size="110" fill="#ff2a2a" text-anchor="middle">${srr}</text></svg>`);}
 $('vw').innerHTML=[0,1,2,3].map(i=>'<div class="vtv"><div class="vbez"><div class="vsc" id="vsc'+i+'"><img class="vstv an" alt="StockTV Bahn '+(i+1)+'" src="'+stockTvSvg(i)+'"><div class="vaus">Fernseher aus</div></div></div><div class="vfuss"></div><div class="vlab">Bahn '+(i+1)+'<small id="vlab'+i+'"></small></div></div>').join('');
-$('vsimKnoepfe').innerHTML=[0,1,2,3].map(i=>'<button type="button" class="b k an" data-sim="'+i+'">Bahn '+(i+1)+'</button>').join('');
-$('vsimKnoepfe').onclick=ev=>{const b=ev.target.closest('[data-sim]');if(!b)return;const i=+b.dataset.sim;sim[i]=!sim[i];b.classList.toggle('an',sim[i]);vzeigt.fill(null);vorschau();};
+function simKnoepfe(){$('vsimKnoepfe').innerHTML=[0,1,2,3].map(i=>'<button type="button" class="b k'+(sim[i]?' an':'')+'" data-sim="'+i+'" aria-pressed="'+sim[i]+'">'+(sim[i]?'✔':'✖')+' Bahn '+(i+1)+': StockTV '+(sim[i]?'an':'aus')+'</button>').join('');}
+simKnoepfe();
+$('vsimKnoepfe').onclick=ev=>{const b=ev.target.closest('[data-sim]');if(!b)return;const i=+b.dataset.sim;sim[i]=!sim[i];simKnoepfe();vzeigt.fill(null);vorschau();};
 function vEbene(i,art,m){
   const sc=$('vsc'+i),schl=art+(m?':'+m.id+':'+String(m.src).length:'');
   if(vzeigt[i]===schl)return;vzeigt[i]=schl;
