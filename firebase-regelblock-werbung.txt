@@ -1,0 +1,52 @@
+// Werbung auf StockTV (ecw-werbung.html, ecw-werbung-anzeige.html, ecw_werbung_anzeige.py) – Stand V3.1.211
+// In die vorhandenen Firestore-Regeln unter match /databases/{database}/documents einfügen.
+// isAdmin(), canEdit() und isWhiteboard() stammen aus den bestehenden Projektregeln.
+//
+// Lesen ist OHNE Anmeldung erlaubt: die 4 StockTV-Raspberrys haben keine Zugangsdaten.
+// Die Dokumente enthalten nur Werbebilder/-videos und Ein/Aus – keine Vereinsdaten.
+
+function ecwWerbungVerwalten() {
+  return request.auth != null && !isWhiteboard() && (isAdmin() || canEdit('werbung'));
+}
+function ecwWerbungSchalten() {
+  return request.auth != null && (isAdmin() || canEdit('werbung') || isWhiteboard());
+}
+
+// Ein/Aus und gewählte Bahnen
+match /werbung/status {
+  allow read: if true;
+  allow create, update: if ecwWerbungSchalten()
+    && request.resource.data.keys().hasOnly(['aktiv', 'bahnen', 'geaendertVon', 'geaendert'])
+    && request.resource.data.aktiv is bool
+    && request.resource.data.bahnen is list && request.resource.data.bahnen.size() <= 4
+    && request.resource.data.bahnen.toSet().difference([1, 2, 3, 4].toSet()).size() == 0
+    && request.resource.data.geaendertVon == request.auth.uid
+    && request.resource.data.geaendert == request.time;
+  allow delete: if false;
+}
+
+// Bilder (als verkleinertes JPEG direkt im Dokument) und Videos (Adresse)
+match /werbung_medien/{id} {
+  allow read: if true;
+  allow create, update: if ecwWerbungVerwalten()
+    && request.resource.data.keys().hasOnly(['typ', 'name', 'src', 'dauer', 'aktiv', 'reihenfolge', 'erstellt', 'maxDauer'])
+    && request.resource.data.typ in ['bild', 'video']
+    && request.resource.data.src is string && request.resource.data.src.size() <= 950000
+    && (request.resource.data.src.matches('^data:image/jpeg;base64,.*') || request.resource.data.src.matches('^https://.*'))
+    && request.resource.data.name is string && request.resource.data.name.size() <= 80
+    && request.resource.data.dauer is int && request.resource.data.dauer >= 0 && request.resource.data.dauer <= 300
+    && request.resource.data.aktiv is bool
+    && request.resource.data.reihenfolge is int;
+  allow delete: if ecwWerbungVerwalten();
+}
+
+// Lebenszeichen der Werbeseite auf den Raspberrys („zeigt Werbung“ in der Steuerung).
+// Ohne Anmeldung, aber nur genau diese zwei Felder mit Serverzeit.
+match /werbung_anzeigen/{id} {
+  allow read: if request.auth != null;
+  allow create, update: if id in ['bahn1', 'bahn2', 'bahn3', 'bahn4']
+    && request.resource.data.keys().hasOnly(['bahn', 'zuletzt'])
+    && request.resource.data.bahn is int
+    && request.resource.data.zuletzt == request.time;
+  allow delete: if false;
+}

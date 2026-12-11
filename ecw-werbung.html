@@ -1,0 +1,228 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ECW · Werbung auf StockTV</title>
+<!-- EC Wegscheid · Werbung auf den StockTV-Fernsehern (Nützliches › Werbung).
+     Läuft eingebettet im Informationssystem und nutzt dessen Firebase-Anmeldung.
+     Schreibt werbung/status (aktiv, bahnen) und verwaltet werbung_medien.
+     Auf den 4 StockTV-Raspberrys öffnet ecw_werbung_anzeige.py dann ecw-werbung-anzeige.html über StockTV.
+     Rechte: Ein/Aus + Bahnen = Administrator, Recht „Werbung“ oder Whiteboard-Konto;
+             Bilder/Videos verwalten = Administrator oder Recht „Werbung“. -->
+<style>
+:root{--red:#c8202f;--silver:#d9dde2;--silver-dim:rgba(230,234,238,.38);--text:#fff;--muted:#ffd2d6;--ok:#65db98;--warn:#ffe4a7;--gold:#ffd16e}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;min-height:100%;color:var(--text);font-family:system-ui,"Segoe UI",Roboto,Arial,sans-serif}
+body{background:#8e0f19 url("assets/hintergrund-carbon-rot.jpg") center/cover fixed no-repeat}
+.app{max-width:1300px;margin:0 auto;padding:18px 18px 190px;display:flex;flex-direction:column;gap:16px}
+header{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;
+  background:linear-gradient(150deg,#e0303f,#8a111d 70%,#5e0a12);border:2px solid var(--silver-dim);border-radius:16px;
+  padding:14px 22px;box-shadow:0 10px 28px rgba(40,0,5,.55),inset 0 1px 0 rgba(255,255,255,.25)}
+header small{display:block;letter-spacing:.14em;text-transform:uppercase;font-weight:800;font-size:13px;color:#ffe1e4}
+header h1{font-size:30px;font-weight:800;margin:2px 0 0;text-shadow:0 2px 6px rgba(0,0,0,.35)}
+.card{background:linear-gradient(160deg,rgba(150,14,28,.72),rgba(70,4,12,.82));border:2px solid var(--silver-dim);
+  border-radius:16px;padding:20px;box-shadow:0 14px 32px rgba(40,0,5,.5),inset 0 1px 0 rgba(255,255,255,.18)}
+.card h2{margin:0 0 14px;padding-bottom:10px;font-size:14px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;border-bottom:2px solid var(--silver)}
+.haupt{display:flex;align-items:center;gap:22px;flex-wrap:wrap}
+.schalter{width:150px;height:72px;border-radius:72px;border:3px solid var(--silver);background:rgba(25,0,4,.75);position:relative;cursor:pointer;flex:none;transition:background .25s}
+.schalter::after{content:"";position:absolute;top:6px;left:6px;width:54px;height:54px;border-radius:50%;background:#fff;box-shadow:0 3px 8px rgba(0,0,0,.4);transition:transform .25s}
+.schalter.an{background:#1f8f55}.schalter.an::after{transform:translateX(78px)}
+.schalter:disabled{opacity:.5;cursor:not-allowed}
+.htext{font-size:30px;font-weight:800}.htext small{display:block;font-size:16px;font-weight:600;color:var(--muted);margin-top:4px}
+.bahnen{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-top:20px}
+@media(max-width:760px){.bahnen{grid-template-columns:repeat(2,1fr)}}
+.bahn{border:3px solid rgba(255,255,255,.45);border-radius:14px;padding:16px 10px;text-align:center;cursor:pointer;background:rgba(25,0,4,.6);color:#fff;font:inherit;transition:.15s}
+.bahn.gew{border-color:var(--gold);background:rgba(120,80,0,.45);box-shadow:0 0 0 2px rgba(255,209,110,.35)}
+.bahn:disabled{cursor:not-allowed}
+.bahn .nr{font-size:26px;font-weight:800}.bahn .wahl{font-size:14px;font-weight:700;margin-top:4px;color:var(--gold)}
+.bahn .st{font-size:14px;margin-top:8px;color:var(--muted);line-height:1.5}
+.p{display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:6px;background:#777;vertical-align:middle}.p.ok{background:var(--ok)}.p.aus{background:#ff5b67}.p.wb{background:var(--gold)}
+.zeile{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px;align-items:center}
+button.b,label.b{background:rgba(25,0,4,.7);color:#fff;border:2px solid var(--silver);border-radius:10px;padding:10px 18px;font:700 16px system-ui,Arial;cursor:pointer}
+button.b:hover,label.b:hover{background:rgba(120,10,20,.8)}button.b:disabled{opacity:.45;cursor:not-allowed}
+button.k{padding:6px 11px;font-size:14px}
+.medien{display:flex;flex-direction:column;gap:10px}
+.med{display:grid;grid-template-columns:150px 1fr auto;gap:14px;align-items:center;background:rgba(25,0,4,.55);border:2px solid rgba(255,255,255,.25);border-radius:12px;padding:10px}
+.med.inaktiv{opacity:.45}
+@media(max-width:700px){.med{grid-template-columns:100px 1fr}.med .akt{grid-column:1/-1}}
+.vs{width:100%;aspect-ratio:16/9;background:#000;border-radius:8px;overflow:hidden;display:flex}
+.vs img,.vs video{width:100%;height:100%;object-fit:contain}
+.mn{font-weight:800;font-size:17px;word-break:break-all}.md{display:flex;gap:16px;flex-wrap:wrap;align-items:center;margin-top:6px;color:var(--muted);font-size:15px}
+.md input[type=number]{width:70px;padding:5px;border-radius:6px;border:1px solid var(--silver);background:#2a0308;color:#fff;font-size:15px}
+.md input[type=checkbox]{width:20px;height:20px;vertical-align:middle}
+.akt{display:flex;gap:6px;justify-content:flex-end;flex-wrap:wrap}
+.hinweis{font-size:14px;color:var(--muted);margin-top:12px;line-height:1.5}
+.leer{color:var(--muted);font-style:italic}
+#meldung{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#2a0308;border:2px solid var(--silver);padding:12px 20px;border-radius:12px;font-weight:700;display:none;z-index:9}
+#fehlt{display:none;text-align:center;font-size:22px;padding:60px 20px}
+</style>
+</head>
+<body>
+<div id="fehlt" class="card">Bitte die Werbung über die Vereinsverwaltung öffnen (Nützliches › Werbung).</div>
+<div class="app" id="app">
+  <header>
+    <div><small>EC Wegscheid · Nützliches</small><h1>Werbung auf StockTV</h1></div>
+  </header>
+
+  <section class="card">
+    <h2>Werbung einblenden</h2>
+    <div class="haupt">
+      <button class="schalter" id="schalter" type="button" aria-label="Werbung ein oder aus"></button>
+      <div class="htext" id="htext">Werbung ist AUS<small>StockTV wird normal angezeigt</small></div>
+    </div>
+    <div class="bahnen" id="bahnen"></div>
+    <div class="zeile">
+      <button class="b k" type="button" id="alle">Alle Bahnen</button>
+      <button class="b k" type="button" id="keine">Keine Bahn</button>
+      <span class="hinweis" style="margin:0" id="rechteHinweis"></span>
+    </div>
+    <div class="hinweis">Die Werbung erscheint im Vollbild über StockTV, solange sie eingeschaltet ist (Umschalten dauert bis ca. 30 Sekunden). Beim Ausschalten ist StockTV sofort wieder da – das laufende Spiel geht nicht verloren.</div>
+  </section>
+
+  <section class="card" id="medienKarte">
+    <h2>Bilder &amp; Videos</h2>
+    <div class="medien" id="medien"></div>
+    <div class="zeile" id="medienAktionen">
+      <label class="b">+ Bild hochladen<input type="file" id="datei" accept="image/*" multiple hidden></label>
+      <button class="b" type="button" id="videoHinzu">+ Video hinzufügen</button>
+    </div>
+    <div class="hinweis" id="medienHinweis">
+      Bilder werden automatisch auf Full-HD verkleinert und direkt gespeichert (am besten im Querformat 16:9).
+      Videos als MP4 (H.264, am besten 1280×720) im GitHub-Ordner <b>werbung/</b> ablegen und hier mit <b>werbung/name.mp4</b> eintragen.
+      Videos laufen ohne Ton bis zum Ende, dann kommt das nächste Medium.
+    </div>
+  </section>
+</div>
+<div id="meldung"></div>
+
+<script>
+'use strict';
+function hallenApp(){try{let p=window;while(p.parent!==p){p=p.parent;if(p.firestoreDb&&p.firebase)return p;}}catch(_){}return null;}
+const app=hallenApp();
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function meldung(t){const m=$('meldung');m.textContent=t;m.style.display='block';clearTimeout(m._t);m._t=setTimeout(()=>m.style.display='none',3000);}
+function fehler(e){console.error(e);meldung(e&&e.code==='permission-denied'?'Keine Berechtigung für die Werbung.':'Fehler: '+(e&&e.message||e));}
+
+if(!app){$('app').style.display='none';$('fehlt').style.display='block';}
+else start();
+
+function start(){
+const db=app.firestoreDb, FV=app.firebase.firestore.FieldValue;
+const uid=()=>app.firebaseAuthUser&&app.firebaseAuthUser.uid;
+const admin=()=>app.appPermissions&&app.appPermissions.admin===true;
+const wb=()=>typeof app.isWhiteboardUser==='function'&&app.isWhiteboardUser()===true;
+const darfVerwalten=()=>!!uid()&&(admin()||(!wb()&&app.appPermissions&&app.appPermissions.werbung===true));
+const darfSchalten=()=>!!uid()&&(darfVerwalten()||wb());
+
+let status={},medien=[],anzeigen={},stock=null;
+
+/* ---------- Ein/Aus und Bahnen ---------- */
+function setStatus(p){
+  if(!darfSchalten())return meldung('Keine Berechtigung zum Schalten der Werbung.');
+  const neu={aktiv:status.aktiv===true,bahnen:(status.bahnen||[]).map(Number),...p,geaendertVon:uid(),geaendert:FV.serverTimestamp()};
+  return db.collection('werbung').doc('status').set(neu).catch(fehler);
+}
+$('schalter').onclick=()=>{
+  const an=!status.aktiv;
+  if(an&&!(status.bahnen||[]).length){setStatus({aktiv:true,bahnen:[1,2,3,4]});meldung('Keine Bahn gewählt – Werbung auf allen 4 Bahnen');}
+  else setStatus({aktiv:an});
+};
+$('alle').onclick=()=>setStatus({bahnen:[1,2,3,4]});
+$('keine').onclick=()=>setStatus({bahnen:[]});
+function bahnKlick(n){const s=new Set((status.bahnen||[]).map(Number));s.has(n)?s.delete(n):s.add(n);setStatus({bahnen:[...s].sort()});}
+
+const ms=v=>v&&typeof v.toMillis==='function'?v.toMillis():0;
+function zeichneKopf(){
+  const an=status.aktiv===true,b=(status.bahnen||[]).map(Number),schalten=darfSchalten();
+  $('schalter').classList.toggle('an',an);$('schalter').disabled=!schalten;
+  $('alle').disabled=$('keine').disabled=!schalten;
+  const aktiv=medien.filter(m=>m.aktiv!==false).length;
+  $('htext').innerHTML=an
+    ?'Werbung ist EIN<small>'+(b.length?'auf Bahn '+b.join(', '):'keine Bahn gewählt')+' · '+aktiv+(aktiv===1?' Medium':' Medien')+' aktiv'+(aktiv?'':' – bitte Bilder hinzufügen')+'</small>'
+    :'Werbung ist AUS<small>StockTV wird normal angezeigt</small>';
+  const stockFrisch=stock&&Date.now()-ms(stock.updatedAt)<5*60000;
+  $('bahnen').innerHTML=[1,2,3,4].map(n=>{
+    const on=stockFrisch&&stock.anzeigen?stock.anzeigen[String(n)]:undefined;
+    const w=anzeigen['bahn'+n],zeigt=w&&Date.now()-ms(w.zuletzt)<150000;
+    let st=on===true?'<span class="p ok"></span>Raspberry an':on===false?'<span class="p aus"></span>Raspberry aus':'<span class="p"></span>Status unbekannt';
+    st+='<br>'+(zeigt?'<span class="p wb"></span>zeigt Werbung':(on===true?'zeigt StockTV':'&nbsp;'));
+    return '<button type="button" class="bahn'+(b.includes(n)?' gew':'')+'" data-n="'+n+'"'+(schalten?'':' disabled')+'><div class="nr">Bahn '+n+'</div><div class="wahl">'+(b.includes(n)?'✔ ausgewählt':'&nbsp;')+'</div><div class="st">'+st+'</div></button>';
+  }).join('');
+  $('bahnen').querySelectorAll('.bahn').forEach(el=>el.onclick=()=>bahnKlick(+el.dataset.n));
+  $('rechteHinweis').textContent=schalten?'':'Zum Schalten bitte anmelden (Administrator, Recht „Werbung“ oder Whiteboard).';
+}
+setInterval(zeichneKopf,20000);
+
+/* ---------- Medien ---------- */
+const sortiert=()=>[...medien].sort((a,b)=>(a.reihenfolge??0)-(b.reihenfolge??0));
+const naechste=()=>medien.reduce((m,x)=>Math.max(m,(x.reihenfolge??0)+1),0);
+const col=()=>db.collection('werbung_medien');
+function zeichneMedien(){
+  const v=darfVerwalten(),l=sortiert();
+  $('medienAktionen').style.display=v?'':'none';$('medienHinweis').style.display=v?'':'none';
+  if(!l.length){$('medien').innerHTML='<div class="leer">Noch keine Werbung angelegt.'+(v?'':' Bilder und Videos legt ein Administrator an.')+'</div>';return;}
+  $('medien').innerHTML=l.map((m,i)=>'<div class="med'+(m.aktiv===false?' inaktiv':'')+'" data-id="'+esc(m.id)+'">'
+    +'<div class="vs">'+(m.typ==='video'?'<video src="'+esc(m.src)+'" muted preload="metadata"></video>':'<img src="'+esc(m.src)+'" alt="">')+'</div>'
+    +'<div><div class="mn">'+(m.typ==='video'?'🎬 ':'🖼️ ')+esc(m.name||'(ohne Name)')+'</div><div class="md">'
+    +'<label><input type="checkbox" data-f="aktiv"'+(m.aktiv!==false?' checked':'')+(v?'':' disabled')+'> aktiv</label>'
+    +(m.typ==='video'?'<span>läuft bis zum Ende</span>':'<label>Anzeigedauer <input type="number" min="3" max="300" data-f="dauer" value="'+(Number(m.dauer)||10)+'"'+(v?'':' disabled')+'> s</label>')
+    +'</div></div>'
+    +(v?'<div class="akt"><button class="b k" data-a="hoch"'+(i?'':' disabled')+'>▲</button><button class="b k" data-a="runter"'+(i<l.length-1?'':' disabled')+'>▼</button><button class="b k" data-a="weg">Löschen</button></div>':'')
+    +'</div>').join('');
+  if(!v)return;
+  $('medien').querySelectorAll('.med').forEach(el=>{
+    const id=el.dataset.id;
+    el.querySelector('[data-f=aktiv]').onchange=e=>col().doc(id).update({aktiv:e.target.checked}).catch(fehler);
+    const d=el.querySelector('[data-f=dauer]');
+    if(d)d.onchange=e=>col().doc(id).update({dauer:Math.min(300,Math.max(3,Math.round(+e.target.value)||10))}).catch(fehler);
+    el.querySelector('[data-a=hoch]').onclick=()=>schieben(id,-1);
+    el.querySelector('[data-a=runter]').onclick=()=>schieben(id,1);
+    el.querySelector('[data-a=weg]').onclick=()=>{if(confirm('Dieses Medium löschen?'))col().doc(id).delete().catch(fehler);};
+  });
+}
+async function schieben(id,r){
+  const l=sortiert(),i=l.findIndex(m=>m.id===id),j=i+r;if(j<0||j>=l.length)return;
+  [l[i],l[j]]=[l[j],l[i]];
+  const batch=db.batch();l.forEach((m,k)=>{if(m.reihenfolge!==k)batch.update(col().doc(m.id),{reihenfolge:k});});
+  batch.commit().catch(fehler);
+}
+function verkleinern(datei){return new Promise((ok,nok)=>{
+  const img=new Image();
+  img.onload=()=>{
+    const f=Math.min(1,1920/img.width,1080/img.height),c=document.createElement('canvas');
+    c.width=Math.round(img.width*f);c.height=Math.round(img.height*f);
+    const x=c.getContext('2d');x.fillStyle='#000';x.fillRect(0,0,c.width,c.height);x.drawImage(img,0,0,c.width,c.height);
+    let q=.85,u=c.toDataURL('image/jpeg',q);while(u.length>900000&&q>.4){q-=.1;u=c.toDataURL('image/jpeg',q);}
+    URL.revokeObjectURL(img.src);u.length>900000?nok(Error('Bild ist zu groß')):ok(u);
+  };
+  img.onerror=()=>nok(Error('Bild konnte nicht gelesen werden'));img.src=URL.createObjectURL(datei);
+});}
+$('datei').onchange=async e=>{
+  const fs=[...e.target.files];e.target.value='';let r=naechste();
+  for(const f of fs){try{
+    const src=await verkleinern(f);
+    await col().add({typ:'bild',name:f.name.replace(/\.[^.]+$/,'').slice(0,80),src,dauer:10,aktiv:true,reihenfolge:r++,erstellt:FV.serverTimestamp()});
+    meldung('Bild „'+f.name+'“ hinzugefügt');
+  }catch(err){fehler(err);}}
+};
+$('videoHinzu').onclick=()=>{
+  let src=(prompt('Video-Adresse:\nz. B. werbung/sponsor.mp4 (Datei im GitHub-Ordner werbung/)\noder eine https-Adresse')||'').trim();
+  if(!src)return;
+  if(!/^https:\/\//i.test(src)&&!/^werbung\/[\w .()-]+\.(mp4|webm)$/i.test(src))return meldung('Bitte werbung/name.mp4 oder eine https-Adresse angeben.');
+  if(!/^https:/i.test(src))src=new URL(src,location.href).href;   // für die Raspberrys als volle Adresse speichern
+  const name=(prompt('Name (z. B. Sponsor):',decodeURIComponent(src.split('/').pop()).replace(/\.[^.]+$/,''))||'').trim().slice(0,80);
+  col().add({typ:'video',name,src,dauer:0,aktiv:true,reihenfolge:naechste(),erstellt:FV.serverTimestamp()}).then(()=>meldung('Video hinzugefügt')).catch(fehler);
+};
+
+/* ---------- Live-Daten ---------- */
+db.collection('werbung').doc('status').onSnapshot(s=>{status=s.exists?s.data():{};zeichneKopf();},e=>console.warn('werbung/status',e));
+col().onSnapshot(q=>{medien=q.docs.map(d=>({id:d.id,...d.data()}));zeichneMedien();zeichneKopf();},e=>console.warn('werbung_medien',e));
+db.collection('werbung_anzeigen').onSnapshot(q=>{anzeigen={};q.docs.forEach(d=>anzeigen[d.id]=d.data());zeichneKopf();},e=>console.warn('werbung_anzeigen',e));
+db.collection('technik').doc('stockTvStatus').onSnapshot(s=>{stock=s.exists?s.data():null;zeichneKopf();},e=>console.warn('stockTvStatus',e));
+zeichneKopf();zeichneMedien();
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=ECW Werbung StockTV
+Comment=Blendet die Werbung der Vereinsverwaltung über StockTV ein (ecw_werbung_anzeige.py)
+Exec=/usr/bin/python3 /home/pi/ecw_werbung_anzeige.py
+X-GNOME-Autostart-enabled=true
+NoDisplay=true

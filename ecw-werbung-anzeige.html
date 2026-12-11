@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ECW · Werbung Bahn</title>
+<!-- Läuft auf den 4 StockTV-Raspberrys im Vollbild ÜBER StockTV (geöffnet von ecw_werbung_anzeige.py).
+     Zeigt die aktiven Bilder/Videos aus werbung_medien nacheinander und meldet jede Minute
+     werbung_anzeigen/bahnN (für die Anzeige „zeigt Werbung“ in der Steuerung).
+     Keine Anmeldung: werbung_medien ist öffentlich lesbar, das Lebenszeichen hat nur 2 Felder. -->
+<style>
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#000;cursor:none}
+.m{position:fixed;inset:0;width:100%;height:100%;object-fit:contain;background:#000;opacity:0;transition:opacity .8s ease}
+.m.an{opacity:1}
+#leer{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;color:#fff;font:700 4vw system-ui,Arial;
+  background:#8e0f19 url("assets/hintergrund-carbon-rot.jpg") center/cover no-repeat}
+</style>
+<script src="https://www.gstatic.com/firebasejs/12.1.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/12.1.0/firebase-firestore-compat.js"></script>
+</head>
+<body>
+<div id="leer">EC Wegscheid</div>
+<script>
+'use strict';
+const BAHN=parseInt(new URLSearchParams(location.search).get('bahn')||'0',10);
+firebase.initializeApp({
+  apiKey:"AIzaSyDmK54G30_JK8ma8tJ7YWyza-OrdrUC24I",
+  authDomain:"ec-wegscheid-verwaltung-neu.firebaseapp.com",
+  projectId:"ec-wegscheid-verwaltung-neu",
+  appId:"1:558472054725:web:10145e2d8d6f168b056dac"
+});
+const db=firebase.firestore();
+let medien=[],index=-1,timer=null;
+const leer=document.getElementById('leer');
+
+function liste(){return medien.filter(m=>m.aktiv!==false&&m.src).sort((a,b)=>(a.reihenfolge??0)-(b.reihenfolge??0));}
+function weiter(ms){clearTimeout(timer);timer=setTimeout(naechstes,ms);}
+function naechstes(){
+  const l=liste();
+  leer.style.display=l.length?'none':'flex';
+  if(!l.length){document.querySelectorAll('.m').forEach(x=>x.remove());weiter(5000);return;}
+  index=(index+1)%l.length;
+  const m=l[index];
+  const el=document.createElement(m.typ==='video'?'video':'img');
+  el.className='m';el.src=m.src;
+  if(m.typ==='video'){
+    el.muted=true;el.autoplay=true;el.playsInline=true;
+    el.onended=()=>weiter(0);
+    el.addEventListener('loadeddata',()=>el.classList.add('an'),{once:true});
+    weiter(Math.max(10,Number(m.maxDauer)||300)*1000);     // Sicherheitsnetz, falls ein Video hängt
+  }else{
+    el.addEventListener('load',()=>el.classList.add('an'),{once:true});
+    weiter(Math.max(2,Number(m.dauer)||10)*1000);
+  }
+  el.onerror=()=>weiter(500);
+  document.body.append(el);
+  const alt=[...document.querySelectorAll('.m')].filter(x=>x!==el);
+  setTimeout(()=>alt.forEach(x=>{if(x.pause)x.pause();x.remove();}),900);
+}
+db.collection('werbung_medien').onSnapshot(q=>{
+  const erster=!medien.length;
+  medien=q.docs.map(d=>({id:d.id,...d.data()}));
+  if(erster||!liste().length)naechstes();
+},e=>{console.warn('Werbung:',e);weiter(10000);});
+
+function lebenszeichen(){
+  if(BAHN<1||BAHN>4)return;
+  db.collection('werbung_anzeigen').doc('bahn'+BAHN)
+    .set({bahn:BAHN,zuletzt:firebase.firestore.FieldValue.serverTimestamp()})
+    .catch(e=>console.warn('Lebenszeichen:',e));
+}
+lebenszeichen();setInterval(lebenszeichen,60000);
+</script>
+</body>
+</html>

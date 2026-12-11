@@ -1,0 +1,61 @@
+{
+ "topics": [
+  {
+   "title": "Werbung: Firestore-Regeln veröffentlichen",
+   "description": "Block aus firebase-regelblock-werbung.txt in die Firestore-Regeln einfügen und veröffentlichen.",
+   "status": 0
+  },
+  {
+   "title": "Werbung: StockTV-Raspberrys prüfen",
+   "description": "Je Raspberry: Benutzer, Start von StockTV (Chromium/Programm), Desktop (X11/labwc), freier Arbeitsspeicher. Siehe ANLEITUNG_WERBUNG_STOCKTV.txt.",
+   "status": 0
+  },
+  {
+   "title": "Werbung: Dienst auf den 4 Raspberrys einrichten",
+   "description": "ecw_werbung_anzeige.py kopieren, --test ausführen, Autostart (ecw-werbung-anzeige.desktop bzw. labwc-autostart) einrichten, neu starten.",
+   "status": 0
+  },
+  {
+   "title": "Werbung: Recht „Werbung“ vergeben",
+   "description": "Unter Benutzer & Rechte den Personen geben, die Werbebilder verwalten sollen.",
+   "status": 0
+  },
+  {
+   "title": "Werbung: erste Bilder und Videos anlegen",
+   "description": "Sponsorenbilder hochladen; Videos (MP4 720p) in GitHub-Ordner werbung/ legen und eintragen.",
+   "status": 0
+  }
+ ],
+ "tests": [
+  {
+   "title": "Werbung: Kachel in Nützliches",
+   "description": "Nützliches öffnen → Kachel „Werbung“ öffnet die Steuerung im Vollbild, Zurück-Knöpfe rechts unten funktionieren.",
+   "status": 0
+  },
+  {
+   "title": "Werbung: Ein/Aus einzelne Bahn",
+   "description": "Nur Bahn 2 wählen, Werbung EIN → nach ≤ 30 s Werbung nur auf Bahn 2, Steuerung zeigt „zeigt Werbung“. AUS → StockTV wieder da, Spielstand unverändert.",
+   "status": 0
+  },
+  {
+   "title": "Werbung: alle Bahnen",
+   "description": "„Alle Bahnen“ + EIN → alle 4 Fernseher zeigen Werbung.",
+   "status": 0
+  },
+  {
+   "title": "Werbung: Whiteboard-Konto",
+   "description": "Am Whiteboard darf Ein/Aus und Bahnwahl geschaltet werden, Bilder/Videos sind nur sichtbar (nicht bearbeitbar).",
+   "status": 0
+  },
+  {
+   "title": "Werbung: Bilder und Videos",
+   "description": "Bild hochladen, Dauer ändern, deaktivieren, Reihenfolge ändern, löschen – Fernseher übernimmt die Änderung. Video läuft bis zum Ende, ohne Ton.",
+   "status": 0
+  },
+  {
+   "title": "Werbung: Netzwerkausfall",
+   "description": "Bei laufender Werbung Netzwerkkabel am Raspberry ziehen → nach ca. 2 Minuten wieder StockTV.",
+   "status": 0
+  }
+ ]
+}
