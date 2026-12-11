@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="de">
-<head><script src="ecw-site-base.js?v=3.1.221.111226"></script>
+<head><script src="ecw-site-base.js?v=3.1.222.111226"></script>
 <script>if(window.self!==window.top)document.documentElement.classList.add("ecw-inside-frame");</script>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -831,7 +831,7 @@ nav.ecw-six-nav button .step{flex-shrink:0!important}
 #archivSkmrViewer tbody tr:nth-child(even){background:#eee!important}
 #archivSkmrViewer td,#archivSkmrViewer th{color:#111!important;background:transparent!important;padding:8px!important;border-bottom:1px solid #ccc!important}
 #archivSkmrViewer tbody tr:hover{background:#ddd!important}
-body.ecw-archive-readonly #tdEditBtn,body.ecw-archive-readonly #tdDeleteBtn,body.ecw-archive-readonly #tdLinkBtn,body.ecw-archive-readonly #tdMobileLinkBtn,body.ecw-archive-readonly #ecwStockExportBtn,body.ecw-archive-readonly #registrationCard{display:none!important}
+body.ecw-archive-readonly #tdEditBtn,body.ecw-archive-readonly #tdDeleteBtn,body.ecw-archive-readonly #tdLinkBtn,body.ecw-archive-readonly #tdMobileLinkBtn,body.ecw-archive-readonly #ecwStockExportBtn,body.ecw-archive-readonly #ecwStockOneDriveBtn,body.ecw-archive-readonly #registrationCard{display:none!important}
 </style>
 <style id="club-v2923-style">
 #vereinEditorCard.hidden{display:none!important}
@@ -1666,7 +1666,7 @@ setTimeout(() => {
             <h2 id="tdName"></h2>
             <div class="meta" id="tdMeta"></div>
           </div>
-          <div class="inline-actions"><button class="secondary" id="tdEditBtn">Turnier bearbeiten</button><button class="danger" type="button" id="tdDeleteBtn" title="Turnier mit allen Mannschaftsmeldungen löschen">🗑️ Turnier löschen</button><button class="secondary" id="tdLinkBtn">Turnierlink kopieren</button><button class="secondary" id="tdMobileLinkBtn">Smartphone-Link / QR-Code</button><button class="secondary" type="button" id="ecwStockExportBtn">StockApp-Datei speichern (.skmr)</button><span id="ecwStockExportStatus" role="status" aria-live="polite" class="meta" style="display:block;margin-top:8px"></span></div>
+          <div class="inline-actions"><button class="secondary" id="tdEditBtn">Turnier bearbeiten</button><button class="danger" type="button" id="tdDeleteBtn" title="Turnier mit allen Mannschaftsmeldungen löschen">🗑️ Turnier löschen</button><button class="secondary" id="tdLinkBtn">Turnierlink kopieren</button><button class="secondary" id="tdMobileLinkBtn">Smartphone-Link / QR-Code</button><button class="secondary" type="button" id="ecwStockExportBtn">StockApp-Datei speichern (.skmr)</button><button class="secondary" type="button" id="ecwStockOneDriveBtn">☁ StockApp-Datei in OneDrive</button><span id="ecwStockExportStatus" role="status" aria-live="polite" class="meta" style="display:block;margin-top:8px"></span></div>
         </div>
         <details class="ecw-stockapp-options tv-homepage-options" data-homepage="tdEdit"><summary>Veröffentlichung auf der Homepage</summary>
  <button type="button" data-hp-connect>Homepage verbinden (Ersatzweg)</button>
@@ -4621,6 +4621,7 @@ var qrcode = function() {
 }));
 </script>
 <script src="js/turnier-historie-core.js?v=history-20261103-1"></script>
+<script src="js/ecw-onedrive-server.js?v=3.1.222"></script>
 <script src="js/ecw-homepage-test.js?v=28"></script>
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
@@ -5587,7 +5588,7 @@ function ecwStockBuildSchedule(xml, b, teams){
  ecwStockText(b,'AnzahlAussetzer',n%2);
  ecwStockText(b,'SpielRunden','1');
 }
-async function ecwExportStockApp(){
+async function ecwExportStockApp(ziel='datei'){
  const t=aktuellesTurnier;
  if(!t){ecwStockStatus('Bitte zuerst ein Turnier auswählen.',true);return;}
  if(!meldungenGeladen){ecwStockStatus('Mannschaften sind noch nicht geladen. Bitte warten und erneut versuchen.',true);return;}
@@ -5597,7 +5598,7 @@ async function ecwExportStockApp(){
  const safe=(t.name||'Turnier').replace(/[^a-zA-Z0-9äöüÄÖÜß_-]+/g,'_').slice(0,65);
  const filename='ECW_StockApp_'+safe+'_'+teams.length+'_Teams.skmr';
  let handle=null;
- if(typeof window.showSaveFilePicker==='function'){
+ if(ziel==='datei'&&typeof window.showSaveFilePicker==='function'){
   try{handle=await window.showSaveFilePicker({suggestedName:filename,types:[{description:'StockApp Turnierdatei',accept:{'application/xml':['.skmr']}}]});}
   catch(e){if(e.name==='AbortError'){ecwStockStatus('Speichern abgebrochen. Es wurde keine Datei geschrieben.');return;}if(e.name==='SecurityError'||e.name==='NotAllowedError'||e.name==='TypeError'){handle=null;}else throw e;}
  }
@@ -5631,11 +5632,21 @@ async function ecwExportStockApp(){
  // Bei ungerader Mannschaftszahl enthält die Vorlage zusätzlich ein Freilos pro Runde.
  const expectedGames=teams.length%2?(teams.length+1)*teams.length/2:teams.length*(teams.length-1)/2;
  if(games!==expectedGames)throw Error('Spielplanprüfung fehlgeschlagen ('+games+' statt '+expectedGames+' Spiele).');
- const result=await ecwStockSaveXml(xml,filename,handle);
+ let result;
+ if(ziel==='onedrive'){
+  // V3.1.222: über den Hallen-Server (ECWDRUCKSERVER, rclone) nach ECWegscheid/StockTV – auch vom Whiteboard
+  if(!window.ecwOneDriveServer)throw Error('Die OneDrive-Übertragung ist nicht geladen. Bitte die Seite neu laden.');
+  const text='<?xml version="1.0" encoding="utf-8"?>\n'+new XMLSerializer().serializeToString(xml).replace(/^<\?xml[^>]*>\s*/,'');
+  ecwStockStatus('Wird über den Hallen-Server in OneDrive gespeichert …');
+  const r=await window.ecwOneDriveServer.speichern({name:filename,ordner:'StockTV',text});
+  if(r.status==='fehler')throw Error(r.detail);
+  result=r.status==='gespeichert'?'✓ In OneDrive gespeichert: '+r.detail:r.detail;
+ }else result=await ecwStockSaveXml(xml,filename,handle);
  const hint=teams.length===9?'9er-Vorlage mit Mannschaftsnamen gefüllt.':'Spielplan für '+teams.length+' Teams ist weiterhin ein UNGETESTETER StockApp-Import. Bitte in StockApp prüfen.';
  ecwStockStatus(result+' | '+teams.length+' Mannschaften, '+games+' Spielplaneinträge. '+hint+(x.header?' Briefkopf-Pfad in .skmr übernommen: '+headerPath:''));
 }
 document.getElementById('ecwStockExportBtn')?.addEventListener('click',()=>ecwExportStockApp().catch(e=>ecwStockStatus('StockApp-Export fehlgeschlagen: '+e.message,true)));
+document.getElementById('ecwStockOneDriveBtn')?.addEventListener('click',()=>ecwExportStockApp('onedrive').catch(e=>ecwStockStatus('Nicht in OneDrive gespeichert: '+e.message,true)));
 
 const homepageForms = [...document.querySelectorAll("[data-homepage]")];
 const homepageForm = prefix => homepageForms.find(form => form.dataset.homepage === prefix);

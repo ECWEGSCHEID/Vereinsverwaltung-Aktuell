@@ -41,6 +41,31 @@
    "title": "OneDrive: Werbevideo auswählen",
    "description": "Werbung → „+ Video aus OneDrive“ zeigt nur „Infotafel Testordner / Whiteboard“ (mit Unterordnern). Video antippen → wird übernommen und läuft in der Vorschau und auf dem Fernseher.",
    "status": 0
+  },
+  {
+   "title": "OneDrive: Turnierverwaltung SKMR",
+   "description": "Turnier öffnen → „☁ StockApp-Datei in OneDrive“ → Datei in ECWegscheid/StockTV.",
+   "status": 0
+  },
+  {
+   "title": "OneDrive: Montags Solo SKMR",
+   "description": "Runde → „☁ In OneDrive speichern“ → am PC im OneDrive-Ordner, am Whiteboard über den Hallen-Server → ECWegscheid/Montags Solo.",
+   "status": 0
+  },
+  {
+   "title": "OneDrive: Ergebnisse vom Whiteboard/Handy",
+   "description": "Ergebnisse eingeben → Haken OneDrive („über den Hallen-Server“) → Dateien in ECWegscheid/Turniere/…",
+   "status": 0
+  },
+  {
+   "title": "OneDrive: Sponsoren-Rechnung vom Tablet/Handy",
+   "description": "Rechnung erstellen → „☁ In OneDrive ablegen“ → ECWegscheid/Rechnungen/Jahr.",
+   "status": 0
+  },
+  {
+   "title": "OneDrive: Belegfoto vom Handy",
+   "description": "Finanzverwaltung am Handy → Beleg fotografieren und buchen → Foto in ECWegscheid/Belege/Jahr/… (großes Foto wird verkleinert).",
+   "status": 0
   }
  ]
 }

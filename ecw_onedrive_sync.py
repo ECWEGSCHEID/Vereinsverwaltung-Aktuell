@@ -33,7 +33,8 @@ from ecw_druckserver import auth_token, rest, field, fb
 
 REMOTE = 'onedrive'                 # Name des rclone-Remotes
 HAUPTORDNER = 'ECWegscheid'         # Hauptordner in OneDrive
-ORDNER = {'02.Auslosungen', 'StockTV'}
+# Erlaubte Hauptordner unter HAUPTORDNER (gleiche Liste in js/ecw-onedrive-server.js und den Firebase-Regeln)
+ORDNER = {'02.Auslosungen', 'StockTV', 'Montags Solo', 'Turniere', 'Ergebnisse', 'Rechnungen', 'Spendenbestaetigungen', 'Belege'}
 WERBE_ORDNER = 'Infotafel Testordner/Whiteboard'   # einziger Ordner, den die Werbe-Steuerung sieht (ab OneDrive-Stamm)
 VIDEO = re.compile(r'\.(mp4|m4v|webm|mov)$', re.I)
 ID = re.compile(r'^[A-Za-z0-9]{20}$')
@@ -159,15 +160,30 @@ def anfrage_beantworten(token, d):
     }]})
 
 
+def ordner_pruefen(o):
+    roh = [t.strip() for t in str(o or '').split('/') if t.strip()]
+    if any(t in ('.', '..') for t in roh):
+        raise ValueError('Ordner nicht erlaubt')
+    teile = [sauber(t) for t in roh]
+    if not teile or teile[0] not in ORDNER or len(teile) > 5 or any(len(t) > 80 for t in teile):
+        raise ValueError('Ordner nicht erlaubt')
+    return '/'.join(teile)
+
+
 def verarbeiten(token, d):
     jid = d['name'].rsplit('/', 1)[-1]
     f = {k: field(v) for k, v in d.get('fields', {}).items()}
-    if not ID.match(jid) or f.get('ordner') not in ORDNER or not isinstance(f.get('inhalt'), str) or not f['inhalt']:
-        abschliessen(token, d, 'fehler', 'Ungültiger Auftrag')
+    try:
+        ordner = ordner_pruefen(f.get('ordner'))
+        if not ID.match(jid) or not isinstance(f.get('inhalt'), str) or not f['inhalt']:
+            raise ValueError('Ungültiger Auftrag')
+        daten = base64.b64decode(f['inhalt'], validate=True) if f.get('kodierung') == 'base64' else f['inhalt'].encode('utf-8')
+    except Exception as exc:
+        abschliessen(token, d, 'fehler', str(exc) or 'Ungültiger Auftrag')
         return
-    ziel = f'{HAUPTORDNER}/{f["ordner"]}/{sauber(f.get("name"))}'
-    with tempfile.NamedTemporaryFile('w', encoding='utf-8', suffix='.tmp', delete=False) as tmp:
-        tmp.write(f['inhalt'])
+    ziel = f'{HAUPTORDNER}/{ordner}/{sauber(f.get("name"))}'
+    with tempfile.NamedTemporaryFile('wb', suffix='.tmp', delete=False) as tmp:
+        tmp.write(daten)
         pfad = tmp.name
     try:
         r = rclone('copyto', pfad, f'{REMOTE}:{ziel}')

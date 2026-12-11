@@ -1,4 +1,4 @@
-// OneDrive über den Hallen-Server (js/ecw-onedrive-server.js, ecw_onedrive_sync.py) – Stand V3.1.221
+// OneDrive über den Hallen-Server (js/ecw-onedrive-server.js, ecw_onedrive_sync.py) – Stand V3.1.222
 // In die vorhandenen Firestore-Regeln unter match /databases/{database}/documents einfügen.
 // ecwPrintServer(), isInformationssystem(), profileExists(), isAdmin() stammen aus den bestehenden Regeln,
 // ecwWerbungRecht() aus dem Werbe-Block (firebase-regelblock-werbung.txt).
@@ -14,10 +14,13 @@
       allow create: if request.auth != null
         && (isInformationssystem() || profileExists())
         && id.matches('^[A-Za-z0-9]{20}$')
-        && request.resource.data.keys().hasOnly(['name', 'ordner', 'inhalt', 'status', 'uid', 'erstellt'])
+        && request.resource.data.keys().hasOnly(['name', 'ordner', 'inhalt', 'kodierung', 'status', 'uid', 'erstellt'])
         && request.resource.data.name is string && request.resource.data.name.size() <= 150
-        && request.resource.data.ordner in ['02.Auslosungen', 'StockTV']
-        && request.resource.data.inhalt is string && request.resource.data.inhalt.size() <= 900000
+        && request.resource.data.ordner is string && request.resource.data.ordner.size() <= 300
+        && request.resource.data.ordner.matches('^(02[.]Auslosungen|StockTV|Montags Solo|Turniere|Ergebnisse|Rechnungen|Spendenbestaetigungen|Belege)(/[^/]{1,80}){0,4}$')
+        && !request.resource.data.ordner.matches('.*/[.]{1,2}(/.*)?$')
+        && request.resource.data.get('kodierung', 'text') in ['text', 'base64']
+        && request.resource.data.inhalt is string && request.resource.data.inhalt.size() <= 950000
         && request.resource.data.status == 'offen'
         && request.resource.data.uid == request.auth.uid
         && request.resource.data.erstellt == request.time;

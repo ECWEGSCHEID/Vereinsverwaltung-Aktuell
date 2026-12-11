@@ -261,6 +261,12 @@
     return h;
   }
   async function saveToFolder(bytes, sub, name) {
+    // V3.1.222: Whiteboard/Handy/Tablet ohne Ordnerzugriff → über den Hallen-Server (ECWDRUCKSERVER, rclone)
+    if (!window.showDirectoryPicker && window.ecwOneDriveServer) {
+      const r = await window.ecwOneDriveServer.speichern({name, ordner: sub.join('/'), blob: new Blob([bytes], {type: 'application/pdf'})});
+      if (r.status === 'fehler') throw new Error(r.detail || 'Hallen-Server: Fehler');
+      return r.status === 'gespeichert' ? (r.detail || 'ECWegscheid/' + sub.join('/') + '/' + name) : 'ECWegscheid/' + sub.join('/') + '/' + name + ' (wartet auf den Hallen-Server)';
+    }
     let root = await getFolder();
     if (root && (await root.queryPermission({mode: 'readwrite'})) !== 'granted' && (await root.requestPermission({mode: 'readwrite'})) !== 'granted') root = null;
     if (!root) root = await chooseFolder();
@@ -354,13 +360,15 @@
     m.querySelector('[data-close]').onclick = close;
     m.addEventListener('click', e => { if (e.target === m) close(); });
     m.querySelector('[data-print]').onclick = () => { try { frame.contentWindow.focus(); frame.contentWindow.print(); } catch (e) { window.open(url, '_blank'); } };
+    if (!window.showDirectoryPicker) m.querySelector('[data-folder]').hidden = true;   // ohne Ordnerzugriff: Hallen-Server
     m.querySelector('[data-folder]').onclick = async () => { try { const h = await chooseFolder(); st.textContent = 'Ablage-Ordner: ' + h.name; } catch (e) { if (e.name !== 'AbortError') st.textContent = e.message; } };
     m.querySelector('[data-save]').onclick = async () => {
       try { st.textContent = 'Wird gespeichert …'; const p = await saveToFolder(bytes, sub, fileName); st.textContent = '✓ Gespeichert: ' + p; }
       catch (e) { st.textContent = e.name === 'AbortError' ? 'Abgebrochen.' : (e.message || String(e)); }
     };
     m.querySelector('[data-mail]')?.addEventListener('click', () => mailDialog(title, bytes, fileName, who, st, sub));
-    getFolder().then(h => { if (h) st.textContent = 'Ablage-Ordner: ' + h.name + ' (Unterordner ' + sub.join(' / ') + ')'; else st.textContent = 'Beim ersten Ablegen den OneDrive-Ordner des Vereins auswählen.'; });
+    if (!window.showDirectoryPicker) st.textContent = window.ecwOneDriveServer ? 'Ablage in OneDrive über den Hallen-Server: ECWegscheid / ' + sub.join(' / ') : 'Ablage in OneDrive nur am Vereins-PC (Chrome/Edge).';
+    else getFolder().then(h => { if (h) st.textContent = 'Ablage-Ordner: ' + h.name + ' (Unterordner ' + sub.join(' / ') + ')'; else st.textContent = 'Beim ersten Ablegen den OneDrive-Ordner des Vereins auswählen.'; });
     document.body.appendChild(m);
   }
 

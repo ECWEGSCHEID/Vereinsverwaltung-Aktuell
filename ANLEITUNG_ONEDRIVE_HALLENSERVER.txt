@@ -9,7 +9,19 @@ Der Raspberry Pi in der Halle (ECWDRUCKSERVER) holt den Auftrag alle 20 Sekunden
 rclone in OneDrive unter ECWegscheid/<Ordner>/<Datei> und meldet „gespeichert“ zurück. Am Whiteboard
 erscheint „✓ In OneDrive gespeichert“. Am PC (Chrome/Edge) wird weiterhin direkt in den OneDrive-Ordner
 geschrieben.
-Erlaubte Ordner: 02.Auslosungen, StockTV.
+Wo das genutzt wird (am PC weiterhin direkt in den OneDrive-Ordner, sonst über den Hallen-Server):
+  - Auslosung: befüllte SKMR-Datei                    → ECWegscheid/02.Auslosungen
+  - Turnierverwaltung: „☁ StockApp-Datei in OneDrive“  → ECWegscheid/StockTV          (immer über den Hallen-Server)
+  - Montags Solo: „☁ In OneDrive speichern“            → ECWegscheid/Montags Solo
+  - Ergebnisse eingeben: Ergebnislisten/Fotos         → ECWegscheid/Turniere/… bzw. Ergebnisse/…
+  - Mitgliederverwaltung › Sponsoren: Rechnungen/Spendenbestätigungen (auch „zusätzlich ablegen“ beim Senden)
+                                                      → ECWegscheid/Rechnungen/Jahr, Spendenbestaetigungen/Jahr
+  - Finanzverwaltung: Belegfotos vom Handy            → ECWegscheid/Belege/Jahr/Einnahmen|Ausgaben/Kategorie
+  - Werbung: Videos auswählen (nur WERBE_ORDNER)
+  Datensicherung (ZIP) bleibt am PC.
+Erlaubte Hauptordner: 02.Auslosungen, StockTV, Montags Solo, Turniere, Ergebnisse, Rechnungen,
+Spendenbestaetigungen, Belege (je bis 4 Unterordner). Max. ca. 700 KB je Datei – Fotos werden automatisch
+verkleinert, größere PDFs bitte am Vereins-PC speichern.
 
 WERBEVIDEOS: Nützliches › Werbung › „+ Video aus OneDrive“ zeigt (über den Pi) NUR den Werbe-Ordner
 WERBE_ORDNER = 'Infotafel Testordner/Whiteboard' (oben in ecw_onedrive_sync.py, Pfad ab dem OneDrive-Stamm;
