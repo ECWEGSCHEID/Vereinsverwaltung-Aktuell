@@ -1553,6 +1553,8 @@ function shEnsureSoloPyramide(d){
   if(target.sub.some(x=>new RegExp('[?&#]seite='+mode+'\\b|#'+mode+'\\b','i').test(String(x?.u||''))||re.test(norm(x?.t))))return;
   const item={t,u:SH_B+'turnierauswertung.html?v=2.5.2&seite='+mode};if(target.sub.some(x=>Number.isInteger(x.cell))){let c=0;const u=new Set(target.sub.map(x=>x.cell));while(u.has(c))c++;item.cell=c;}
   target.sub.push(item);});
+ // V3.1.207: Montags Solo (öffentliche Start-/Ergebnislisten, sichtbar nur wenn aktiv geschaltet)
+ if(!target.sub.some(x=>/montags-solo\.html/i.test(String(x?.u||'')))){const item={t:'Montags Solo',u:SH_B+'montags-solo.html'};if(target.sub.some(x=>Number.isInteger(x.cell))){let c=0;const u=new Set(target.sub.map(x=>x.cell));while(u.has(c))c++;item.cell=c;}target.sub.push(item);}
  // V3.1.121: Duo Cup und Frauencup als eigene Buttons (öffnen direkt die Tabelle des aktuellen Cups)
  const cupAt=target.sub.findIndex(x=>/seite=cup/i.test(String(x?.u||''))&&!/[?&]cup=/i.test(String(x?.u||'')));
  const used=new Set(target.sub.map(x=>x.cell).filter(Number.isInteger));const freeCell=()=>{let c=0;while(used.has(c))c++;used.add(c);return c;};
@@ -2036,7 +2038,9 @@ function shRender(){
 // ---------- Interne Cups: aktiv / nicht aktiv ----------
 // V3.1.207: Cup Ergebnisse, Stockdartauswertung und Doppel KO System stehen nicht mehr in der Liste
 // (Doppel KO liegt fest unter „Neue Spielmöglichkeiten“; gespeicherte Einstellungen gelten weiter).
-const ECW_INTERN_ITEMS=[['cupDuo','Duo Cup'],['cupFrauen','Frauencup'],['jahresmeisterschaft','Jahresmeisterschaft Ziel'],['auslosung','Turnierauslosung'],['soloHerren','Solo Pyramide Herren'],['soloDamen','Solo Pyramide Damen']];
+// V3.1.207: Montags Solo erscheint erst, wenn es ausdrücklich aktiv geschaltet ist.
+const ECW_INTERN_OPTIN=new Set(['montagsSolo']);
+const ECW_INTERN_ITEMS=[['cupDuo','Duo Cup'],['cupFrauen','Frauencup'],['jahresmeisterschaft','Jahresmeisterschaft Ziel'],['auslosung','Turnierauslosung'],['soloHerren','Solo Pyramide Herren'],['soloDamen','Solo Pyramide Damen'],['montagsSolo','Montags Solo Turnier']];
 const ECW_PYR_STATUS={soloHerren:'soloPyramide',soloDamen:'soloPyramideFrauen'};
 let ecwPyrActive=null,ecwPyrLoading=null;
 function ecwInternKey(item){
@@ -2047,6 +2051,7 @@ function ecwInternKey(item){
  // Adresse von einem anderen Rechner (z. B. 127.0.0.1) oder ohne erkannte Seite: über „seite=“ bzw. die Bezeichnung zuordnen
  const m=u.match(/turnierauswertung\.html[^#]*[?&]seite=(cup|doppelko|jahresmeisterschaft|auslosung|stockdart)/i);if(m){const c=m[1].toLowerCase()==='cup'&&(u.match(/[?&]cup=(duo|frauen)/i)||[])[1];if(c)return c.toLowerCase()==='duo'?'cupDuo':'cupFrauen';return m[1].toLowerCase();}
  if(/solo-pyramide/i.test(u))return /pyramide=frauen/i.test(u)?'soloDamen':'soloHerren';
+ if(/montags-solo\.html/i.test(u))return 'montagsSolo';
  const t=String(item?.t||'').toLowerCase().replace(/\s+/g,' ');
  if(/doppel\s*ko/.test(t))return 'doppelko';if(/stockdart/.test(t))return 'stockdart';if(/auslosung/.test(t))return 'auslosung';
  if(/jahresmeister/.test(t))return 'jahresmeisterschaft';if(/^cup|cup\s*(ergebnis|auswertung)/.test(t))return 'cup';
@@ -2070,6 +2075,7 @@ function ecwLoadPyrActive(force){
 function ecwInternActive(item){
  const key=ecwInternKey(item);if(!key||key==='doppelko')return true;
  if(ECW_PYR_STATUS[key]){if(!ecwPyrActive){ecwLoadPyrActive();return key==='soloHerren';}return ecwPyrActive[key]===true;}
+ if(ECW_INTERN_OPTIN.has(key))return SH.internActive?.[key]===true;
  return SH.internActive?.[key]!==false;
 }
 async function ecwSetInternActive(key,on){
@@ -2091,7 +2097,7 @@ async function renderInternActiveCard(){
  if(!ecwPyrActive)await ecwLoadPyrActive();
  setTimeout(shIcFill,0);
  box.innerHTML='<p class="small">Nicht aktive Bereiche werden unter „Ergebnisse Cups“ ausgeblendet. Die Pyramiden gelten zugleich für das Smartphone. Das Doppel KO System steht immer unter „Neue Spielmöglichkeiten“.</p>'
-  +ECW_INTERN_ITEMS.map(([key,label])=>{const on=key in ECW_PYR_STATUS?ecwPyrActive?.[key]===true:SH.internActive?.[key]!==false;
+  +ECW_INTERN_ITEMS.map(([key,label])=>{const on=key in ECW_PYR_STATUS?ecwPyrActive?.[key]===true:ECW_INTERN_OPTIN.has(key)?SH.internActive?.[key]===true:SH.internActive?.[key]!==false;
    return '<div class="row" style="justify-content:space-between;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid rgba(255,255,255,.12)"><span>'+esc(label)+'</span><button type="button" style="min-width:150px;background:'+(on?'#1f7a3a':'#555')+'" onclick="ecwSetInternActive(\''+key+'\','+(!on)+')">'+(on?'🟢 Aktiv':'⚪ Nicht aktiv')+'</button></div>';}).join('');
 }
 function shNorm(u){return String(u).split('#')[0].split('?')[0].replace(/index\.html$/i,'')}

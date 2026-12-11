@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="de"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><meta name="theme-color" content="#a70d16">
+<link rel="icon" type="image/png" sizes="512x512" href="icon-512.png"><link rel="apple-touch-icon" href="apple-touch-icon.png">
+<title>EC Wegscheid Montags Solo</title>
+<!-- Montags Solo – öffentliche Ansicht für die Startseite (Ergebnisse Cups).
+     Liest turnierauswertung/montagsSolo (öffentlich lesbar). Vor jedem Termin die Startliste,
+     nach dem Spiel die Ergebnisliste (die ersten 3 sind für das Finale qualifiziert),
+     ab der ersten gespielten Vorrunde die Startliste für das Finale. Bearbeitet wird in der Verwaltung → Interne Cups → Montags Solo. -->
+<script src="ecw-site-base.js?v=3.1.207.111226"></script>
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%;background:#151618;color:#f5f5f5;font-family:Arial,Helvetica,sans-serif}
+body{background:repeating-linear-gradient(45deg,#161719 0 3px,#191a1c 3px 6px)}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px 20px;background:linear-gradient(110deg,#8c080e,#c91b23 65%,#65090c);border-bottom:3px solid #ef4949}
+h1{margin:0;font-size:clamp(20px,3.2vw,30px);letter-spacing:.5px}
+header small{display:block;color:#f1d0d0;font-size:13px;margin-top:3px}
+#status{font-size:12px;color:#f1d0d0;text-align:right}
+main{padding:14px;display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px;max-width:1500px;margin:0 auto}
+.card{background:#242528;border:1px solid #45474a;border-radius:10px;overflow:hidden;display:flex;flex-direction:column}
+.card h2{margin:0;padding:11px 14px;font-size:18px;background:#333538;border-bottom:2px solid #d72a33;display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+.card h2 span{font-size:13px;color:#ccc;font-weight:normal;white-space:nowrap}
+.kind{padding:8px 14px 0;font-size:13px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#ffb0ac}
+.kind.done{color:#8fe0a8}
+.card.finale{border-color:#c9a227}.card.finale h2{border-bottom-color:#e0b72e;background:#3a3420}
+.card.finale .kind{color:#ffd76a}
+ol,table{margin:8px 14px 14px}
+ol{padding-left:26px;font-size:17px;line-height:1.75}
+table{border-collapse:collapse;width:calc(100% - 28px);font-size:16px;table-layout:auto}
+td.p{width:100%;white-space:nowrap}td.p .badge{display:inline-block}
+th,td{padding:7px 4px;border-bottom:1px solid rgba(255,255,255,.12);text-align:left}
+th{font-size:12px;color:#bbb;text-transform:uppercase;letter-spacing:.05em}
+td.n{text-align:right;white-space:nowrap}
+tr.q td.p{white-space:normal}
+tr.q td{background:rgba(46,160,90,.22);font-weight:700}
+tr.q td:first-child{border-left:4px solid #2fb366}
+.badge{display:inline-block;background:#2e9e5a;color:#fff;border-radius:6px;padding:2px 8px;font-size:12px;font-weight:800;margin-left:6px;white-space:nowrap}
+.note{margin:0 14px 12px;padding:8px 10px;border-radius:8px;background:rgba(46,160,90,.16);border:1px solid rgba(46,160,90,.5);font-size:14px}
+.empty{padding:12px 14px 16px;color:#bbb}
+.slot{display:flex;justify-content:space-between;gap:10px;padding:8px 14px;border-bottom:1px solid rgba(255,255,255,.1);font-size:17px}
+.slot small{color:#bbb;font-size:13px;white-space:nowrap}
+.slot.open{color:#999;font-style:italic}
+.winner{margin:10px 14px 4px;padding:12px;border-radius:8px;background:linear-gradient(90deg,#6b5310,#b38a14);text-align:center;font-size:20px;font-weight:800}
+footer{padding:4px 14px 18px;text-align:center;color:#999;font-size:12px}
+</style></head><body>
+<header><div><h1 id="title">Montags Solo</h1><small id="info"></small></div><div id="status">Wird geladen …</div></header>
+<main id="main"></main>
+<footer>EC Wegscheid · Montags Solo · Startlisten und Ergebnisse werden automatisch aktualisiert</footer>
+<script>
+(function(){
+'use strict';
+const URL_DOC='https://firestore.googleapis.com/v1/projects/ec-wegscheid-verwaltung-neu/databases/(default)/documents/turnierauswertung/montagsSolo';
+const ROUNDS=[['v1','Vorrunde 1'],['v2','Vorrunde 2'],['v3','Vorrunde 3']];
+const QUALI=3;
+const esc=s=>String(s??'').replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+const deDate=iso=>{const p=String(iso||'').split('-');return p.length===3?p[2]+'.'+p[1]+'.'+p[0]:'Termin offen'};
+const conv=v=>{if(!v||typeof v!=='object')return v;
+  if('stringValue' in v)return v.stringValue;if('integerValue' in v)return Number(v.integerValue);if('doubleValue' in v)return Number(v.doubleValue);
+  if('booleanValue' in v)return v.booleanValue;if('nullValue' in v)return null;if('timestampValue' in v)return v.timestampValue;
+  if('arrayValue' in v)return (v.arrayValue.values||[]).map(conv);
+  if('mapValue' in v)return Object.fromEntries(Object.entries(v.mapValue.fields||{}).map(([k,x])=>[k,conv(x)]));return null;};
+
+function resultTable(res,showQuali){
+  const rows=(res&&Array.isArray(res.rows))?res.rows:[];
+  return '<table><thead><tr><th>Platz</th><th>Spieler</th><th class="n">Pkt.</th><th class="n">Stock</th></tr></thead><tbody>'
+    +rows.map(r=>{const q=showQuali&&Number(r.rank)<=QUALI;
+      return '<tr class="'+(q?'q':'')+'"><td>'+esc(r.rank)+'.</td><td class="p">'+esc(r.name)+(q?'<span class="badge">✓ Finale</span>':'')+'</td><td class="n">'+esc(r.points)+':'+esc(r.minus)+'</td><td class="n">'+esc(r.for)+':'+esc(r.against)+'</td></tr>';}).join('')
+    +'</tbody></table>';
+}
+function roundCard(key,label,r){
+  r=r||{};const players=(r.players||[]).map(p=>p&&p.name).filter(Boolean);
+  let body;
+  if(r.result&&Array.isArray(r.result.rows)&&r.result.rows.length){
+    body='<div class="kind done">Ergebnisliste</div>'+resultTable(r.result,true)
+      +'<div class="note">✓ Die ersten '+QUALI+' sind für das Finale qualifiziert.</div>';
+  }else{
+    body='<div class="kind">Startliste</div>'+(players.length?'<ol>'+players.map(n=>'<li>'+esc(n)+'</li>').join('')+'</ol>':'<div class="empty">Noch keine Spieler eingetragen.</div>');
+  }
+  return '<section class="card"><h2>'+esc(label)+'<span>Montag, '+esc(deDate(r.date))+'</span></h2>'+body+'</section>';
+}
+function finaleSlots(state){
+  const f=state.finale||{},slots=Array.isArray(f.slots)?f.slots:[];
+  const out=[];
+  for(const [k,label] of ROUNDS){
+    const res=state.rounds?.[k]?.result;
+    for(let i=0;i<QUALI;i++){
+      const s=slots.find(x=>x&&x.from===k&&Number(x.slot)===i);
+      if(s&&s.name&&s.status!=='abgesagt'){out.push({name:s.name,info:label+' · '+(s.substitute?'Nachrücker':(Number(s.rank)||i+1)+'. Platz')});continue;}
+      const q=!s&&res&&Array.isArray(res.rows)?res.rows[i]:null; // Fallback, falls das Finale noch nicht gespeichert wurde
+      if(q){out.push({name:q.name,info:label+' · '+(i+1)+'. Platz'});continue;}
+      out.push({name:'',open:s&&s.status==='abgesagt'?'Nachrücker folgt':'noch offen',info:label+' · '+(i+1)+'. Platz'});
+    }
+  }
+  return out;
+}
+function finaleCard(state){
+  const f=state.finale||{};
+  const anyPlayed=ROUNDS.some(([k])=>state.rounds?.[k]?.result?.rows?.length);
+  const head='<h2>Finale<span>Montag, '+esc(deDate(f.date))+'</span></h2>';
+  if(f.result&&Array.isArray(f.result.rows)&&f.result.rows.length){
+    return '<section class="card finale">'+head+'<div class="kind done">Endergebnis</div><div class="winner">🏆 '+esc(f.result.rows[0].name)+'</div>'+resultTable(f.result,false)+'</section>';
+  }
+  if(!anyPlayed)return '<section class="card finale">'+head+'<div class="empty">Die Startliste für das Finale erscheint, sobald die erste Vorrunde gespielt ist. Die ersten '+QUALI+' jeder Vorrunde sind qualifiziert.</div></section>';
+  const slots=finaleSlots(state),filled=slots.filter(s=>s.name).length;
+  return '<section class="card finale">'+head+'<div class="kind">Startliste Finale · '+filled+' von '+slots.length+' qualifiziert</div>'
+    +slots.map(s=>s.name?'<div class="slot"><b>'+esc(s.name)+'</b><small>'+esc(s.info)+'</small></div>':'<div class="slot open"><span>'+esc(s.open)+'</span><small>'+esc(s.info)+'</small></div>').join('')
+    +'<div style="height:8px"></div></section>';
+}
+function render(state){
+  document.getElementById('title').textContent=state.title||'Montags Solo';
+  document.getElementById('info').textContent=[state.time?state.time+' Uhr':'',state.location||'',Number(state.fee)?'Startgeld '+Number(state.fee).toLocaleString('de-DE',{style:'currency',currency:'EUR'}):''].filter(Boolean).join(' · ');
+  document.getElementById('main').innerHTML=ROUNDS.map(([k,l])=>roundCard(k,l,state.rounds?.[k])).join('')+finaleCard(state);
+}
+async function load(){
+  const st=document.getElementById('status');
+  try{
+    const r=await fetch(URL_DOC,{cache:'no-store'});
+    if(r.status===404){document.getElementById('main').innerHTML='<section class="card"><div class="empty">Derzeit ist kein Montags Solo angelegt.</div></section>';st.textContent='';return;}
+    if(!r.ok)throw new Error('HTTP '+r.status);
+    const j=await r.json();
+    render(conv({mapValue:{fields:j.fields||{}}})||{});
+    st.textContent='Stand '+new Date().toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})+' Uhr';
+  }catch(e){st.textContent='Aktualisierung fehlgeschlagen – neuer Versuch in 1 Minute';console.warn('Montags Solo',e);}
+}
+load();setInterval(load,60000);
+window.ECWMontagsSoloAnsicht={render,finaleSlots};
+})();
+</script>
+</body></html>
