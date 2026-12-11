@@ -291,6 +291,7 @@ async function syncTournamentsToFirebase(){
   try{
   if(!ecwRequireCentralSave(tCfg().label+' speichern'))return {ok:false,error:'Firebase ist nicht verfügbar'};
   const store=tStore();
+  if(tCollection==='tournaments'&&typeof sortTournamentMonthByEndDate==='function')Object.keys(store).forEach(sortTournamentMonthByEndDate);
   const desiredCount=Object.keys(store).reduce((sum,group)=>sum+(store[group]||[]).filter(Boolean).length,0);
   try{await ecwSafetyPreflight(tCfg().fb,desiredCount,tCfg().label);}
   catch(e){const msg=e?.message||String(e);showToast(msg,8000);return {ok:false,error:msg}}
@@ -3959,10 +3960,21 @@ function setOwnEndDate(id,value){
  found.item.endDate=value;
  showToast('Enddatum geändert – bitte oben Speichern drücken');
 }
+// V3.1.207: Einladungen eines Monats nach „Anzeigen bis“ ordnen (früheste zuerst, ohne Datum am Ende).
+// Leere Platzhalter bleiben an ihrer Stelle, bei gleichem Datum bleibt die bisherige Reihenfolge.
+function sortTournamentMonthByEndDate(month){
+ const arr=(data.tournaments&&data.tournaments[month]);if(!Array.isArray(arr))return false;
+ const slots=[],items=[];arr.forEach((x,i)=>{if(x){slots.push(i);items.push(x)}});
+ const key=x=>/^\d{4}-\d{2}-\d{2}$/.test(String(x.endDate||''))?x.endDate:'9999-12-31';
+ const sorted=items.map((x,i)=>({x,i})).sort((a,b)=>key(a.x)<key(b.x)?-1:key(a.x)>key(b.x)?1:a.i-b.i).map(e=>e.x);
+ let changed=false;slots.forEach((slot,k)=>{if(arr[slot]!==sorted[k]){arr[slot]=sorted[k];changed=true}});
+ return changed;
+}
 function setTournamentInvitationEndDate(month,index,value){
  const arr=(data.tournaments&&data.tournaments[month])||[];
  const item=arr[index];if(!item)return;
  item.endDate=String(value||'');
+ if(sortTournamentMonthByEndDate(month)){try{renderTournamentAdminList();renderTournamentAdminPreview();renderTournamentRealView()}catch(e){console.warn(e)}}
  save();
  showToast('„Anzeigen bis“ geändert – bitte unten Speichern drücken');
 }
@@ -8222,6 +8234,7 @@ async function saveTournamentFiles(){
        added++;
      }catch(e){failed++;if(!firstError)firstError=file.name+': '+(e?.message||e);console.error('Datei:',file.name,e)}
    }
+   if(tCollection==='tournaments')sortTournamentMonthByEndDate(month);
    if(!save()){if(info)info.textContent='Fehler: lokales Speichern fehlgeschlagen';return}
    await hydrateMedia();
    currentMonth=month;currentPage=0;adminTournamentPage=0;
