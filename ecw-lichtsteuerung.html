@@ -363,7 +363,8 @@ async function befehl(daten,fid=freigabeId){
  const antwort=db.collection('lichtWhiteboardAntworten').doc(ref.id);
  const payload=app.JSON.parse(JSON.stringify({...daten,uid,status:'offen',freigabe:fid}));
  payload.erstellt=app.firebase.firestore.FieldValue.serverTimestamp();
- payload.angefordert=app.firebase.firestore.Timestamp.now();
+ // Uhrzeit von Firebase verwenden: weicht die Uhr des Whiteboards > 30 s ab, lehnen die Regeln den Befehl sonst ab.
+ payload.angefordert=app.firebase.firestore.Timestamp.fromMillis(Date.now()+zeitVersatz);
  return new Promise((resolve,reject)=>{
   let stop=()=>{};
   const fertig=(wert,fehler)=>{clearTimeout(timer);stop();if(fehler)reject(fehler);else resolve(wert);};
@@ -679,7 +680,7 @@ $('fxStop').onclick=async()=>{
    gibt ein Administrator oder ein Benutzer mit dem Recht „licht“ nach Fingerabdruck frei.
    Jeder Lichtbefehl trägt die Freigabe-ID; Firebase-Regeln und Raspberry Pi prüfen sie. */
 const QR_GUELTIG_MS=5*60000;
-let anfrage=null,anfrageStop=()=>{},anfrageTimer=null,checking=false;
+let anfrage=null,anfrageStop=()=>{},anfrageTimer=null,checking=false,zeitVersatz=0;
 const neueId=()=>{const z='ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789',r=crypto.getRandomValues(new Uint8Array(20));return Array.from(r,x=>z[x%62]).join('');};
 function qrZeigen(text){
  const box=$('qrBox');
@@ -701,7 +702,10 @@ async function anfrageStarten(){
   // Fenster (anderer JavaScript-Bereich) mit „invalid-argument“ ab.
   const daten=app.JSON.parse(JSON.stringify({status:'wartet',whiteboardUid:app.firebaseAuthUser.uid}));
   daten.erstellt=app.firebase.firestore.FieldValue.serverTimestamp();
+  const vorher=Date.now();
   await ref.set(daten);
+  // Abweichung der Whiteboard-Uhr zur Firebase-Zeit bestimmen (Serverzeit der eben angelegten Anfrage)
+  try{const t=(await ref.get({source:'server'})).data()?.erstellt?.toMillis?.();if(Number.isFinite(t))zeitVersatz=t-Math.round((vorher+Date.now())/2);}catch(_){}
  }catch(e){$('pinMsg').textContent=e.code==='permission-denied'?'Keine Berechtigung (Firebase-Regeln für die QR-Freigabe fehlen)':'Fehler: '+(e.code||e.message);return;}
  anfrage=id;
  qrZeigen(new URL('licht-freigabe.html?id='+id,location.href).href);
