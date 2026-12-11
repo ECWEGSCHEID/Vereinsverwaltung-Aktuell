@@ -700,7 +700,9 @@ async function anfrageStarten(){
  if(unlocked)return;
  qrZeigen('');
  if(!whiteboardKonto()){$('pinMsg').textContent='Bitte als Informationssystem anmelden und den Link eingebettet öffnen.';return;}
- if(!live()){$('pinMsg').textContent='Der Raspberry Pi hat die Whiteboard-Steuerung noch nicht freigegeben.';anfrageTimer=setTimeout(anfrageStarten,15000);return;}
+ if(!live()){
+   const grund=!report?'kein Status vom Pi':report.whiteboardSteuerung!==true?'Pi meldet: nicht bereit':reportCached?'keine Verbindung zu Firebase':empfangenT==null?'warte auf die nächste Meldung vom Pi (bis 1 Min.)':'letzte Meldung vor '+Math.round((Date.now()-empfangenT)/1000)+' s';
+   $('pinMsg').textContent='Der Raspberry Pi hat die Whiteboard-Steuerung noch nicht freigegeben ('+grund+').';anfrageTimer=setTimeout(anfrageStarten,15000);return;}
  const id=neueId(),ref=db.collection('lichtFreigaben').doc(id);
  try{
   // Objekt im Fenster der Vereinsverwaltung anlegen: Firestore lehnt Objekte aus dem eingebetteten

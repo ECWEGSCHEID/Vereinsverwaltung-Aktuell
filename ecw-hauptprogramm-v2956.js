@@ -3623,6 +3623,10 @@ async function openExternalPage(value,title){
    frameUrl=wu.href;
   }catch(e){}
  }
+ // V3.1.227: Eigene Seiten (z. B. Lichtsteuerung) immer in der aktuellen Version laden – manche Browser
+ // (Whiteboard) behalten sonst eine alte Fassung aus dem Zwischenspeicher.
+ try{const eu=new URL(frameUrl,location.href),basis=new URL('.',location.href);
+  if(eu.origin===location.origin&&eu.pathname.startsWith(basis.pathname)&&/\.html$/i.test(eu.pathname)&&!eu.searchParams.has('v')){eu.searchParams.set('v',APP_RELEASE);frameUrl=eu.href;}}catch(e){}
  const direct=document.getElementById('externalNewTab');if(direct)direct.href=frameUrl;
  showView('externalPage');
  const frame=document.getElementById('externalFrame');
