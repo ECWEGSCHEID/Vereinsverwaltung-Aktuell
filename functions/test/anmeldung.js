@@ -87,6 +87,10 @@ const auth = {createCustomToken: async uid => 'TOKEN:' + uid};
   await assert.rejects(call('ADMIN', {aktion: 'zurueck', id: a5.rueckkehr.id, geheim: a5.rueckkehr.geheim}), e => e.code === 'deadline-exceeded');
 
   assert.strictEqual(_test.verwaltungsrecht({whiteboard: true, admin: false, tp: true}), false);
+  assert.strictEqual(_test.verwaltungsrecht({licht: true}), false);                 // nur Licht → kein Verwaltungsmenü
+  assert.strictEqual(_test.verwaltungsrecht({t: true, qrVerwaltung: false}), false); // ausdrücklich gesperrt
+  assert.strictEqual(_test.verwaltungsrecht({qrVerwaltung: true}), true);
+  assert.strictEqual(_test.verwaltungsrecht({t: true}), true);
   await assert.rejects(call('WB', {aktion: 'quatsch'}), e => e.code === 'invalid-argument');
   console.log('QR-Anmeldung: alle Tests bestanden');
 })().catch(e => { console.error(e); process.exit(1); });

@@ -1288,7 +1288,7 @@ async function loadUserRightsAdmin(){
     rows.sort((a,b)=>accountName(a).localeCompare(accountName(b),'de'));
     const loggedIn=firebaseAuthUser?.email||'';
     el.innerHTML='<p class="small">Angemeldet: <b>'+esc(firebaseAuthUser?.displayName||loggedIn||'–')+'</b>. Nachfolgend die in Firestore verfügbaren Benutzerprofile ('+rows.length+').</p>'+
-      (rows.map(u=>'<div class="card" style="margin-top:10px"><div><b>Benutzername: '+esc(accountName(u)||'Nicht hinterlegt')+'</b></div><div class="small">'+esc(u.email||'Keine E-Mail im Profil')+' · Rolle: '+esc(u.admin?'Administrator':u.whiteboard?'Whiteboard':'Benutzer')+'</div><div class="row" style="gap:8px;flex-wrap:wrap;align-items:flex-end;margin:8px 0"><label class="small" style="flex:1 1 180px">Benutzername<input type="text" maxlength="80" data-profile-name="'+esc(u.id)+'" value="'+esc(u.username||u.userName||u.benutzername||u.name||'')+'" style="width:100%"></label><label class="small" style="flex:2 1 240px">E-Mail<input type="email" maxlength="120" data-profile-mail="'+esc(u.id)+'" value="'+esc(u.email||'')+'" style="width:100%"></label><button type="button" onclick="saveUserProfile(\''+esc(u.id)+'\')">Speichern</button></div><details open><summary class="small" style="cursor:pointer">Berechtigungen für diesen Benutzer</summary><div class="small">UID: '+esc(u.id)+'</div><label><input type="checkbox" '+(u.whiteboard?'checked':'')+' onchange="changeUserPermission(\''+esc(u.id)+'\',\'whiteboard\',this.checked)"> Whiteboard</label><label style="display:block;margin-top:8px"><input type="checkbox" '+(u.admin?'checked':'')+' onchange="changeUserPermission(\''+esc(u.id)+'\',\'admin\',this.checked)"> Administrator</label><div class="perm-apps">'+Object.entries(APP_PERMISSIONS).map(([k,n])=>'<label><input type="checkbox" '+(u[k]?'checked':'')+' '+(u.admin?'disabled':'')+' onchange="changeUserPermission(\''+esc(u.id)+'\',\''+k+'\',this.checked)"> '+esc(n)+'</label>').join('')+'</div></details></div>').join('')||'<p class="small">Keine Firestore-Benutzerprofile abrufbar. Das ist keine vollständige Firebase-Authentication-Benutzerliste.</p>');
+      (rows.map(u=>'<div class="card" style="margin-top:10px"><div><b>Benutzername: '+esc(accountName(u)||'Nicht hinterlegt')+'</b></div><div class="small">'+esc(u.email||'Keine E-Mail im Profil')+' · Rolle: '+esc(u.admin?'Administrator':u.whiteboard?'Whiteboard':'Benutzer')+'</div><div class="row" style="gap:8px;flex-wrap:wrap;align-items:flex-end;margin:8px 0"><label class="small" style="flex:1 1 180px">Benutzername<input type="text" maxlength="80" data-profile-name="'+esc(u.id)+'" value="'+esc(u.username||u.userName||u.benutzername||u.name||'')+'" style="width:100%"></label><label class="small" style="flex:2 1 240px">E-Mail<input type="email" maxlength="120" data-profile-mail="'+esc(u.id)+'" value="'+esc(u.email||'')+'" style="width:100%"></label><button type="button" onclick="saveUserProfile(\''+esc(u.id)+'\')">Speichern</button></div><details open><summary class="small" style="cursor:pointer">Berechtigungen für diesen Benutzer</summary><div class="small">UID: '+esc(u.id)+'</div><label><input type="checkbox" '+(u.whiteboard?'checked':'')+' onchange="changeUserPermission(\''+esc(u.id)+'\',\'whiteboard\',this.checked)"> Whiteboard</label><label style="display:block;margin-top:8px"><input type="checkbox" '+(u.admin?'checked':'')+' onchange="changeUserPermission(\''+esc(u.id)+'\',\'admin\',this.checked)"> Administrator</label><div class="perm-apps">'+Object.entries(APP_PERMISSIONS).map(([k,n])=>'<label><input type="checkbox" '+(u[k]?'checked':'')+' '+(u.admin?'disabled':'')+' onchange="changeUserPermission(\''+esc(u.id)+'\',\''+k+'\',this.checked)"> '+esc(n)+'</label>').join('')+'</div>'+ecwQrRechteHtml(u)+'</details></div>').join('')||'<p class="small">Keine Firestore-Benutzerprofile abrufbar. Das ist keine vollständige Firebase-Authentication-Benutzerliste.</p>');
   };
   try{
     const snap=await firestoreDb.collection('users').get();
@@ -1309,6 +1309,21 @@ async function saveUserProfile(uid){
   if(email&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){alert('Bitte eine gültige E-Mail-Adresse eingeben.');return;}
   try{await saveUserPermissions(uid,{username,email});showToast('Benutzerdaten gespeichert');await loadUserRightsAdmin()}
   catch(e){alert('Benutzerdaten konnten nicht gespeichert werden: '+(e.message||e))}
+}
+// V3.1.208: Handy-Freigaben per QR-Code – getrennt für Lichtsteuerung und Verwaltungsmenü.
+// Verwaltungsmenü: ohne eigene Einstellung erlaubt, wenn der Benutzer Bearbeitungsrechte hat.
+const ECW_QR_KEINE_RECHTE=['whiteboard','licht','qrVerwaltung','admin'];
+function ecwQrVerwaltungErlaubt(u){
+ if(!u||u.whiteboard===true)return false;
+ if(u.admin===true||u.qrVerwaltung===true)return true;
+ return u.qrVerwaltung!==false&&Object.entries(u).some(([k,v])=>v===true&&!/View$/.test(k)&&!ECW_QR_KEINE_RECHTE.includes(k));
+}
+function ecwQrRechteHtml(u){
+ const id=esc(u.id),dis=u.admin?'disabled':'',wb=u.whiteboard===true;
+ return '<div class="perm-apps" style="margin-top:10px;padding-top:8px;border-top:1px solid rgba(255,255,255,.15)"><div class="small" style="font-weight:700;margin-bottom:4px">📱 Handy-Freigaben per QR-Code (Fingerabdruck)</div>'
+  +'<label><input type="checkbox" '+(u.admin||u.licht?'checked':'')+' '+(dis||(wb?'disabled':''))+' onchange="changeUserPermission(\''+id+'\',\'licht\',this.checked)"> 💡 Lichtsteuerung am Whiteboard freigeben</label>'
+  +'<label><input type="checkbox" '+(ecwQrVerwaltungErlaubt(u)?'checked':'')+' '+(dis||(wb?'disabled':''))+' onchange="changeUserPermission(\''+id+'\',\'qrVerwaltung\',this.checked)"> 🔐 Verwaltungsmenü per Handy öffnen</label>'
+  +'</div>';
 }
 async function changeUserPermission(uid,key,value){
   if(!appPermissions.admin)return;
@@ -3592,6 +3607,10 @@ function showView(id){
  try{closeInvitationZoom()}catch(e){}
  if(id!=='news'){try{stopNews()}catch(e){}}
  if(id==='admin' && !firebaseAuthUser && currentUser!=='admin'){ showView('login'); return; }
+ if(id==='login'&&loginPurpose!=='planner'&&window.ECWQrAnmeldung){
+   // V3.1.208: Anmeldung für das Verwaltungsmenü zuerst per QR-Code und Handy (am PC mit Kennwort als Ausweichweg)
+   setTimeout(()=>{if(document.getElementById('login')?.classList.contains('active'))ECWQrAnmeldung.start();},0);
+ }
  if(id==='login'){
    const emEl=document.getElementById('firebaseLoginEmail');
    if(emEl&&!emEl.value){try{emEl.value=localStorage.getItem('verein_admin_email')||''}catch(e){}}

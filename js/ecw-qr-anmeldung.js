@@ -1,12 +1,14 @@
 /* EC Wegscheid – Verwaltungsmenü am Whiteboard per QR-Code und Handy öffnen (V3.1.208).
    Am Whiteboard wird kein Kennwort mehr eingegeben: QR-Code scannen, am Handy mit Fingerabdruck
    bestätigen (licht-freigabe.html?art=verwaltung), das Whiteboard meldet sich mit diesem Benutzer an.
-   „Abmelden“ (oder 15 Minuten ohne Bedienung) führt zurück zum Whiteboard-Konto bzw. zur öffentlichen Ansicht.
+   „Abmelden“ führt zurück zum Whiteboard-Konto bzw. zur öffentlichen Ansicht, am Whiteboard auch nach
+   2 Minuten ohne Bedienung. Am normalen PC läuft die Anmeldung genauso (QR-Code), dort gibt es zusätzlich
+   „Mit Kennwort anmelden“ und keine automatische Abmeldung.
    Server-Funktion: ecwQrAnmeldung (functions/anmeldung.js). */
 (function(){
 'use strict';
-const RUECK='ecw_qr_rueckkehr', LEERLAUF_MS=15*60000;
-let anfrage=null,stopSnap=()=>{},erneuern=null,abholen=false,leerlauf=null;
+const RUECK='ecw_qr_rueckkehr', LEERLAUF_MS=2*60000;
+let anfrage=null,stopSnap=()=>{},erneuern=null,abholen=false,leerlauf=null,amPc=false;
 const $=id=>document.getElementById(id);
 const fb=()=>window.firebase;
 const call=(data)=>fb().app().functions('europe-west3').httpsCallable('ecwQrAnmeldung')(data).then(r=>r.data);
@@ -26,10 +28,12 @@ function overlay(){
    +'<div id="ecwQrMsg" style="min-height:24px;font-weight:700;margin-bottom:12px"></div>'
    +'<div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap">'
    +'<button type="button" id="ecwQrNeu" style="padding:12px 18px;border-radius:10px;font-weight:700">Neuer QR-Code</button>'
+   +'<button type="button" id="ecwQrPw" hidden style="padding:12px 18px;border-radius:10px;font-weight:700">Mit Kennwort anmelden</button>'
    +'<button type="button" id="ecwQrAbbr" style="padding:12px 18px;border-radius:10px;font-weight:700">Abbrechen</button></div></div>';
   document.body.appendChild(o);
   $('ecwQrNeu').onclick=()=>start();
-  $('ecwQrAbbr').onclick=()=>schliessen();
+  $('ecwQrAbbr').onclick=()=>{schliessen();if(amPc)try{window.cancelUserLogin?.()}catch(_){}};
+  $('ecwQrPw').onclick=()=>{schliessen();const e=$('firebaseLoginEmail');if(e)e.focus();};
   return o;
 }
 const meldung=t=>{const m=$('ecwQrMsg');if(m)m.textContent=t||'';};
@@ -43,8 +47,14 @@ function qr(text){
 function aufraeumen(){clearTimeout(erneuern);stopSnap();stopSnap=()=>{};anfrage=null;abholen=false;}
 function schliessen(){aufraeumen();const o=$('ecwQrLogin');if(o)o.remove();}
 
+function whiteboard(){
+  try{return (typeof isPublicWhiteboardMode==='function'&&isPublicWhiteboardMode())||(typeof isWhiteboardUser==='function'&&isWhiteboardUser())
+    ||(typeof isWhiteboardKioskAccount==='function'&&isWhiteboardKioskAccount());}catch(_){return false;}
+}
 async function start(){
+  amPc=!whiteboard();
   overlay();aufraeumen();qr('');meldung('QR-Code wird erstellt …');
+  const pw=$('ecwQrPw');if(pw)pw.hidden=!amPc;
   if(!fb()?.app||!window.firestoreDb){meldung('Firebase ist nicht verbunden.');return;}
   let r;
   try{r=await call({aktion:'start'});}
@@ -64,7 +74,7 @@ async function anmelden(r){
     const a=await call({aktion:'abholen',id:r.id,geheim:r.geheim});
     await window.firebaseAuth.setPersistence(fb().auth.Auth.Persistence.LOCAL);
     await window.firebaseAuth.signInWithCustomToken(a.token);
-    speichern({rueckkehr:a.rueckkehr,oeffentlich:warPublic||!a.rueckkehr,seit:Date.now()});
+    speichern({rueckkehr:amPc?null:a.rueckkehr,pc:amPc,oeffentlich:warPublic||!a.rueckkehr,seit:Date.now()});
     aufraeumen();
     const u=new URL('index.html',basis());u.searchParams.set('ziel','verwaltung');u.searchParams.set('login','1');
     location.href=u.href;
@@ -83,13 +93,15 @@ async function zurueck(grund){
     }
   }catch(e){toast('Rückkehr zum Whiteboard-Konto nicht möglich: '+(e.message||e.code)+'. Bitte das Whiteboard-Konto neu anmelden.',9000);}
   try{await window.firebaseAuth.signOut();}catch(_){}
-  const u=new URL('index.html',basis());u.searchParams.set('whiteboard','1');location.href=u.href;
+  const u=new URL('index.html',basis());
+  if(s.pc){u.searchParams.set('ziel','verwaltung');u.searchParams.set('login','1');}else u.searchParams.set('whiteboard','1');
+  location.href=u.href;
   return true;
 }
 // Nach 15 Minuten ohne Bedienung automatisch zurück zum Whiteboard.
 function leerlaufStart(){
-  if(!aktiv())return;
-  const reset=()=>{clearTimeout(leerlauf);leerlauf=setTimeout(()=>{toast('15 Minuten ohne Bedienung – zurück zum Whiteboard.');zurueck('leerlauf');},LEERLAUF_MS);};
+  const s=laden();if(!s||s.pc)return;               // nur am Whiteboard
+  const reset=()=>{clearTimeout(leerlauf);leerlauf=setTimeout(()=>{toast('2 Minuten ohne Bedienung – zurück zum Whiteboard.');zurueck('leerlauf');},LEERLAUF_MS);};
   ['pointerdown','keydown','wheel','touchstart'].forEach(ev=>document.addEventListener(ev,reset,{passive:true,capture:true}));
   reset();
 }

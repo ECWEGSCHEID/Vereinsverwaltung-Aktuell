@@ -64,7 +64,7 @@ const qs=new URLSearchParams(location.search),id=qs.get('id')||'';
 const VERWALTUNG=qs.get('art')==='verwaltung';
 const ART=VERWALTUNG?{sammlung:'anmeldeFreigaben',icon:'🔐',titel:'Verwaltungsmenü öffnen',knopf:'👆 Mit Fingerabdruck bestätigen',
   ok:'Bestätigt – das Verwaltungsmenü wird am Whiteboard geöffnet.',
-  recht:p=>p.whiteboard!==true&&(p.admin===true||Object.entries(p).some(([k,v])=>v===true&&!/View$/.test(k)&&k!=='whiteboard')),
+  recht:p=>p.whiteboard!==true&&(p.admin===true||p.qrVerwaltung===true||(p.qrVerwaltung!==false&&Object.entries(p).some(([k,v])=>v===true&&!/View$/.test(k)&&!['whiteboard','licht','qrVerwaltung','admin'].includes(k)))),
   keinRecht:'Dein Konto hat keine Rechte für das Verwaltungsmenü.'}
  :{sammlung:'lichtFreigaben',icon:'💡',titel:'Lichtsteuerung freigeben',knopf:'👆 Mit Fingerabdruck freigeben',
   ok:'Freigegeben – das Whiteboard wird in wenigen Sekunden entsperrt.',

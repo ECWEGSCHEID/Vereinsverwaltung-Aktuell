@@ -316,7 +316,7 @@ const db=app?.firestoreDb??null;
 function whiteboardKonto(){return !!app?.firebaseAuthUser?.uid&&app.isWhiteboardUser?.()===true;}
 
 /* ---------- Konfiguration ---------- */
-const BAHNEN=4, LEUCHTEN=4, STANDARD=80, SPERRE_MIN=3, PI_FRISCH=75000, ANTWORT_MS=50000;
+const BAHNEN=4, LEUCHTEN=4, STANDARD=80, SPERRE_MIN=2, PI_FRISCH=75000, ANTWORT_MS=50000;
 const casambiName=(b,l)=>`Bahn ${b} Leuchte ${l}`;          // Namen wie in der Casambi-App
 const SEKTIONEN={
  ...Object.fromEntries([1,2,3,4].map(n=>['bahn'+n,{name:'Bahn '+n,f:b=>b===n}])),

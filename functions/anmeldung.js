@@ -32,12 +32,16 @@ function gleich(a, b) {
 }
 const ms = t => (t && typeof t.toMillis === 'function') ? t.toMillis() : NaN;
 
-// Darf dieser Benutzer das Verwaltungsmenü öffnen? Administrator oder mindestens ein Bearbeitungsrecht,
-// aber kein reines Whiteboard-Konto.
+// Darf dieser Benutzer das Verwaltungsmenü per Handy öffnen? Administrator, ausdrücklich freigegeben
+// (qrVerwaltung) oder – solange nicht ausdrücklich gesperrt – mindestens ein Bearbeitungsrecht.
+// Das Recht „licht“ (nur Lichtsteuerung freigeben) zählt nicht. Kein reines Whiteboard-Konto.
+// Gleiche Regel wie ecwQrVerwaltungErlaubt (Benutzerverwaltung) und licht-freigabe.html.
+const KEINE_RECHTE = ['whiteboard', 'licht', 'qrVerwaltung', 'admin'];
 function verwaltungsrecht(p) {
   if (!p || p.whiteboard === true) return false;
-  if (p.admin === true) return true;
-  return Object.entries(p).some(([k, v]) => v === true && !/View$/.test(k) && !['whiteboard'].includes(k));
+  if (p.admin === true || p.qrVerwaltung === true) return true;
+  return p.qrVerwaltung !== false
+    && Object.entries(p).some(([k, v]) => v === true && !/View$/.test(k) && !KEINE_RECHTE.includes(k));
 }
 
 async function handle(request, deps = {}) {
