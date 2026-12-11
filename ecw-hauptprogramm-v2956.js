@@ -291,7 +291,6 @@ async function syncTournamentsToFirebase(){
   try{
   if(!ecwRequireCentralSave(tCfg().label+' speichern'))return {ok:false,error:'Firebase ist nicht verfügbar'};
   const store=tStore();
-  if(tCollection==='tournaments'&&typeof sortTournamentMonthByEndDate==='function')Object.keys(store).forEach(sortTournamentMonthByEndDate);
   const desiredCount=Object.keys(store).reduce((sum,group)=>sum+(store[group]||[]).filter(Boolean).length,0);
   try{await ecwSafetyPreflight(tCfg().fb,desiredCount,tCfg().label);}
   catch(e){const msg=e?.message||String(e);showToast(msg,8000);return {ok:false,error:msg}}
@@ -3843,6 +3842,14 @@ function monthLabel(k){const [y,m]=k.split('-').map(Number);return new Intl.Date
 function jsArg(v){return "'"+String(v).replace(/\\/g,'\\\\').replace(/'/g,"\\'").replace(/"/g,'&quot;').replace(/</g,'&lt;')+"'"}
 function esc(s){return String(s??'').replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]))}
 function tournamentInvitationVisible(x){return !!x&&(!x.endDate||x.endDate>=todayStr())}
+// V3.1.207: Darstellung wie in der Präsentationsseite – freie Plätze (vom Verschieben) bleiben frei,
+// abgelaufene Einladungen fallen heraus, freie Plätze am Ende werden abgeschnitten.
+function tournamentPresentationLayout(arr){
+ const out=[];const src=arr||[];
+ for(let i=0;i<src.length;i++){const x=src[i];if(!x)out.push(null);else if(tournamentInvitationVisible(x))out.push(x);}
+ while(out.length&&!out[out.length-1])out.pop();
+ return out;
+}
 function existingMonths(){if(tCollection==='pressReports')return [PRESS_REPORTS_GROUP];const st=tStore();return Object.keys(st).filter(k=>(st[k]||[]).some(Boolean)).sort()}
 function presentationTournamentMonths(){
  if(tCollection!=='tournaments')return existingMonths();
@@ -4292,7 +4299,7 @@ function renderTournaments(){
  const ms=tCollection==='tournaments'?presentationTournamentMonths():existingMonths();
  if(!currentMonth)currentMonth=ms[0]||(tCollection==='pressReports'?PRESS_REPORTS_GROUP:monthKey());
  const sourceItems=tStore()[currentMonth]||[];
- const rawItems=tCollection==='tournaments'?sourceItems.filter(tournamentInvitationVisible):sourceItems,items=[];
+ const rawItems=tCollection==='tournaments'?tournamentPresentationLayout(sourceItems):sourceItems,items=[];
  for(let i=0;i<rawItems.length;i++)items.push(rawItems[i]||null);
  const perPage=Math.max(1,Math.min(30,Number(data.settings.tournamentPerPage)||12));
  const totalPages=tCollection==='pressReports'?Math.max(1,items.length):Math.max(1,Math.ceil(items.length/perPage));currentPage=Math.max(0,Math.min(currentPage,totalPages-1));
@@ -8034,12 +8041,12 @@ function renderTournamentRealView(){
  const slotH=Math.floor((H-2*pad-(rows-1)*gap)/rows),slotW=Math.max(40,Math.min(Math.floor(slotH*210/297),Math.floor((W-2*pad-(cols-1)*gap)/cols)));
  let h='<div class="small" style="margin-bottom:8px">'+(hidden?hidden+' abgelaufene Einladung(en) werden nicht mehr angezeigt':'Alle Einladungen dieses Monats werden angezeigt')+' · '+perPage+' pro Seite</div>';
  months.forEach(m=>{
-  const items=(st[m]||[]).filter(tournamentInvitationVisible),pages=Math.max(1,Math.ceil(items.length/perPage));
+  const items=tournamentPresentationLayout(st[m]),pages=Math.max(1,Math.ceil(items.length/perPage)),count=items.filter(Boolean).length;
   for(let pg=0;pg<pages;pg++){
    const shown=items.slice(pg*perPage,pg*perPage+perPage);
-   h+='<div class="t-real-label">'+esc(tGroupLabel(m))+(pages>1?' · Seite '+(pg+1)+' von '+pages:'')+' · '+items.length+' Einladung(en)</div>'
+   h+='<div class="t-real-label">'+esc(tGroupLabel(m))+(pages>1?' · Seite '+(pg+1)+' von '+pages:'')+' · '+count+' Einladung(en)</div>'
     +'<div class="t-real-page" style="height:'+H+'px;padding:'+pad+'px;grid-template-columns:repeat('+cols+','+slotW+'px);grid-template-rows:repeat('+rows+','+slotH+'px);column-gap:'+Math.max(gap,Math.floor((W-2*pad-cols*slotW)/Math.max(1,cols-1)))+'px;row-gap:'+gap+'px">'
-    +shown.map(x=>'<div class="t-real-slot'+(x.data2?' pair':'')+'" title="'+esc(x.name)+(x.endDate?' · bis '+esc(x.endDate.split('-').reverse().join('.')):'')+'"><img src="'+x.data+'" alt="">'+(x.data2?'<img src="'+x.data2+'" alt="">':'')+'</div>').join('')+'</div>';
+    +shown.map(x=>!x?'<div class="t-real-slot empty"></div>':'<div class="t-real-slot'+(x.data2?' pair':'')+'" title="'+esc(x.name)+(x.endDate?' · bis '+esc(x.endDate.split('-').reverse().join('.')):'')+'"><img src="'+x.data+'" alt="">'+(x.data2?'<img src="'+x.data2+'" alt="">':'')+'</div>').join('')+'</div>';
   }
  });
  el.innerHTML=h;
