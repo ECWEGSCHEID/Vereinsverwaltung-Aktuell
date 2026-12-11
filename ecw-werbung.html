@@ -8,6 +8,7 @@
      Läuft eingebettet im Informationssystem und nutzt dessen Firebase-Anmeldung.
      Schreibt werbung/status (aktiv, bahnen) und verwaltet werbung_medien.
      Auf den 4 StockTV-Raspberrys öffnet ecw_werbung_anzeige.py dann ecw-werbung-anzeige.html über StockTV.
+     Modi: „einzeln“ oder „durchlauf“ (Bilder wandern im Takt von Bahn zu Bahn, js/ecw-werbung-plan.js).
      Rechte: Ein/Aus + Bahnen = Administrator, Recht „Werbung“ oder Whiteboard-Konto;
              Bilder/Videos verwalten = Administrator oder Recht „Werbung“. -->
 <style>
@@ -55,6 +56,16 @@ button.k{padding:6px 11px;font-size:14px}
 .hinweis{font-size:14px;color:var(--muted);margin-top:12px;line-height:1.5}
 .leer{color:var(--muted);font-style:italic}
 #meldung{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#2a0308;border:2px solid var(--silver);padding:12px 20px;border-radius:12px;font-weight:700;display:none;z-index:9}
+.modi{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:18px}
+@media(max-width:760px){.modi{grid-template-columns:1fr}}
+.modus{text-align:left;border:3px solid rgba(255,255,255,.45);border-radius:14px;padding:14px 16px;background:rgba(25,0,4,.6);color:#fff;font:inherit;cursor:pointer}
+.modus b{display:block;font-size:19px}.modus span{display:block;font-size:14px;color:var(--muted);margin-top:4px;line-height:1.4}
+.modus.gew{border-color:var(--gold);background:rgba(120,80,0,.45)}.modus:disabled{cursor:not-allowed}
+.takt{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:12px;font-size:16px;font-weight:700}
+.takt input{width:84px;padding:8px;border-radius:8px;border:2px solid var(--silver);background:#2a0308;color:#fff;font:700 17px system-ui,Arial}
+.bahn .mini{width:100%;aspect-ratio:16/9;background:#000;border-radius:8px;overflow:hidden;margin-top:8px;display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:13px}
+.bahn .mini img,.bahn .mini video{width:100%;height:100%;object-fit:contain}
+.bahn .mn2{font-size:13px;margin-top:4px;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #fehlt{display:none;text-align:center;font-size:22px;padding:60px 20px}
 </style>
 </head>
@@ -77,6 +88,11 @@ button.k{padding:6px 11px;font-size:14px}
       <button class="b k" type="button" id="keine">Keine Bahn</button>
       <span class="hinweis" style="margin:0" id="rechteHinweis"></span>
     </div>
+    <div class="modi">
+      <button type="button" class="modus" data-modus="einzeln"><b>Jede Bahn einzeln</b><span>Jeder Fernseher zeigt alle Bilder und Videos nacheinander (Anzeigedauer je Bild).</span></button>
+      <button type="button" class="modus" data-modus="durchlauf"><b>Durchlauf über die Bahnen</b><span>Bild 1 auf Bahn 1, Bild 2 auf Bahn 2 … nach der Wechselzeit wandert jedes Bild eine Bahn weiter. Weitere Bilder reihen sich ein, ausgeschaltete Bahnen werden übersprungen.</span></button>
+    </div>
+    <div class="takt" id="taktZeile">Wechselzeit im Durchlauf <input type="number" id="wechsel" min="5" max="600" step="1"> Sekunden <span id="naechster" style="font-weight:600;color:var(--muted)"></span></div>
     <div class="hinweis">Die Werbung erscheint im Vollbild über StockTV, solange sie eingeschaltet ist (Umschalten dauert bis ca. 30 Sekunden). Beim Ausschalten ist StockTV sofort wieder da – das laufende Spiel geht nicht verloren.</div>
   </section>
 
@@ -90,14 +106,16 @@ button.k{padding:6px 11px;font-size:14px}
     <div class="hinweis" id="medienHinweis">
       Bilder werden automatisch auf Full-HD verkleinert und direkt gespeichert (am besten im Querformat 16:9).
       Videos als MP4 (H.264, am besten 1280×720) im GitHub-Ordner <b>werbung/</b> ablegen und hier mit <b>werbung/name.mp4</b> eintragen.
-      Videos laufen ohne Ton bis zum Ende, dann kommt das nächste Medium.
+      Videos laufen ohne Ton bis zum Ende, dann kommt das nächste Medium. Im Durchlauf gilt für alle Bilder die Wechselzeit; Videos laufen dort in Schleife, bis gewechselt wird.
     </div>
   </section>
 </div>
 <div id="meldung"></div>
 
+<script src="js/ecw-werbung-plan.js?v=3.1.212"></script>
 <script>
 'use strict';
+const P=window.ecwWerbungPlan;
 function hallenApp(){try{let p=window;while(p.parent!==p){p=p.parent;if(p.firestoreDb&&p.firebase)return p;}}catch(_){}return null;}
 const app=hallenApp();
 const $=id=>document.getElementById(id);
@@ -121,7 +139,7 @@ let status={},medien=[],anzeigen={},stock=null;
 /* ---------- Ein/Aus und Bahnen ---------- */
 function setStatus(p){
   if(!darfSchalten())return meldung('Keine Berechtigung zum Schalten der Werbung.');
-  const neu={aktiv:status.aktiv===true,bahnen:(status.bahnen||[]).map(Number),...p,geaendertVon:uid(),geaendert:FV.serverTimestamp()};
+  const neu={aktiv:status.aktiv===true,bahnen:(status.bahnen||[]).map(Number),modus:status.modus==='durchlauf'?'durchlauf':'einzeln',wechselSek:P.wechselMs(status)/1000,...p,geaendertVon:uid(),geaendert:FV.serverTimestamp()};
   return db.collection('werbung').doc('status').set(neu).catch(fehler);
 }
 $('schalter').onclick=()=>{
@@ -130,6 +148,8 @@ $('schalter').onclick=()=>{
   else setStatus({aktiv:an});
 };
 $('alle').onclick=()=>setStatus({bahnen:[1,2,3,4]});
+document.querySelectorAll('.modus').forEach(b=>b.onclick=()=>setStatus({modus:b.dataset.modus}));
+$('wechsel').onchange=e=>{const s=Math.min(600,Math.max(5,Math.round(+e.target.value)||15));e.target.value=s;setStatus({wechselSek:s});};
 $('keine').onclick=()=>setStatus({bahnen:[]});
 function bahnKlick(n){const s=new Set((status.bahnen||[]).map(Number));s.has(n)?s.delete(n):s.add(n);setStatus({bahnen:[...s].sort()});}
 
@@ -143,16 +163,25 @@ function zeichneKopf(){
     ?'Werbung ist EIN<small>'+(b.length?'auf Bahn '+b.join(', '):'keine Bahn gewählt')+' · '+aktiv+(aktiv===1?' Medium':' Medien')+' aktiv'+(aktiv?'':' – bitte Bilder hinzufügen')+'</small>'
     :'Werbung ist AUS<small>StockTV wird normal angezeigt</small>';
   const stockFrisch=stock&&Date.now()-ms(stock.updatedAt)<5*60000;
+  const durch=status.modus==='durchlauf';
+  document.querySelectorAll('.modus').forEach(x=>{x.classList.toggle('gew',x.dataset.modus===(durch?'durchlauf':'einzeln'));x.disabled=!schalten;});
+  if(document.activeElement!==$('wechsel'))$('wechsel').value=P.wechselMs(status)/1000;
+  $('wechsel').disabled=!schalten;$('taktZeile').style.display=durch?'':'none';
+  const t=Date.now(),laufend=P.laufendeBahnen(status,anzeigen,t,0),plan=durch&&an?P.durchlauf(medien,laufend,P.takt(status,t)):{};
+  $('naechster').textContent=durch&&an&&laufend.length?'· nächster Wechsel in '+Math.ceil(P.restMs(status,t)/1000)+' s · im Durchlauf: '+(laufend.length?'Bahn '+laufend.join(', '):'–'):'';
   $('bahnen').innerHTML=[1,2,3,4].map(n=>{
     const on=stockFrisch&&stock.anzeigen?stock.anzeigen[String(n)]:undefined;
     const w=anzeigen['bahn'+n],zeigt=w&&Date.now()-ms(w.zuletzt)<150000;
     let st=on===true?'<span class="p ok"></span>Raspberry an':on===false?'<span class="p aus"></span>Raspberry aus':'<span class="p"></span>Status unbekannt';
     st+='<br>'+(zeigt?'<span class="p wb"></span>zeigt Werbung':(on===true?'zeigt StockTV':'&nbsp;'));
-    return '<button type="button" class="bahn'+(b.includes(n)?' gew':'')+'" data-n="'+n+'"'+(schalten?'':' disabled')+'><div class="nr">Bahn '+n+'</div><div class="wahl">'+(b.includes(n)?'✔ ausgewählt':'&nbsp;')+'</div><div class="st">'+st+'</div></button>';
+    const m=plan[n],mini=durch&&an&&b.includes(n)?'<div class="mini">'+(m?(m.typ==='video'?'🎬':'<img src="'+esc(m.src)+'" alt="">'):'wartet auf Raspberry')+'</div><div class="mn2">'+(m?esc(m.name||''):'&nbsp;')+'</div>':'';
+    return '<button type="button" class="bahn'+(b.includes(n)?' gew':'')+'" data-n="'+n+'"'+(schalten?'':' disabled')+'><div class="nr">Bahn '+n+'</div><div class="wahl">'+(b.includes(n)?'✔ ausgewählt':'&nbsp;')+'</div><div class="st">'+st+'</div>'+mini+'</button>';
   }).join('');
   $('bahnen').querySelectorAll('.bahn').forEach(el=>el.onclick=()=>bahnKlick(+el.dataset.n));
   $('rechteHinweis').textContent=schalten?'':'Zum Schalten bitte anmelden (Administrator, Recht „Werbung“ oder Whiteboard).';
 }
+let letzterTakt=-1;
+setInterval(()=>{if(status.modus==='durchlauf'&&status.aktiv){const k=P.takt(status,Date.now());if(k!==letzterTakt){letzterTakt=k;zeichneKopf();}else{const t=Date.now(),l=P.laufendeBahnen(status,anzeigen,t,0);$('naechster').textContent=l.length?'· nächster Wechsel in '+Math.ceil(P.restMs(status,t)/1000)+' s · im Durchlauf: Bahn '+l.join(', '):'';}}},1000);
 setInterval(zeichneKopf,20000);
 
 /* ---------- Medien ---------- */

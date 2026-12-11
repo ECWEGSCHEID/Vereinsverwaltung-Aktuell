@@ -56,6 +56,26 @@
    "title": "Werbung: Netzwerkausfall",
    "description": "Bei laufender Werbung Netzwerkkabel am Raspberry ziehen → nach ca. 2 Minuten wieder StockTV.",
    "status": 0
+  },
+  {
+   "title": "Werbung: Durchlauf mit 4 Bildern",
+   "description": "Modus „Durchlauf“, 4 Bilder, alle Bahnen: Bild 1–4 auf Bahn 1–4; nach der Wechselzeit wandert jedes Bild eine Bahn weiter, alle Fernseher wechseln gleichzeitig.",
+   "status": 0
+  },
+  {
+   "title": "Werbung: Durchlauf mit mehr Bildern",
+   "description": "6 Bilder: Bild 5 und 6 rücken nacheinander auf Bahn 1 nach, jedes Bild erscheint mit der Zeit auf jeder Bahn. Vorschau in der Steuerung stimmt mit den Fernsehern überein.",
+   "status": 0
+  },
+  {
+   "title": "Werbung: Durchlauf mit ausgeschaltetem StockTV",
+   "description": "Einen Raspberry ausschalten → nach spätestens 2,5 Min. wandern die Bilder nur noch über die übrigen Bahnen; wieder einschalten → Bahn ist wieder dabei.",
+   "status": 0
+  },
+  {
+   "title": "Werbung: Wechselzeit ändern",
+   "description": "Wechselzeit z. B. von 15 auf 30 s ändern → alle Fernseher übernehmen den neuen Takt.",
+   "status": 0
   }
  ]
 }

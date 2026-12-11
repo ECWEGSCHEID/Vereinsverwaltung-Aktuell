@@ -1,4 +1,4 @@
-// Werbung auf StockTV (ecw-werbung.html, ecw-werbung-anzeige.html, ecw_werbung_anzeige.py) – Stand V3.1.211
+// Werbung auf StockTV (ecw-werbung.html, ecw-werbung-anzeige.html, ecw_werbung_anzeige.py) – Stand V3.1.212
 // In die vorhandenen Firestore-Regeln unter match /databases/{database}/documents einfügen.
 // isAdmin(), canEdit() und isWhiteboard() stammen aus den bestehenden Projektregeln.
 //
@@ -16,8 +16,11 @@ function ecwWerbungSchalten() {
 match /werbung/status {
   allow read: if true;
   allow create, update: if ecwWerbungSchalten()
-    && request.resource.data.keys().hasOnly(['aktiv', 'bahnen', 'geaendertVon', 'geaendert'])
+    && request.resource.data.keys().hasOnly(['aktiv', 'bahnen', 'modus', 'wechselSek', 'geaendertVon', 'geaendert'])
     && request.resource.data.aktiv is bool
+    && request.resource.data.modus in ['einzeln', 'durchlauf']
+    && request.resource.data.wechselSek is int
+    && request.resource.data.wechselSek >= 5 && request.resource.data.wechselSek <= 600
     && request.resource.data.bahnen is list && request.resource.data.bahnen.size() <= 4
     && request.resource.data.bahnen.toSet().difference([1, 2, 3, 4].toSet()).size() == 0
     && request.resource.data.geaendertVon == request.auth.uid
@@ -42,8 +45,9 @@ match /werbung_medien/{id} {
 
 // Lebenszeichen der Werbeseite auf den Raspberrys („zeigt Werbung“ in der Steuerung).
 // Ohne Anmeldung, aber nur genau diese zwei Felder mit Serverzeit.
+// Lesen ohne Anmeldung: im Durchlauf muss jeder Raspberry wissen, welche Bahnen gerade laufen.
 match /werbung_anzeigen/{id} {
-  allow read: if request.auth != null;
+  allow read: if true;
   allow create, update: if id in ['bahn1', 'bahn2', 'bahn3', 'bahn4']
     && request.resource.data.keys().hasOnly(['bahn', 'zuletzt'])
     && request.resource.data.bahn is int

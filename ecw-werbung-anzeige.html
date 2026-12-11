@@ -5,7 +5,8 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>ECW · Werbung Bahn</title>
 <!-- Läuft auf den 4 StockTV-Raspberrys im Vollbild ÜBER StockTV (geöffnet von ecw_werbung_anzeige.py).
-     Zeigt die aktiven Bilder/Videos aus werbung_medien nacheinander und meldet jede Minute
+     Modus „einzeln“: zeigt die aktiven Bilder/Videos nacheinander. Modus „durchlauf“: Bilder wandern im Takt
+     von Bahn zu Bahn (js/ecw-werbung-plan.js). Meldet jede Minute
      werbung_anzeigen/bahnN (für die Anzeige „zeigt Werbung“ in der Steuerung).
      Keine Anmeldung: werbung_medien ist öffentlich lesbar, das Lebenszeichen hat nur 2 Felder. -->
 <style>
@@ -20,9 +21,11 @@ html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#000;cursor
 </head>
 <body>
 <div id="leer">EC Wegscheid</div>
+<script src="js/ecw-werbung-plan.js?v=3.1.212"></script>
 <script>
 'use strict';
 const BAHN=parseInt(new URLSearchParams(location.search).get('bahn')||'0',10);
+const P=window.ecwWerbungPlan;
 firebase.initializeApp({
   apiKey:"AIzaSyDmK54G30_JK8ma8tJ7YWyza-OrdrUC24I",
   authDomain:"ec-wegscheid-verwaltung-neu.firebaseapp.com",
@@ -30,41 +33,74 @@ firebase.initializeApp({
   appId:"1:558472054725:web:10145e2d8d6f168b056dac"
 });
 const db=firebase.firestore();
-let medien=[],index=-1,timer=null;
+let status={},medien=[],anzeigen={},index=-1,timer=null,aktuellId=null,offset=0,modus=null,gesendet=0;
 const leer=document.getElementById('leer');
+const jetzt=()=>Date.now()+offset;          // Serverzeit (Abgleich über das eigene Lebenszeichen)
 
-function liste(){return medien.filter(m=>m.aktiv!==false&&m.src).sort((a,b)=>(a.reihenfolge??0)-(b.reihenfolge??0));}
-function weiter(ms){clearTimeout(timer);timer=setTimeout(naechstes,ms);}
-function naechstes(){
-  const l=liste();
-  leer.style.display=l.length?'none':'flex';
-  if(!l.length){document.querySelectorAll('.m').forEach(x=>x.remove());weiter(5000);return;}
-  index=(index+1)%l.length;
-  const m=l[index];
+/* ---------- Anzeige eines Mediums mit Überblendung ---------- */
+function zeigen(m,loop){
+  aktuellId=m?m.id:null;
+  leer.style.display=m?'none':'flex';
+  if(!m){document.querySelectorAll('.m').forEach(x=>x.remove());return null;}
   const el=document.createElement(m.typ==='video'?'video':'img');
   el.className='m';el.src=m.src;
-  if(m.typ==='video'){
-    el.muted=true;el.autoplay=true;el.playsInline=true;
-    el.onended=()=>weiter(0);
-    el.addEventListener('loadeddata',()=>el.classList.add('an'),{once:true});
-    weiter(Math.max(10,Number(m.maxDauer)||300)*1000);     // Sicherheitsnetz, falls ein Video hängt
-  }else{
-    el.addEventListener('load',()=>el.classList.add('an'),{once:true});
-    weiter(Math.max(2,Number(m.dauer)||10)*1000);
-  }
-  el.onerror=()=>weiter(500);
+  if(m.typ==='video'){el.muted=true;el.autoplay=true;el.playsInline=true;el.loop=!!loop;el.addEventListener('loadeddata',()=>el.classList.add('an'),{once:true});}
+  else el.addEventListener('load',()=>el.classList.add('an'),{once:true});
   document.body.append(el);
   const alt=[...document.querySelectorAll('.m')].filter(x=>x!==el);
   setTimeout(()=>alt.forEach(x=>{if(x.pause)x.pause();x.remove();}),900);
+  return el;
 }
-db.collection('werbung_medien').onSnapshot(q=>{
-  const erster=!medien.length;
-  medien=q.docs.map(d=>({id:d.id,...d.data()}));
-  if(erster||!liste().length)naechstes();
-},e=>{console.warn('Werbung:',e);weiter(10000);});
 
+/* ---------- Modus „einzeln“: jede Bahn zeigt alle Medien nacheinander ---------- */
+function weiter(ms){clearTimeout(timer);timer=setTimeout(naechstes,ms);}
+function naechstes(){
+  if(modus!=='einzeln')return;
+  const l=P.aktiveMedien(medien);
+  if(!l.length){zeigen(null);weiter(5000);return;}
+  index=(index+1)%l.length;
+  const m=l[index],el=zeigen(m,false);
+  if(m.typ==='video'){el.onended=()=>weiter(0);weiter(Math.max(10,Number(m.maxDauer)||300)*1000);}
+  else weiter(Math.max(2,Number(m.dauer)||10)*1000);
+  el.onerror=()=>weiter(500);
+}
+
+/* ---------- Modus „durchlauf“: Bilder wandern von Bahn zu Bahn ---------- */
+function durchlaufPruefen(){
+  if(modus!=='durchlauf')return;
+  const t=jetzt(),bahnen=P.laufendeBahnen(status,anzeigen,t,BAHN);
+  const m=P.durchlauf(medien,bahnen,P.takt(status,t))[BAHN]||null;
+  if((m?m.id:null)!==aktuellId||(m&&!document.querySelector('.m')))zeigen(m,true);
+}
+setInterval(durchlaufPruefen,500);
+
+function modusSetzen(){
+  const neu=status.modus==='durchlauf'?'durchlauf':'einzeln';
+  if(neu===modus)return;
+  modus=neu;clearTimeout(timer);aktuellId=null;index=-1;
+  if(modus==='einzeln')naechstes();else durchlaufPruefen();
+}
+
+/* ---------- Live-Daten ---------- */
+db.collection('werbung').doc('status').onSnapshot(s=>{status=s.exists?s.data():{};modusSetzen();durchlaufPruefen();},e=>console.warn('Status:',e));
+db.collection('werbung_medien').onSnapshot(q=>{
+  const vorher=medien.length;
+  medien=q.docs.map(d=>({id:d.id,...d.data()}));
+  if(modus==='einzeln'&&(!vorher||!P.aktiveMedien(medien).length))naechstes();
+  if(modus==='einzeln'&&aktuellId&&!P.aktiveMedien(medien).some(m=>m.id===aktuellId))weiter(0);
+  durchlaufPruefen();
+},e=>console.warn('Werbung:',e));
+db.collection('werbung_anzeigen').onSnapshot(q=>{
+  anzeigen={};q.docs.forEach(d=>anzeigen[d.id]=d.data({serverTimestamps:'none'}));
+  const eigen=anzeigen['bahn'+BAHN];
+  if(eigen&&eigen.zuletzt&&gesendet&&!q.metadata.hasPendingWrites){offset=P.ms(eigen.zuletzt)-gesendet;gesendet=0;}
+  durchlaufPruefen();
+},e=>console.warn('Anzeigen:',e));
+
+/* ---------- Lebenszeichen (auch Zeitabgleich) ---------- */
 function lebenszeichen(){
   if(BAHN<1||BAHN>4)return;
+  gesendet=Date.now();
   db.collection('werbung_anzeigen').doc('bahn'+BAHN)
     .set({bahn:BAHN,zuletzt:firebase.firestore.FieldValue.serverTimestamp()})
     .catch(e=>console.warn('Lebenszeichen:',e));
