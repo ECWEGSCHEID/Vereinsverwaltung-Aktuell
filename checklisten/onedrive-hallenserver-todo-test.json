@@ -1,12 +1,41 @@
 {
  "topics": [
-  {"title": "OneDrive: Firestore-Regeln veröffentlichen", "description": "Block aus firebase-regelblock-onedrive.txt einfügen und veröffentlichen.", "status": 0},
-  {"title": "OneDrive: rclone auf dem ECWDRUCKSERVER einrichten", "description": "rclone installieren, Remote „onedrive“ mit dem Vereinskonto (rclone authorize am PC), Test rclone lsd onedrive:. Siehe ANLEITUNG_ONEDRIVE_HALLENSERVER.txt.", "status": 0},
-  {"title": "OneDrive: Dienst ecw-onedrive-sync einrichten", "description": "ecw_onedrive_sync.py --test, dann Service und Timer aktivieren.", "status": 0}
+  {
+   "title": "OneDrive: Firestore-Regeln veröffentlichen",
+   "description": "Block aus firebase-regelblock-onedrive.txt einfügen und veröffentlichen.",
+   "status": 0
+  },
+  {
+   "title": "OneDrive: rclone auf dem ECWDRUCKSERVER einrichten",
+   "description": "rclone installieren, Remote „onedrive“ mit dem Vereinskonto (rclone authorize am PC), Test rclone lsd onedrive:. Siehe ANLEITUNG_ONEDRIVE_HALLENSERVER.txt.",
+   "status": 0
+  },
+  {
+   "title": "OneDrive: Dienst ecw-onedrive-sync einrichten",
+   "description": "ecw_onedrive_sync.py --test, dann Service und Timer aktivieren.",
+   "status": 0
+  }
  ],
  "tests": [
-  {"title": "OneDrive: Auslosung am Whiteboard speichern", "description": "Auslosung → SKMR befüllen → „In OneDrive speichern“ → nach ≤ 30 s „✓ In OneDrive gespeichert“, Datei liegt in ECWegscheid/02.Auslosungen.", "status": 0},
-  {"title": "OneDrive: Pi aus", "description": "Pi ausgeschaltet → Meldung „Hallen-Server hat noch nicht geantwortet“; nach dem Einschalten wird die Datei nachträglich gespeichert.", "status": 0},
-  {"title": "OneDrive: Auslosung am PC", "description": "Am PC (Chrome/Edge) wird weiterhin direkt in den OneDrive-Ordner gespeichert.", "status": 0}
+  {
+   "title": "OneDrive: Auslosung am Whiteboard speichern",
+   "description": "Auslosung → SKMR befüllen → „In OneDrive speichern“ → nach ≤ 30 s „✓ In OneDrive gespeichert“, Datei liegt in ECWegscheid/02.Auslosungen.",
+   "status": 0
+  },
+  {
+   "title": "OneDrive: Pi aus",
+   "description": "Pi ausgeschaltet → Meldung „Hallen-Server hat noch nicht geantwortet“; nach dem Einschalten wird die Datei nachträglich gespeichert.",
+   "status": 0
+  },
+  {
+   "title": "OneDrive: Auslosung am PC",
+   "description": "Am PC (Chrome/Edge) wird weiterhin direkt in den OneDrive-Ordner gespeichert.",
+   "status": 0
+  },
+  {
+   "title": "OneDrive: Werbevideo auswählen",
+   "description": "Werbung → „+ Video aus OneDrive“ zeigt nur „Infotafel Testordner / Whiteboard“ (mit Unterordnern). Video antippen → wird übernommen und läuft in der Vorschau und auf dem Fernseher.",
+   "status": 0
+  }
  ]
 }

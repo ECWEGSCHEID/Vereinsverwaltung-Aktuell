@@ -7,6 +7,10 @@ Aufträge ab, speichert sie mit rclone unter  <REMOTE>:<HAUPTORDNER>/<ordner>/<n
 'gespeichert' bzw. 'fehler' zurück. Der Dateiinhalt wird danach aus Firebase entfernt.
 Zusätzlich meldet es technik/onedriveStatus (bereit = OneDrive erreichbar).
 
+Werbung (V3.1.221): onedriveAnfragen/<id> mit art='liste' (Inhalt eines Unterordners des Werbe-Ordners)
+oder art='link' (Freigabe-Link „Jeder mit dem Link“ für ein Video + abspielbare Adresse). Sichtbar ist
+ausschließlich WERBE_ORDNER und seine Unterordner – sonst nichts aus OneDrive.
+
 Voraussetzung (einmalig, siehe ANLEITUNG_ONEDRIVE_HALLENSERVER.txt):
   sudo apt install rclone      →   rclone config  (Remote „onedrive“, Typ OneDrive, Anmeldung mit dem Vereinskonto)
 Firebase-Zugang wie ecw_druckserver.py (gleiche Token-Datei, gleiche UID).
@@ -16,17 +20,22 @@ Aufruf:
   python3 ecw_onedrive_sync.py --once       # einmal abarbeiten (für den Timer)
 """
 import argparse
+import base64
+import json
 import os
 import re
 import subprocess
 import sys
 import tempfile
+import urllib.request
 
 from ecw_druckserver import auth_token, rest, field, fb
 
 REMOTE = 'onedrive'                 # Name des rclone-Remotes
 HAUPTORDNER = 'ECWegscheid'         # Hauptordner in OneDrive
 ORDNER = {'02.Auslosungen', 'StockTV'}
+WERBE_ORDNER = 'Infotafel Testordner/Whiteboard'   # einziger Ordner, den die Werbe-Steuerung sieht (ab OneDrive-Stamm)
+VIDEO = re.compile(r'\.(mp4|m4v|webm|mov)$', re.I)
 ID = re.compile(r'^[A-Za-z0-9]{20}$')
 PREFIX = f'projects/{fb.PROJECT}/databases/(default)/documents/'
 
@@ -75,6 +84,81 @@ def abschliessen(token, d, status, detail):
     }]})
 
 
+def werbe_pfad(rel):
+    teile = [t for t in str(rel or '').split('/') if t not in ('', '.', '..')]
+    if any(re.search(r'[\\:*?"<>|\x00-\x1f]', t) for t in teile):
+        raise ValueError('Ungültiger Pfad')
+    return '/'.join([WERBE_ORDNER, *teile])
+
+
+def liste(rel):
+    r = rclone('lsjson', f'{REMOTE}:{werbe_pfad(rel)}', '--max-depth', '1', timeout=60)
+    if r.returncode != 0:
+        raise RuntimeError('Ordner nicht gefunden' if 'not found' in (r.stderr or '').lower() else 'OneDrive: ' + (r.stderr or '').strip()[-200:])
+    eintraege = []
+    for x in json.loads(r.stdout or '[]'):
+        if x.get('IsDir'):
+            eintraege.append({'name': x['Name'], 'ordner': True, 'groesse': 0})
+        elif VIDEO.search(x.get('Name', '')):
+            eintraege.append({'name': x['Name'], 'ordner': False, 'groesse': int(x.get('Size') or 0)})
+    eintraege.sort(key=lambda e: (not e['ordner'], e['name'].lower()))
+    return {'pfad': '/'.join(werbe_pfad(rel).split('/')[len(WERBE_ORDNER.split('/')):]), 'eintraege': eintraege[:300]}
+
+
+def abspielbar(url):
+    req = urllib.request.Request(url, headers={'Range': 'bytes=0-2047', 'User-Agent': 'Mozilla/5.0 ECW-Werbung'})
+    try:
+        with urllib.request.urlopen(req, timeout=30) as r:
+            typ = r.headers.get('Content-Type', '')
+            return r.status in (200, 206) and (typ.startswith('video/') or typ.startswith('application/octet-stream'))
+    except Exception:
+        return False
+
+
+def link(rel):
+    pfad = werbe_pfad(rel)
+    if not VIDEO.search(pfad):
+        raise ValueError('Nur Videos (MP4, WebM, MOV) können verlinkt werden')
+    r = rclone('link', f'{REMOTE}:{pfad}', timeout=60)
+    teilen = (r.stdout or '').strip().splitlines()[-1] if r.returncode == 0 and r.stdout.strip() else ''
+    if not teilen.startswith('https://'):
+        raise RuntimeError('OneDrive hat keinen Freigabe-Link erstellt: ' + (r.stderr or '').strip()[-200:])
+    kandidaten = ['https://api.onedrive.com/v1.0/shares/u!'
+                  + base64.urlsafe_b64encode(teilen.encode()).decode().rstrip('=') + '/root/content',
+                  teilen + ('&' if '?' in teilen else '?') + 'download=1']
+    for k in kandidaten:
+        if abspielbar(k):
+            return {'link': teilen, 'src': k}
+    raise RuntimeError('OneDrive gibt das Video über den Link nicht direkt zum Abspielen frei')
+
+
+def anfragen(token):
+    q = {'structuredQuery': {
+        'from': [{'collectionId': 'onedriveAnfragen'}],
+        'where': {'fieldFilter': {'field': {'fieldPath': 'status'}, 'op': 'EQUAL', 'value': {'stringValue': 'offen'}}},
+        'limit': 10}}
+    return [x['document'] for x in rest('POST', ':runQuery', token, q) if 'document' in x]
+
+
+def anfrage_beantworten(token, d):
+    f = {k: field(v) for k, v in d.get('fields', {}).items()}
+    try:
+        erg = liste(f.get('pfad')) if f.get('art') == 'liste' else link(f.get('pfad')) if f.get('art') == 'link' else None
+        if erg is None:
+            raise ValueError('Unbekannte Anfrage')
+        status, detail, ergebnis = 'erledigt', '', json.dumps(erg, ensure_ascii=False)
+    except Exception as exc:
+        status, detail, ergebnis = 'fehler', str(exc)[:250], ''
+    rest('POST', ':commit', token, {'writes': [{
+        'update': {'name': d['name'], 'fields': {'status': {'stringValue': status},
+                                                 'detail': {'stringValue': detail},
+                                                 'ergebnis': {'stringValue': ergebnis}}},
+        'updateMask': {'fieldPaths': ['status', 'detail', 'ergebnis']},
+        'updateTransforms': [{'fieldPath': 'erledigt', 'setToServerValue': 'REQUEST_TIME'}],
+        'currentDocument': {'updateTime': d['updateTime']}
+    }]})
+
+
 def verarbeiten(token, d):
     jid = d['name'].rsplit('/', 1)[-1]
     f = {k: field(v) for k, v in d.get('fields', {}).items()}
@@ -113,6 +197,11 @@ def main():
         for d in jobs:
             f = {k: field(v) for k, v in d.get('fields', {}).items()}
             print(' -', f.get('ordner'), '/', f.get('name'), f'({len(f.get("inhalt") or "")} Zeichen)')
+        try:
+            l = liste('')
+            print(f'Werbe-Ordner „{WERBE_ORDNER}“:', len(l['eintraege']), 'Einträge')
+        except Exception as exc:
+            print(f'Werbe-Ordner „{WERBE_ORDNER}“ nicht lesbar:', exc)
         print('Test: nichts gespeichert, kein Status gemeldet')
         return
     status_melden(token, bereit)
@@ -123,6 +212,11 @@ def main():
             verarbeiten(token, d)
         except Exception as exc:     # ein Auftrag darf die anderen nicht blockieren
             print('Auftrag fehlgeschlagen:', exc, file=sys.stderr)
+    for d in anfragen(token):
+        try:
+            anfrage_beantworten(token, d)
+        except Exception as exc:
+            print('Anfrage fehlgeschlagen:', exc, file=sys.stderr)
 
 
 if __name__ == '__main__':

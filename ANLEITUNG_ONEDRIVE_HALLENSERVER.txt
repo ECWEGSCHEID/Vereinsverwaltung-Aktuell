@@ -1,4 +1,4 @@
-EC Wegscheid · In OneDrive speichern vom Whiteboard (über den Hallen-Server) – ab V3.1.220
+EC Wegscheid · In OneDrive speichern vom Whiteboard (über den Hallen-Server) – ab V3.1.220 (Werbevideos ab V3.1.221)
 ==========================================================================================
 
 WIE ES FUNKTIONIERT
@@ -9,7 +9,12 @@ Der Raspberry Pi in der Halle (ECWDRUCKSERVER) holt den Auftrag alle 20 Sekunden
 rclone in OneDrive unter ECWegscheid/<Ordner>/<Datei> und meldet „gespeichert“ zurück. Am Whiteboard
 erscheint „✓ In OneDrive gespeichert“. Am PC (Chrome/Edge) wird weiterhin direkt in den OneDrive-Ordner
 geschrieben.
-Erlaubte Ordner: 02.Auslosungen, StockTV. Der Dateiinhalt wird nach dem Speichern aus Firebase gelöscht.
+Erlaubte Ordner: 02.Auslosungen, StockTV.
+
+WERBEVIDEOS: Nützliches › Werbung › „+ Video aus OneDrive“ zeigt (über den Pi) NUR den Werbe-Ordner
+WERBE_ORDNER = 'Infotafel Testordner/Whiteboard' (oben in ecw_onedrive_sync.py, Pfad ab dem OneDrive-Stamm;
+bei Bedarf anpassen). Video antippen → der Pi legt mit „rclone link“ einen Link „Jeder mit dem Link“ an,
+prüft, ob das Video direkt abspielbar ist, und die Werbung trägt es ein. Andere Ordner sind nicht sichtbar. Der Dateiinhalt wird nach dem Speichern aus Firebase gelöscht.
 rclone bringt eine eigene, bei Microsoft registrierte Anwendung mit – kein Azure-Konto nötig.
 Hinweis: Die rclone-Anmeldung erlaubt dem Pi Zugriff auf das ganze OneDrive des Vereinskontos; das
 Programm schreibt aber nur in die zwei erlaubten Ordner. Die Zugangsdaten liegen nur auf dem Pi.
@@ -28,11 +33,14 @@ EINRICHTEN (einmalig, ca. 15 Minuten – am besten beim Termin „Technik Halle�
          einfügen. (Den Token nicht in den Chat kopieren.)
 [C]   5. Am Pi weiter: Laufwerk „OneDrive Personal“ wählen → bestätigen → q (beenden).
          Test:  rclone lsd onedrive:      (die OneDrive-Ordner müssen erscheinen, auch ECWegscheid)
-[C]   6. ecw_onedrive_sync.py nach /home/administrator/ kopieren, testen:
+[DU]  5b. Prüfen, dass der Ordner „Infotafel Testordner“ › „Whiteboard“ im OneDrive-Stamm liegt
+         (sonst WERBE_ORDNER in ecw_onedrive_sync.py anpassen). Test:  rclone lsd "onedrive:Infotafel Testordner"
+[C]   6. ecw_onedrive_sync.py nach /home/administrator/ kopieren, testen (zeigt auch den Werbe-Ordner):
          python3 ecw_onedrive_sync.py --test
 [C]   7. Dienst einrichten:
          sudo cp ecw-onedrive-sync.service ecw-onedrive-sync.timer /etc/systemd/system/
          sudo systemctl daemon-reload && sudo systemctl enable --now ecw-onedrive-sync.timer
+[BEIDE] 8b. Werbung → „+ Video aus OneDrive“ → Ordner erscheint → Video antippen → in Liste und Vorschau.
 [BEIDE] 8. Test am Whiteboard: Auslosung → SKMR-Datei befüllen → „In OneDrive speichern“
          → nach ≤ 30 s „✓ In OneDrive gespeichert: ECWegscheid/02.Auslosungen/…“, Datei in OneDrive prüfen.
 

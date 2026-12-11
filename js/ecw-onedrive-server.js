@@ -4,7 +4,10 @@
    OneDrive unter ECWegscheid/<ordner>/<name> und meldet „gespeichert“ zurück. Keine Microsoft-Anmeldung
    im Browser, kein Azure. Funktioniert auch in eingebetteten Seiten (nutzt Firebase der Vereinsverwaltung).
    ecwOneDriveServer.speichern({name, ordner, text}) → {status:'gespeichert'|'fehler'|'wartet', detail}
-   ecwOneDriveServer.bereit() → true, wenn der Pi in den letzten 5 Minuten „bereit“ gemeldet hat. */
+   ecwOneDriveServer.bereit() → true, wenn der Pi in den letzten 5 Minuten „bereit“ gemeldet hat.
+   ecwOneDriveServer.anfrage('liste'|'link', pfad) → Ergebnis vom Pi (V3.1.221, Werbung):
+     'liste': {pfad, eintraege:[{name, ordner:bool, groesse}]} – nur innerhalb des Werbe-Ordners am Pi
+     'link':  {link, src} – Freigabe-Link „Jeder mit dem Link“ und abspielbare Adresse */
 (function(g){
 'use strict';
 const ORDNER=['02.Auslosungen','StockTV'];
@@ -45,5 +48,25 @@ async function speichern({name,ordner='02.Auslosungen',text,warteMs=90000}){
     },()=>{});
   });
 }
-g.ecwOneDriveServer={speichern,bereit,ORDNER};
+async function anfrage(art,pfad='',warteMs=60000){
+  const a=app();
+  if(!a)throw Error('Bitte über die Vereinsverwaltung öffnen.');
+  if(!a.firebaseAuthUser)throw Error('Bitte zuerst anmelden.');
+  if(!['liste','link'].includes(art))throw Error('Unbekannte Anfrage.');
+  pfad=String(pfad||'').split('/').filter(x=>x&&x!=='.'&&x!=='..').join('/').slice(0,300);
+  const db=a.firestoreDb,id=neueId(),o=new a.Object();
+  o.art=art;o.pfad=pfad;o.status='offen';o.uid=a.firebaseAuthUser.uid;o.erstellt=a.firebase.firestore.FieldValue.serverTimestamp();
+  await db.collection('onedriveAnfragen').doc(id).set(o);
+  return new Promise((ok,nok)=>{
+    let stop=()=>{};
+    const t=setTimeout(()=>{stop();nok(Error('Der Hallen-Server antwortet nicht. Ist der Raspberry Pi eingeschaltet und die OneDrive-Verbindung eingerichtet?'));},warteMs);
+    stop=db.collection('onedriveAnfragen').doc(id).onSnapshot(s=>{
+      const d=s.data();if(!d||!d.status||d.status==='offen')return;
+      clearTimeout(t);stop();
+      if(d.status==='fehler')return nok(Error(d.detail||'Fehler am Hallen-Server'));
+      try{ok(JSON.parse(d.ergebnis||'{}'));}catch(_){nok(Error('Ungültige Antwort vom Hallen-Server'));}
+    },e=>{clearTimeout(t);nok(e);});
+  });
+}
+g.ecwOneDriveServer={speichern,bereit,anfrage,ORDNER};
 })(window);
