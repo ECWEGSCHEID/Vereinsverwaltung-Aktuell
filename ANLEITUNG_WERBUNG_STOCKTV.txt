@@ -74,8 +74,10 @@ Bilder: „+ Werbung einfügen“ öffnet den Editor (js/ecw-werbung-editor.js):
   - Überschrift (optional), Fußleiste mit Text und EC-Logo (an/aus)
   Gespeichert wird ein fertiges Bild 1920×1080 (werbung_medien) und zusätzlich das Original mit den
   Einstellungen (werbung_quellen, nur für Verwalter lesbar) – „Bearbeiten“ öffnet es wieder.
-Videos aus OneDrive: „+ Video aus OneDrive“ → eigener Tab mit Microsoft-Anmeldung (wie beim Speichern
-        der Auslosungen) → Ordner ECWegscheid/Werbung (oder anderen) öffnen → Video antippen. Es wird ein
+Videos aus OneDrive: „+ Video aus OneDrive“ → eigener Tab mit Microsoft-Anmeldung → die Vereinsverwaltung
+        sieht NUR den App-Ordner OneDrive › Apps › EC Wegscheid Infotafel (Berechtigung Files.ReadWrite.AppFolder)
+        → Unterordner öffnen → Video antippen. Einrichtung: App-Registrierung in Microsoft Entra (Single-Page-
+        Anwendung, Umleitungs-URI …/ecw-onedrive.html), Anwendungs-ID unter „Einmalige Microsoft-Einrichtung“. Es wird ein
         Freigabe-Link „Jeder mit dem Link“ angelegt und geprüft, ob das Video ohne Anmeldung abspielbar ist.
 Videos aus GitHub: MP4 (H.264), am besten 1280×720 und unter 50 MB, in GitHub in den Ordner „werbung/“ hochladen
         (Code → Datei hinzufügen → Dateien hochladen), dann in der Steuerung „+ Video per Adresse“ →

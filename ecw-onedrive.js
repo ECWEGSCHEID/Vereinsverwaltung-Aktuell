@@ -3,7 +3,9 @@
    oder ECWegscheid/Turniere/2026/Duo Cup/…pdf. Fehlende Ordner legt OneDrive selbst an. */
 (() => {
 'use strict';
-const $=id=>document.getElementById(id),SCOPE='https://graph.microsoft.com/Files.ReadWrite',GRAPH='https://graph.microsoft.com/v1.0';
+const $=id=>document.getElementById(id),SCOPE_ALLES='https://graph.microsoft.com/Files.ReadWrite',SCOPE_APP='https://graph.microsoft.com/Files.ReadWrite.AppFolder',GRAPH='https://graph.microsoft.com/v1.0';
+// Video-Auswahl (Werbung) nur mit Zugriff auf den eigenen App-Ordner (OneDrive/Apps/<App-Name>), Speichern wie bisher.
+const scope=()=>auswahl?SCOPE_APP:SCOPE_ALLES;
 const CONFIG='ecwOneDriveClientId',ROOT='ecwOneDriveRoot',JOB='ecwOneDriveJobId',redirectUri=new URL('ecw-onedrive.html',location.href).href.split(/[?#]/)[0];
 let app=null,job=null,id='',busy=false,account=null,authResult=null,done=false,auswahl='';   // auswahl: Video für die Werbung wählen (ecw-onedrive-auswahl.js)
 const guid=s=>/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(s);
@@ -68,15 +70,15 @@ $('saveSetup').onclick=()=>{
 };
 $('login').onclick=async()=>{
  if(busy||!app||!(job||auswahl))return;busy=true;buttons();
- try{await app.loginRedirect({scopes:[SCOPE],prompt:'select_account'});}catch(e){status('Microsoft-Anmeldung konnte nicht gestartet werden: '+e.message);busy=false;buttons();}
+ try{await app.loginRedirect({scopes:[scope()],prompt:'select_account'});}catch(e){status('Microsoft-Anmeldung konnte nicht gestartet werden: '+e.message);busy=false;buttons();}
 };
 async function upload(){
  if(busy||!app||!job||!account||done)return;
  busy=true;buttons();
  try{
   let result;
-  try{result=authResult?.accessToken?authResult:await app.acquireTokenSilent({account,scopes:[SCOPE]});}
-  catch(e){if(e instanceof msal.InteractionRequiredAuthError){status('Microsoft benötigt eine erneute Anmeldung …');await app.acquireTokenRedirect({account,scopes:[SCOPE]});return;}throw e;}
+  try{result=authResult?.accessToken?authResult:await app.acquireTokenSilent({account,scopes:[scope()]});}
+  catch(e){if(e instanceof msal.InteractionRequiredAuthError){status('Microsoft benötigt eine erneute Anmeldung …');await app.acquireTokenRedirect({account,scopes:[scope()]});return;}throw e;}
   const token=result.accessToken;if(!token)throw Error('Microsoft hat keinen Zugriff auf OneDrive bestätigt.');
   const saved=[];let lastUrl='';
   for(const f of job.files){
@@ -95,8 +97,8 @@ async function upload(){
 async function auswahlStarten(){
  try{
   let result;
-  try{result=authResult?.accessToken?authResult:await app.acquireTokenSilent({account,scopes:[SCOPE]});}
-  catch(e){if(e instanceof msal.InteractionRequiredAuthError){status('Microsoft benötigt eine erneute Anmeldung …');await app.acquireTokenRedirect({account,scopes:[SCOPE]});return;}throw e;}
+  try{result=authResult?.accessToken?authResult:await app.acquireTokenSilent({account,scopes:[scope()]});}
+  catch(e){if(e instanceof msal.InteractionRequiredAuthError){status('Microsoft benötigt eine erneute Anmeldung …');await app.acquireTokenRedirect({account,scopes:[scope()]});return;}throw e;}
   if(!result.accessToken)throw Error('Microsoft hat keinen Zugriff auf OneDrive bestätigt.');
   if(!window.ecwOneDriveAuswahl)throw Error('Die Auswahl konnte nicht geladen werden. Bitte die Seite neu laden.');
   $('login').hidden=true;
