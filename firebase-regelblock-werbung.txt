@@ -1,4 +1,4 @@
-// Werbung auf StockTV (ecw-werbung.html, ecw-werbung-anzeige.html, ecw_werbung_anzeige.py) – Stand V3.1.212
+// Werbung auf StockTV (ecw-werbung.html, ecw-werbung-anzeige.html, ecw_werbung_anzeige.py) – Stand V3.1.213
 // In die vorhandenen Firestore-Regeln unter match /databases/{database}/documents einfügen.
 // isAdmin(), canEdit() und isWhiteboard() stammen aus den bestehenden Projektregeln.
 //
@@ -41,6 +41,17 @@ match /werbung_medien/{id} {
     && request.resource.data.aktiv is bool
     && request.resource.data.reihenfolge is int;
   allow delete: if ecwWerbungVerwalten();
+}
+
+// Original-Bild + Editor-Einstellungen (zum erneuten Bearbeiten). Nur für Verwalter, nicht öffentlich.
+match /werbung_quellen/{id} {
+  allow read, delete: if ecwWerbungVerwalten();
+  allow create, update: if ecwWerbungVerwalten()
+    && request.resource.data.keys().hasOnly(['src', 'einstellungen', 'geaendert'])
+    && request.resource.data.src is string && request.resource.data.src.size() <= 950000
+    && request.resource.data.src.matches('^data:image/jpeg;base64,.*')
+    && request.resource.data.einstellungen is map
+    && request.resource.data.geaendert == request.time;
 }
 
 // Lebenszeichen der Werbeseite auf den Raspberrys („zeigt Werbung“ in der Steuerung).

@@ -100,11 +100,12 @@ button.k{padding:6px 11px;font-size:14px}
     <h2>Bilder &amp; Videos</h2>
     <div class="medien" id="medien"></div>
     <div class="zeile" id="medienAktionen">
-      <label class="b">+ Bild hochladen<input type="file" id="datei" accept="image/*" multiple hidden></label>
+      <button class="b" type="button" id="einfuegen">+ Werbung einfügen</button>
       <button class="b" type="button" id="videoHinzu">+ Video hinzufügen</button>
     </div>
     <div class="hinweis" id="medienHinweis">
-      Bilder werden automatisch auf Full-HD verkleinert und direkt gespeichert (am besten im Querformat 16:9).
+      „Werbung einfügen“ öffnet den Editor: Bild wählen, hineinziehen oder mit Strg+V einfügen, dann zuschneiden, zoomen, drehen,
+      Hintergrund, Überschrift und Sponsoren-Fußleiste mit EC-Logo festlegen. Gespeichert wird ein fertiges Full-HD-Bild; mit „Bearbeiten“ lässt es sich jederzeit ändern.
       Videos als MP4 (H.264, am besten 1280×720) im GitHub-Ordner <b>werbung/</b> ablegen und hier mit <b>werbung/name.mp4</b> eintragen.
       Videos laufen ohne Ton bis zum Ende, dann kommt das nächste Medium. Im Durchlauf gilt für alle Bilder die Wechselzeit; Videos laufen dort in Schleife, bis gewechselt wird.
     </div>
@@ -112,7 +113,8 @@ button.k{padding:6px 11px;font-size:14px}
 </div>
 <div id="meldung"></div>
 
-<script src="js/ecw-werbung-plan.js?v=3.1.212"></script>
+<script src="js/ecw-werbung-plan.js?v=3.1.213"></script>
+<script src="js/ecw-werbung-editor.js?v=3.1.213"></script>
 <script>
 'use strict';
 const P=window.ecwWerbungPlan;
@@ -198,7 +200,7 @@ function zeichneMedien(){
     +'<label><input type="checkbox" data-f="aktiv"'+(m.aktiv!==false?' checked':'')+(v?'':' disabled')+'> aktiv</label>'
     +(m.typ==='video'?'<span>läuft bis zum Ende</span>':'<label>Anzeigedauer <input type="number" min="3" max="300" data-f="dauer" value="'+(Number(m.dauer)||10)+'"'+(v?'':' disabled')+'> s</label>')
     +'</div></div>'
-    +(v?'<div class="akt"><button class="b k" data-a="hoch"'+(i?'':' disabled')+'>▲</button><button class="b k" data-a="runter"'+(i<l.length-1?'':' disabled')+'>▼</button><button class="b k" data-a="weg">Löschen</button></div>':'')
+    +(v?'<div class="akt">'+(m.typ==='bild'?'<button class="b k" data-a="bearb">Bearbeiten</button>':'')+'<button class="b k" data-a="hoch"'+(i?'':' disabled')+'>▲</button><button class="b k" data-a="runter"'+(i<l.length-1?'':' disabled')+'>▼</button><button class="b k" data-a="weg">Löschen</button></div>':'')
     +'</div>').join('');
   if(!v)return;
   $('medien').querySelectorAll('.med').forEach(el=>{
@@ -208,7 +210,8 @@ function zeichneMedien(){
     if(d)d.onchange=e=>col().doc(id).update({dauer:Math.min(300,Math.max(3,Math.round(+e.target.value)||10))}).catch(fehler);
     el.querySelector('[data-a=hoch]').onclick=()=>schieben(id,-1);
     el.querySelector('[data-a=runter]').onclick=()=>schieben(id,1);
-    el.querySelector('[data-a=weg]').onclick=()=>{if(confirm('Dieses Medium löschen?'))col().doc(id).delete().catch(fehler);};
+    el.querySelector('[data-a=weg]').onclick=()=>{if(!confirm('Dieses Medium löschen?'))return;const b=db.batch();b.delete(col().doc(id));b.delete(qcol().doc(id));b.commit().catch(fehler);};
+    const be=el.querySelector('[data-a=bearb]');if(be)be.onclick=()=>bearbeiten(id);
   });
 }
 async function schieben(id,r){
@@ -217,25 +220,28 @@ async function schieben(id,r){
   const batch=db.batch();l.forEach((m,k)=>{if(m.reihenfolge!==k)batch.update(col().doc(m.id),{reihenfolge:k});});
   batch.commit().catch(fehler);
 }
-function verkleinern(datei){return new Promise((ok,nok)=>{
-  const img=new Image();
-  img.onload=()=>{
-    const f=Math.min(1,1920/img.width,1080/img.height),c=document.createElement('canvas');
-    c.width=Math.round(img.width*f);c.height=Math.round(img.height*f);
-    const x=c.getContext('2d');x.fillStyle='#000';x.fillRect(0,0,c.width,c.height);x.drawImage(img,0,0,c.width,c.height);
-    let q=.85,u=c.toDataURL('image/jpeg',q);while(u.length>900000&&q>.4){q-=.1;u=c.toDataURL('image/jpeg',q);}
-    URL.revokeObjectURL(img.src);u.length>900000?nok(Error('Bild ist zu groß')):ok(u);
-  };
-  img.onerror=()=>nok(Error('Bild konnte nicht gelesen werden'));img.src=URL.createObjectURL(datei);
-});}
-$('datei').onchange=async e=>{
-  const fs=[...e.target.files];e.target.value='';let r=naechste();
-  for(const f of fs){try{
-    const src=await verkleinern(f);
-    await col().add({typ:'bild',name:f.name.replace(/\.[^.]+$/,'').slice(0,80),src,dauer:10,aktiv:true,reihenfolge:r++,erstellt:FV.serverTimestamp()});
-    meldung('Bild „'+f.name+'“ hinzugefügt');
-  }catch(err){fehler(err);}}
-};
+/* ---------- Editor: Einfügen, Zuschneiden, Gestalten ---------- */
+const qcol=()=>db.collection('werbung_quellen');      // Original + Einstellungen zum erneuten Bearbeiten
+const editor=window.ecwWerbungEditor({onSave:async x=>{
+  if(x.id){
+    const b=db.batch();
+    b.update(col().doc(x.id),{src:x.bild,name:x.name,dauer:x.dauer});
+    b.set(qcol().doc(x.id),{src:x.quelle,einstellungen:x.einstellungen,geaendert:FV.serverTimestamp()});
+    await b.commit();meldung('Werbung „'+x.name+'“ gespeichert');
+  }else{
+    const ref=col().doc();
+    const b=db.batch();
+    b.set(ref,{typ:'bild',name:x.name,src:x.bild,dauer:x.dauer,aktiv:true,reihenfolge:naechste(),erstellt:FV.serverTimestamp()});
+    b.set(qcol().doc(ref.id),{src:x.quelle,einstellungen:x.einstellungen,geaendert:FV.serverTimestamp()});
+    await b.commit();meldung('Werbung „'+x.name+'“ eingefügt');
+  }
+}});
+$('einfuegen').onclick=()=>{if(darfVerwalten())editor.open({});};
+async function bearbeiten(id){
+  const m=medien.find(x=>x.id===id);if(!m)return;
+  let q=null;try{const s=await qcol().doc(id).get();q=s.exists?s.data():null;}catch(e){console.warn('werbung_quellen',e);}
+  editor.open({id,name:m.name,dauer:m.dauer,quelle:q?q.src:m.src,einstellungen:q?q.einstellungen:{fuss:false,rand:0}});
+}
 $('videoHinzu').onclick=()=>{
   let src=(prompt('Video-Adresse:\nz. B. werbung/sponsor.mp4 (Datei im GitHub-Ordner werbung/)\noder eine https-Adresse')||'').trim();
   if(!src)return;

@@ -76,6 +76,21 @@
    "title": "Werbung: Wechselzeit ändern",
    "description": "Wechselzeit z. B. von 15 auf 30 s ändern → alle Fernseher übernehmen den neuen Takt.",
    "status": 0
+  },
+  {
+   "title": "Werbung: Editor – einfügen",
+   "description": "„+ Werbung einfügen“: Bild per Datei, per Hineinziehen und per Strg+V einfügen.",
+   "status": 0
+  },
+  {
+   "title": "Werbung: Editor – zuschneiden und gestalten",
+   "description": "Verschieben, Zoomen, Ganz zeigen/Fläche füllen, Drehen, Rand, Hintergründe, Überschrift, Fußleiste und EC-Logo ein/aus – Vorschau entspricht dem Fernseher.",
+   "status": 0
+  },
+  {
+   "title": "Werbung: Editor – erneut bearbeiten",
+   "description": "„Bearbeiten“ bei einem gespeicherten Bild öffnet Original mit allen Einstellungen; Änderung speichern → Fernseher zeigt neue Fassung.",
+   "status": 0
   }
  ]
 }

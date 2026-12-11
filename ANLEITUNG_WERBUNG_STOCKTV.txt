@@ -55,7 +55,14 @@ EINRICHTEN (einmalig, am besten beim Termin „Technik Halle“ – Claude macht
 
 BILDER UND VIDEOS
 -----------------
-Bilder: in der Steuerung hochladen (werden auf 1920×1080 verkleinert, max. ca. 900 KB je Bild).
+Bilder: „+ Werbung einfügen“ öffnet den Editor (js/ecw-werbung-editor.js):
+  - Bild wählen, ins Fenster ziehen oder kopiertes Bild mit Strg+V einfügen
+  - Zuschneiden: im Bild verschieben, Mausrad/Regler zoomen, „Ganz zeigen“, „Fläche füllen“,
+    „Zentrieren“, „Drehen“, Rand
+  - Hintergrund: Weiß, Schwarz, Vereinsrot oder das Bild unscharf
+  - Überschrift (optional), Fußleiste mit Text und EC-Logo (an/aus)
+  Gespeichert wird ein fertiges Bild 1920×1080 (werbung_medien) und zusätzlich das Original mit den
+  Einstellungen (werbung_quellen, nur für Verwalter lesbar) – „Bearbeiten“ öffnet es wieder.
 Videos: MP4 (H.264), am besten 1280×720 und unter 50 MB, in GitHub in den Ordner „werbung/“ hochladen
         (Code → Datei hinzufügen → Dateien hochladen), dann in der Steuerung „+ Video hinzufügen“ →
         werbung/dateiname.mp4. Videos laufen ohne Ton bis zum Ende.
