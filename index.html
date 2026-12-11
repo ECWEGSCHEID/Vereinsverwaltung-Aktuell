@@ -30,12 +30,12 @@ if (window.self !== window.top && new URLSearchParams(location.search).get('smar
 }catch(e){}})();
 </script>
 <script src="js/ecw-app-installation.js?v=3.1.203"></script>
-<script src="ecw-site-base.js?v=3.1.207.111226"></script>
+<script src="ecw-site-base.js?v=3.1.208.111226"></script>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Vereins-Informationssystem – Version 3.1.32.171126</title>
 <script src="js/ladefehler.js?v=2.9.29"></script>
-<link rel="stylesheet" href="css/hauptprogramm.css?v=3.1.207.111226">
+<link rel="stylesheet" href="css/hauptprogramm.css?v=3.1.208.111226">
 <link rel="stylesheet" href="css/dokumente-drucken.css?v=20261116-dokumente-ganzseite">
 <style>
 #startseite .ecw-temp-open{margin:0;width:100%;min-height:0;border:1px solid #86505a;cursor:pointer}
@@ -80,33 +80,33 @@ if (window.self !== window.top && new URLSearchParams(location.search).get('smar
 </style>
 </head>
 <body data-ecw-build="ECW18-TEST">
-<div id="appVersion" class="app-version">Version 3.1.207.111226</div>
+<div id="appVersion" class="app-version">Version 3.1.208.111226</div>
 <section id="mitglieder" class="view">
   <iframe id="mvFrame" title="Mitgliederverwaltung"></iframe>
-  <button id="mvPreviewBack" class="admin-preview-float" hidden onclick="returnFromAdminPreviewToMenu()">← Zurück zum Menü</button>
+  <button id="mvPreviewBack" class="admin-preview-float" hidden onclick="returnFromAdminPreviewToMenu()">Zurück zur Verwaltung</button>
 </section>
 
 <section id="teams" class="view ecw-side-title-view">
   <h1 class="ecw-diagonal-title ecw-diagonal-title-strip">Mannschaften</h1>
   <div id="teamsGrid" class="teams-grid"></div>
-  <div class="bottom tournament-bottom"><button onclick="returnToPowerPoint()">Zurück zur Startseite</button></div>
+  <div class="bottom tournament-bottom"><button onclick="returnToPowerPoint()">Zurück zum Startmenü</button></div>
 </section>
 
 <section id="teamDetail" class="view">
   <div class="header"><div><div class="title" id="tdTitle"></div><div class="subtitle" id="tdLeague"></div></div></div>
   <div class="team-body"><div class="team-info"><div id="tdPlayers"></div></div><div id="tdPhotos" class="team-photos"></div></div>
-  <div class="bottom tournament-bottom"><button onclick="openTeams()">Zurück zur Übersicht</button><button onclick="returnToPowerPoint()">Zurück zur Startseite</button></div>
+  <div class="bottom tournament-bottom"><button onclick="openTeams()">Zurück</button><button onclick="returnToPowerPoint()">Zurück zum Startmenü</button></div>
 </section>
 
 <section id="links" class="view ecw-side-title-view">
   <div class="header"><div><div class="title">Links</div><div class="subtitle">Verbände, Regelwerk und Sonstiges</div></div></div>
   <div class="links-grid" aria-label="Verbände, Regelwerk und Sonstiges"></div>
-  <div class="bottom"><button onclick="returnToPowerPoint()">Zurück zur Startseite</button></div>
+  <div class="bottom"><button onclick="returnToPowerPoint()">Zurück zum Startmenü</button></div>
 </section>
 
 <section id="externalPage" class="view">
   <div id="ecwExternalHomeBar">
-    <button type="button" onclick="closeExternalPage()">Zurück zur vorherigen Ansicht</button>
+    <button type="button" onclick="closeExternalPage()">Zurück zum Startmenü</button>
     <strong id="ecwExternalHomeTitle">EC Wegscheid Vereinsverwaltung</strong>
   </div>
   <div class="external-toolbar">
@@ -115,7 +115,7 @@ if (window.self !== window.top && new URLSearchParams(location.search).get('smar
     <a id="externalNewTab" href="about:blank" target="_blank" rel="noopener noreferrer">In neuem Tab öffnen</a>
   </div>
   <div class="bottom menu-return">
-    <button id="externalPrevious" type="button" hidden onclick="backExternalPrevious()">Zurück zur letzten Ansicht</button>
+    <button id="externalPrevious" type="button" hidden onclick="backExternalPrevious()">Zurück</button>
   </div>
   <iframe id="externalFrame" title="Externe Webseite" src="about:blank" referrerpolicy="no-referrer" sandbox="allow-scripts allow-forms allow-same-origin allow-popups allow-popups-to-escape-sandbox allow-downloads allow-modals"></iframe>
   <div class="external-bottom-space" aria-hidden="true"></div>
@@ -131,14 +131,14 @@ if (window.self !== window.top && new URLSearchParams(location.search).get('smar
       <button type="button" class="ecw-temp-cell ecw-temp-open" aria-label="Vereinsheim – Messwerte im Detail" aria-haspopup="dialog"><span class="ecw-sensor-title"><svg aria-hidden="true" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"><path d="M1.5 7.5 8 2l6.5 5.5M3 7v7h10V7M6.5 14v-4.5h3V14"/></svg>Vereinsheim</span><strong id="ecwTempVereinsheim">--,- °C</strong><span id="ecwHumidityVereinsheim" class="ecw-ribbon-humidity" aria-label="Luftfeuchte: kein Messwert">–</span></button>
       <button id="ecwRibbonClock" class="ecw-ribbon-clock" type="button" aria-label="Kalender öffnen" aria-haspopup="dialog"><span id="ecwHomeDate">--.--.----</span><strong id="ecwHomeClock">--:--</strong></button>
       <div id="ecwHomeLoginStatus" role="status" aria-live="polite"><span>Angemeldet als:</span><strong id="ecwHomeLoginName">Nicht angemeldet</strong></div>
-      <button id="shUserLogin" type="button">Benutzer anmelden</button>
+      <button id="shUserLogin" type="button">Verwaltungsmenü öffnen</button>
       <div id="ecwTempStatus" role="status" title="Temperaturstatus">Sensorwerte noch nicht verbunden</div>
     </div>
   </div>
   <dialog id="ecwRibbonCalendar" aria-labelledby="ecwRibbonCalendarTitle">
     <div class="ecw-calendar-header">
       <h2 id="ecwRibbonCalendarTitle">Kalender</h2>
-      <form method="dialog"><button type="submit" autofocus>← Zurück</button></form>
+      <form method="dialog"><button type="submit" autofocus>Zurück</button></form>
     </div>
     <div class="ecw-calendar-header">
       <button type="button" id="ecwCalendarPrev" aria-label="Vorheriger Monat">‹</button>
@@ -161,23 +161,23 @@ if (window.self !== window.top && new URLSearchParams(location.search).get('smar
   <form method="dialog"><button type="submit" autofocus>Schließen</button></form>
 </dialog>
 
-  <div id="shSubReturn" class="bottom menu-return" hidden><button type="button" onclick="closeStartSubmenu()">Zurück zum Hauptmenü</button></div>
+  <div id="shSubReturn" class="bottom menu-return" hidden><button type="button" onclick="closeStartSubmenu()">Zurück zum Startmenü</button></div>
   <button id="shFs" title="Vollbild" aria-label="Vollbild umschalten" onclick="shFullscreen()">⛶</button>
   <button data-user-password hidden type="button" style="position:fixed;left:14px;bottom:14px;z-index:8" onclick="openUserPassword()">Benutzerkennwort ändern</button>
-  <button id="shGear" title="Zurück zur Verwaltung" aria-label="Zurück zur Verwaltung" onclick="returnToPowerPoint()" style="display:none" hidden>← Zurück zur Verwaltung</button>
+  <button id="shGear" title="Zurück zur Verwaltung" aria-label="Zurück zur Verwaltung" onclick="returnToPowerPoint()" style="display:none" hidden>Zurück zur Verwaltung</button>
 </section>
 
 
 <section id="druckdokumente" class="view ecw-doc-view">
   <div class="header"><div><div class="title">Dokumente öffnen &amp; drucken</div><div class="subtitle">EC Wegscheid · PDF-Dokumente</div></div></div>
   <div id="ecwDocPublic" class="ecw-doc-content" aria-live="polite">Dokumente werden geladen …</div>
-  <div class="bottom tournament-bottom"><button id="ecwDocsBackButton" type="button" onclick="ecwDocsBack()">Zurück zur Startseite</button></div>
+  <div class="bottom tournament-bottom"><button id="ecwDocsBackButton" type="button" onclick="ecwDocsBack()">Zurück zum Startmenü</button></div>
 </section>
 
 <section id="tournamentMonths" class="view">
   <div class="header"><div><div class="title" id="tMonthsTitle">Turniereinladungen</div><div class="subtitle" id="tMonthsSubtitle">Monatsübersicht</div></div></div>
   <div id="tMonthOverview" class="month-overview"></div>
-  <div class="bottom tournament-bottom"><button onclick="returnToPowerPoint()">Zurück zur Startseite</button></div>
+  <div class="bottom tournament-bottom"><button onclick="returnToPowerPoint()">Zurück zum Startmenü</button></div>
 </section>
 
 <section id="tournaments" class="view">
@@ -190,7 +190,7 @@ if (window.self !== window.top && new URLSearchParams(location.search).get('smar
     <button id="nextPageBtn" onclick="changePage(1)">Nächste Seite</button>
     <button id="nextMonthBtn" onclick="changeMonth(1)">Nächster Monat</button>
     <button id="tMonthsBtn" onclick="showView('tournamentMonths')">Monatsübersicht</button>
-    <button onclick="returnToPowerPoint()">Zurück zur Startseite</button>
+    <button onclick="returnToPowerPoint()">Zurück zum Startmenü</button>
   </div>
 </section>
 
@@ -198,26 +198,26 @@ if (window.self !== window.top && new URLSearchParams(location.search).get('smar
   <h1 class="ecw-diagonal-title ecw-diagonal-title-strip">Vereinsnachrichten</h1>
   <div id="newsArea" class="notice-box"></div>
   <div id="tickerHeadline" class="ticker-headline" style="display:none"></div><div id="ticker" class="ticker" style="display:none"><span id="tickerText"></span></div>
-  <div class="bottom"><button onclick="returnToPowerPoint()">Zurück zur Startseite</button></div>
+  <div class="bottom"><button onclick="returnToPowerPoint()">Zurück zum Startmenü</button></div>
 </section>
 
 <section id="photos" class="view ecw-side-title-view">
   <h1 class="ecw-diagonal-title ecw-diagonal-title-strip">Vereinsfotos</h1>
   <div class="header"><div><div id="photoMonth" class="subtitle"></div></div></div>
   <div id="photoContent" class="content" style="display:flex;flex-direction:column;min-height:0"></div>
-  <div class="bottom" id="photoNav"><button id="photoPrev" onclick="changePhotoAlbum(-1)">Voriger Monat</button><button id="photoNext" onclick="changePhotoAlbum(1)">Nächster Monat</button><button onclick="returnToPowerPoint()">Zurück zur Startseite</button></div>
+  <div class="bottom" id="photoNav"><button id="photoPrev" onclick="changePhotoAlbum(-1)">Voriger Monat</button><button id="photoNext" onclick="changePhotoAlbum(1)">Nächster Monat</button><button onclick="returnToPowerPoint()">Zurück zum Startmenü</button></div>
 </section>
 
 <section id="sponsorPhotos" class="view ecw-side-title-view">
   <h1 class="ecw-diagonal-title ecw-diagonal-title-strip">Sponsoren</h1>
   <div class="header"><div><div id="sponsorPhotoMonth" class="subtitle"></div></div></div>
   <div id="sponsorPhotoContent" class="content" style="display:flex;flex-direction:column;min-height:0"></div>
-  <div class="bottom" id="sponsorPhotoNav"><button id="sponsorPhotoPrev" onclick="changePhotoAlbum(-1)">Voriger Monat</button><button id="sponsorPhotoNext" onclick="changePhotoAlbum(1)">Nächster Monat</button><button onclick="returnToPowerPoint()">Zurück zur Startseite</button></div>
+  <div class="bottom" id="sponsorPhotoNav"><button id="sponsorPhotoPrev" onclick="changePhotoAlbum(-1)">Voriger Monat</button><button id="sponsorPhotoNext" onclick="changePhotoAlbum(1)">Nächster Monat</button><button onclick="returnToPowerPoint()">Zurück zum Startmenü</button></div>
 </section>
 
 <section id="turnierverwaltung" class="view" style="padding:0">
-  <iframe id="turnierverwaltungFrame" title="EC Wegscheid Turnierverwaltung" src="about:blank" data-src="turnierverwaltung.html?v=3.1.207.111226" style="width:100%;height:100vh;border:0;background:#fff"></iframe>
-  <button id="tvPreviewBack" class="admin-preview-float" hidden onclick="returnFromAdminPreviewToMenu()">← Zurück zum Menü</button>
+  <iframe id="turnierverwaltungFrame" title="EC Wegscheid Turnierverwaltung" src="about:blank" data-src="turnierverwaltung.html?v=3.1.208.111226" style="width:100%;height:100vh;border:0;background:#fff"></iframe>
+  <button id="tvPreviewBack" class="admin-preview-float" hidden onclick="returnFromAdminPreviewToMenu()">Zurück zur Verwaltung</button>
 </section>
 
 <section id="tournamentPlanner" class="view">
@@ -227,7 +227,7 @@ if (window.self !== window.top && new URLSearchParams(location.search).get('smar
   <div class="tp-toolbar"><div class="tp-filters"><div class="tp-filter"><label for="tpPeriodFilter" style="margin:0">Zeitraum</label><select id="tpPeriodFilter" onchange="tpSyncStatsAndPeriod()"></select></div><div class="tp-filter"><label for="tpTypeFilter" style="margin:0">Veranstaltungsart</label><select id="tpTypeFilter" onchange="tpSyncStatsAndPeriod()"></select></div></div><div class="tp-actions"><button type="button" onclick="tpScrollToCurrentEntry()">Aktueller Termin</button><button type="button" id="tpRefreshBtn" onclick="tpRefreshFromFirebase(true)">Turnierliste aktualisieren</button><button type="button" class="tp-historie-btn" onclick="openTpHistory()">Historie</button><button type="button" class="tp-historie-btn" onclick="tpAnnualOpen()">Jahresauswertung</button><button type="button" onclick="openTpTournamentEvaluation()">Besuchte Turniere</button></div></div>
   <div id="tpFirebaseStatus" class="small" style="height:26px;min-height:26px;padding:2px 60px 6px;overflow:hidden"></div>
   <div id="tpContent" class="tp-list"></div>
-  <div class="bottom"><button onclick="returnToPowerPoint()">Zurück zur Startseite</button></div>
+  <div class="bottom"><button onclick="returnToPowerPoint()">Zurück zum Startmenü</button></div>
 </section>
 
 <section id="login" class="view">
@@ -242,7 +242,7 @@ if (window.self !== window.top && new URLSearchParams(location.search).get('smar
     <input id="firebaseLoginPassword" type="password" autocomplete="current-password" placeholder="Kennwort" onkeydown="if(event.key==='Enter')loginFirebaseAdmin()">
     <div class="row" style="margin-top:15px">
       <button class="primary" onclick="loginFirebaseAdmin()">Anmelden</button>
-      <button onclick="cancelUserLogin()">Abbrechen · Zurück zur Startseite</button>
+      <button onclick="cancelUserLogin()">Abbrechen · Zurück zum Startmenü</button>
     </div>
     <div style="margin-top:10px"><button style="width:100%" onclick="resetAdminPassword()">Kennwort vergessen?</button></div>
     <div id="firebaseLoginStatus" class="small" style="margin-top:12px"></div>
@@ -257,7 +257,7 @@ if (window.self !== window.top && new URLSearchParams(location.search).get('smar
 <section id="admin" class="view">
   <div class="header"><div><div class="title">Verwaltung</div><div class="subtitle">Firebase-Administrator – <span id="currentUserLabel"></span></div></div><div class="row" style="gap:8px"><button type="button" id="ecwWideOn" onclick="ecwSetWide(true)" title="Menü ausblenden, Bereich im Vollbild">⛶ Vollbild</button><button id="adminLogoutBtn" onclick="logout()">Abmelden</button></div></div>
   <button type="button" id="ecwWideOff" onclick="ecwSetWide(false)" title="Vollbild beenden (Esc)">✕ Vollbild beenden</button>
-  <div class="member-wide-toolbar"><strong>Mitgliederverwaltung</strong><div class="row"><button type="button" onclick="returnFromMemberAdmin()">Zurück zur Verwaltung</button><button type="button" data-user-password hidden onclick="openUserPassword()">Benutzerkennwort ändern</button></div></div>
+  <div class="member-wide-toolbar"><strong>Mitgliederverwaltung</strong><div class="row"><button type="button" class="ecw-zurueck-unten" onclick="returnFromMemberAdmin()">Zurück zur Verwaltung</button><button type="button" data-user-password hidden onclick="openUserPassword()">Benutzerkennwort ändern</button></div></div>
   <div class="admin-grid">
     <div class="admin-side">
       <h2>Bereiche</h2>
@@ -303,24 +303,24 @@ if (window.self !== window.top && new URLSearchParams(location.search).get('smar
 <script src="https://www.gstatic.com/firebasejs/12.1.0/firebase-firestore-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/12.1.0/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/12.1.0/firebase-functions-compat.js"></script>
-<script src="js/firebase-init.js?v=20261207-finanzen"></script>
-<link rel="stylesheet" href="ecw-ergebnisse.css?v=3.1.207.111226">
+<script src="js/firebase-init.js?v=3.1.208.111226"></script>
+<link rel="stylesheet" href="ecw-ergebnisse.css?v=3.1.208.111226">
 <script src="ecw-ergebnisse-daten.js?v=20261105-2"></script>
-<script src="ecw-ergebnisse.js?v=3.1.207.111226"></script>
-<script src="ecw-nuetzliches.js?v=20261207"></script>
+<script src="ecw-ergebnisse.js?v=3.1.208.111226"></script>
+<script src="ecw-nuetzliches.js?v=3.1.208.111226"></script>
 <script src="js/ecw-homepage-test.js?v=28"></script>
 <script src="ecw-checklists.js?v=20261121-ergaenzen"></script>
-<script src="ecw-hauptprogramm-v2956.js?v=3.1.207.111226"></script>
-<script src="js/ecw-ungespeichert.js?v=3.1.207.111226"></script>
-<script src="js/ecw-whiteboard-status.js?v=3.1.207.111226"></script>
-<script src="js/dokumente-drucken.js?v=3.1.207.111226"></script>
-<script src="js/ecw-montags-solo.js?v=3.1.82"></script>
+<script src="ecw-hauptprogramm-v2956.js?v=3.1.208.111226"></script>
+<script src="js/ecw-ungespeichert.js?v=3.1.208.111226"></script>
+<script src="js/ecw-whiteboard-status.js?v=3.1.208.111226"></script>
+<script src="js/dokumente-drucken.js?v=3.1.208.111226"></script>
+<script src="js/ecw-montags-solo.js?v=3.1.208.111226"></script>
 <script src="js/ecw-rangliste-2025-26.js?v=3.1.118"></script>
-<script src="js/ecw-rangliste.js?v=3.1.207.111226"></script><script src="js/ecw-sicherung-erinnerung.js?v=3.1.207.111226"></script>
+<script src="js/ecw-rangliste.js?v=3.1.208.111226"></script><script src="js/ecw-sicherung-erinnerung.js?v=3.1.208.111226"></script>
 <script src="ecw-onedrive-store.js?v=onedrive-2"></script>
 <script src="ecw-onedrive-ordner.js?v=1"></script>
 <script src="js/ecw-onedrive.js?v=3.1.106"></script>
-<script src="js/ecw-ergebnis-assistent.js?v=3.1.207.111226"></script>
+<script src="js/ecw-ergebnis-assistent.js?v=3.1.208.111226"></script>
 <script src="js/ecw-meisterschaft-ergebnis.js?v=3.1.202"></script>
 
 <div id="teamTouchDragGhost"><img id="teamTouchDragGhostImg" alt=""></div>
@@ -407,7 +407,7 @@ if (window.self !== window.top && new URLSearchParams(location.search).get('smar
 
     <!-- VERGANGENE TURNIERE (Archiv) -->
     <section id="tv_viewVergangene" class="hidden">
-      <span class="back-link" id="tv_backFromVergangene">&larr; Zurück zu Turniere</span>
+      <span class="back-link" id="tv_backFromVergangene">Zurück</span>
       <div class="card">
         <h2>Vergangene Turniere</h2>
         <div class="meta">Turniere, deren Datum vor heute liegt (neueste zuerst). Zum Ansehen der Startliste und der Informationen anklicken.</div>
@@ -417,7 +417,7 @@ if (window.self !== window.top && new URLSearchParams(location.search).get('smar
 
     <!-- TURNIER DETAIL -->
     <section id="tv_viewTurnierDetail" class="hidden">
-      <span class="back-link" id="tv_backToTurniere">&larr; Zurück zu Turniere</span>
+      <span class="back-link" id="tv_backToTurniere">Zurück</span>
       <div class="card">
         <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;">
           <div>
@@ -583,7 +583,7 @@ if (window.self !== window.top && new URLSearchParams(location.search).get('smar
 </div>
 
 </div></div>
-<script src="js/turnierverwaltung-integration.js?v=ecw18-veroeffentlichung-vorbereitung"></script>
+<script src="js/turnierverwaltung-integration.js?v=3.1.208.111226"></script>
 
 
 <div id="tpTournamentEvalModal" class="hidden" onclick="if(event.target===this)closeTpTournamentEvaluation()">
@@ -616,9 +616,9 @@ if (window.self !== window.top && new URLSearchParams(location.search).get('smar
     </div>
   </div>
 </div>
-<script src="systemeinstellungen.js?v=3.1.207.111226"></script>
+<script src="systemeinstellungen.js?v=3.1.208.111226"></script>
 <script src="js/admin-menu-design.js?v=2.9.29"></script>
-<script src="js/versammlungen-firebase.js?v=2.9.54"></script><script src="ecw-vs-teilnahmen-bridge.js?v=1"></script><script src="ecw-vs-mobile-merge.js?v=auto-2"></script><script src="ecw-vs-mobile-inbox-bridge.js?v=auto-2"></script><script src="js/ecw-technik-config.js?v=20261114a"></script><script src="js/ecw-technik-bridge.js?v=20261114a"></script><script src="js/ecw-temperaturen.js?v=20261116-luftfeuchte"></script><script src="js/ecw-startleiste.js?v=20261116-kalender"></script><script src="js/ecw-qr-code.js?v=1"></script><script src="js/ecw-aktivierung.js?v=2"></script><script src="ecw-smartphone-einstellungen.js?v=3.1.168"></script>
+<script src="js/versammlungen-firebase.js?v=2.9.54"></script><script src="ecw-vs-teilnahmen-bridge.js?v=1"></script><script src="ecw-vs-mobile-merge.js?v=auto-2"></script><script src="ecw-vs-mobile-inbox-bridge.js?v=auto-2"></script><script src="js/ecw-technik-config.js?v=20261114a"></script><script src="js/ecw-technik-bridge.js?v=20261114a"></script><script src="js/ecw-temperaturen.js?v=20261116-luftfeuchte"></script><script src="js/ecw-startleiste.js?v=20261116-kalender"></script><script src="js/ecw-qr-code.js?v=1"></script><script src="js/ecw-qr-anmeldung.js?v=3.1.208.111226"></script><script src="js/ecw-aktivierung.js?v=2"></script><script src="ecw-smartphone-einstellungen.js?v=3.1.208.111226"></script>
 <script>
 function openECWHallActivity(preview=false){
   if(isWhiteboardUser() || (appPermissions.admin!==true && appPermissions.heizung!==true) || (!firebaseAuthUser && currentUser!=='admin')){

@@ -761,6 +761,7 @@ $('correction').onclick=()=>{correctionMode=!correctionMode;render();if(!$('wbVi
 
 window.addEventListener('resize',()=>{if(!$('wbView').classList.contains('hidden'))fitWhiteboardNames()});
 document.addEventListener('fullscreenchange',()=>{if(!$('wbView').classList.contains('hidden'))requestAnimationFrame(fitWhiteboardNames)});
+/* V3.1.208: eingebettet (Turnierauswertung) gibt es dort den Zurück-Knopf – hier keinen zweiten */try{if(window.parent!==window)$('back').style.display='none';}catch(e){}
 $('fullscreen').onclick=()=>{if(!document.fullscreenElement)document.documentElement.requestFullscreen?.();else document.exitFullscreen?.()};$('back').onclick=()=>{try{if(window.parent!==window && typeof window.parent.showHome==='function'){window.parent.showHome();return}}catch(e){} if(history.length>1)history.back();else location.href='turnierauswertung.html'};
 
 // V2.2: Firebase-Turnierarchiv. Daten werden nicht beim bloßen Rendern oder Laden gedruckt.

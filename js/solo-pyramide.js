@@ -466,7 +466,7 @@ function getPlayerVacationData(name){
 }
 
 window.returnToMainMenu = function(){
-  if(confirm("Möchtest du das Programm beenden und zum Hauptmenü zurückkehren?")) {
+  if(confirm("Möchtest du das Programm beenden und zum Startmenü zurückkehren?")) {
     if(window.parent !== window){
       try{
         // Smartphone-Mitgliederbereich: zurück ins Menü.
@@ -1226,7 +1226,7 @@ window.showInfo = function(){
   modal(`
     <h2 style="margin-top:0;">Information</h2>
     <div style="font-size:14px;line-height:1.5;">${infoHtml}</div>
-    <button class="btn" style="margin-top:14px;" onclick="closeM(); render();">← Zurück zur Pyramide</button>
+    <button class="btn" style="margin-top:14px;" onclick="closeM(); render();">Zurück</button>
   `);
 }
 

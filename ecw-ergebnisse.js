@@ -123,9 +123,9 @@ function renderPublic(){
  const titleClass=showTopHeading?'':' class="ecw-diagonal-title"';
  const shellClass=showTopHeading?'er-public-shell er-content-shell':'er-public-shell';
  const heading='<header class="er-public-heading '+headingClass+'"><h1'+titleClass+'>'+esc(n.t)+'</h1>'+
-  (previewMode?button('Zurück zur Verwaltung','previewBack()','er-preview-back'):'')+'</header>';
+  '</header>';
  const backNav='<nav class="er-bottom" aria-label="Zurück">'+
-  button('Eine Ebene nach oben','back()','',!path.length)+button('Zurück zum Startmenü','home()')+'</nav>';
+  button('Zurück','back()','',!path.length)+(previewMode?button('Zurück zur Verwaltung','previewBack()','er-preview-back'):button('Zurück zum Startmenü','home()'))+'</nav>';
 
  if(gallery){
   d.innerHTML='<div class="'+shellClass+'">'+heading+

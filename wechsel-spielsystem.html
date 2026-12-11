@@ -3,7 +3,7 @@
 <!-- Wechsel Spielsystem (Duo-/Trio Wechselsystem) – in die Vereinsverwaltung übernommen (V2.6, Vereinsverwaltung 3.1.188).
      Speicherung: Firebase wechselSpielsystem/aktuell (laufendes Turnier) und wechselSpielsystem/archiv-JJJJMMTT-hhmmss (beendete Turniere),
      Zugriff: angemeldete Benutzer der Vereinsverwaltung und Konto „Informationssystem“. Ohne Anmeldung nur Zwischenspeicher im Browser. -->
-<script src="ecw-site-base.js?v=3.1.207.111226"></script>
+<script src="ecw-site-base.js?v=3.1.208.111226"></script>
 <script src="https://www.gstatic.com/firebasejs/12.1.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/12.1.0/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/12.1.0/firebase-firestore-compat.js"></script><style>html,body{margin:0;min-height:100%;background:#151618;color:#fff;font-family:Arial,sans-serif}</style></head><body>
@@ -530,6 +530,8 @@ el('ecw-edit').onclick=()=>{sel.replaceChildren();results.forEach((r,ri)=>r.forE
 el('ecw-draw').onclick=()=>{const chosen=[...el('ecw-players').querySelectorAll('.player-field')].map(f=>{let s=f.querySelector('select');return(s.value==='__manual'?f.querySelector('input').value:s.value).trim()});const error=el('ecw-setup-error');if(chosen.some(n=>!n)){error.textContent='Bitte alle '+cfg.size+' Spieler auswählen.';return}if(new Set(chosen.map(n=>n.toLocaleLowerCase('de'))).size!==cfg.size){error.textContent='Jeder Spieler darf nur einmal teilnehmen.';return}error.textContent='';for(let i=chosen.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[chosen[i],chosen[j]]=[chosen[j],chosen[i]]}names=chosen;drawSchedule();view('schedule')};
 el('ecw-setup-back').onclick=()=>view('setup');el('ecw-print').onclick=()=>window.print();el('ecw-start').onclick=()=>{round=0;results=cfg.plan.map(r=>Array(r.length).fill(null));finalShown=false;startedAt=new Date();view('game')};el('ecw-mode').onchange=setMode;
 el('ecw-results-open').onclick=()=>view('result');
+/* V3.1.208: eingebettet in die Vereinsverwaltung gibt es außen „Zurück zum Startmenü“ – kein zweiter Zurück-Knopf */
+try{if(window.parent!==window)el('ecw-back').style.display='none';}catch(e){}
 el('ecw-back').onclick=()=>{try{if(window.parent!==window){window.parent.postMessage({type:'ecw-close-external'},location.origin);return}}catch(e){}location.href='index.html'};
 // Zweimal tippen zum Bestätigen (am Whiteboard ohne Browser-Dialog)
 function askOnce(button,question){if(button.dataset.ask==='1'){delete button.dataset.ask;button.classList.remove('ask');return true}

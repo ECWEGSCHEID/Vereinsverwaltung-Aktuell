@@ -215,7 +215,7 @@
       if (backBtn) backBtn.style.display = cupLevel ? 'block' : 'none';
       if (backBtn) {
         if (id === 'view-match' || id === 'view-table' || id === 'view-groups' || id === 'view-ko') {
-          backBtn.textContent = '← Zurück';
+          backBtn.textContent = 'Zurück';
           backBtn.onclick = () => {
             if (id === 'view-table') {
               const detail = document.getElementById('playerMatchesContainer');
@@ -228,7 +228,7 @@
             }
           };
         } else {
-          backBtn.textContent = '↩️ Zurück zum Startmenü';
+          backBtn.textContent = 'Zurück zum Startmenü';
           backBtn.onclick = goBackToStartMenu;
         }
       }

@@ -397,8 +397,8 @@ function startseiteVorschau(){
   let b=el('ecwBackFromPreview');
   if(!b){
     b=document.createElement('button');b.id='ecwBackFromPreview';b.type='button';b.setAttribute('data-ecw-notext','');
-    b.textContent='← Zurück zu den Systemeinstellungen (Vorschau)';
-    b.style.cssText='position:fixed;top:12px;right:12px;z-index:2147483647;background:#20242c;color:white;padding:13px 20px;border:2px solid #fff;border-radius:10px;cursor:pointer;box-shadow:0 2px 12px #000';
+    b.textContent='Zurück zur Verwaltung';
+    b.style.cssText='position:fixed;bottom:18px;right:18px;z-index:2147483647;background:#20242c;color:white;padding:13px 20px;border:2px solid #fff;border-radius:10px;cursor:pointer;box-shadow:0 2px 12px #000';
     document.body.appendChild(b);
   }
   b.hidden=false;

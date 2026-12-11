@@ -2385,3 +2385,7 @@ span.tp-result-open{cursor:default}
 /* V3.1.174: leere Spielerplätze (z. B. Duo) halten die Spalten bündig – nur in der breiten Ansicht */
 .tp-row-empty{display:none}
 @media(min-width:1101px){#tournamentPlanner .tp-row.tp-row-empty{display:flex;visibility:hidden}}
+
+/* V3.1.208: einheitliche Zurück-Knöpfe – immer rechts unten */
+.ecw-zurueck-unten{position:fixed!important;right:25px;bottom:20px;z-index:26000;min-width:210px;box-shadow:0 3px 12px rgba(0,0,0,.35)}
+#adminMain:has(.ecw-zurueck-unten){padding-bottom:80px}

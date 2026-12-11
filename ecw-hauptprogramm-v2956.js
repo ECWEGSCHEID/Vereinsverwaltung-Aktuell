@@ -1009,7 +1009,8 @@ function updateWhiteboardKioskUI(){
  const loginBtn=document.getElementById('shUserLogin');
  if(loginBtn){
    loginBtn.hidden=false;
-   loginBtn.textContent=publicWb?'Benutzer anmelden':'Neuen Benutzer anmelden';
+   // V3.1.208: am Whiteboard nur noch per QR-Code und Handy (js/ecw-qr-anmeldung.js)
+   loginBtn.textContent='Verwaltungsmenü öffnen';
  }
 }
 function isWhiteboardUser(){
@@ -1270,7 +1271,7 @@ function openBackupFromUserRights(){
  if(appPermissions.admin!==true)return;
  renderBackupAdmin();
  const root=document.getElementById('adminMain');
- if(root){const b=document.createElement('button');b.type='button';b.textContent='← Zurück zu Benutzer, Rechte und Datensicherung';b.onclick=openUserRightsAdmin;b.style.marginBottom='12px';root.prepend(b);}
+ if(root){const b=document.createElement('button');b.type='button';b.textContent='Zurück';b.className='ecw-zurueck-unten';b.onclick=openUserRightsAdmin;root.append(b);}
 }
 function openNewFirebaseUserHelp(){
  if(!appPermissions.admin)return;
@@ -1287,7 +1288,7 @@ async function loadUserRightsAdmin(){
     rows.sort((a,b)=>accountName(a).localeCompare(accountName(b),'de'));
     const loggedIn=firebaseAuthUser?.email||'';
     el.innerHTML='<p class="small">Angemeldet: <b>'+esc(firebaseAuthUser?.displayName||loggedIn||'–')+'</b>. Nachfolgend die in Firestore verfügbaren Benutzerprofile ('+rows.length+').</p>'+
-      (rows.map(u=>'<div class="card" style="margin-top:10px"><div><b>Benutzername: '+esc(accountName(u)||'Nicht hinterlegt')+'</b></div><div class="small">'+esc(u.email||'Keine E-Mail im Profil')+' · Rolle: '+esc(u.admin?'Administrator':u.whiteboard?'Whiteboard':'Benutzer')+'</div><div class="row" style="gap:8px;flex-wrap:wrap;align-items:flex-end;margin:8px 0"><label class="small" style="flex:1 1 180px">Benutzername<input type="text" maxlength="80" data-profile-name="'+esc(u.id)+'" value="'+esc(u.username||u.userName||u.benutzername||u.name||'')+'" style="width:100%"></label><label class="small" style="flex:2 1 240px">E-Mail<input type="email" maxlength="120" data-profile-mail="'+esc(u.id)+'" value="'+esc(u.email||'')+'" style="width:100%"></label><button type="button" onclick="saveUserProfile(\''+esc(u.id)+'\')">Speichern</button></div><details open><summary class="small" style="cursor:pointer">Berechtigungen für diesen Benutzer</summary><div class="small">UID: '+esc(u.id)+'</div><label><input type="checkbox" '+(u.whiteboard?'checked':'')+' onchange="changeUserPermission(\''+esc(u.id)+'\',\'whiteboard\',this.checked)"> Whiteboard</label><label style="display:block;margin-top:8px"><input type="checkbox" '+(u.admin?'checked':'')+' onchange="changeUserPermission(\''+esc(u.id)+'\',\'admin\',this.checked)"> Administrator</label><div class="perm-apps">'+Object.entries(APP_PERMISSIONS).map(([k,n])=>'<label><input type="checkbox" '+(u[k]?'checked':'')+' '+(u.admin?'disabled':'')+' onchange="changeUserPermission(\''+esc(u.id)+'\',\''+k+'\',this.checked)"> '+esc(n)+'</label>').join('')+'</div></details></div>').join('')||'<p class="small">Keine Firestore-Benutzerprofile abrufbar. Das ist keine vollständige Firebase-Authentication-Benutzerliste.</p>');
+      (rows.map(u=>'<div class="card" style="margin-top:10px"><div><b>Benutzername: '+esc(accountName(u)||'Nicht hinterlegt')+'</b></div><div class="small">'+esc(u.email||'Keine E-Mail im Profil')+' · Rolle: '+esc(u.admin?'Administrator':u.whiteboard?'Whiteboard':'Benutzer')+'</div><div class="row" style="gap:8px;flex-wrap:wrap;align-items:flex-end;margin:8px 0"><label class="small" style="flex:1 1 180px">Benutzername<input type="text" maxlength="80" data-profile-name="'+esc(u.id)+'" value="'+esc(u.username||u.userName||u.benutzername||u.name||'')+'" style="width:100%"></label><label class="small" style="flex:2 1 240px">E-Mail<input type="email" maxlength="120" data-profile-mail="'+esc(u.id)+'" value="'+esc(u.email||'')+'" style="width:100%"></label><button type="button" onclick="saveUserProfile(\''+esc(u.id)+'\')">Speichern</button></div><details open><summary class="small" style="cursor:pointer">Berechtigungen für diesen Benutzer</summary><div class="small">UID: '+esc(u.id)+'</div><label><input type="checkbox" '+(u.whiteboard?'checked':'')+' onchange="changeUserPermission(\''+esc(u.id)+'\',\'whiteboard\',this.checked)"> Whiteboard</label><label style="display:block;margin-top:8px"><input type="checkbox" '+(u.admin?'checked':'')+' onchange="changeUserPermission(\''+esc(u.id)+'\',\'admin\',this.checked)"> Administrator</label><div class="perm-apps">'+Object.entries(APP_PERMISSIONS).map(([k,n])=>'<label><input type="checkbox" '+(u[k]?'checked':'')+' '+(u.admin?'disabled':'')+' onchange="changeUserPermission(\''+esc(u.id)+'\',\''+k+'\',this.checked)"> '+esc(n)+'</label>').join('')+'</div>'+ecwQrRechteHtml(u)+'</details></div>').join('')||'<p class="small">Keine Firestore-Benutzerprofile abrufbar. Das ist keine vollständige Firebase-Authentication-Benutzerliste.</p>');
   };
   try{
     const snap=await firestoreDb.collection('users').get();
@@ -1308,6 +1309,21 @@ async function saveUserProfile(uid){
   if(email&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){alert('Bitte eine gültige E-Mail-Adresse eingeben.');return;}
   try{await saveUserPermissions(uid,{username,email});showToast('Benutzerdaten gespeichert');await loadUserRightsAdmin()}
   catch(e){alert('Benutzerdaten konnten nicht gespeichert werden: '+(e.message||e))}
+}
+// V3.1.208: Handy-Freigaben per QR-Code – getrennt für Lichtsteuerung und Verwaltungsmenü.
+// Verwaltungsmenü: ohne eigene Einstellung erlaubt, wenn der Benutzer Bearbeitungsrechte hat.
+const ECW_QR_KEINE_RECHTE=['whiteboard','licht','qrVerwaltung','admin'];
+function ecwQrVerwaltungErlaubt(u){
+ if(!u||u.whiteboard===true)return false;
+ if(u.admin===true||u.qrVerwaltung===true)return true;
+ return u.qrVerwaltung!==false&&Object.entries(u).some(([k,v])=>v===true&&!/View$/.test(k)&&!ECW_QR_KEINE_RECHTE.includes(k));
+}
+function ecwQrRechteHtml(u){
+ const id=esc(u.id),dis=u.admin?'disabled':'',wb=u.whiteboard===true;
+ return '<div class="perm-apps" style="margin-top:10px;padding-top:8px;border-top:1px solid rgba(255,255,255,.15)"><div class="small" style="font-weight:700;margin-bottom:4px">📱 Handy-Freigaben per QR-Code (Fingerabdruck)</div>'
+  +'<label><input type="checkbox" '+(u.admin||u.licht?'checked':'')+' '+(dis||(wb?'disabled':''))+' onchange="changeUserPermission(\''+id+'\',\'licht\',this.checked)"> 💡 Lichtsteuerung am Whiteboard freigeben</label>'
+  +'<label><input type="checkbox" '+(ecwQrVerwaltungErlaubt(u)?'checked':'')+' '+(dis||(wb?'disabled':''))+' onchange="changeUserPermission(\''+id+'\',\'qrVerwaltung\',this.checked)"> 🔐 Verwaltungsmenü per Handy öffnen</label>'
+  +'</div>';
 }
 async function changeUserPermission(uid,key,value){
   if(!appPermissions.admin)return;
@@ -1367,6 +1383,12 @@ function adminPreviewOpen(kind){
 }
 let userSwitchPending=false;
 async function switchUserLogin(){
+ // V3.1.208: Whiteboard → Verwaltungsmenü nur per QR-Code und Handy (Fingerabdruck), kein Kennwort am großen Bildschirm.
+ if(window.ECWQrAnmeldung){
+   if(ECWQrAnmeldung.aktiv()&&firebaseAuthUser&&!isWhiteboardUser()){window.__adminPreviewMode=false;showView('admin');return;}
+   const kiosk=typeof isWhiteboardKioskAccount==='function'&&isWhiteboardKioskAccount();
+   if(isPublicWhiteboardMode()||isWhiteboardUser()||kiosk){ECWQrAnmeldung.start();return;}
+ }
  window.__ecwAdminHomeReturn=false;
  if(isPublicWhiteboardMode()){
    try{
@@ -1804,6 +1826,17 @@ function ecwRebaseLocalTournamentUrl(value){
  }catch(e){return value;}
 }
 var shOpen=-1;
+// V3.1.208: StockTV-Seiten (http://stocktvN.fritz.box) lassen sich nicht in die https-Vereinsverwaltung einbetten.
+// Sie öffnen sich deshalb im selben Fenster über eine kleine Seite auf dem Raspberry Pi (Dienst ecw-web)
+// mit großem „Zurück“-Knopf – kein zweites Fenster, kein falsches X.
+const ECW_STOCKTV_SEITE='http://ecwdruckserver.fritz.box:8090/stocktv.html';
+function ecwIstStockTv(u){try{const x=new URL(u);return x.protocol==='http:'&&/^stocktv[1-9]\.fritz\.box$/i.test(x.hostname);}catch(e){return false;}}
+function ecwStockTvOeffnen(u,titel){
+ const back=new URL(location.href);back.hash='';
+ const z=new URL(ECW_STOCKTV_SEITE);
+ z.searchParams.set('url',u);z.searchParams.set('titel',String(titel||'Stock TV').replace(/\n/g,' '));z.searchParams.set('zurueck',back.href);
+ location.href=z.href;
+}
 function shMakeBtn(b,idx){
  try{
   b=b||{};
@@ -1856,6 +1889,9 @@ function shMakeBtn(b,idx){
     }else{
       a.onclick=e=>{e.preventDefault();openExternalPage(u,b.t);};
     }
+   }else if(ecwIstStockTv(u)){
+    // V3.1.208: StockTV (nur http im Hallennetz) im selben Fenster über die Pi-Seite mit Zurück-Knopf
+    a.onclick=e=>{e.preventDefault();ecwStockTvOeffnen(u,b.t);};
    }else if(shouldEmbedExternal(u,b.t)){
     // V2.9.3: Die gespeicherte Link-Einstellung gilt auch fuer angemeldete
     // Whiteboards. Einbettung darf nicht durch die Benutzerrolle ueberschrieben werden.
@@ -2110,7 +2146,20 @@ function shInternalHash(u){let x;try{x=new URL(u,location.href)}catch(e){return 
 function shGo(h){/* Verwaltungskontext beim Wechsel in ein Startseiten-Untermenü erhalten */try{history.replaceState(null,'',location.pathname+location.search+h)}catch(e){}
  if(window.__directRouteV1248)window.__directRouteV1248()}
 window.addEventListener('hashchange',()=>{try{if(window.__directRouteV1248)window.__directRouteV1248()}catch(e){}});
-function shUpdateBack(){const g=document.getElementById('shGear');if(g){const visible=!!(window.__ecwAdminHomeReturn&&firebaseAuthUser&&appPermissions.admin===true&&!isWhiteboardUser()&&!isPublicWhiteboardMode());g.style.display=visible?'block':'none';g.hidden=!visible;}}
+function shUpdateBack(){const g=document.getElementById('shGear');if(g){const visible=!!(window.__ecwAdminHomeReturn&&firebaseAuthUser&&appPermissions.admin===true&&!isWhiteboardUser()&&!isPublicWhiteboardMode());g.style.display=visible?'block':'none';g.hidden=!visible;}ecwBackLabels();}
+// V3.1.208: einheitliche Zurück-Knöpfe – „Zurück zum Startmenü“ (zur Startseite), „Zurück zur Verwaltung“
+// (in der Vorschau aus dem Verwaltungsmenü), „Zurück“ (eine Ebene). Immer rechts unten.
+function ecwBackLabels(){
+ try{
+  const adminRet=!!(window.__ecwAdminHomeReturn&&firebaseAuthUser&&appPermissions.admin===true&&!isWhiteboardUser()&&!isPublicWhiteboardMode());
+  const zurVerwaltung=adminRet||!!window.__adminPreviewMode;
+  document.querySelectorAll('.view .bottom button[onclick^="returnToPowerPoint"]').forEach(b=>{b.textContent=zurVerwaltung?'Zurück zur Verwaltung':'Zurück zum Startmenü';});
+  const sub=document.getElementById('shSubReturn'),sb=sub?.querySelector('button'),g=document.getElementById('shGear');
+  if(sb){if(adminRet){sb.textContent='Zurück zur Verwaltung';sb.onclick=returnToPowerPoint;}else{sb.textContent='Zurück zum Startmenü';sb.onclick=closeStartSubmenu;}}
+  // In der Vorschau mit geöffnetem Untermenü nur EIN Knopf (statt zwei übereinander)
+  if(g&&adminRet&&sub&&!sub.hidden){g.hidden=true;g.style.display='none';}
+ }catch(e){console.warn('Zurück-Knöpfe',e);}
+}
 function shFullscreen(){if(isWhiteboardUser()||isWhiteboardKioskAccount()){enterPresentationFullscreen();return;}const d=document,e=d.documentElement;if(d.fullscreenElement||d.webkitFullscreenElement)(d.exitFullscreen||d.webkitExitFullscreen).call(d);else(e.requestFullscreen||e.webkitRequestFullscreen).call(e)}
 function shImg(file){return new Promise((res,rej)=>{const r=new FileReader();r.onerror=rej;r.onload=()=>{const im=new Image();im.onerror=rej;im.onload=()=>{const s=Math.min(1,1920/im.width),c=document.createElement('canvas');c.width=Math.round(im.width*s);c.height=Math.round(im.height*s);c.getContext('2d').drawImage(im,0,0,c.width,c.height);res(c.toDataURL('image/jpeg',.85))};im.src=r.result};r.readAsDataURL(file)})}
 function shLink(){return getBaseUrl()+'#startseite'}
@@ -2974,7 +3023,7 @@ function soloPyramidePreviewUrl(){
 function soloPyramideSetAdminReturnButton(){
  const b=document.querySelector('#ecwExternalHomeBar button');
  if(b){
-   b.textContent='← Zurück zur Verwaltung';
+   b.textContent='Zurück zur Verwaltung';
    b.onclick=returnToAdminManagementView;
  }
 }
@@ -3043,7 +3092,7 @@ function renderInternalCupAdmin(){
  a.classList.remove('mv-mode');
  a.innerHTML='<div class="row" style="justify-content:space-between;align-items:center;margin-bottom:10px">'
   +'<div><h2 style="margin:0">Interne Cups</h2><div class="small">Cupauswertung, Doppel KO System, Solo Pyramide und weitere Auswertungen zentral in der Vereinsverwaltung · keine zweite Anmeldung erforderlich.</div></div>'
-  +'<button type="button" onclick="returnToAdminManagementView()">← Zurück zur Verwaltung</button></div>'
+  +'</div>'
   +'<div class="card"><div class="row" style="justify-content:space-between;align-items:center;gap:8px"><h3 style="margin:0">Cups</h3><button type="button" class="primary" onclick="openCupSingle()">➕ Neuen Cup hinzufügen</button></div>'
   +'<p class="small" style="margin:4px 0 8px">Jeder Cup hat seinen eigenen Bereich: Ergebnisse, Historie, Druck und Verwaltung nur für diesen Cup.</p><div class="ovmenu" id="icCupButtons"><div class="small">Cups werden geladen …</div></div></div>'
   +'<div class="card" style="margin-top:14px"><h3>Weitere Bereiche</h3><div class="ovmenu">'
@@ -3523,7 +3572,7 @@ async function openExternalPage(value,title){
 function setExternalReturnButton(){
  const b=document.querySelector('#ecwExternalHomeBar button');if(!b)return;
  const backToAdmin=externalPreviousView==='admin' && !!firebaseAuthUser && appPermissions.admin===true;
- b.textContent=document.getElementById('externalPage')?.classList.contains('ecw-reservation-embed')?'← Zurück zum Startmenü':(backToAdmin?'← Zurück zur Verwaltung':'← Zurück zum Startmenü');
+ b.textContent=document.getElementById('externalPage')?.classList.contains('ecw-reservation-embed')?'Zurück zum Startmenü':(backToAdmin?'Zurück zur Verwaltung':'Zurück zum Startmenü');
  b.onclick=document.getElementById('externalPage')?.classList.contains('ecw-reservation-embed')?function(){externalPreviousView='startseite';closeExternalPage();}:closeExternalPage;
 }
 function backExternalPrevious(){
@@ -3585,6 +3634,10 @@ function showView(id){
  try{closeInvitationZoom()}catch(e){}
  if(id!=='news'){try{stopNews()}catch(e){}}
  if(id==='admin' && !firebaseAuthUser && currentUser!=='admin'){ showView('login'); return; }
+ if(id==='login'&&loginPurpose!=='planner'&&window.ECWQrAnmeldung){
+   // V3.1.208: Anmeldung für das Verwaltungsmenü zuerst per QR-Code und Handy (am PC mit Kennwort als Ausweichweg)
+   setTimeout(()=>{if(document.getElementById('login')?.classList.contains('active'))ECWQrAnmeldung.start();},0);
+ }
  if(id==='login'){
    const emEl=document.getElementById('firebaseLoginEmail');
    if(emEl&&!emEl.value){try{emEl.value=localStorage.getItem('verein_admin_email')||''}catch(e){}}
@@ -3802,6 +3855,7 @@ function updateAdminPreviewBackButtons(){
 
  const mvb=document.getElementById('mvPreviewBack');
  if(mvb)mvb.hidden=!(preview&&document.getElementById('mitglieder')?.classList.contains('active'));
+ ecwBackLabels();
 }
 function returnToAdminManagementView(){
  window.__ecwAdminHomeReturn=false;
@@ -3836,6 +3890,8 @@ function returnToPowerPoint(){
 }
 async function logout(){
  window.__ecwAdminHomeReturn=false;
+ // V3.1.208: per QR-Code am Whiteboard angemeldet → zurück zum Whiteboard-Konto bzw. zur öffentlichen Ansicht
+ if(window.ECWQrAnmeldung&&ECWQrAnmeldung.aktiv()){await ECWQrAnmeldung.zurueck('abmelden');return;}
  if(isWhiteboardKioskAccount()){
    showView('startseite');
    return;
@@ -7762,8 +7818,7 @@ function renderTurnierWirtschaftlichkeitAdmin(){
   const a=document.getElementById('adminMain');
   if(!a)return;
   a.innerHTML='<div class="row" style="align-items:center;justify-content:space-between;gap:12px;margin-bottom:10px;flex-wrap:wrap">'
-    +'<h2 style="margin:0">Turnierwirtschaftlichkeit und Helfer</h2>'
-    +'<button type="button" onclick="renderAdminMenuLanding()">← Zurück zur Verwaltung</button></div>'
+    +'<h2 style="margin:0">Turnierwirtschaftlichkeit und Helfer</h2></div>'
     +'<iframe id="twAdminFrame" title="Turnierwirtschaftlichkeit und Helfer EC Wegscheid" src="turnierwirtschaftlichkeit.html?v='+encodeURIComponent((document.getElementById('appVersion')?.textContent.match(/\d[\d.]*/)||['1'])[0])+'" '
     +'style="width:100%;height:calc(100vh - 185px);min-height:690px;border:1px solid rgba(255,255,255,.28);border-radius:12px;background:#16080b" '
     +'loading="eager" referrerpolicy="same-origin"></iframe>';
@@ -7774,8 +7829,7 @@ function renderFinanzverwaltungAdmin(){
   const a=document.getElementById('adminMain');
   if(!a)return;
   a.innerHTML='<div class="row" style="align-items:center;justify-content:space-between;gap:12px;margin-bottom:10px;flex-wrap:wrap">'
-    +'<h2 style="margin:0">Finanzverwaltung</h2>'
-    +'<button type="button" onclick="renderAdminMenuLanding()">← Zurück zur Verwaltung</button></div>'
+    +'<h2 style="margin:0">Finanzverwaltung</h2></div>'
     +'<iframe id="fiAdminFrame" title="Finanzverwaltung EC Wegscheid" src="finanzverwaltung.html?v='+encodeURIComponent((document.getElementById('appVersion')?.textContent.match(/\d[\d.]*/)||['1'])[0])+'" '
     +'style="width:100%;height:calc(100vh - 185px);min-height:690px;border:1px solid rgba(255,255,255,.28);border-radius:12px;background:#16080b" '
     +'loading="eager" referrerpolicy="same-origin" allow="clipboard-write"></iframe>';
@@ -7862,7 +7916,7 @@ function adminSection(s){
   a.innerHTML='<div class="zr-admin"><div class="zr-bar"><h2>Zeitungsberichte</h2>'+saveBtn
    +'<label class="zr-add">📰 Berichte hinzufügen<input id="zrfiles" type="file" multiple accept="application/pdf,.pdf,.png,.bmp,.jpg,.jpeg,image/png,image/bmp,image/jpeg" onchange="savePressReportFiles()"></label>'
    +'<button type="button" onclick="pressFindDuplicates()">Doppelte suchen</button>'
-   +'<button type="button" onclick="returnToAdminManagementView()">← Zurück</button></div>'
+   +'</div>'
    +'<div id="zrDupResult"></div><div id="firebasePressReportInfo" class="small"></div>'
    +'<div class="small zr-help">So erscheinen die Berichte auf der Startseite. Kachel ziehen und auf einer anderen ablegen, um die Reihenfolge zu ändern; ⋯ für Zuschneiden, Paar trennen oder Löschen. Danach Speichern.</div>'
    +'<div id="tAdminPreview" class="zr-pages"></div><div id="tAdminList" hidden></div>'
@@ -9148,14 +9202,14 @@ function ecwReservationAdmin(){
  
  '<button type="button" onclick="ecwReservationLoginAsInfosystem()">Als Informationssystem anmelden</button>'+
  
- '<button type="button" onclick="renderAdminMenuLanding()">← Zurück zur Verwaltung</button></div></div>'+
+ '</div></div>'+
  '<iframe id="ecwReservationAdminFrame" title="Reservierungssystem" src="'+ecwReservationAdminUrl()+'" loading="eager" style="border:1px solid #777;background:#fff"></iframe></div>';
 }
 // Namensvergleich (Test) als eigene Ansicht
 function ecwReservationCompareView(){
  const a=document.getElementById('adminMain');if(!a)return;
  document.getElementById('admin')?.classList.remove('meeting-wide');a.classList.remove('meeting-mode');
- a.innerHTML='<div class="row" style="justify-content:space-between;align-items:center;margin-bottom:10px"><h2 style="margin:0">Reservierungssystem – Namen vergleichen</h2><button type="button" onclick="ecwReservationAdmin()">← Zurück zur Reservierung</button></div>'+
+ a.innerHTML='<div class="row" style="justify-content:space-between;align-items:center;margin-bottom:10px"><h2 style="margin:0">Reservierungssystem – Namen vergleichen</h2><button type="button" class="ecw-zurueck-unten" onclick="ecwReservationAdmin()">Zurück</button></div>'+
  '<div class="card"><h3>Mitglieder mit Spielerliste vergleichen (Test)</h3>'+
  '<p>Füge die Namen aus dem Reservierungssystem ein – ein Name pro Zeile, oder importiere eine CSV-/TXT-Datei. Der Vergleich verwendet die vorhandene Terminplaner-Spielerliste. Er verändert keine Daten.</p>'+
  '<input type="file" id="ecwReservationNamesFile" accept=".csv,.txt,text/plain,text/csv" onchange="ecwReservationImportNames(this)">'+
@@ -9209,7 +9263,7 @@ function renderVersammlungenAdmin(){
  const a=document.getElementById('adminMain');if(!a)return;
  // V3.1.137: neben dem Menü; Vollbild über „⛶ Vollbild“ in der Kopfzeile
  a.classList.remove("meeting-mode");
- a.innerHTML='<div class="ecw-embed"><div class="row" style="justify-content:space-between;align-items:center;margin-bottom:10px;flex:none"><h2 style="margin:0">Versammlungen und Arbeitseinsätze</h2><button type="button" onclick="ecwReturnFromMeetings()">← Zurück zur Verwaltung</button></div><iframe id="vsAdminFrame" title="Versammlungen und Arbeitseinsätze" src="ecw-versammlungen-v2957.html?v=3.1.156.021226" style="border:1px solid #ffffff44;background:#16080b" loading="eager"></iframe></div>';
+ a.innerHTML='<div class="ecw-embed"><div class="row" style="justify-content:space-between;align-items:center;margin-bottom:10px;flex:none"><h2 style="margin:0">Versammlungen und Arbeitseinsätze</h2><button type="button" class="ecw-zurueck-unten" onclick="ecwReturnFromMeetings()">Zurück zur Verwaltung</button></div><iframe id="vsAdminFrame" title="Versammlungen und Arbeitseinsätze" src="ecw-versammlungen-v2957.html?v=3.1.156.021226" style="border:1px solid #ffffff44;background:#16080b" loading="eager"></iframe></div>';
 }
 
 window.addEventListener('message',function(event){if(event.data?.type!=='ECW_MEETING_ACCESS_REQUEST')return;const frame=document.getElementById('vsAdminFrame');if(!frame||event.source!==frame.contentWindow)return;let allowed=false;try{allowed=window.ecwCanUseVersammlungen()===true}catch(e){}event.source.postMessage({type:'ECW_MEETING_ACCESS_RESPONSE',allowed},event.origin==='null'?'*':event.origin)});
@@ -9227,3 +9281,6 @@ function ecwSetWide(on){
  ad.classList.toggle('ecw-wide',!!on);
 }
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&document.getElementById('admin')?.classList.contains('ecw-wide')&&!document.querySelector('dialog[open]'))ecwSetWide(false);});
+
+// V3.1.208: nach jedem Ansichtswechsel die Zurück-Knöpfe beschriften
+(function(){const orig=window.showView;if(typeof orig!=='function'||orig.__ecwBack)return;const wrap=function(){const r=orig.apply(this,arguments);try{ecwBackLabels()}catch(e){}return r};wrap.__ecwBack=true;window.showView=wrap;try{showView=wrap}catch(e){}})();

@@ -495,7 +495,7 @@ async function open(){
   if(!isAdmin())return toast('Die Vereinsrangliste ist nur für Administratoren.');
   const a=document.getElementById('adminMain');if(!a)return;
   css();
-  a.innerHTML='<div class="row" style="justify-content:space-between;align-items:center;margin-bottom:10px"><h2 style="margin:0">Vereinsrangliste</h2><button type="button" onclick="adminSection(\'ic\')">← Zurück zu Interne Cups</button></div><div id="rlRoot"></div>';
+  a.innerHTML='<div class="row" style="justify-content:space-between;align-items:center;margin-bottom:10px"><h2 style="margin:0">Vereinsrangliste</h2><button type="button" class="ecw-zurueck-unten" onclick="adminSection(\'ic\')">Zurück</button></div><div id="rlRoot"></div>';
   const root=a.querySelector('#rlRoot');root.addEventListener('change',onChange);root.addEventListener('click',onClick);
   cfg=null;msg='';render();
   try{await load();}catch(e){msg=e.message;render();return;}

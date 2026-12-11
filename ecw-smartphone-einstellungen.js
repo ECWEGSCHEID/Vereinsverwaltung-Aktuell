@@ -75,7 +75,7 @@
     frame.style.cssText = 'width:100%;height:100%;border:0';
     const back = document.createElement('button');
     back.type = 'button';
-    back.textContent = '← Zurück zum Hauptmenü';
+    back.textContent = 'Zurück zum Startmenü';
     back.style.cssText = 'min-height:54px;margin:8px 12px calc(8px + env(safe-area-inset-bottom,0px))';
     back.addEventListener('click', () => dialog.close());
     dialog.addEventListener('close', () => dialog.remove(), {once:true});

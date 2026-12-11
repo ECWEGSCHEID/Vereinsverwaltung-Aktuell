@@ -1056,8 +1056,7 @@ function renderTurnierverwaltungAdmin(){
  const a=document.getElementById('adminMain');
  if(!appPermissions.admin){a.innerHTML='<h2>Turnierverwaltung</h2><div class="card">Nur für Administratoren freigegeben.</div>';return}
  a.innerHTML='<div class="row" style="justify-content:space-between;align-items:center;margin-bottom:10px">'
-   +'<h2 style="margin:0">Turnierverwaltung</h2>'
-   +'<button type="button" onclick="returnToAdminManagementView()">← Zurück zur Verwaltung</button></div>'
+   +'<h2 style="margin:0">Turnierverwaltung</h2></div>'
    +'<div class="card small" style="margin-bottom:10px">Die Turnierverwaltung verwendet dieselbe Firebase-Anmeldung. Smartphone-Zugang und QR-Code findest du direkt in der Turnierverwaltung.</div>'
    +'<iframe title="Turnierverwaltung Admin" src="turnierverwaltung.html?v=2.5.2" style="width:100%;height:calc(100vh - 220px);min-height:620px;border:0;border-radius:10px;background:#fff"></iframe>';
 }

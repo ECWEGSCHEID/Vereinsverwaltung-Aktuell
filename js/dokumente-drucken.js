@@ -76,7 +76,7 @@ async function open(category,fromAdmin=false){
  previewFromAdmin=!!(fromAdmin && typeof firebaseAuthUser!=='undefined' && firebaseAuthUser && typeof isWhiteboardUser==='function' && !isWhiteboardUser() && typeof canViewApp==='function' && canViewApp('sh'));
  selected=category||null;
  const backButton=$('ecwDocsBackButton');
- if(backButton)backButton.textContent=previewFromAdmin?'Zurück zur Verwaltung':'Zurück zur Startseite';
+ if(backButton)backButton.textContent=previewFromAdmin?'Zurück zur Verwaltung':'Zurück zum Startmenü';
  if(typeof showView==='function')showView('druckdokumente');
  const box=$('ecwDocPublic');if(box)box.innerHTML='<div class="ecw-doc-card">Dokumente werden direkt vom Firebase-Server geladen …</div>';
  await load();
