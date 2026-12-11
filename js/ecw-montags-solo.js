@@ -401,7 +401,7 @@ async function open(){
   if(!isAdmin()){toast('Montags Solo ist nur für Administratoren freigegeben.');return;}
   const a=document.getElementById('adminMain');if(!a)return;
   css();
-  a.innerHTML='<div class="row" style="justify-content:space-between;align-items:center;margin-bottom:10px"><h2 style="margin:0">Montags Solo</h2><button type="button" class="ecw-zurueck-unten" onclick="adminSection(\'ic\')">Zurück</button></div><div id="msRoot"></div>';
+  a.innerHTML='<div class="row" style="justify-content:space-between;align-items:center;margin-bottom:10px"><h2 style="margin:0">Montags Solo</h2><button type="button" class="ecw-zb ecw-zurueck-unten" onclick="adminSection(\'ic\')">Eine Ebene zurück</button></div><div id="msRoot"></div>';
   const root=a.querySelector('#msRoot');
   root.addEventListener('click',onClick);root.addEventListener('change',onChange);
   state=null;lastError='';render();

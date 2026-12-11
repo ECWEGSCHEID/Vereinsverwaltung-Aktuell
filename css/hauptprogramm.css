@@ -2387,5 +2387,27 @@ span.tp-result-open{cursor:default}
 @media(min-width:1101px){#tournamentPlanner .tp-row.tp-row-empty{display:flex;visibility:hidden}}
 
 /* V3.1.208: einheitliche Zurück-Knöpfe – immer rechts unten */
-.ecw-zurueck-unten{position:fixed!important;right:25px;bottom:20px;z-index:26000;min-width:210px;box-shadow:0 3px 12px rgba(0,0,0,.35)}
 #adminMain:has(.ecw-zurueck-unten){padding-bottom:80px}
+
+/* V3.1.209: Einheitliche Zurück-Leiste – immer gleiche Stelle, gleiche Breite, einzeilig.
+   Reihenfolge von oben: Zurück zur Verwaltung · Eine Ebene zurück · Zurück zum Startmenü */
+#ecwZurueck{position:fixed;right:25px;bottom:70px;z-index:30000;display:flex;flex-direction:column;align-items:stretch;gap:8px;width:260px}
+#ecwZurueck[hidden]{display:none!important}
+button.ecw-zb,.ecw-zb{display:block!important;width:260px!important;max-width:100%;min-width:0!important;min-height:46px!important;height:auto!important;padding:11px 14px!important;border-radius:12px!important;border:2px solid rgba(255,255,255,.78)!important;
+ background:linear-gradient(#2a2b30,#141416)!important;color:#fff!important;font:700 16px/1.2 system-ui,"Segoe UI",Arial,sans-serif!important;white-space:nowrap!important;overflow:hidden;text-overflow:ellipsis;
+ text-align:center!important;box-shadow:0 4px 14px rgba(0,0,0,.5)!important;cursor:pointer;margin:0!important;opacity:1!important;transform:none!important;letter-spacing:0!important;text-transform:none!important}
+button.ecw-zb:hover{border-color:#fff!important;background:linear-gradient(#34353b,#1b1b1e)!important}
+button.ecw-zb.verwaltung{border-color:#ef4949!important;background:linear-gradient(#a50e17,#5e0a12)!important}
+/* alte Einzel-Knöpfe der Ansichten ausblenden – die gemeinsame Leiste übernimmt */
+body.ecw-zl :is(#shSubReturn,#shGear,#ecwExternalHomeBar,#externalPage .menu-return,#mvPreviewBack,#tvPreviewBack,#ecwDocsBackButton){display:none!important}
+body.ecw-zl .view .bottom button:is([onclick^="returnToPowerPoint"],[onclick="openTeams()"]){display:none!important}
+/* übrige Bedienknöpfe einer Ansicht (z. B. Voriger Monat) links neben die Zurück-Leiste */
+body.ecw-zl-aktiv .view.active>.bottom{right:300px!important}
+/* gleiche Optik für Zurück-Knöpfe im Verwaltungsmenü */
+.ecw-zurueck-unten{position:fixed!important;right:25px;bottom:70px;z-index:26000}
+@media(max-width:760px){#ecwZurueck,.ecw-zurueck-unten{right:10px;bottom:10px}#ecwZurueck,#ecwZurueck .ecw-zb{width:min(260px,calc(100vw - 20px))}body.ecw-zl-aktiv .view.active>.bottom{right:10px!important;bottom:calc(20px + 3*54px)!important}}
+/* Zurück-Stapel in den Dialogen (Nützliches, Ergebnisse) – gleiche Stelle wie die Leiste */
+.ecw-zb-stapel{position:fixed!important;right:25px!important;bottom:70px!important;left:auto!important;top:auto!important;z-index:30000;display:flex!important;flex-direction:column!important;align-items:stretch!important;gap:8px!important;width:260px;margin:0!important;padding:0!important;background:none!important;border:0!important}
+.ecw-zb-stapel .ecw-zb[hidden]{display:none!important}
+@media(max-width:760px){.ecw-zb-stapel{right:10px!important;bottom:10px!important;width:min(260px,calc(100vw - 20px))}}
+button.ecw-zb[hidden],.ecw-zb-stapel button.ecw-zb[hidden]{display:none!important}
