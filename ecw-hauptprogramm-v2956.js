@@ -2034,7 +2034,9 @@ function shRender(){
  }
  g.replaceChildren(...els);shScreenFill();shIcFill();shSubFill();shRenderExternalLinks();shUpdateBack();updateWhiteboardScreenControls()}
 // ---------- Interne Cups: aktiv / nicht aktiv ----------
-const ECW_INTERN_ITEMS=[['cup','Cup Ergebnisse'],['cupDuo','Duo Cup'],['cupFrauen','Frauencup'],['jahresmeisterschaft','Jahresmeisterschaft Ziel'],['auslosung','Turnierauslosung'],['stockdart','Stockdartauswertung'],['soloHerren','Solo Pyramide Herren'],['soloDamen','Solo Pyramide Damen'],['doppelko','Doppel KO System']];
+// V3.1.207: Cup Ergebnisse, Stockdartauswertung und Doppel KO System stehen nicht mehr in der Liste
+// (Doppel KO liegt fest unter „Neue Spielmöglichkeiten“; gespeicherte Einstellungen gelten weiter).
+const ECW_INTERN_ITEMS=[['cupDuo','Duo Cup'],['cupFrauen','Frauencup'],['jahresmeisterschaft','Jahresmeisterschaft Ziel'],['auslosung','Turnierauslosung'],['soloHerren','Solo Pyramide Herren'],['soloDamen','Solo Pyramide Damen']];
 const ECW_PYR_STATUS={soloHerren:'soloPyramide',soloDamen:'soloPyramideFrauen'};
 let ecwPyrActive=null,ecwPyrLoading=null;
 function ecwInternKey(item){
@@ -2066,7 +2068,7 @@ function ecwLoadPyrActive(force){
  return ecwPyrLoading;
 }
 function ecwInternActive(item){
- const key=ecwInternKey(item);if(!key)return true;
+ const key=ecwInternKey(item);if(!key||key==='doppelko')return true;
  if(ECW_PYR_STATUS[key]){if(!ecwPyrActive){ecwLoadPyrActive();return key==='soloHerren';}return ecwPyrActive[key]===true;}
  return SH.internActive?.[key]!==false;
 }
@@ -2088,7 +2090,7 @@ async function renderInternActiveCard(){
  const box=document.getElementById('ecwInternActiveBody');if(!box)return;
  if(!ecwPyrActive)await ecwLoadPyrActive();
  setTimeout(shIcFill,0);
- box.innerHTML='<p class="small">Nicht aktive Bereiche werden unter „Ergebnisse Cups“ und „Neue Spielmöglichkeiten“ ausgeblendet. Die Pyramiden gelten zugleich für das Smartphone.</p>'
+ box.innerHTML='<p class="small">Nicht aktive Bereiche werden unter „Ergebnisse Cups“ ausgeblendet. Die Pyramiden gelten zugleich für das Smartphone. Das Doppel KO System steht immer unter „Neue Spielmöglichkeiten“.</p>'
   +ECW_INTERN_ITEMS.map(([key,label])=>{const on=key in ECW_PYR_STATUS?ecwPyrActive?.[key]===true:SH.internActive?.[key]!==false;
    return '<div class="row" style="justify-content:space-between;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid rgba(255,255,255,.12)"><span>'+esc(label)+'</span><button type="button" style="min-width:150px;background:'+(on?'#1f7a3a':'#555')+'" onclick="ecwSetInternActive(\''+key+'\','+(!on)+')">'+(on?'🟢 Aktiv':'⚪ Nicht aktiv')+'</button></div>';}).join('');
 }
