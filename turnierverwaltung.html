@@ -1659,7 +1659,7 @@ setTimeout(() => {
 
     <!-- TURNIER DETAIL -->
     <section id="viewTurnierDetail" class="hidden">
-      <button class="back-link" id="backToTurniere">&larr; Zurück zur Turnierübersicht</button>
+      <button class="back-link" id="backToTurniere">Zurück</button>
       <div class="card">
         <div class="detail-heading">
           <div>
@@ -5998,7 +5998,7 @@ function renderArchiv(){
       openTurnier(t.id,t);
       document.body.classList.add('ecw-archive-readonly');
       history.replaceState(null,'','#archiv');
-      document.getElementById('backToTurniere').textContent='← Zurück zum Archiv';
+      document.getElementById('backToTurniere').textContent='Zurück';
       for(const id of ['tdEditBtn','tdDeleteBtn','tdEditForm','registrationCard']){
         const el=document.getElementById(id);if(el)el.style.display='none';
       }

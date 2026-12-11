@@ -62,6 +62,12 @@ textarea{min-height:130px;resize:vertical}
 .section-head{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px}
 .section-head h2{margin:0}
 .back{flex:0 0 auto!important}
+/* V3.1.208: Zurück-Knöpfe einheitlich unten (wie im Mitglieder-Smartphone), Abmelden bleibt oben.
+   Die Knöpfe werden per Skript ans Ende des Bereichs verschoben und bleiben unten am Bildschirm stehen. */
+.zurueck-leiste{position:sticky;bottom:calc(8px + env(safe-area-inset-bottom,0px));z-index:40;display:flex;gap:10px;margin-top:14px}
+.zurueck-leiste .back{flex:1 1 0!important;min-height:52px;box-shadow:0 4px 14px #000a}
+#cupsView:has(#cupsEditor:not(.hidden)) .zurueck-leiste [data-home]{display:none!important}
+#cupsView:has(#cupsEditor.hidden) #cupsBackList{display:none!important}
 .login{max-width:520px;margin:9vh auto 0}
 .userline{font-size:.9rem;color:var(--muted);margin-bottom:12px}
 .small{font-size:.86rem;color:var(--muted)}
@@ -178,7 +184,7 @@ hr{border:0;border-top:1px solid var(--line);margin:18px 0}
 
   <button class="tile" id="tilePlayers" type="button" hidden><span><h2>Spielerliste</h2><p>Spieler bearbeiten, Zugriffe verwalten und Aktivierungslinks teilen.</p></span></button>
   <section id="mobilePlayersView" class="panel hidden" aria-labelledby="mobilePlayersTitle">
-    <div class="section-head"><h2 id="mobilePlayersTitle">Spielerliste</h2><button class="secondary back" id="mobilePlayersBack" type="button">← Weitere Funktionen</button></div>
+    <div class="section-head"><h2 id="mobilePlayersTitle">Spielerliste</h2><button class="secondary back" id="mobilePlayersBack" type="button">Zurück</button></div>
     <form id="mobilePlayerAddForm"><label for="mobilePlayerNew">Neuer Spieler</label><input id="mobilePlayerNew" maxlength="120" required><div class="actions"><button class="primary" id="mobilePlayerAdd" type="submit" disabled>Hinzufügen</button></div></form>
     <label for="mobilePlayerSearch">Spieler suchen</label><input id="mobilePlayerSearch" type="search">
     <p id="mobilePlayersStatus" role="status"></p>
@@ -189,12 +195,12 @@ hr{border:0;border-top:1px solid var(--line);margin:18px 0}
     <div id="mobilePlayerDetail"></div>
   </dialog>
   <section id="linksView" class="panel hidden" aria-labelledby="linksHeading">
-    <div class="section-head"><h2 id="linksHeading">🔗 Links versenden</h2><button class="secondary back" data-home type="button">← Übersicht</button></div>
+    <div class="section-head"><h2 id="linksHeading">🔗 Links versenden</h2><button class="secondary back" data-home type="button">Zurück zum Startmenü</button></div>
     <p class="small">Link auswählen, Text bei Bedarf anpassen und teilen. Das Icon erscheint in der Vorschau beim Empfänger.</p>
     <div id="linksList"></div>
   </section>
   <section id="technikView" class="panel hidden" aria-labelledby="technikHeading">
-    <div class="section-head"><h2 id="technikHeading" tabindex="-1">Technik</h2><button class="secondary back" data-home type="button">← Übersicht</button></div>
+    <div class="section-head"><h2 id="technikHeading" tabindex="-1">Technik</h2><button class="secondary back" data-home type="button">Zurück zum Startmenü</button></div>
     <div class="technik-grid">
       <div class="technik-breit"><button id="ecwMobileTempDetailsToggle" type="button" class="secondary" aria-controls="ecwMobileTempDetails" aria-expanded="false">Messwerte im Detail anzeigen</button></div>
       <div id="ecwMobileTempDetails" class="technik-breit" hidden style="display:none" role="region" aria-label="Messwerte im Detail"><p class="small">Die Messwerte werden für alle drei Sensoren unterhalb dieser Schaltfläche eingeblendet.</p></div>
@@ -221,7 +227,7 @@ hr{border:0;border-top:1px solid var(--line);margin:18px 0}
   </section>
 
   <section id="newsView" class="panel hidden">
-    <div class="section-head"><h2>📢 Neue Vereinsnachricht</h2><button class="secondary back" data-home type="button">← Übersicht</button></div>
+    <div class="section-head"><h2>📢 Neue Vereinsnachricht</h2><button class="secondary back" data-home type="button">Zurück zum Startmenü</button></div>
     <label>Überschrift</label><input id="newsTitle" maxlength="160" placeholder="optional">
     <label>Nachricht *</label><textarea id="newsText" maxlength="2500" placeholder="Nachricht eingeben"></textarea>
     <div class="row">
@@ -237,7 +243,7 @@ hr{border:0;border-top:1px solid var(--line);margin:18px 0}
   </section>
 
   <section id="plannerView" class="panel hidden">
-    <div class="section-head"><h2>📅 Turnier / Termin anlegen oder ändern</h2><button class="secondary back" data-home type="button">← Übersicht</button></div>
+    <div class="section-head"><h2>📅 Turnier / Termin anlegen oder ändern</h2><button class="secondary back" data-home type="button">Zurück zum Startmenü</button></div>
     <button type="button" id="tpBrowse">Vorhandenen Termin öffnen</button>
     <div id="tpExisting" role="group" aria-label="Termin auswählen" hidden style="max-height:45vh;overflow:auto"></div>
     <label>Bezeichnung *</label><input id="tpName" maxlength="220" placeholder="z. B. Herrenturnier Aicha">
@@ -263,17 +269,17 @@ hr{border:0;border-top:1px solid var(--line);margin:18px 0}
   </section>
 
   <section id="cupsView" class="panel hidden" aria-labelledby="cupsHeading">
-    <div class="section-head"><h2 id="cupsHeading" tabindex="-1">🏆 Interne Cups</h2><button class="secondary back" data-home type="button">← Übersicht</button></div>
+    <div class="section-head"><h2 id="cupsHeading" tabindex="-1">🏆 Interne Cups</h2><button class="secondary back" data-home type="button">Zurück zum Startmenü</button></div>
     <div id="cupsList"></div>
     <div id="cupsStatus" class="status"></div>
     <div id="cupsEditor" class="hidden">
-      <div class="row" style="align-items:center;gap:8px;margin:6px 0"><button class="secondary" id="cupsBackList" type="button">← Cup-Liste</button><b id="cupsTitle"></b></div>
+      <div class="row" style="align-items:center;gap:8px;margin:6px 0"><button class="secondary back" id="cupsBackList" type="button">Zurück</button><b id="cupsTitle"></b></div>
       <p class="small">Spiele antippen, um Ergebnisse zu ändern. Gespeichert wird direkt in Firebase – die Tabellen aktualisieren sich überall.</p>
       <iframe id="cupsFrame" title="Cup bearbeiten" style="width:100%;height:calc(100vh - 170px);min-height:480px;border:0;border-radius:12px;background:#fff"></iframe>
     </div>
   </section>
   <section id="jmView" class="panel hidden">
-    <div class="section-head"><h2>🎯 Ziel Jahresmeisterschaft</h2><button class="secondary back" data-home type="button">← Übersicht</button></div>
+    <div class="section-head"><h2>🎯 Ziel Jahresmeisterschaft</h2><button class="secondary back" data-home type="button">Zurück zum Startmenü</button></div>
     <div id="jmCompetition" class="small"></div>
     <label>Spieler *</label><select id="jmPlayer"><option value="">– Spieler wählen –</option></select>
     <label>Wertungsblatt *</label><select id="jmPeriod"></select>
@@ -3110,6 +3116,16 @@ document.addEventListener('DOMContentLoaded',()=>{
 <script src="js/ecw-technik-config.js?v=20261114a"></script><script src="js/ecw-technik-bridge.js?v=20261114a"></script><script src="js/ecw-technik.js?v=20261114a"></script><script src="js/ecw-aktivierung.js?v=2"></script>
 <script src="js/ecw-mobile-spielerliste.js?v=2"></script>
 <script src="js/ecw-mobile-extras.js?v=3.1.132"></script>
+<script>
+/* V3.1.208: Zurück-Knöpfe (außer Abmelden und Dialogen) ans Ende des jeweiligen Bereichs, dort stehen sie unten fest. */
+(function(){const run=()=>document.querySelectorAll('section.panel').forEach(p=>{
+  const btns=[...p.querySelectorAll('.back')].filter(b=>b.id!=='logoutBtn'&&!b.closest('dialog')&&!b.closest('form')&&!b.closest('.zurueck-leiste'));
+  if(!btns.length)return;
+  const leiste=document.createElement('div');leiste.className='zurueck-leiste';
+  btns.sort((a,b)=>(a.hasAttribute('data-home')?1:0)-(b.hasAttribute('data-home')?1:0)).forEach(b=>leiste.appendChild(b)); // „Zurück“ links, „Zurück zum Startmenü“ rechts
+  p.appendChild(leiste);
+});run();setTimeout(run,1500);setTimeout(run,4000);})();
+</script>
 </body>
 </html>
 

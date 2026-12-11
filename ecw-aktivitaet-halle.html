@@ -198,7 +198,7 @@ function pilotZeilen(){
 }
 function lichtTab(){
  return '<article class="card"><h2>Lichtsteuerung · Schalt-Test</h2><div id="pilotZeilen">'+pilotZeilen()+
-  '</div></article><div class="actions"><button data-tab="live">Zurück zur Übersicht</button></div>';
+  '</div></article><div class="actions"><button data-tab="live">Zurück</button></div>';
 }
 async function pilotSenden(bahn,an){
  if(!pilotBahnen.includes(bahn)||!pilotAdmin()||!pilotBereit()||pilotAktiv||
@@ -234,7 +234,7 @@ async function pilotSenden(bahn,an){
   melden(e.code==='permission-denied'?'Schalt-Test in Firebase nicht freigegeben.':'Auftrag konnte nicht übertragen werden.');
  }
 }
-function render(){if(infoOnly)tab='live';document.body.classList.toggle('overview',tab==='live');document.body.classList.toggle('info',infoOnly);document.querySelectorAll('[data-tab]').forEach(b=>b.setAttribute('aria-selected',String(b.dataset.tab===tab)));if(tab==='licht'){const box=document.getElementById('pilotZeilen');if(box)box.innerHTML=pilotZeilen();else document.getElementById('content').innerHTML=lichtTab();return;}document.getElementById('content').innerHTML=(tab==='live'?live():tab==='lighting'?historyTable('licht'):tab==='stock'?historyTable('tv'):tab==='infra'||tab==='energy'?infra():tab==='temp'||tab==='homematic'?tempTab():tab==='wb'?card('Informationssystem',[defs.find(d=>d.id==='whiteboard')]):tab==='print'?printJobs():admin())+(tab==='live'?'':'<div class="actions"><button data-tab="live">Zurück zur Übersicht</button></div>');}
+function render(){if(infoOnly)tab='live';document.body.classList.toggle('overview',tab==='live');document.body.classList.toggle('info',infoOnly);document.querySelectorAll('[data-tab]').forEach(b=>b.setAttribute('aria-selected',String(b.dataset.tab===tab)));if(tab==='licht'){const box=document.getElementById('pilotZeilen');if(box)box.innerHTML=pilotZeilen();else document.getElementById('content').innerHTML=lichtTab();return;}document.getElementById('content').innerHTML=(tab==='live'?live():tab==='lighting'?historyTable('licht'):tab==='stock'?historyTable('tv'):tab==='infra'||tab==='energy'?infra():tab==='temp'||tab==='homematic'?tempTab():tab==='wb'?card('Informationssystem',[defs.find(d=>d.id==='whiteboard')]):tab==='print'?printJobs():admin())+(tab==='live'?'':'<div class="actions"><button data-tab="live">Zurück</button></div>');}
 document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
 if(b.dataset.pilotBahn){pilotSenden(Number(b.dataset.pilotBahn),b.dataset.pilotAn==='1');return;}
 if(b.dataset.hmStep){const k=b.dataset.hmStep,r=hmReport?.raeume?.[k],base=typeof r?.soll==='number'?r.soll:20;hmDraft[k]=Math.min(SOLL_MAX,Math.max(SOLL_MIN,Math.round(((hmDraft[k]??base)+Number(b.dataset.d))*2)/2));render();return;}

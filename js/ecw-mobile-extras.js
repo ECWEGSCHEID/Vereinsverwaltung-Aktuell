@@ -59,9 +59,9 @@
       sec.innerHTML='<div class="mz-step-head"><span class="mz-num">'+(i+1)+'</span><b>'+p.t+'</b>'+(p.opt?'<span class="mz-opt"> · optional</span>':'')+'<span class="mz-sum"></span></div><div class="mz-step-body"></div>';
       const body=sec.querySelector('.mz-step-body');p.els.filter(Boolean).forEach(e=>body.appendChild(e));
       if(i<parts.length-1){const nav=document.createElement('div');nav.className='mz-nav';
-        nav.innerHTML=(i?'<button type="button" class="secondary" data-b>‹ Zurück</button>':'')+(p.opt?'<button type="button" class="secondary" data-s>Überspringen</button>':'')+'<button type="button" class="primary" data-w>Weiter ›</button>';
+        nav.innerHTML=(i?'<button type="button" class="secondary" data-b>Zurück</button>':'')+(p.opt?'<button type="button" class="secondary" data-s>Überspringen</button>':'')+'<button type="button" class="primary" data-w>Weiter ›</button>';
         body.appendChild(nav);}
-      else{const nav=document.createElement('div');nav.className='mz-nav';nav.innerHTML='<button type="button" class="secondary" data-b>‹ Zurück</button>';body.insertBefore(nav,body.firstChild);}
+      else{const nav=document.createElement('div');nav.className='mz-nav';nav.innerHTML='<button type="button" class="secondary" data-b>Zurück</button>';body.insertBefore(nav,body.firstChild);}
       sec.querySelector('.mz-step-head').onclick=()=>go(i+1);
       wrap.appendChild(sec);
     });
@@ -104,7 +104,7 @@
     if($('cupView'))return;
     const host=document.querySelector('main')||document.body;
     const s=document.createElement('section');s.id='cupView';s.className='panel hidden';
-    s.innerHTML='<div class="section-head"><h2>🏆 Interne Cup</h2><button type="button" class="secondary back" id="cupBack">← Zurück</button></div><div class="grid mz-cup-grid" id="cupTiles"><p class="small">Wird geladen …</p></div>';
+    s.innerHTML='<div class="section-head"><h2>🏆 Interne Cup</h2><button type="button" class="secondary back" id="cupBack">Zurück</button></div><div class="grid mz-cup-grid" id="cupTiles"><p class="small">Wird geladen …</p></div>';
     host.append(s);
     $('cupBack').onclick=()=>history.back();
     const t=$('tileCup');if(t)t.onclick=()=>{if(window.currentUser||typeof currentUser!=='undefined'&&currentUser){window.show('cupView');renderCups();}};

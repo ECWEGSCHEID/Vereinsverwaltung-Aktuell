@@ -776,9 +776,9 @@ html.embedded-admin .btn-section-start-fixed {right:22px!important;bottom:82px!i
     </div>
   </div>
 
-  <a id="ecwStandaloneReturn" href="index.html#startseite" class="btn-startmenu-fixed" style="display:none;text-decoration:none;right:20px;bottom:20px;">⌂ Zurück zur Vereinsverwaltung</a>
+  <a id="ecwStandaloneReturn" href="index.html#startseite" class="btn-startmenu-fixed" style="display:none;text-decoration:none;right:20px;bottom:20px;">Zurück zum Startmenü</a>
   <script>if(window.self===window.top)document.getElementById('ecwStandaloneReturn').style.display='block';</script>
-  <button id="globalStartMenuBtn" class="btn-startmenu-fixed" onclick="goBackToStartMenu()" style="display:none;">↩️ Zurück zum Startmenü</button>
+  <button id="globalStartMenuBtn" class="btn-startmenu-fixed" onclick="goBackToStartMenu()" style="display:none;">Zurück zum Startmenü</button>
 
   <header>
     <div class="version-badge">Version 2.9.27 · Vereinsverwaltung</div>
@@ -812,19 +812,19 @@ html.embedded-admin .btn-section-start-fixed {right:22px!important;bottom:82px!i
     </div>
 
     <!-- Doppel-KO: eigenständige Turnierverwaltung, vollständige Touch-Bedienung -->
-    <div id="view-doppelko" class="view"><iframe id="doppelKoFrame" title="Doppel KO System" allow="fullscreen" allowfullscreen></iframe><button class="btn btn-mainmenu" onclick="showHome()">← Zurück zur Turnierauswertung</button></div>
+    <div id="view-doppelko" class="view"><iframe id="doppelKoFrame" title="Doppel KO System" allow="fullscreen" allowfullscreen></iframe><button class="btn btn-mainmenu" id="dkoBackHome" onclick="showHome()">Zurück</button><script>/* V3.1.208: direkt geöffnet (seite=doppelko) → nur der äußere Knopf „Zurück zum Startmenü“ */try{if(new URLSearchParams(location.search).get('seite')==='doppelko')document.getElementById('dkoBackHome').style.display='none';}catch(e){}</script></div>
 
     <!-- Stockdartauswertung (eigene Seite, eingebettet) -->
     <div id="view-stockdart" class="view">
       <iframe id="stockdartFrame" title="Stockdartauswertung"></iframe>
       <div class="stockdart-bottom-back">
-        <button class="btn btn-mainmenu" onclick="showHome()">↩️ Zurück zum Startmenü</button>
+        <button class="btn btn-mainmenu" onclick="showHome()">Zurück zum Startmenü</button>
       </div>
     </div>
 
     <!-- Turnierauslosung (Live-Auslosung, eigene Seite, eingebettet) -->
     <div id="view-auslosung" class="view">
-      <button class="btn btn-mainmenu btn-section-start-fixed" onclick="showHome()">↩️ Zurück zum Startmenü</button>
+      <button class="btn btn-mainmenu btn-section-start-fixed" onclick="showHome()">Zurück zum Startmenü</button>
       <iframe id="auslosungFrame" title="Turnierauslosung" allow="display-capture; fullscreen" allowfullscreen></iframe>
     </div>
 
@@ -837,7 +837,7 @@ html.embedded-admin .btn-section-start-fixed {right:22px!important;bottom:82px!i
     <div id="view-soon" class="view">
       <h2 id="soonTitle" style="text-align: center; margin-bottom: 6px; font-size: 1.05rem;"></h2>
       <p style="text-align: center; color: var(--text-muted); margin-bottom: 10px;">Dieser Bereich ist in Vorbereitung.</p>
-      <button class="btn btn-mainmenu btn-section-start-fixed" onclick="showHome()">↩️ Zurück zum Startmenü</button>
+      <button class="btn btn-mainmenu btn-section-start-fixed" onclick="showHome()">Zurück zum Startmenü</button>
     </div>
 
     <div id="view-main" class="view">
@@ -901,7 +901,7 @@ html.embedded-admin .btn-section-start-fixed {right:22px!important;bottom:82px!i
       </div>
 
       <div class="nav-bar">
-        <button class="btn btn-secondary" onclick="showView('view-groups')">⬅️ Zurück</button>
+        <button class="btn btn-secondary" onclick="showView('view-groups')">Zurück</button>
         <button class="btn btn-mainmenu" onclick="goToMainMenu()">🏠 Hauptmenü</button>
       </div>
     </div>
@@ -954,7 +954,7 @@ html.embedded-admin .btn-section-start-fixed {right:22px!important;bottom:82px!i
       <button class="btn btn-success" style="margin-bottom: 6px; padding: 6px;" onclick="autoGenerateKoPairings()">⚡ KO-Paarungen aus Tabelle laden</button>
       <div id="koMatchList" style="max-height: 55vh; overflow-y: auto;"></div>
       <div class="nav-bar">
-        <button class="btn btn-secondary" onclick="showView('view-groups')">⬅️ Zurück</button>
+        <button class="btn btn-secondary" onclick="showView('view-groups')">Zurück</button>
         <button class="btn btn-mainmenu" onclick="goToMainMenu()">🏠 Hauptmenü</button>
       </div>
     </div>
