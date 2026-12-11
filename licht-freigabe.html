@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="de"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><meta name="theme-color" content="#a70d16">
+<link rel="icon" type="image/png" sizes="512x512" href="icon-512.png"><link rel="apple-touch-icon" href="apple-touch-icon.png">
+<title>EC Wegscheid Licht freigeben</title>
+<!-- Lichtsteuerung am Whiteboard per Handy freigeben (V3.1.208).
+     Aufruf über den QR-Code der Lichtsteuerung: licht-freigabe.html?id=<20 Zeichen>.
+     Freigeben dürfen Administratoren und Benutzer mit dem Recht „licht“ (Firestore-Regeln lichtFreigaben).
+     Vor dem Freigeben bestätigt das Handy den Benutzer mit Fingerabdruck / Gesichtserkennung (WebAuthn,
+     Prüfung auf dem Gerät); ohne diese Möglichkeit wird das Kennwort erneut abgefragt. -->
+<script src="ecw-site-base.js?v=3.1.208.111226"></script>
+<script src="https://www.gstatic.com/firebasejs/12.1.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/12.1.0/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/12.1.0/firebase-firestore-compat.js"></script>
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%;font-family:system-ui,"Segoe UI",Roboto,Arial,sans-serif;color:#fff;background:#5e0a12}
+body{background:linear-gradient(160deg,#c8202f,#7a0f19 60%,#4a060d);min-height:100vh;display:flex;align-items:center;justify-content:center;padding:18px}
+.box{width:min(420px,100%);background:rgba(0,0,0,.28);border:2px solid rgba(230,234,238,.38);border-radius:18px;padding:24px;text-align:center;box-shadow:0 18px 40px rgba(0,0,0,.45)}
+h1{margin:0 0 4px;font-size:24px}
+.sub{margin:0 0 18px;color:#ffd2d6;font-size:15px}
+.icon{font-size:64px;line-height:1;margin:6px 0 12px}
+label{display:block;text-align:left;font-size:14px;margin:10px 0 4px;color:#ffd2d6}
+input{width:100%;padding:13px;border-radius:10px;border:1px solid rgba(255,255,255,.45);background:rgba(0,0,0,.3);color:#fff;font-size:17px}
+button{width:100%;margin-top:16px;padding:16px;border:0;border-radius:12px;font-size:18px;font-weight:800;color:#4a060d;background:linear-gradient(#fff,#d9dde2);cursor:pointer}
+button.sec{background:transparent;color:#fff;border:1px solid rgba(255,255,255,.5);font-size:15px;padding:11px}
+button:disabled{opacity:.55}
+.msg{min-height:22px;margin-top:14px;font-weight:700;font-size:15px}
+.ok{color:#8ff0b4}.err{color:#ffe1e4}
+.who{font-size:13px;color:#ffd2d6;margin-top:18px}
+[hidden]{display:none!important}
+</style></head><body>
+<div class="box">
+  <div class="icon" id="icon">💡</div>
+  <h1>Lichtsteuerung freigeben</h1>
+  <p class="sub" id="sub">Whiteboard in der Stocksporthalle</p>
+
+  <form id="loginForm" hidden autocomplete="on">
+    <label for="email">E-Mail (Vereinsverwaltung)</label>
+    <input id="email" type="email" autocomplete="username" required>
+    <label for="pw">Kennwort</label>
+    <input id="pw" type="password" autocomplete="current-password" required>
+    <button type="submit">Anmelden</button>
+  </form>
+
+  <div id="approve" hidden>
+    <button id="goBtn" type="button">👆 Mit Fingerabdruck freigeben</button>
+    <div id="pwAgain" hidden>
+      <label for="pw2">Kennwort zur Bestätigung</label>
+      <input id="pw2" type="password" autocomplete="current-password">
+      <button id="pwBtn" type="button">Mit Kennwort freigeben</button>
+    </div>
+  </div>
+
+  <div class="msg" id="msg" role="status" aria-live="polite"></div>
+  <div class="who" id="who" hidden><span id="whoName"></span> · <a href="#" id="logout" style="color:#fff">Abmelden</a></div>
+</div>
+<script>
+(function(){
+'use strict';
+const $=id=>document.getElementById(id);
+const msg=(t,c)=>{$('msg').textContent=t||'';$('msg').className='msg '+(c||'');};
+const id=new URLSearchParams(location.search).get('id')||'';
+const firebaseConfig={apiKey:"AIzaSyDmK54G30_JK8ma8tJ7YWyza-OrdrUC24I",authDomain:"ec-wegscheid-verwaltung-neu.firebaseapp.com",projectId:"ec-wegscheid-verwaltung-neu",storageBucket:"ec-wegscheid-verwaltung-neu.firebasestorage.app",messagingSenderId:"558472054725",appId:"1:558472054725:web:10145e2d8d6f168b056dac"};
+if(!/^[A-Za-z0-9]{20}$/.test(id)){$('icon').textContent='⚠️';msg('Ungültiger QR-Code. Bitte am Whiteboard „Neuer QR-Code“ drücken und erneut scannen.','err');return;}
+let auth,db,user=null,name='';
+try{firebase.initializeApp(firebaseConfig);auth=firebase.auth();db=firebase.firestore();}
+catch(e){msg('Firebase konnte nicht geladen werden.','err');return;}
+auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL).catch(()=>{});
+
+const ref=()=>db.collection('lichtFreigaben').doc(id);
+const keyName=uid=>'ecw_licht_passkey_'+uid;
+const b64u={enc:buf=>btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,''),
+            dec:s=>Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/')+'==='.slice((s.length+3)%4)),c=>c.charCodeAt(0))};
+const store={get(k){try{return localStorage.getItem(k)}catch(_){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(_){}},del(k){try{localStorage.removeItem(k)}catch(_){}}};
+
+async function biometrieMoeglich(){
+  try{return !!window.PublicKeyCredential&&await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable();}catch(_){return false;}
+}
+// Fingerabdruck / Gesichtserkennung am Handy bestätigen (beim ersten Mal wird ein Gerätezugang angelegt).
+async function biometrie(){
+  const challenge=crypto.getRandomValues(new Uint8Array(32)),gespeichert=store.get(keyName(user.uid));
+  if(gespeichert){
+    try{
+      await navigator.credentials.get({publicKey:{challenge,allowCredentials:[{type:'public-key',id:b64u.dec(gespeichert)}],userVerification:'required',timeout:60000}});
+      return true;
+    }catch(e){if(e.name!=='InvalidStateError'&&e.name!=='NotFoundError'&&e.name!=='SecurityError')throw e;store.del(keyName(user.uid));}
+  }
+  const cred=await navigator.credentials.create({publicKey:{challenge,
+    rp:{name:'EC Wegscheid Lichtsteuerung'},
+    user:{id:new TextEncoder().encode(user.uid).slice(0,64),name:user.email||user.uid,displayName:name||user.email||'EC Wegscheid'},
+    pubKeyCredParams:[{type:'public-key',alg:-7},{type:'public-key',alg:-257}],
+    authenticatorSelection:{authenticatorAttachment:'platform',userVerification:'required',residentKey:'discouraged'},
+    timeout:60000,attestation:'none'}});
+  store.set(keyName(user.uid),b64u.enc(cred.rawId));
+  return true;
+}
+
+async function freigeben(){
+  $('goBtn').disabled=true;$('pwBtn').disabled=true;
+  try{
+    const snap=await ref().get();
+    if(!snap.exists){$('icon').textContent='⌛';$('approve').hidden=true;msg('Dieser QR-Code ist abgelaufen. Bitte am Whiteboard „Neuer QR-Code“ drücken.','err');return;}
+    if(snap.data().status==='freigegeben'){$('icon').textContent='✅';$('approve').hidden=true;msg('Die Lichtsteuerung ist bereits freigegeben.','ok');return;}
+    await ref().update({status:'freigegeben',freigegebenVon:user.uid,freigegebenAm:firebase.firestore.FieldValue.serverTimestamp(),name:String(name||user.email||'').slice(0,80)});
+    $('icon').textContent='✅';$('approve').hidden=true;
+    msg('Freigegeben – das Whiteboard wird in wenigen Sekunden entsperrt.','ok');
+  }catch(e){
+    msg(e.code==='permission-denied'?'Freigabe nicht möglich: keine Berechtigung oder QR-Code abgelaufen.':'Fehler: '+(e.code||e.message),'err');
+  }finally{$('goBtn').disabled=false;$('pwBtn').disabled=false;}
+}
+
+$('goBtn').onclick=async()=>{
+  msg('');
+  if(!(await biometrieMoeglich())){$('goBtn').hidden=true;$('pwAgain').hidden=false;msg('Fingerabdruck ist auf diesem Gerät nicht verfügbar – bitte mit Kennwort bestätigen.');return;}
+  try{await biometrie();}
+  catch(e){msg(e.name==='NotAllowedError'?'Fingerabdruck abgebrochen.':'Fingerabdruck nicht möglich ('+(e.name||e.message)+').','err');$('pwAgain').hidden=false;return;}
+  await freigeben();
+};
+$('pwBtn').onclick=async()=>{
+  const pw=$('pw2').value;if(!pw){msg('Bitte das Kennwort eingeben.','err');return;}
+  try{await user.reauthenticateWithCredential(firebase.auth.EmailAuthProvider.credential(user.email,pw));}
+  catch(e){msg('Kennwort falsch.','err');return;}
+  $('pw2').value='';await freigeben();
+};
+$('loginForm').onsubmit=async e=>{
+  e.preventDefault();msg('Anmeldung …');
+  try{await auth.signInWithEmailAndPassword($('email').value.trim(),$('pw').value);$('pw').value='';msg('');}
+  catch(err){msg('Anmeldung fehlgeschlagen. E-Mail oder Kennwort prüfen.','err');}
+};
+$('logout').onclick=e=>{e.preventDefault();auth.signOut();};
+
+auth.onAuthStateChanged(async u=>{
+  user=u;$('approve').hidden=true;$('pwAgain').hidden=true;$('goBtn').hidden=false;
+  if(!u){$('loginForm').hidden=false;$('who').hidden=true;$('sub').textContent='Bitte mit deinem Konto der Vereinsverwaltung anmelden';return;}
+  $('loginForm').hidden=true;$('who').hidden=false;$('whoName').textContent=u.email||'';
+  let p={};
+  try{const s=await db.collection('users').doc(u.uid).get();p=s.exists?s.data():{};}catch(_){}
+  name=String(p.name||u.email||'');$('whoName').textContent=name;
+  if(p.admin!==true&&p.licht!==true){$('icon').textContent='🔒';msg('Dein Konto darf die Lichtsteuerung nicht freigeben. Ein Administrator kann das Recht „Lichtsteuerung am Whiteboard per Handy freigeben“ vergeben.','err');return;}
+  $('sub').textContent='Whiteboard in der Stocksporthalle';
+  $('approve').hidden=false;
+  if(!(await biometrieMoeglich())){$('goBtn').hidden=true;$('pwAgain').hidden=false;}
+});
+})();
+</script>
+</body></html>

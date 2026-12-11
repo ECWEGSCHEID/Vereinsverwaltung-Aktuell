@@ -1,5 +1,6 @@
 // In den vorhandenen Firestore-Regelblock /databases/{database}/documents einfügen.
 // Nutzt das bestehende Informationssystem-Konto und die bestehende Pi-Identität.
+// V3.1.208: Freigabe per QR-Code und Handy (lichtFreigaben) statt 6-stelligem Code.
 match /lichtWhiteboardAuftraege/{id} {
   function lampen() {
     return request.resource.data.leuchten is list
@@ -21,16 +22,19 @@ match /lichtWhiteboardAuftraege/{id} {
     && request.resource.data.angefordert is timestamp
     && request.resource.data.angefordert >= request.time - duration.value(30, 's')
     && request.resource.data.angefordert <= request.time + duration.value(10, 's')
-    && request.resource.data.codeBeweis is string
-    && request.resource.data.codeBeweis.matches('^[a-f0-9]{64}$')
+    // V3.1.208: Freigabe per QR-Code und Handy (lichtFreigaben) statt 6-stelligem Code
+    && request.resource.data.freigabe is string
+    && request.resource.data.freigabe.matches('^[A-Za-z0-9]{20}$')
+    && get(/databases/$(database)/documents/lichtFreigaben/$(request.resource.data.freigabe)).data.status == 'freigegeben'
+    && get(/databases/$(database)/documents/lichtFreigaben/$(request.resource.data.freigabe)).data.whiteboardUid == request.auth.uid
     && (
       (request.resource.data.aktion in ['pruefen','effekt_stopp']
         && request.resource.data.keys().hasOnly([
-          'aktion','uid','status','erstellt','angefordert','codeBeweis'
+          'aktion','uid','status','erstellt','angefordert','freigabe'
         ]))
       || (request.resource.data.aktion == 'schalten'
         && request.resource.data.keys().hasOnly([
-          'aktion','uid','status','erstellt','angefordert','codeBeweis','leuchten','an','helligkeit'
+          'aktion','uid','status','erstellt','angefordert','freigabe','leuchten','an','helligkeit'
         ])
         && lampen()
         && request.resource.data.an is bool
@@ -38,7 +42,7 @@ match /lichtWhiteboardAuftraege/{id} {
         && request.resource.data.helligkeit >= 10 && request.resource.data.helligkeit <= 100)
       || (request.resource.data.aktion == 'effekt'
         && request.resource.data.keys().hasOnly([
-          'aktion','uid','status','erstellt','angefordert','codeBeweis',
+          'aktion','uid','status','erstellt','angefordert','freigabe',
           'leuchten','effekt','hoch','tief','dauer','ablauf','wdh','richtung'
         ])
         && lampen()
@@ -65,6 +69,36 @@ match /lichtWhiteboardAuftraege/{id} {
     && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','codeBeweis']);
 
   allow delete: if ecwPrintServer() && resource.data.status == 'in_arbeit';
+}
+
+// V3.1.208: Lichtsteuerung am Whiteboard per QR-Code mit dem Handy freigeben.
+// Das Whiteboard legt die Anfrage an, freigeben dürfen Administratoren und Benutzer mit dem Recht „licht“.
+match /lichtFreigaben/{id} {
+  allow get: if isInformationssystem()
+    || ecwPrintServer()
+    || isAdmin()
+    || (profileExists() && profile().get('licht', false) == true);
+
+  allow create: if isInformationssystem()
+    && id.matches('^[A-Za-z0-9]{20}$')
+    && request.resource.data.keys().hasOnly(['status','whiteboardUid','erstellt'])
+    && request.resource.data.status == 'wartet'
+    && request.resource.data.whiteboardUid == request.auth.uid
+    && request.resource.data.erstellt == request.time;
+
+  allow update: if !isInformationssystem()
+    && (isAdmin() || (profileExists() && profile().get('licht', false) == true))
+    && resource.data.status == 'wartet'
+    && resource.data.erstellt > request.time - duration.value(10, 'm')
+    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','freigegebenVon','freigegebenAm','name'])
+    && request.resource.data.status == 'freigegeben'
+    && request.resource.data.freigegebenVon == request.auth.uid
+    && request.resource.data.freigegebenAm == request.time
+    && request.resource.data.name is string
+    && request.resource.data.name.size() <= 80;
+
+  allow delete: if isInformationssystem()
+    && resource.data.whiteboardUid == request.auth.uid;
 }
 
 match /lichtWhiteboardAntworten/{id} {

@@ -401,6 +401,32 @@ async def status_lauf(k, *, pilot=False, whiteboard=False):
 
 WHITEBOARD_AUFTRAEGE = 'lichtWhiteboardAuftraege'
 WHITEBOARD_ANTWORTEN = 'lichtWhiteboardAntworten'
+WHITEBOARD_FREIGABEN = 'lichtFreigaben'
+FREIGABE_MAX = 4 * 3600   # Sekunden: so lange gilt eine Handy-Freigabe höchstens
+
+
+def freigabe_ok(token, freigabe_id, uid):
+    """Handy-Freigabe per QR-Code prüfen (lichtFreigaben/<id>): freigegeben, für dieses
+    Whiteboard-Konto und nicht älter als FREIGABE_MAX. Die Firestore-Regeln erlauben das
+    Freigeben nur Administratoren und Benutzern mit dem Recht „licht“."""
+    if not isinstance(freigabe_id, str) or not re.fullmatch(r'[A-Za-z0-9]{20}', freigabe_id):
+        return False
+    try:
+        doc = fs().rest('GET', f'{WHITEBOARD_FREIGABEN}/{freigabe_id}', token)
+    except Exception:
+        return False
+    f = doc.get('fields', {})
+    if f.get('status', {}).get('stringValue') != 'freigegeben':
+        return False
+    if f.get('whiteboardUid', {}).get('stringValue') != uid or not uid:
+        return False
+    am = f.get('freigegebenAm', {}).get('timestampValue')
+    try:
+        am = re.sub(r'(\.\d{6})\d+', r'\1', am).replace('Z', '+00:00')
+        alter = (datetime.now(timezone.utc) - datetime.fromisoformat(am)).total_seconds()
+    except Exception:
+        return False
+    return -60 <= alter <= FREIGABE_MAX
 
 
 class WhiteboardCode:
@@ -565,6 +591,14 @@ class WhiteboardLicht:
             claim = await asyncio.to_thread(whiteboard_claim, token, doc)
             if f is None or whiteboard_auftrag(doc) is None:
                 status, detail = 'verworfen', 'Auftrag abgelaufen oder ungültig.'
+            elif f.get('freigabe') is not None:
+                if not await asyncio.to_thread(freigabe_ok, token, f.get('freigabe'), f.get('uid')):
+                    status, detail = 'abgelehnt', 'Freigabe ungültig oder abgelaufen – bitte neu per QR-Code freigeben.'
+                else:
+                    try:
+                        status, detail = await self.ausfuehren(f)
+                    except Exception:
+                        status, detail = 'fehler', 'Lichtbefehl unterbrochen. Lichtstatus prüfen.'
             elif not self.pin.pruefen(id, f.get('codeBeweis')):
                 status, detail = 'abgelehnt', 'Code falsch oder vorübergehend gesperrt.'
             else:
