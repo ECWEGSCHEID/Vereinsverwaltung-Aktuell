@@ -7828,9 +7828,12 @@ function adminSection(s){
  if(s==='t'){
   tCollection='tournaments';
   const tmonths=existingMonths(); const selectedAdminMonth=tmonths.includes(currentMonth)?currentMonth:(tmonths[0]||monthKey());
+  // V3.1.207: Monate ohne angezeigte Einladung kennzeichnen; „Echte Ansicht“ zeigt nur Monate mit angezeigten Einladungen.
+  const tVisibleMonths=presentationTournamentMonths(),tMonthLbl=m=>monthLabel(m)+(tVisibleMonths.includes(m)?'':' – nur abgelaufene');
+  const tRealMonths=tVisibleMonths.length?tVisibleMonths:[monthKey()],tRealSel=tRealMonths.includes(selectedAdminMonth)?selectedAdminMonth:tRealMonths[0];
   a.innerHTML='<div class="n-admin-head"><h2>'+tCfg().label+'</h2><button class="primary" onclick="saveTournamentFiles()">💾 Speichern</button></div><div class="card"><label>Monat</label><select id="tm">'+tournamentMonthOptions().map(m=>'<option value="'+m+'" '+(m===selectedAdminMonth?'selected':'')+'>'+monthLabel(m)+'</option>').join('')+'</select><label style="margin-top:10px">Einladungen hinzufügen (PDF, PNG, JPG oder BMP)</label><input id="tfiles" type="file" multiple accept="application/pdf,.pdf,.png,.bmp,.jpg,.jpeg,image/png,image/bmp,image/jpeg"><div id="firebaseTournamentInfo" class="small" style="margin-top:10px"></div><p class="small" style="margin-top:10px">Die ausgewählten Dateien werden automatisch im Programm und in Firebase gespeichert. PDF-Dateien werden automatisch seitenweise übernommen.</p></div>'
-   +shDetails('tdPresent','Präsentationsseite – alle gespeicherten Einladungen','<label>Monat auswählen</label><select id="tadminmonth">'+(tmonths.length?tmonths.map(m=>'<option value="'+m+'" '+(m===selectedAdminMonth?'selected':'')+'>'+monthLabel(m)+'</option>').join(''):'<option value="'+monthKey()+'">'+monthLabel(monthKey())+'</option>')+'</select><div id="tAdminPreview" class="admin-preview"></div><div id="tAdminList" style="margin-top:10px"></div>','auch abgelaufene, zum Sortieren und Bearbeiten')
-   +shDetails('tdReal','Echte Ansicht – so erscheint es auf der Startseite','<label>Monat auswählen</label><select id="tRealMonth" data-no-dirty onchange="renderTournamentRealView()">'+(tmonths.length?tmonths.map(m=>'<option value="'+m+'" '+(m===selectedAdminMonth?'selected':'')+'>'+monthLabel(m)+'</option>').join(''):'<option value="'+monthKey()+'">'+monthLabel(monthKey())+'</option>')+'</select><div id="tRealView" style="margin-top:8px"></div>','nur die wirklich angezeigten Einladungen')
+   +shDetails('tdPresent','Präsentationsseite – alle gespeicherten Einladungen','<label>Monat auswählen</label><select id="tadminmonth">'+(tmonths.length?tmonths.map(m=>'<option value="'+m+'" '+(m===selectedAdminMonth?'selected':'')+'>'+tMonthLbl(m)+'</option>').join(''):'<option value="'+monthKey()+'">'+monthLabel(monthKey())+'</option>')+'</select><div id="tAdminPreview" class="admin-preview"></div><div id="tAdminList" style="margin-top:10px"></div>','auch abgelaufene, zum Sortieren und Bearbeiten')
+   +shDetails('tdReal','Echte Ansicht – so erscheint es auf der Startseite','<label>Monat auswählen</label><select id="tRealMonth" data-no-dirty onchange="renderTournamentRealView()">'+tRealMonths.map(m=>'<option value="'+m+'" '+(m===tRealSel?'selected':'')+'>'+monthLabel(m)+'</option>').join('')+'</select><div id="tRealView" style="margin-top:8px"></div>','nur die wirklich angezeigten Einladungen')
    +'<div class="card" style="margin-top:16px"><button class="primary" style="width:100%" onclick="saveTournamentFiles()">Speichern</button></div>';
   renderTournamentAdminList(); renderTournamentAdminPreview(); renderTournamentRealView();
   document.getElementById('tdReal')?.addEventListener('toggle',renderTournamentRealView);
@@ -7962,6 +7965,13 @@ function renderTournamentAdminList(){
    const h=document.createElement('h4');
    h.textContent=(tCollection==='pressReports'?'Zeitungsberichte':tGroupLabel(m))+' – '+count+' '+(tCollection==='pressReports'?'Bericht'+(count===1?'':'e'):'Einladung(en)');
    el.appendChild(h);
+   const expired=tCollection==='tournaments'?items.filter(x=>x&&!tournamentInvitationVisible(x)).length:0;
+   if(expired){
+     const b=document.createElement('div');b.className='row';b.style.cssText='gap:8px;align-items:center;margin:4px 0 8px';
+     b.innerHTML='<span class="small">'+expired+' abgelaufene Einladung(en) – werden nicht mehr angezeigt</span><button class="danger" type="button">🗑 Abgelaufene löschen</button>';
+     b.querySelector('button').onclick=()=>deleteExpiredTournaments(m);
+     el.appendChild(b);
+   }
    items.forEach((x,i)=>{
      if(!x)return;
      const d=document.createElement('div');d.className='list-item';
@@ -8256,6 +8266,20 @@ async function saveTournamentFiles(){
    if(info)info.textContent='Fehler: '+(e?.message||e);
    showToast('Speichern fehlgeschlagen: '+(e?.message||e),6000);
  }
+}
+// V3.1.207: alle abgelaufenen Einladungen eines Monats auf einmal löschen (Monat verschwindet, wenn danach leer).
+async function deleteExpiredTournaments(m){
+ const st=data.tournaments||{};const arr=st[m]||[];
+ const gone=arr.filter(x=>x&&!tournamentInvitationVisible(x));
+ if(!gone.length)return;
+ if(!confirm(gone.length+' abgelaufene Einladung(en) aus '+monthLabel(m)+' wirklich löschen?'))return;
+ for(const x of gone){try{if(x.mediaId)await mediaDelete(x.mediaId);if(x.mediaId2)await mediaDelete(x.mediaId2)}catch(e){console.error('Medienlöschung:',e)}}
+ const rest=arr.filter(x=>x&&tournamentInvitationVisible(x));
+ if(rest.length)st[m]=rest;else delete st[m];
+ save();
+ currentMonth=st[m]?m:'';
+ adminSection('t');
+ showToast(gone.length+' abgelaufene Einladung(en) gelöscht. Bitte jetzt unten auf „Speichern“ drücken.',6000);
 }
 async function deleteTournament(m,i){
  const st=tStore();const arr=st[m]||[];
