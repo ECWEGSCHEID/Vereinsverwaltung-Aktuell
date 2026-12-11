@@ -2167,7 +2167,7 @@ function ecwZumStartmenue(){
  const prev=ecwVorschauAktiv();
  try{if(document.getElementById('externalPage')?.classList.contains('active'))clearExternalPage();}catch(e){}
  if(prev){window.__ecwAdminHomeReturn=true;window.__adminPreviewMode=false;}
- shOpen=-1;window.__ecwVonGruppe=-1;window.__ecwVorAnsicht=null;
+ shOpen=-1;window.__ecwVonGruppe=-1;window.__ecwVorAnsicht=null;window.__ecwAusNuetzliches=null;
  try{history.replaceState(null,'',location.pathname+location.search+'#startseite');}catch(e){}
  if(prev||firebaseAuthUser||isWhiteboardUser()||isPublicWhiteboardMode()){showView('startseite');try{shRender();shUpdateBack();}catch(e){}return;}
  goToStartseite();
@@ -2179,6 +2179,14 @@ function ecwZurGruppe(g){
 }
 function ecwEineEbeneZurueck(){
  const v=document.querySelector('section.view.active')?.id;
+ // V3.1.223: aus „Nützliches“/„Links“ (auch aus einem Ordner darin) geöffnet → dorthin zurück
+ if(window.__ecwAusNuetzliches&&window.ecwUtility){
+  const n=window.__ecwAusNuetzliches;window.__ecwAusNuetzliches=null;
+  try{if(v==='externalPage')clearExternalPage();}catch(e){}
+  shOpen=-1;showView('startseite');try{shRender();shUpdateBack();}catch(e){}
+  ecwUtility.open(n.menu==='links'?'links':'useful');if(n.folderIdx>=0)ecwUtility.openFolder(n.folderIdx);
+  return;
+ }
  if(v==='externalPage'){backExternalPrevious();return;}
  if(v==='teamDetail'){openTeams();return;}
  if(window.__ecwVorAnsicht==='tournamentMonths'&&v==='tournaments'){showView('tournamentMonths');return;}
@@ -2201,7 +2209,7 @@ function ecwZurueckUpdate(){
   if(v==='startseite'){
    if(shOpen>=0)knoepfe.push(['Zurück zum Startmenü',ecwZumStartmenue]);
   }else if(normal.includes(v)&&!ausVerwaltung){
-   const zweite=(ext&&externalPreviousView==='startseite'&&externalPreviousSubmenu>=0)||v==='teamDetail'
+   const zweite=(ext&&externalPreviousView==='startseite'&&externalPreviousSubmenu>=0)||v==='teamDetail'||!!window.__ecwAusNuetzliches
      ||(v==='tournaments'&&window.__ecwVorAnsicht==='tournamentMonths')||(!ext&&window.__ecwVonGruppe>=0);
    if(zweite)knoepfe.push(['Eine Ebene zurück',ecwEineEbeneZurueck]);
    knoepfe.push(['Zurück zum Startmenü',ecwZumStartmenue]);
@@ -3248,7 +3256,7 @@ function openMemberManagement(){
 }
 window.addEventListener('message',e=>{
  const f=document.getElementById('mvFrame');
- if(e.data==='ecw-home'&&f&&e.source===f.contentWindow){window.__adminPreviewMode=false;showView('startseite');}
+ if(e.data==='ecw-home'&&f&&e.source===f.contentWindow){window.__adminPreviewMode=false;ecwZumStartmenue();}
 });
 
 function updateWhiteboardScreenControls(){
@@ -3487,6 +3495,7 @@ function isWhiteboardReservationLink(value){
 }
 
 async function openExternalPage(value,title){
+ window.__ecwAusNuetzliches=null;   // V3.1.223: wird von „Nützliches“ nach dem Öffnen wieder gesetzt
  const checkUrl=externalWebUrl(value);
  const resultApp=isEcwTournamentAppUrl(checkUrl)||isSoloPyramideUrl(checkUrl);
  if(checkUrl && isWhiteboardReservationLink(checkUrl)){

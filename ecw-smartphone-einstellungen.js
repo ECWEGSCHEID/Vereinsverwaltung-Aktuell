@@ -17,7 +17,7 @@
       items: {
         tileTv: 'Turnierverwaltung', tilePlanner: 'Turnier / Termin anlegen',
         tileBoardPoint: 'Vorstandssitzung', tileWorkPoint: 'Arbeitseinsatz',
-        tileNews: 'Vereinsnachrichten', tileCup: 'Interne Cup',
+        tileNews: 'Vereinsnachrichten',
         tileJm: 'Ziel Jahresmeisterschaft', tileTechnik: 'Technik'
       }
     }
@@ -229,7 +229,7 @@
     }
     renderLinks(document.getElementById('tileTv')?.parentElement, settings, 'admin', openAdminPage);
     const more = document.getElementById('tileMore');
-    if (more) more.hidden = ['tileNews', 'tileJm', 'tileCup'].every(id => !visible(settings, 'admin', id));
+    if (more) more.hidden = ['tileNews', 'tileJm'].every(id => !visible(settings, 'admin', id));
   }
 
   function settingsRef(db) {

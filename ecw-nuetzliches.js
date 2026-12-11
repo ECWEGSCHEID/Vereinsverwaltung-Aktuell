@@ -89,7 +89,10 @@ function renderPage(){
   if(isFolder){b.classList.remove('nolink');b.classList.add('hassub');b.href='#';b.onclick=e=>{e.preventDefault();folder=item;page=0;renderPage()};}
   else if(item.u==='#ecw-info-halle'){b.classList.remove('nolink');b.href='#';b.onclick=e=>{e.preventDefault();e.stopImmediatePropagation();hallInfo();};}
   else if(item.u==='#ecw-werbung'){b.classList.remove('nolink');b.href='#';b.onclick=e=>{e.preventDefault();e.stopImmediatePropagation();werbung();};}
-  else b.addEventListener('click',()=>{if(!b.classList.contains('nolink')&&!b.classList.contains('app-disabled'))close()});
+  else b.addEventListener('click',()=>{if(!b.classList.contains('nolink')&&!b.classList.contains('app-disabled')){
+    // V3.1.223: merken, woher die Seite geöffnet wurde → „Eine Ebene zurück“ führt wieder hierher
+    window.__ecwAusNuetzliches={menu:activeMenu,folderIdx:folder?(SH.utilityItems||[]).indexOf(folder):-1};
+    close();try{ecwZurueckUpdate();}catch(_){}}});
   holder.append(b);
  });
  d.querySelector('.utility-empty').hidden=items.length!==0;
@@ -102,7 +105,7 @@ function renderPage(){
 utilityColumns.addEventListener('change',()=>{
  if(document.getElementById('ecwUtilityDialog')?.open){page=0;renderPage()}
 });
-function hallInfo(){let d=document.getElementById('ecwHallInfoDialog');if(!d){d=document.createElement('dialog');d.id='ecwHallInfoDialog';d.setAttribute('aria-label','INFO Halle');d.style.cssText='width:96vw;height:94dvh;max-width:none;max-height:none;padding:8px;background:#151515;color:white;border:2px solid #a51d29;border-radius:12px';document.body.append(d);}d.innerHTML='<div style="height:100%;display:flex;flex-direction:column;gap:6px"><iframe title="INFO Halle" src="ecw-aktivitaet-halle.html?info=1&amp;v=20261207" style="flex:1;min-height:0;width:100%;border:0"></iframe><button type="button" style="align-self:flex-end" onclick="this.closest(\'dialog\').close()">Zurück</button></div>';if(!d.open)d.showModal();}
+function hallInfo(){let d=document.getElementById('ecwHallInfoDialog');if(!d){d=document.createElement('dialog');d.id='ecwHallInfoDialog';d.setAttribute('aria-label','INFO Halle');d.style.cssText='width:96vw;height:94dvh;max-width:none;max-height:none;padding:8px;background:#151515;color:white;border:2px solid #a51d29;border-radius:12px';document.body.append(d);}d.innerHTML='<div style="height:100%;display:flex;flex-direction:column;gap:6px"><iframe title="INFO Halle" src="ecw-aktivitaet-halle.html?info=1&amp;v=20261207" style="flex:1;min-height:0;width:100%;border:0"></iframe></div><div class="ecw-zb-stapel"><button type="button" class="ecw-zb" onclick="this.closest(\'dialog\').close()">Eine Ebene zurück</button><button type="button" class="ecw-zb" onclick="this.closest(\'dialog\').close();ecwUtility.home()">Zurück zum Startmenü</button></div>';if(!d.open)d.showModal();}
 // V3.1.211: Werbung auf StockTV – Steuerseite im Vollbild-Dialog, Zurück-Knöpfe rechts unten
 function werbung(){let d=document.getElementById('ecwWerbungDialog');if(!d){d=document.createElement('dialog');d.id='ecwWerbungDialog';d.setAttribute('aria-label','Werbung auf StockTV');d.style.cssText='width:100vw;height:100dvh;max-width:none;max-height:none;margin:0;padding:0;background:#151515;color:white;border:0';document.body.append(d);}d.innerHTML='<iframe title="Werbung auf StockTV" src="ecw-werbung.html?v=3.1.221" style="width:100%;height:100%;border:0;display:block"></iframe><div class="ecw-zb-stapel"><button type="button" class="ecw-zb" onclick="this.closest(\'dialog\').close()">Zurück</button><button type="button" class="ecw-zb" onclick="this.closest(\'dialog\').close();ecwUtility.home()">Zurück zum Startmenü</button></div>';if(!d.open)d.showModal();}
 function changePage(step){page=Math.max(0,page+step);renderPage()}
@@ -148,6 +151,7 @@ function wlan(){
  document.head.append(st)})();
 const subOf=i=>Array.isArray(SH.utilityItems?.[i]?.sub)?SH.utilityItems[i].sub:null;
 window.ecwUtility={normalize,open,close,home,changePage,folderBack,adminHtml,wlan,werbung,
+ openFolder(i){const f=(SH.utilityItems||[])[i];if(f&&Array.isArray(f.sub)){folder=f;page=0;renderPage();}},
  setSub(i,j,k,v){const s=subOf(i);if(!allowed()||!s||!s[j]||!['t','u'].includes(k))return;s[j][k]=String(v).slice(0,k==='t'?250:2048);shSave()},
  addSub(i){const s=subOf(i);if(!allowed()||!s)return;s.push({t:'Neuer Eintrag',u:''});refresh()},
  moveSub(i,j,delta){const s=subOf(i),k=j+delta;if(!allowed()||!s||![-1,1].includes(delta)||k<0||k>=s.length)return;[s[j],s[k]]=[s[k],s[j]];refresh()},
