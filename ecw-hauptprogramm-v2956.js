@@ -1271,7 +1271,7 @@ function openBackupFromUserRights(){
  if(appPermissions.admin!==true)return;
  renderBackupAdmin();
  const root=document.getElementById('adminMain');
- if(root){const b=document.createElement('button');b.type='button';b.textContent='Zurück';b.className='ecw-zurueck-unten';b.onclick=openUserRightsAdmin;root.append(b);}
+ if(root){const b=document.createElement('button');b.type='button';b.textContent='Eine Ebene zurück';b.className='ecw-zb ecw-zurueck-unten';b.onclick=openUserRightsAdmin;root.append(b);}
 }
 function openNewFirebaseUserHelp(){
  if(!appPermissions.admin)return;
@@ -1382,7 +1382,14 @@ function adminPreviewOpen(kind){
   updateAdminPreviewBackButtons();
 }
 let userSwitchPending=false;
+function ecwHatVerwaltungsrecht(){
+ if(!firebaseAuthUser||isWhiteboardUser()||isWhiteboardKioskAccount())return false;
+ if(appPermissions.admin===true)return true;
+ return Object.keys(APP_PERMISSIONS).some(k=>k!=='licht'&&appPermissions[k]===true);
+}
 async function switchUserLogin(){
+ // V3.1.209: Ist das Gerät bereits mit einem Konto mit Verwaltungsrechten angemeldet, bleibt diese Anmeldung – direkt öffnen.
+ if(ecwHatVerwaltungsrecht()){window.__ecwAdminHomeReturn=false;window.__adminPreviewMode=false;showView('admin');return;}
  // V3.1.208: Whiteboard → Verwaltungsmenü nur per QR-Code und Handy (Fingerabdruck), kein Kennwort am großen Bildschirm.
  if(window.ECWQrAnmeldung){
    if(ECWQrAnmeldung.aktiv()&&firebaseAuthUser&&!isWhiteboardUser()){window.__adminPreviewMode=false;showView('admin');return;}
@@ -2147,19 +2154,64 @@ function shGo(h){/* Verwaltungskontext beim Wechsel in ein Startseiten-Untermen�
  if(window.__directRouteV1248)window.__directRouteV1248()}
 window.addEventListener('hashchange',()=>{try{if(window.__directRouteV1248)window.__directRouteV1248()}catch(e){}});
 function shUpdateBack(){const g=document.getElementById('shGear');if(g){const visible=!!(window.__ecwAdminHomeReturn&&firebaseAuthUser&&appPermissions.admin===true&&!isWhiteboardUser()&&!isPublicWhiteboardMode());g.style.display=visible?'block':'none';g.hidden=!visible;}ecwBackLabels();}
-// V3.1.208: einheitliche Zurück-Knöpfe – „Zurück zum Startmenü“ (zur Startseite), „Zurück zur Verwaltung“
-// (in der Vorschau aus dem Verwaltungsmenü), „Zurück“ (eine Ebene). Immer rechts unten.
-function ecwBackLabels(){
+// V3.1.209: Einheitliche Zurück-Knöpfe – eine gemeinsame Leiste rechts unten (#ecwZurueck), gleiches Aussehen überall.
+//   von oben nach unten: „Zurück zur Verwaltung“ (nur in der Vorschau aus dem Verwaltungsmenü)
+//                        „Eine Ebene zurück“ (ab der 2. Ebene, z. B. Untermenü → Seite)
+//                        „Zurück zum Startmenü“ (überall außer auf der Startseite selbst)
+// Die alten Knöpfe der einzelnen Ansichten werden ausgeblendet (body.ecw-zl).
+window.__ecwVonGruppe=-1;window.__ecwVorAnsicht=null;
+function ecwVorschauAktiv(){
+ try{return !!((window.__ecwAdminHomeReturn||window.__adminPreviewMode)&&firebaseAuthUser&&!isWhiteboardUser()&&!isPublicWhiteboardMode());}catch(e){return false;}
+}
+function ecwZumStartmenue(){
+ const prev=ecwVorschauAktiv();
+ try{if(document.getElementById('externalPage')?.classList.contains('active'))clearExternalPage();}catch(e){}
+ if(prev){window.__ecwAdminHomeReturn=true;window.__adminPreviewMode=false;}
+ shOpen=-1;window.__ecwVonGruppe=-1;window.__ecwVorAnsicht=null;
+ try{history.replaceState(null,'',location.pathname+location.search+'#startseite');}catch(e){}
+ if(prev||firebaseAuthUser||isWhiteboardUser()||isPublicWhiteboardMode()){showView('startseite');try{shRender();shUpdateBack();}catch(e){}return;}
+ goToStartseite();
+}
+function ecwZurGruppe(g){
+ try{if(document.getElementById('externalPage')?.classList.contains('active'))clearExternalPage();}catch(e){}
+ const prev=ecwVorschauAktiv();if(prev){window.__ecwAdminHomeReturn=true;window.__adminPreviewMode=false;}
+ showView('startseite');shOpen=g;shRender();try{shUpdateBack();}catch(e){}
+}
+function ecwEineEbeneZurueck(){
+ const v=document.querySelector('section.view.active')?.id;
+ if(v==='externalPage'){backExternalPrevious();return;}
+ if(v==='teamDetail'){openTeams();return;}
+ if(window.__ecwVorAnsicht==='tournamentMonths'&&v==='tournaments'){showView('tournamentMonths');return;}
+ if(window.__ecwVonGruppe>=0){ecwZurGruppe(window.__ecwVonGruppe);return;}
+ ecwZumStartmenue();
+}
+function ecwZurueckUpdate(){
  try{
-  const adminRet=!!(window.__ecwAdminHomeReturn&&firebaseAuthUser&&appPermissions.admin===true&&!isWhiteboardUser()&&!isPublicWhiteboardMode());
-  const zurVerwaltung=adminRet||!!window.__adminPreviewMode;
-  document.querySelectorAll('.view .bottom button[onclick^="returnToPowerPoint"]').forEach(b=>{b.textContent=zurVerwaltung?'Zurück zur Verwaltung':'Zurück zum Startmenü';});
-  const sub=document.getElementById('shSubReturn'),sb=sub?.querySelector('button'),g=document.getElementById('shGear');
-  if(sb){if(adminRet){sb.textContent='Zurück zur Verwaltung';sb.onclick=returnToPowerPoint;}else{sb.textContent='Zurück zum Startmenü';sb.onclick=closeStartSubmenu;}}
-  // In der Vorschau mit geöffnetem Untermenü nur EIN Knopf (statt zwei übereinander)
-  if(g&&adminRet&&sub&&!sub.hidden){g.hidden=true;g.style.display='none';}
+  document.body.classList.add('ecw-zl');
+  let box=document.getElementById('ecwZurueck');
+  if(!box){box=document.createElement('nav');box.id='ecwZurueck';box.setAttribute('aria-label','Zurück');document.body.appendChild(box);}
+  const v=document.querySelector('section.view.active')?.id||'';
+  const knoepfe=[];
+  const zurVerwaltung=()=>{window.__adminPreviewMode=false;returnToAdminManagementView();};
+  const ext=v==='externalPage',extPage=document.getElementById('externalPage');
+  // Aus dem Verwaltungsmenü geöffnete Seiten (nicht Vorschau): nur zurück zur Verwaltung
+  const ausVerwaltung=ext&&externalPreviousView==='admin'&&!!firebaseAuthUser;
+  if(ecwVorschauAktiv()||ausVerwaltung)knoepfe.push(['Zurück zur Verwaltung',zurVerwaltung,'verwaltung']);
+  const normal=['tournamentPlanner','teams','teamDetail','tournaments','tournamentMonths','news','photos','sponsorPhotos','links','druckdokumente','externalPage'];
+  if(v==='startseite'){
+   if(shOpen>=0)knoepfe.push(['Zurück zum Startmenü',ecwZumStartmenue]);
+  }else if(normal.includes(v)&&!ausVerwaltung&&!(ext&&extPage?.classList.contains('ecw-reservation-embed'))){
+   const zweite=(ext&&externalPreviousView==='startseite'&&externalPreviousSubmenu>=0)||v==='teamDetail'
+     ||(v==='tournaments'&&window.__ecwVorAnsicht==='tournamentMonths')||(!ext&&window.__ecwVonGruppe>=0);
+   if(zweite)knoepfe.push(['Eine Ebene zurück',ecwEineEbeneZurueck]);
+   knoepfe.push(['Zurück zum Startmenü',ecwZumStartmenue]);
+  }
+  box.replaceChildren(...knoepfe.map(([t,f,cls])=>{const b=document.createElement('button');b.type='button';b.className='ecw-zb'+(cls?' '+cls:'');b.textContent=t;b.onclick=e=>{e.preventDefault();f();};return b;}));
+  box.hidden=!knoepfe.length;
+  document.body.classList.toggle('ecw-zl-aktiv',knoepfe.length>0&&v!=='startseite');
  }catch(e){console.warn('Zurück-Knöpfe',e);}
 }
+function ecwBackLabels(){ecwZurueckUpdate();}
 function shFullscreen(){if(isWhiteboardUser()||isWhiteboardKioskAccount()){enterPresentationFullscreen();return;}const d=document,e=d.documentElement;if(d.fullscreenElement||d.webkitFullscreenElement)(d.exitFullscreen||d.webkitExitFullscreen).call(d);else(e.requestFullscreen||e.webkitRequestFullscreen).call(e)}
 function shImg(file){return new Promise((res,rej)=>{const r=new FileReader();r.onerror=rej;r.onload=()=>{const im=new Image();im.onerror=rej;im.onload=()=>{const s=Math.min(1,1920/im.width),c=document.createElement('canvas');c.width=Math.round(im.width*s);c.height=Math.round(im.height*s);c.getContext('2d').drawImage(im,0,0,c.width,c.height);res(c.toDataURL('image/jpeg',.85))};im.src=r.result};r.readAsDataURL(file)})}
 function shLink(){return getBaseUrl()+'#startseite'}
@@ -3634,7 +3686,7 @@ function showView(id){
  try{closeInvitationZoom()}catch(e){}
  if(id!=='news'){try{stopNews()}catch(e){}}
  if(id==='admin' && !firebaseAuthUser && currentUser!=='admin'){ showView('login'); return; }
- if(id==='login'&&loginPurpose!=='planner'&&window.ECWQrAnmeldung){
+ if(id==='login'&&loginPurpose!=='planner'&&window.ECWQrAnmeldung&&firebaseAuthUser){
    // V3.1.208: Anmeldung für das Verwaltungsmenü zuerst per QR-Code und Handy (am PC mit Kennwort als Ausweichweg)
    setTimeout(()=>{if(document.getElementById('login')?.classList.contains('active'))ECWQrAnmeldung.start();},0);
  }
@@ -3646,7 +3698,14 @@ function showView(id){
    if(t)t.textContent=isPlanner?'Termin- und Turnierplaner':'Verwaltung';
    if(s)s.textContent='Benutzer-Anmeldung';
    if(h)h.textContent=isPlanner?'Termin- und Turnierplaner – Zugang anmelden':'Benutzer anmelden';
-   if(hi)hi.textContent=isPlanner?'Für den Termin- und Turnierplaner ist eine einmalige Anmeldung mit E-Mail-Adresse und Kennwort erforderlich. Die Anmeldung bleibt danach bestehen.':'Bitte mit deiner E-Mail-Adresse und deinem Kennwort anmelden.';
+   if(!firebaseAuthUser&&!isPlanner){
+     // V3.1.209: einmalige Anmeldung dieses Geräts
+     if(t)t.textContent='Vereins-Informationssystem';
+     if(s)s.textContent='Einmalige Anmeldung';
+     if(h)h.textContent='Dieses Gerät anmelden';
+     if(hi)hi.textContent='Mit dem Konto des Informationssystems oder dem eigenen Konto anmelden. Die Anmeldung bleibt auf diesem Gerät gespeichert.';
+   }
+   else if(hi)hi.textContent=isPlanner?'Für den Termin- und Turnierplaner ist eine einmalige Anmeldung mit E-Mail-Adresse und Kennwort erforderlich. Die Anmeldung bleibt danach bestehen.':'Bitte mit deiner E-Mail-Adresse und deinem Kennwort anmelden.';
  }
  document.querySelectorAll('.view').forEach(v=>v.classList.remove('active'));
  document.getElementById(id).classList.add('active');
@@ -3738,7 +3797,11 @@ async function loginFirebaseAdmin(){
    // damit dort gemachte Eingaben auch nach einem Neuladen in Firebase gespeichert werden.
    const persistence=firebase.auth.Auth.Persistence.LOCAL;
    await window.firebaseAuth.setPersistence(persistence);
-   await window.firebaseAuth.signInWithEmailAndPassword(email,pw);
+   // V3.1.209: Wechsel ins Verwaltungsmenü ändert die gespeicherte Geräte-Anmeldung nicht dauerhaft
+   let gemerkt=false;
+   const vorher=window.firebaseAuth.currentUser;
+   if(vorher&&String(vorher.email||'').toLowerCase()!==email.toLowerCase()&&window.ECWQrAnmeldung?.merken){gemerkt=await ECWQrAnmeldung.merken();}
+   try{await window.firebaseAuth.signInWithEmailAndPassword(email,pw);}catch(e){if(gemerkt)ECWQrAnmeldung.vergessen();throw e;}
    firebaseAuthUser=window.firebaseAuth.currentUser; window.firebaseAuthUser=firebaseAuthUser;
    await loadAppPermissions(window.firebaseAuth.currentUser);
    if(isWhiteboardUser() || isWhiteboardKioskAccount()){
@@ -3887,6 +3950,13 @@ function returnToPowerPoint(){
  // aus Firebase abgemeldet. Abmelden erfolgt nur noch bewusst über die Logout-Funktion.
  // Das verhindert besonders am Whiteboard eine erneute Kennwortabfrage bei jedem Start.
  goToStartseite();
+}
+// V3.1.209: Verwaltung verlassen – nach einem Wechsel (QR-Code oder Kennwort) zurück zur gespeicherten Geräte-Anmeldung,
+// sonst angemeldet bleiben und die Startseite zeigen.
+async function ecwVerwaltungVerlassen(){
+ window.__ecwAdminHomeReturn=false;window.__adminPreviewMode=false;
+ if(window.ECWQrAnmeldung&&ECWQrAnmeldung.aktiv()){await ECWQrAnmeldung.zurueck('verlassen');return;}
+ shOpen=-1;showView('startseite');try{shRender()}catch(e){}
 }
 async function logout(){
  window.__ecwAdminHomeReturn=false;
@@ -9209,7 +9279,7 @@ function ecwReservationAdmin(){
 function ecwReservationCompareView(){
  const a=document.getElementById('adminMain');if(!a)return;
  document.getElementById('admin')?.classList.remove('meeting-wide');a.classList.remove('meeting-mode');
- a.innerHTML='<div class="row" style="justify-content:space-between;align-items:center;margin-bottom:10px"><h2 style="margin:0">Reservierungssystem – Namen vergleichen</h2><button type="button" class="ecw-zurueck-unten" onclick="ecwReservationAdmin()">Zurück</button></div>'+
+ a.innerHTML='<div class="row" style="justify-content:space-between;align-items:center;margin-bottom:10px"><h2 style="margin:0">Reservierungssystem – Namen vergleichen</h2><button type="button" class="ecw-zb ecw-zurueck-unten" onclick="ecwReservationAdmin()">Eine Ebene zurück</button></div>'+
  '<div class="card"><h3>Mitglieder mit Spielerliste vergleichen (Test)</h3>'+
  '<p>Füge die Namen aus dem Reservierungssystem ein – ein Name pro Zeile, oder importiere eine CSV-/TXT-Datei. Der Vergleich verwendet die vorhandene Terminplaner-Spielerliste. Er verändert keine Daten.</p>'+
  '<input type="file" id="ecwReservationNamesFile" accept=".csv,.txt,text/plain,text/csv" onchange="ecwReservationImportNames(this)">'+
@@ -9263,7 +9333,7 @@ function renderVersammlungenAdmin(){
  const a=document.getElementById('adminMain');if(!a)return;
  // V3.1.137: neben dem Menü; Vollbild über „⛶ Vollbild“ in der Kopfzeile
  a.classList.remove("meeting-mode");
- a.innerHTML='<div class="ecw-embed"><div class="row" style="justify-content:space-between;align-items:center;margin-bottom:10px;flex:none"><h2 style="margin:0">Versammlungen und Arbeitseinsätze</h2><button type="button" class="ecw-zurueck-unten" onclick="ecwReturnFromMeetings()">Zurück zur Verwaltung</button></div><iframe id="vsAdminFrame" title="Versammlungen und Arbeitseinsätze" src="ecw-versammlungen-v2957.html?v=3.1.156.021226" style="border:1px solid #ffffff44;background:#16080b" loading="eager"></iframe></div>';
+ a.innerHTML='<div class="ecw-embed"><div class="row" style="justify-content:space-between;align-items:center;margin-bottom:10px;flex:none"><h2 style="margin:0">Versammlungen und Arbeitseinsätze</h2><button type="button" class="ecw-zb ecw-zurueck-unten" onclick="ecwReturnFromMeetings()">Zurück zur Verwaltung</button></div><iframe id="vsAdminFrame" title="Versammlungen und Arbeitseinsätze" src="ecw-versammlungen-v2957.html?v=3.1.156.021226" style="border:1px solid #ffffff44;background:#16080b" loading="eager"></iframe></div>';
 }
 
 window.addEventListener('message',function(event){if(event.data?.type!=='ECW_MEETING_ACCESS_REQUEST')return;const frame=document.getElementById('vsAdminFrame');if(!frame||event.source!==frame.contentWindow)return;let allowed=false;try{allowed=window.ecwCanUseVersammlungen()===true}catch(e){}event.source.postMessage({type:'ECW_MEETING_ACCESS_RESPONSE',allowed},event.origin==='null'?'*':event.origin)});
@@ -9283,4 +9353,15 @@ function ecwSetWide(on){
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&document.getElementById('admin')?.classList.contains('ecw-wide')&&!document.querySelector('dialog[open]'))ecwSetWide(false);});
 
 // V3.1.208: nach jedem Ansichtswechsel die Zurück-Knöpfe beschriften
-(function(){const orig=window.showView;if(typeof orig!=='function'||orig.__ecwBack)return;const wrap=function(){const r=orig.apply(this,arguments);try{ecwBackLabels()}catch(e){}return r};wrap.__ecwBack=true;window.showView=wrap;try{showView=wrap}catch(e){}})();
+(function(){const orig=window.showView;if(typeof orig!=='function'||orig.__ecwBack)return;
+ const aktiv=()=>document.querySelector('section.view.active')?.id||'';
+ const wrap=function(){const prev=aktiv(),grp=(typeof shOpen==='number')?shOpen:-1;const r=orig.apply(this,arguments);
+  try{const now=aktiv();if(now&&now!==prev){
+   if(now==='startseite'){window.__ecwVonGruppe=-1;window.__ecwVorAnsicht=null;}
+   else if(prev==='startseite'){window.__ecwVonGruppe=grp;window.__ecwVorAnsicht=null;}
+   else if(now!=='externalPage'){window.__ecwVorAnsicht=prev;}
+  }ecwZurueckUpdate();}catch(e){}return r};
+ wrap.__ecwBack=true;window.showView=wrap;try{showView=wrap}catch(e){}
+ const origRender=window.shRender;if(typeof origRender==='function'&&!origRender.__ecwBack){const w2=function(){const r=origRender.apply(this,arguments);try{ecwZurueckUpdate()}catch(e){}return r};w2.__ecwBack=true;window.shRender=w2;try{shRender=w2}catch(e){}}
+ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',ecwZurueckUpdate);else ecwZurueckUpdate();
+})();

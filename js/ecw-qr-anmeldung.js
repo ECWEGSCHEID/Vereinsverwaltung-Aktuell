@@ -74,7 +74,7 @@ async function anmelden(r){
     const a=await call({aktion:'abholen',id:r.id,geheim:r.geheim});
     await window.firebaseAuth.setPersistence(fb().auth.Auth.Persistence.LOCAL);
     await window.firebaseAuth.signInWithCustomToken(a.token);
-    speichern({rueckkehr:amPc?null:a.rueckkehr,pc:amPc,oeffentlich:warPublic||!a.rueckkehr,seit:Date.now()});
+    speichern({rueckkehr:a.rueckkehr,pc:amPc,oeffentlich:warPublic||!a.rueckkehr,seit:Date.now()});
     aufraeumen();
     const u=new URL('index.html',basis());u.searchParams.set('ziel','verwaltung');u.searchParams.set('login','1');
     location.href=u.href;
@@ -94,7 +94,7 @@ async function zurueck(grund){
   }catch(e){toast('Rückkehr zum Whiteboard-Konto nicht möglich: '+(e.message||e.code)+'. Bitte das Whiteboard-Konto neu anmelden.',9000);}
   try{await window.firebaseAuth.signOut();}catch(_){}
   const u=new URL('index.html',basis());
-  if(s.pc){u.searchParams.set('ziel','verwaltung');u.searchParams.set('login','1');}else u.searchParams.set('whiteboard','1');
+  u.searchParams.set('login','1');
   location.href=u.href;
   return true;
 }
@@ -106,5 +106,11 @@ function leerlaufStart(){
   reset();
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',leerlaufStart);else leerlaufStart();
-window.ECWQrAnmeldung={start,aktiv,zurueck,schliessen};
+// V3.1.209: vor einer Kennwort-Anmeldung das bisherige Konto merken (Rückkehr-Schlüssel vom Server)
+async function merken(){
+  try{const r=await call({aktion:'merken'});if(!r?.rueckkehr)return false;speichern({rueckkehr:r.rueckkehr,pc:true,oeffentlich:false,seit:Date.now()});return true;}
+  catch(e){console.warn('Rückkehr merken:',e);return false;}
+}
+function vergessen(){speichern(null);}
+window.ECWQrAnmeldung={start,aktiv,zurueck,schliessen,merken,vergessen};
 })();

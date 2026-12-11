@@ -30,12 +30,12 @@ if (window.self !== window.top && new URLSearchParams(location.search).get('smar
 }catch(e){}})();
 </script>
 <script src="js/ecw-app-installation.js?v=3.1.203"></script>
-<script src="ecw-site-base.js?v=3.1.208.111226"></script>
+<script src="ecw-site-base.js?v=3.1.209.111226"></script>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Vereins-Informationssystem – Version 3.1.32.171126</title>
 <script src="js/ladefehler.js?v=2.9.29"></script>
-<link rel="stylesheet" href="css/hauptprogramm.css?v=3.1.208.111226">
+<link rel="stylesheet" href="css/hauptprogramm.css?v=3.1.209.111226">
 <link rel="stylesheet" href="css/dokumente-drucken.css?v=20261116-dokumente-ganzseite">
 <style>
 #startseite .ecw-temp-open{margin:0;width:100%;min-height:0;border:1px solid #86505a;cursor:pointer}
@@ -49,38 +49,32 @@ if (window.self !== window.top && new URLSearchParams(location.search).get('smar
 #ecwClimateDialog dl{margin:0}
 #ecwClimateDialog dd{margin:0 0 6px;font-weight:700}
 
-/* Aktueller Benutzer in der Startseiten-Infoleiste. */
-#startseite #ecwHomeLoginStatus{min-width:0;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;padding:2px 4px;border:1px solid #ad4b51a6;border-radius:7px;background:linear-gradient(155deg,#2e282b,#141215);box-sizing:border-box;overflow:hidden}
-#ecwHomeLoginStatus span{font-size:clamp(8px,.67vw,11px);color:#dce4eb;white-space:nowrap}
-#ecwHomeLoginName{font-size:clamp(9px,.95vw,16px);line-height:1.15;color:#fff;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 @media (orientation:landscape){
  #startseite #ecwInfoRibbon{grid-template-columns:minmax(0,1fr) minmax(min(600px,66vw),1fr)}
- #startseite #ecwTemperatures{grid-template-columns:repeat(3,minmax(0,1fr)) minmax(60px,.78fr) minmax(95px,1.22fr) minmax(56px,.74fr)}
- #startseite.sh-submenu #ecwTemperatures{grid-template-columns:repeat(3,minmax(0,1fr)) minmax(60px,.78fr) minmax(95px,1.22fr)}
+ #startseite #ecwTemperatures{grid-template-columns:repeat(3,minmax(0,1fr)) minmax(60px,.78fr) minmax(95px,1.22fr)}
+ #startseite.sh-submenu #ecwTemperatures{grid-template-columns:repeat(3,minmax(0,1fr)) minmax(60px,.78fr)}
 }
 @media (orientation:landscape) and (max-width:800px) and (min-height:500px){
  #startseite #ecwInfoRibbon{grid-template-columns:minmax(0,1fr)}
- #startseite #ecwTemperatures{grid-template-columns:repeat(3,minmax(0,1fr)) minmax(55px,.78fr) minmax(85px,1.22fr) minmax(55px,.74fr)}
- #startseite.sh-submenu #ecwTemperatures{grid-template-columns:repeat(3,minmax(0,1fr)) minmax(55px,.78fr) minmax(85px,1.22fr)}
+ #startseite #ecwTemperatures{grid-template-columns:repeat(3,minmax(0,1fr)) minmax(55px,.78fr) minmax(85px,1.22fr)}
+ #startseite.sh-submenu #ecwTemperatures{grid-template-columns:repeat(3,minmax(0,1fr)) minmax(55px,.78fr)}
 }
 @media (orientation:landscape) and (min-width:1250px){
  #startseite #ecwInfoRibbon{grid-template-columns:minmax(0,1fr) clamp(620px,44vw,960px)}
 }
 @media (orientation:landscape) and (max-width:1199px) and (max-height:499px){
  #startseite #ecwInfoRibbon{grid-template-columns:minmax(0,1fr) min(86%,680px)}
- #startseite #ecwTemperatures{grid-template-columns:repeat(3,minmax(0,1fr)) minmax(54px,.72fr) minmax(78px,1.15fr) minmax(54px,.74fr)}
- #startseite.sh-submenu #ecwTemperatures{grid-template-columns:repeat(3,minmax(0,1fr)) minmax(54px,.72fr) minmax(78px,1.15fr)}
+ #startseite #ecwTemperatures{grid-template-columns:repeat(3,minmax(0,1fr)) minmax(54px,.72fr) minmax(78px,1.15fr)}
+ #startseite.sh-submenu #ecwTemperatures{grid-template-columns:repeat(3,minmax(0,1fr)) minmax(54px,.72fr)}
 }
 @media (orientation:portrait){
- #startseite #ecwTemperatures .ecw-ribbon-clock,#startseite #ecwHomeLoginStatus,#startseite #shUserLogin{grid-column:span 2}
- #startseite.sh-submenu #ecwTemperatures .ecw-ribbon-clock,#startseite.sh-submenu #ecwHomeLoginStatus{grid-column:span 3}
- #ecwHomeLoginStatus span{font-size:clamp(9px,2.5vw,12px)}
- #ecwHomeLoginName{font-size:clamp(10px,2.8vw,15px)}
+ #startseite #ecwTemperatures .ecw-ribbon-clock,#startseite #shUserLogin{grid-column:span 2}
+ #startseite.sh-submenu #ecwTemperatures .ecw-ribbon-clock{grid-column:span 2}
 }
 </style>
 </head>
 <body data-ecw-build="ECW18-TEST">
-<div id="appVersion" class="app-version">Version 3.1.208.111226</div>
+<div id="appVersion" class="app-version">Version 3.1.209.111226</div>
 <section id="mitglieder" class="view">
   <iframe id="mvFrame" title="Mitgliederverwaltung"></iframe>
   <button id="mvPreviewBack" class="admin-preview-float" hidden onclick="returnFromAdminPreviewToMenu()">Zurück zur Verwaltung</button>
@@ -130,7 +124,6 @@ if (window.self !== window.top && new URLSearchParams(location.search).get('smar
       <button type="button" class="ecw-temp-cell ecw-temp-open" aria-label="Außen – Messwerte im Detail" aria-haspopup="dialog"><span class="ecw-sensor-title"><svg aria-hidden="true" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"><path d="M4.3 12h7.1a2.6 2.6 0 1 0-.5-5.2 3.7 3.7 0 0 0-7 1.1A2.1 2.1 0 0 0 4.3 12Z"/></svg>Außen</span><strong id="ecwTempAussen">--,- °C</strong><span id="ecwHumidityAussen" class="ecw-ribbon-humidity" aria-label="Luftfeuchte: kein Messwert">–</span></button>
       <button type="button" class="ecw-temp-cell ecw-temp-open" aria-label="Vereinsheim – Messwerte im Detail" aria-haspopup="dialog"><span class="ecw-sensor-title"><svg aria-hidden="true" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"><path d="M1.5 7.5 8 2l6.5 5.5M3 7v7h10V7M6.5 14v-4.5h3V14"/></svg>Vereinsheim</span><strong id="ecwTempVereinsheim">--,- °C</strong><span id="ecwHumidityVereinsheim" class="ecw-ribbon-humidity" aria-label="Luftfeuchte: kein Messwert">–</span></button>
       <button id="ecwRibbonClock" class="ecw-ribbon-clock" type="button" aria-label="Kalender öffnen" aria-haspopup="dialog"><span id="ecwHomeDate">--.--.----</span><strong id="ecwHomeClock">--:--</strong></button>
-      <div id="ecwHomeLoginStatus" role="status" aria-live="polite"><span>Angemeldet als:</span><strong id="ecwHomeLoginName">Nicht angemeldet</strong></div>
       <button id="shUserLogin" type="button">Verwaltungsmenü öffnen</button>
       <div id="ecwTempStatus" role="status" title="Temperaturstatus">Sensorwerte noch nicht verbunden</div>
     </div>
@@ -163,7 +156,6 @@ if (window.self !== window.top && new URLSearchParams(location.search).get('smar
 
   <div id="shSubReturn" class="bottom menu-return" hidden><button type="button" onclick="closeStartSubmenu()">Zurück zum Startmenü</button></div>
   <button id="shFs" title="Vollbild" aria-label="Vollbild umschalten" onclick="shFullscreen()">⛶</button>
-  <button data-user-password hidden type="button" style="position:fixed;left:14px;bottom:14px;z-index:8" onclick="openUserPassword()">Benutzerkennwort ändern</button>
   <button id="shGear" title="Zurück zur Verwaltung" aria-label="Zurück zur Verwaltung" onclick="returnToPowerPoint()" style="display:none" hidden>Zurück zur Verwaltung</button>
 </section>
 
@@ -216,7 +208,7 @@ if (window.self !== window.top && new URLSearchParams(location.search).get('smar
 </section>
 
 <section id="turnierverwaltung" class="view" style="padding:0">
-  <iframe id="turnierverwaltungFrame" title="EC Wegscheid Turnierverwaltung" src="about:blank" data-src="turnierverwaltung.html?v=3.1.208.111226" style="width:100%;height:100vh;border:0;background:#fff"></iframe>
+  <iframe id="turnierverwaltungFrame" title="EC Wegscheid Turnierverwaltung" src="about:blank" data-src="turnierverwaltung.html?v=3.1.209.111226" style="width:100%;height:100vh;border:0;background:#fff"></iframe>
   <button id="tvPreviewBack" class="admin-preview-float" hidden onclick="returnFromAdminPreviewToMenu()">Zurück zur Verwaltung</button>
 </section>
 
@@ -255,9 +247,9 @@ if (window.self !== window.top && new URLSearchParams(location.search).get('smar
   <div class="bottom"><button onclick="closeUserPassword()">Zurück</button></div>
 </section>
 <section id="admin" class="view">
-  <div class="header"><div><div class="title">Verwaltung</div><div class="subtitle">Firebase-Administrator – <span id="currentUserLabel"></span></div></div><div class="row" style="gap:8px"><button type="button" id="ecwWideOn" onclick="ecwSetWide(true)" title="Menü ausblenden, Bereich im Vollbild">⛶ Vollbild</button><button id="adminLogoutBtn" onclick="logout()">Abmelden</button></div></div>
+  <div class="header"><div><div class="title">Verwaltung</div><div class="subtitle">Firebase-Administrator – <span id="currentUserLabel"></span></div></div><div class="row" style="gap:8px"><button type="button" id="ecwWideOn" onclick="ecwSetWide(true)" title="Menü ausblenden, Bereich im Vollbild">⛶ Vollbild</button><button type="button" onclick="ecwVerwaltungVerlassen()" title="Zurück zur Startseite – die Anmeldung dieses Geräts bleibt bestehen">Zur Startseite</button><button id="adminLogoutBtn" onclick="logout()">Abmelden</button></div></div>
   <button type="button" id="ecwWideOff" onclick="ecwSetWide(false)" title="Vollbild beenden (Esc)">✕ Vollbild beenden</button>
-  <div class="member-wide-toolbar"><strong>Mitgliederverwaltung</strong><div class="row"><button type="button" class="ecw-zurueck-unten" onclick="returnFromMemberAdmin()">Zurück zur Verwaltung</button><button type="button" data-user-password hidden onclick="openUserPassword()">Benutzerkennwort ändern</button></div></div>
+  <div class="member-wide-toolbar"><strong>Mitgliederverwaltung</strong><div class="row"><button type="button" class="ecw-zb ecw-zurueck-unten" onclick="returnFromMemberAdmin()">Zurück zur Verwaltung</button><button type="button" data-user-password hidden onclick="openUserPassword()">Benutzerkennwort ändern</button></div></div>
   <div class="admin-grid">
     <div class="admin-side">
       <h2>Bereiche</h2>
@@ -303,24 +295,24 @@ if (window.self !== window.top && new URLSearchParams(location.search).get('smar
 <script src="https://www.gstatic.com/firebasejs/12.1.0/firebase-firestore-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/12.1.0/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/12.1.0/firebase-functions-compat.js"></script>
-<script src="js/firebase-init.js?v=3.1.208.111226"></script>
-<link rel="stylesheet" href="ecw-ergebnisse.css?v=3.1.208.111226">
+<script src="js/firebase-init.js?v=3.1.209.111226"></script>
+<link rel="stylesheet" href="ecw-ergebnisse.css?v=3.1.209.111226">
 <script src="ecw-ergebnisse-daten.js?v=20261105-2"></script>
-<script src="ecw-ergebnisse.js?v=3.1.208.111226"></script>
-<script src="ecw-nuetzliches.js?v=3.1.208.111226"></script>
+<script src="ecw-ergebnisse.js?v=3.1.209.111226"></script>
+<script src="ecw-nuetzliches.js?v=3.1.209.111226"></script>
 <script src="js/ecw-homepage-test.js?v=28"></script>
 <script src="ecw-checklists.js?v=20261121-ergaenzen"></script>
-<script src="ecw-hauptprogramm-v2956.js?v=3.1.208.111226"></script>
-<script src="js/ecw-ungespeichert.js?v=3.1.208.111226"></script>
-<script src="js/ecw-whiteboard-status.js?v=3.1.208.111226"></script>
-<script src="js/dokumente-drucken.js?v=3.1.208.111226"></script>
-<script src="js/ecw-montags-solo.js?v=3.1.208.111226"></script>
+<script src="ecw-hauptprogramm-v2956.js?v=3.1.209.111226"></script>
+<script src="js/ecw-ungespeichert.js?v=3.1.209.111226"></script>
+<script src="js/ecw-whiteboard-status.js?v=3.1.209.111226"></script>
+<script src="js/dokumente-drucken.js?v=3.1.209.111226"></script>
+<script src="js/ecw-montags-solo.js?v=3.1.209.111226"></script>
 <script src="js/ecw-rangliste-2025-26.js?v=3.1.118"></script>
-<script src="js/ecw-rangliste.js?v=3.1.208.111226"></script><script src="js/ecw-sicherung-erinnerung.js?v=3.1.208.111226"></script>
+<script src="js/ecw-rangliste.js?v=3.1.209.111226"></script><script src="js/ecw-sicherung-erinnerung.js?v=3.1.209.111226"></script>
 <script src="ecw-onedrive-store.js?v=onedrive-2"></script>
 <script src="ecw-onedrive-ordner.js?v=1"></script>
 <script src="js/ecw-onedrive.js?v=3.1.106"></script>
-<script src="js/ecw-ergebnis-assistent.js?v=3.1.208.111226"></script>
+<script src="js/ecw-ergebnis-assistent.js?v=3.1.209.111226"></script>
 <script src="js/ecw-meisterschaft-ergebnis.js?v=3.1.202"></script>
 
 <div id="teamTouchDragGhost"><img id="teamTouchDragGhostImg" alt=""></div>
@@ -583,7 +575,7 @@ if (window.self !== window.top && new URLSearchParams(location.search).get('smar
 </div>
 
 </div></div>
-<script src="js/turnierverwaltung-integration.js?v=3.1.208.111226"></script>
+<script src="js/turnierverwaltung-integration.js?v=3.1.209.111226"></script>
 
 
 <div id="tpTournamentEvalModal" class="hidden" onclick="if(event.target===this)closeTpTournamentEvaluation()">
@@ -616,9 +608,9 @@ if (window.self !== window.top && new URLSearchParams(location.search).get('smar
     </div>
   </div>
 </div>
-<script src="systemeinstellungen.js?v=3.1.208.111226"></script>
+<script src="systemeinstellungen.js?v=3.1.209.111226"></script>
 <script src="js/admin-menu-design.js?v=2.9.29"></script>
-<script src="js/versammlungen-firebase.js?v=2.9.54"></script><script src="ecw-vs-teilnahmen-bridge.js?v=1"></script><script src="ecw-vs-mobile-merge.js?v=auto-2"></script><script src="ecw-vs-mobile-inbox-bridge.js?v=auto-2"></script><script src="js/ecw-technik-config.js?v=20261114a"></script><script src="js/ecw-technik-bridge.js?v=20261114a"></script><script src="js/ecw-temperaturen.js?v=20261116-luftfeuchte"></script><script src="js/ecw-startleiste.js?v=20261116-kalender"></script><script src="js/ecw-qr-code.js?v=1"></script><script src="js/ecw-qr-anmeldung.js?v=3.1.208.111226"></script><script src="js/ecw-aktivierung.js?v=2"></script><script src="ecw-smartphone-einstellungen.js?v=3.1.208.111226"></script>
+<script src="js/versammlungen-firebase.js?v=2.9.54"></script><script src="ecw-vs-teilnahmen-bridge.js?v=1"></script><script src="ecw-vs-mobile-merge.js?v=auto-2"></script><script src="ecw-vs-mobile-inbox-bridge.js?v=auto-2"></script><script src="js/ecw-technik-config.js?v=20261114a"></script><script src="js/ecw-technik-bridge.js?v=20261114a"></script><script src="js/ecw-temperaturen.js?v=20261116-luftfeuchte"></script><script src="js/ecw-startleiste.js?v=20261116-kalender"></script><script src="js/ecw-qr-code.js?v=1"></script><script src="js/ecw-qr-anmeldung.js?v=3.1.209.111226"></script><script src="js/ecw-aktivierung.js?v=2"></script><script src="ecw-smartphone-einstellungen.js?v=3.1.209.111226"></script>
 <script>
 function openECWHallActivity(preview=false){
   if(isWhiteboardUser() || (appPermissions.admin!==true && appPermissions.heizung!==true) || (!firebaseAuthUser && currentUser!=='admin')){

@@ -104,9 +104,10 @@
     if($('cupView'))return;
     const host=document.querySelector('main')||document.body;
     const s=document.createElement('section');s.id='cupView';s.className='panel hidden';
-    s.innerHTML='<div class="section-head"><h2>🏆 Interne Cup</h2><button type="button" class="secondary back" id="cupBack">Zurück</button></div><div class="grid mz-cup-grid" id="cupTiles"><p class="small">Wird geladen …</p></div>';
+    s.innerHTML='<div class="section-head"><h2>🏆 Interne Cup</h2><button type="button" class="secondary back" id="cupBack">Eine Ebene zurück</button><button type="button" class="secondary back" id="cupHome">Zurück zum Startmenü</button></div><div class="grid mz-cup-grid" id="cupTiles"><p class="small">Wird geladen …</p></div>';
     host.append(s);
     $('cupBack').onclick=()=>history.back();
+    $('cupHome').onclick=()=>{try{document.querySelector('#homeView')&&(location.hash='');[...document.querySelectorAll('[data-home]')][0]?.click();}catch(e){}};
     const t=$('tileCup');if(t)t.onclick=()=>{if(window.currentUser||typeof currentUser!=='undefined'&&currentUser){window.show('cupView');renderCups();}};
   }
   const FS='https://firestore.googleapis.com/v1/projects/ec-wegscheid-verwaltung-neu/databases/(default)/documents/';

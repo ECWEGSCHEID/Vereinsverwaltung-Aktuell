@@ -398,7 +398,7 @@ function startseiteVorschau(){
   if(!b){
     b=document.createElement('button');b.id='ecwBackFromPreview';b.type='button';b.setAttribute('data-ecw-notext','');
     b.textContent='Zurück zur Verwaltung';
-    b.style.cssText='position:fixed;bottom:18px;right:18px;z-index:2147483647;background:#20242c;color:white;padding:13px 20px;border:2px solid #fff;border-radius:10px;cursor:pointer;box-shadow:0 2px 12px #000';
+    b.className='ecw-zb verwaltung';b.style.cssText='position:fixed;bottom:70px;right:25px;z-index:2147483647';
     document.body.appendChild(b);
   }
   b.hidden=false;

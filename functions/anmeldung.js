@@ -89,6 +89,14 @@ async function handle(request, deps = {}) {
     return {token, rueckkehr, name: String(profil?.name || '')};
   }
 
+  // V3.1.209: vor einer Kennwort-Anmeldung am selben Gerät einen Rückkehr-Schlüssel für das aktuelle Konto ausgeben.
+  if (aktion === 'merken') {
+    if (!aufrufer) throw new HttpsError('unauthenticated', 'Nicht angemeldet.');
+    const rid = neueId(), rg = randomBytes(32).toString('hex');
+    await db.doc('anmeldeRueckkehr/' + rid).set({uid: aufrufer, geheimHash: sha(rg), ablauf: Timestamp.fromMillis(jetzt + RUECKKEHR_MS)});
+    return {rueckkehr: {id: rid, geheim: rg}};
+  }
+
   if (aktion === 'zurueck') {
     if (!ID.test(data.id || '') || !GEHEIM.test(data.geheim || '')) throw new HttpsError('invalid-argument', 'Ungültiger Rückkehr-Schlüssel.');
     const ref = db.doc('anmeldeRueckkehr/' + data.id);

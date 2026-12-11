@@ -124,8 +124,10 @@ function renderPublic(){
  const shellClass=showTopHeading?'er-public-shell er-content-shell':'er-public-shell';
  const heading='<header class="er-public-heading '+headingClass+'"><h1'+titleClass+'>'+esc(n.t)+'</h1>'+
   '</header>';
- const backNav='<nav class="er-bottom" aria-label="Zurück">'+
-  button('Zurück','back()','',!path.length)+(previewMode?button('Zurück zur Verwaltung','previewBack()','er-preview-back'):button('Zurück zum Startmenü','home()'))+'</nav>';
+ // V3.1.209: gleiche Zurück-Leiste wie überall (rechts unten, gleiche Stelle): Verwaltung (Vorschau) · Eine Ebene zurück · Startmenü
+ const backNav='<nav class="er-bottom ecw-zb-stapel" aria-label="Zurück">'+
+  (previewMode?button('Zurück zur Verwaltung','previewBack()','ecw-zb verwaltung er-preview-back'):'')+
+  (path.length?button('Eine Ebene zurück','back()','ecw-zb'):'')+button('Zurück zum Startmenü','home()','ecw-zb')+'</nav>';
 
  if(gallery){
   d.innerHTML='<div class="'+shellClass+'">'+heading+
