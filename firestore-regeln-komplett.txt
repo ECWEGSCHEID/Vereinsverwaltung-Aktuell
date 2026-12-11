@@ -1,0 +1,1294 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+// Innerhalb von match /databases/{database}/documents einfügen.
+// Vorhandene Regeln beibehalten, einschließlich des separaten Testauftrags.
+function ecwPrintServer() {
+  return request.auth != null && request.auth.uid == 'hie7r7k30hOGYF0GkYVzNeHpxKg2';
+
+}
+match /technik/whiteboardStatus {
+  // Lesen: angemeldete Benutzer (Aktivität Halle).
+  allow read: if request.auth != null;
+  allow create, update: if request.resource.data.keys().hasOnly(['zuletztAktiv','gestartetAm','sichtbar','modus'])
+    && request.resource.data.zuletztAktiv == request.time
+    && request.resource.data.gestartetAm is int
+    && request.resource.data.sichtbar is bool
+    && request.resource.data.modus in ['anzeige','angemeldet'];
+}
+
+match /druckauftraege/{jobId} {
+  allow create: if request.auth != null
+    && request.auth.uid == 'ewlezYPZBQUb0t0wMEZZ9Uytkcy1'
+    && jobId.matches('^[A-Za-z0-9]{20}$')
+    && request.resource.data.keys().hasOnly(['pdfId', 'status', 'erstellt', 'uid'])
+    && request.resource.data.pdfId is string
+    && request.resource.data.pdfId.matches('^[a-z0-9]{8,40}$')
+    && request.resource.data.status == 'wartend'
+    && request.resource.data.erstellt == request.time
+    && request.resource.data.uid == request.auth.uid;
+
+  allow get: if ecwPrintServer()
+    || (request.auth != null
+      && request.auth.uid == 'ewlezYPZBQUb0t0wMEZZ9Uytkcy1'
+      && resource.data.uid == request.auth.uid);
+  allow list: if ecwPrintServer() && request.query.limit <= 10
+    && resource.data.status == 'wartend';
+  allow update: if ecwPrintServer()
+    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'detail'])
+    && request.resource.data.detail is string && request.resource.data.detail.size() <= 250
+    && ((resource.data.status == 'wartend' && request.resource.data.status == 'in_bearbeitung')
+      || (resource.data.status == 'in_bearbeitung'
+        && request.resource.data.status in ['an_cups', 'fehler', 'unklar']));
+}
+
+match /appSettings/{printDoc} {
+  allow get: if ecwPrintServer()
+    && (printDoc == 'druckdokumente' || printDoc.matches('^druckpdf_[a-z0-9]{8,40}_[0-9]{1,2}$'));
+}
+match /druckauftraege/testauftrag {
+  allow get: if request.auth != null
+    && request.auth.uid == 'hie7r7k30hOGYF0GkYVzNeHpxKg2';
+}
+    // ============================================================
+    // EC Wegscheid Vereinsverwaltung – vollständige Regeln, Paket 06 / 05.11.2026
+    // inkl. öffentlichem Whiteboard + Solo Pyramide
+    // ergänzt: Versammlungen und Arbeitseinsätze (vs)
+    // ============================================================
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    // Angemeldetes Konto „Informationssystem“ am Whiteboard.
+    function isInformationssystem() {
+      return signedIn()
+        && request.auth.uid == 'ewlezYPZBQUb0t0wMEZZ9Uytkcy1';
+    }
+
+    function profilePath() {
+      return /databases/$(database)/documents/users/$(request.auth.uid);
+    }
+
+    function profileExists() {
+      return signedIn() && exists(profilePath());
+    }
+
+    function profile() {
+      return get(profilePath()).data;
+    }
+
+    function isAdmin() {
+      return profileExists()
+        && profile().get('admin', false) == true;
+    }
+
+    function isWhiteboard() {
+      return profileExists()
+        && !isAdmin()
+        && (
+          profile().get('whiteboard', false) == true
+          || (
+            !profile().keys().hasAny(['whiteboard'])
+            && profile().get('shView', false) == true
+            && profile().get('tp', false) == true
+            && profile().get('tv', false) == false
+            && profile().get('t', false) == false
+            && profile().get('o', false) == false
+            && profile().get('n', false) == false
+            && profile().get('p', false) == false
+            && profile().get('sp', false) == false
+            && profile().get('mv', false) == false
+            && profile().get('m', false) == false
+            && profile().get('lk', false) == false
+            && profile().get('sh', false) == false
+          )
+        );
+    }
+
+    function canEdit(permission) {
+      return profileExists()
+        && (
+          isAdmin()
+          || (
+            profile().get(permission, false) == true
+            && (!isWhiteboard() || permission == 'tp')
+          )
+        );
+    }
+
+    function canRead(permission) {
+      return profileExists()
+        && (
+          isAdmin()
+          || canEdit(permission)
+          || profile().get(permission + 'View', false) == true
+          || (
+            isWhiteboard()
+            && permission in ['tp','t','o','n','p','sp','m','lk','sh']
+          )
+        );
+    }
+
+    function safeNewProfile(uid) {
+      return signedIn()
+        && request.auth.uid == uid
+
+        && request.resource.data.keys().hasAll([
+          'uid', 'email', 'name', 'createdAt', 'updatedAt',
+          'admin', 'whiteboard',
+          'tp', 'tv', 't', 'o', 'n', 'p', 'sp', 'mv', 'm', 'lk', 'sh',
+          'shView', 'tpView', 'tView', 'oView', 'nView', 'pView',
+          'spView', 'mView', 'lkView', 'mvView'
+        ])
+
+        && request.resource.data.keys().hasOnly([
+          'uid', 'email', 'name', 'createdAt', 'updatedAt',
+          'admin', 'whiteboard',
+          'tp', 'tv', 'tw', 'vs', 'heizung', 'licht', 'werbung', 'jm', 'fi', 'fiPruefer', 't', 'o', 'n', 'p', 'sp', 'mv', 'm', 'lk', 'sh',
+          'shView', 'tpView', 'tView', 'oView', 'nView', 'pView',
+          'spView', 'mView', 'lkView', 'mvView'
+        ])
+
+        && request.resource.data.uid == uid
+        && request.resource.data.email == request.auth.token.email
+        && request.resource.data.name is string
+        && request.resource.data.createdAt is string
+        && request.resource.data.updatedAt is string
+
+        && request.resource.data.admin == false
+        && request.resource.data.whiteboard == false
+
+        && request.resource.data.tp == false
+        && request.resource.data.tv == false
+        && request.resource.data.get('tw', false) == false
+        && request.resource.data.get('vs', false) == false
+        && request.resource.data.get('heizung', false) == false
+        && request.resource.data.get('licht', false) == false
+        && request.resource.data.get('werbung', false) == false
+        && request.resource.data.get('jm', false) == false
+        && request.resource.data.get('fi', false) == false
+        && request.resource.data.get('fiPruefer', false) == false
+        && request.resource.data.t == false
+        && request.resource.data.o == false
+        && request.resource.data.n == false
+        && request.resource.data.p == false
+        && request.resource.data.sp == false
+        && request.resource.data.mv == false
+        && request.resource.data.m == false
+        && request.resource.data.lk == false
+        && request.resource.data.sh == false
+
+        && request.resource.data.shView == false
+        && request.resource.data.tpView == false
+        && request.resource.data.tView == false
+        && request.resource.data.oView == false
+        && request.resource.data.nView == false
+        && request.resource.data.pView == false
+        && request.resource.data.spView == false
+        && request.resource.data.mView == false
+        && request.resource.data.lkView == false
+        && request.resource.data.mvView == false;
+    }
+
+    // ============================================================
+    // Benutzer und Rechte
+    // ============================================================
+
+    match /adminChecklists/state {
+      allow get: if isAdmin();
+      allow create, update: if isAdmin()
+        && request.resource.data.keys().hasOnly(['topics', 'tests'])
+        && request.resource.data.topics is list
+        && request.resource.data.tests is list
+        && request.resource.data.topics.size() <= 100
+        && request.resource.data.tests.size() <= 100;
+    }
+match /smartphoneFreigaben/{uid} {
+  allow get: if isAdmin()
+    || (request.auth != null && request.auth.uid == uid);
+
+  allow create, update: if isAdmin()
+    && request.resource.data.keys().hasOnly([
+      'reservierungenLesen', 'terminplaner', 'halle', 'spiele',
+      'tabellen', 'soloPyramide', 'gesperrteLinks'
+    ])
+    && request.resource.data.reservierungenLesen is bool
+    && request.resource.data.terminplaner is bool
+    && request.resource.data.halle is bool
+    && request.resource.data.spiele is bool
+    && request.resource.data.tabellen is bool
+    && request.resource.data.soloPyramide is bool
+    && request.resource.data.gesperrteLinks is list
+    && request.resource.data.gesperrteLinks.size() <= 200;
+}
+
+    match /smartphoneAnmeldung/mitglieder {
+  allow get: if true;
+}
+    match /users/{uid} {
+      allow get: if signedIn()
+        && (request.auth.uid == uid || isAdmin());
+
+      allow list: if isAdmin();
+
+      allow create: if isAdmin() || safeNewProfile(uid);
+
+      allow update: if isAdmin()
+        && (
+          uid != request.auth.uid
+          || request.resource.data.admin == true
+        );
+
+      allow delete: if isAdmin()
+        && uid != request.auth.uid;
+    }
+
+    // ============================================================
+    // Turnierplaner
+    // Öffentliche Anzeige am Informationssystem ist erlaubt.
+    // Bearbeitung bleibt geschützt.
+    // ============================================================
+
+    match /tournamentPlanner/{id} {
+      allow read: if true;
+
+      // Neue Termine anlegen und Termine löschen bleiben geschützt.
+      allow create, delete: if canEdit('tp')
+        && !isWhiteboard();
+
+      // Administrator / berechtigter Benutzer:
+      // normaler Zugriff wie bisher.
+      //
+      // Whiteboard mit angemeldetem Konto „Informationssystem“:
+      // darf an BESTEHENDEN Terminen ausschließlich die vier Spieler,
+      // "Gemeldet von" und updatedAt ändern. Alle anderen Felder
+      // (Termin, Titel, Ort, Art usw.) bleiben gesperrt.
+      allow update: if (
+          canEdit('tp')
+          && (
+            !isWhiteboard()
+            || (
+              request.resource.data.diff(resource.data).affectedKeys()
+                .hasOnly(['players', 'reportedBy', 'updatedAt'])
+
+              && request.resource.data.players is list
+              && request.resource.data.players.size() == 4
+              && request.resource.data.players[0] is string
+              && request.resource.data.players[1] is string
+              && request.resource.data.players[2] is string
+              && request.resource.data.players[3] is string
+              && request.resource.data.reportedBy is string
+              && request.resource.data.updatedAt is string
+            )
+          )
+        )
+        || (
+          isInformationssystem()
+
+          && request.resource.data.diff(resource.data).affectedKeys()
+            .hasOnly(['players', 'reportedBy', 'updatedAt'])
+
+          && request.resource.data.players is list
+          && request.resource.data.players.size() == 4
+          && request.resource.data.players[0] is string
+          && request.resource.data.players[1] is string
+          && request.resource.data.players[2] is string
+          && request.resource.data.players[3] is string
+          && request.resource.data.reportedBy is string
+          && request.resource.data.updatedAt is string
+        );
+    }
+
+    // ============================================================
+    // Turniereinladungen
+    // ============================================================
+
+    match /tournamentInvitations/{id} {
+      allow read: if true;
+      allow write: if canEdit('t');
+    }
+
+    // ============================================================
+    // Eigene Turniere
+    // ============================================================
+
+    match /ownTournamentInvitations/{id} {
+      allow read: if true;
+      allow write: if canEdit('o');
+    }
+
+    // ============================================================
+    // Zeitungsberichte
+    // Gehören verwaltungsseitig zum Bereich Turniereinladungen.
+    // ============================================================
+
+    match /pressReports/{id} {
+      allow read: if true;
+      allow write: if canEdit('t');
+    }
+
+    // ============================================================
+    // Vereinsnachrichten
+    // ============================================================
+
+    match /news/{id} {
+      allow read: if true;
+      allow write: if canEdit('n');
+    }
+
+    // ============================================================
+    // Fotos Verein
+    // ============================================================
+
+    match /photos/{id} {
+      allow read: if true;
+      allow write: if canEdit('p');
+    }
+
+    // ============================================================
+    // Sponsorenfotos
+    // ============================================================
+
+    match /sponsorPhotos/{id} {
+      allow read: if true;
+      allow write: if canEdit('sp');
+    }
+
+    // ============================================================
+    // Mannschaften
+    // ============================================================
+
+    match /teams/{id} {
+      allow read: if true;
+      allow write: if canEdit('m');
+    }
+
+
+    // ============================================================
+    // Live-Startlisten
+    // Öffentliche Anzeige am Whiteboard / auf live-startlisten.html.
+    // Schreiben nur über die freigegebene Turnierverwaltung.
+    // ============================================================
+
+    match /liveStartlisten/{id} {
+      allow read: if true;
+      allow write: if canEdit('tv');
+    }
+
+    // ============================================================
+    // Turnierverwaltung
+    // NICHT öffentlich
+    // ============================================================
+
+    match /turniere/{id} {
+      allow read: if canRead('tv');
+      allow write: if canEdit('tv');
+    }
+
+    match /vereine/{id} {
+      allow read: if canRead('tv');
+      allow write: if canEdit('tv');
+    }
+
+    match /meldungen/{id} {
+      allow read: if canRead('tv');
+      allow write: if canEdit('tv');
+    }
+
+    match /einstellungen/{id} {
+      allow read: if canRead('tv');
+      allow write: if canEdit('tv');
+    }
+
+    // ============================================================
+    // Mitgliederverwaltung
+    // Vollständige Daten bleiben geschützt.
+    // Öffentliche Whiteboard-Daten liegen separat in publicMembers.
+    // ============================================================
+
+    match /ecw/state {
+      allow read, write: if canEdit('mv');
+    }
+
+    match /ecw/publicMembers {
+      allow read: if true;
+      allow write: if canEdit('mv');
+    }
+
+    // ============================================================
+    // Linkeinstellungen
+    // Die Anzeige muss im öffentlichen Whiteboard lesbar sein.
+    // ============================================================
+
+    match /linkPreferences/config {
+      allow read: if true;
+      allow write: if canEdit('lk') || canEdit('sh');
+    }
+
+    // ============================================================
+    // App-Einstellungen
+    // Nur die für das öffentliche Informationssystem benötigten
+    // Dokumente sind ohne Anmeldung lesbar.
+    // ============================================================
+
+    match /appSettings/{id} {
+      allow read: if profileExists()
+        || id in [
+          'startseite',
+          'navigation',
+          'whiteboardFreigaben',
+          'turnierAuswertungAusschluesse',
+          'turnierAuswertungNamen'
+        ];
+
+      allow write: if isAdmin()
+        || canEdit('sh')
+        || canEdit('lk');
+    }
+
+    // ============================================================
+    // SOLO PYRAMIDE (Herren „state“, Damen „frauen“) – Stand V3.1.183
+    // Spieler: Anmeldung Smartphone-Mitgliederbereich
+    // Whiteboard: Whiteboard-/Informationssystem-Konto
+    // Administrator: Vereinsverwaltung
+    // Lesen öffentlich, Speichern nur mit Anmeldung,
+    // lastEditor = angemeldetes Konto, keine Passwörter.
+    // ============================================================
+    match /soloPyramide/{pyramide} {
+      allow read: if pyramide in ['state', 'frauen'];
+
+      allow create, delete: if request.auth != null && isAdmin();
+
+      allow update: if request.auth != null
+        && pyramide in ['state', 'frauen']
+        && (isAdmin() || (
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'players',
+            'hist',
+            'challengerLocks',
+            'opponentLocks',
+            'fixedChallenges',
+            'vacations',
+            'appVersion',
+            'updatedAt',
+            'lastEditor',
+            'passwords'   // nur zum Entfernen der alten Passwörter
+          ])
+          && request.resource.data.get('passwords', {}).size() == 0
+          && request.resource.data.lastEditor == request.auth.uid
+        ));
+    }
+
+    // Solo Pyramide: Status aktiv / nicht aktiv (Herren und Damen)
+    match /smartphoneBetrieb/{status} {
+      allow read: if status in ['soloPyramide', 'soloPyramideFrauen'];
+      allow write: if status in ['soloPyramide', 'soloPyramideFrauen']
+        && request.auth != null && isAdmin()
+        && request.resource.data.keys().hasOnly(['aktiv', 'geaendertAm'])
+        && request.resource.data.aktiv is bool
+        && request.resource.data.geaendertAm is string;
+    }
+    // ============================================================
+    // TURNIERAUSWERTUNG / INTERNE CUP
+    // ============================================================
+    match /turnierauswertung/{id} {
+      allow read: if true;
+
+      // Das angemeldete Konto „Informationssystem“ darf das Cup-Dokument
+      // unter Einhaltung der folgenden Datenprüfungen anlegen und ändern.
+      allow create: if isAdmin()
+        || (
+          isInformationssystem() && id == 'cup'
+          && request.resource.data.keys()
+            .hasOnly(['tournaments','updatedAt','updatedBy'])
+          && request.resource.data.keys()
+            .hasAll(['tournaments','updatedAt'])
+          && request.resource.data.tournaments is map
+          && request.resource.data.updatedAt is string
+        );
+
+      allow update: if isAdmin()
+        || (
+          isInformationssystem() && id == 'cup'
+          && request.resource.data.diff(resource.data).affectedKeys()
+            .hasOnly(['tournaments','updatedAt','updatedBy'])
+          && request.resource.data.tournaments is map
+          && request.resource.data.updatedAt is string
+        );
+
+      // Andere interne Auswertungsbereiche bleiben beim Schreiben Admin-only.
+      allow delete: if isAdmin();
+    }
+
+    // ============================================================
+    // Turnierwirtschaftlichkeit – vertrauliche Finanzdaten
+    // Nur Administratoren oder explizit freigegebene Benutzer (tw).
+    // Kein öffentlicher Zugriff und kein Whiteboard-Zugriff.
+    // ============================================================
+    match /turnierWirtschaftlichkeit/{id} {
+      allow read, write: if isAdmin()
+        || (canEdit('tw') && !isWhiteboard());
+    }
+
+    // Zentrale Finanz-Sicherungen ausschließlich für Administratoren.
+    match /turnierWirtschaftlichkeitSicherungen/{id} {
+      allow read, write: if isAdmin();
+    }
+
+    // ============================================================
+    // Versammlungen und Arbeitseinsätze
+    // Nur Administratoren oder freigegebene Benutzer (vs).
+    // Kein öffentlicher Zugriff und kein Whiteboard-Zugriff.
+    // ============================================================
+
+    match /versammlungen/state {
+      allow get: if canEdit('vs') && !isWhiteboard();
+
+      allow create, update: if canEdit('vs') && !isWhiteboard()
+        && request.resource.data.keys().hasAll([
+          'schemaVersion', 'revision', 'previousRevision', 'chunks',
+          'length', 'digest', 'savedAt', 'updatedBy'
+        ])
+        && request.resource.data.keys().hasOnly([
+          'schemaVersion', 'revision', 'previousRevision', 'chunks',
+          'length', 'digest', 'savedAt', 'updatedBy'
+        ])
+        && request.resource.data.schemaVersion == 1
+        && request.resource.data.updatedBy == request.auth.uid
+        && request.resource.data.revision is string
+        && request.resource.data.revision.size() > 0
+        && (
+          request.resource.data.previousRevision == null
+          || request.resource.data.previousRevision is string
+        )
+        && request.resource.data.chunks is list
+        && request.resource.data.chunks.size() > 0
+        && request.resource.data.chunks.size() <= 200
+        && request.resource.data.length is int
+        && request.resource.data.length > 0
+        && request.resource.data.length <= 44739244
+        && request.resource.data.digest is string
+        && request.resource.data.digest.matches('^[a-f0-9]{64}$')
+        && request.resource.data.savedAt is string;
+    }
+
+    match /versammlungenChunks/{chunkId} {
+      allow get: if canEdit('vs') && !isWhiteboard();
+
+      allow create: if canEdit('vs') && !isWhiteboard()
+        && chunkId.matches('^[a-f0-9]{64}$')
+        && request.resource.data.keys().hasAll(['schemaVersion', 'payload'])
+        && request.resource.data.keys().hasOnly(['schemaVersion', 'payload'])
+        && request.resource.data.schemaVersion == 1
+        && request.resource.data.payload is string
+        && request.resource.data.payload.size() > 0
+        && request.resource.data.payload.size() <= 240000;
+
+      // Bereits gespeicherte Blöcke dürfen nur identisch erneut
+      // geschrieben werden. Überschreiben oder Löschen bleibt gesperrt.
+      allow update: if canEdit('vs') && !isWhiteboard()
+        && request.resource.data == resource.data;
+    }
+
+    // ============================================================
+    // Mobile Punkte: Vorstandstagesordnung und Arbeitseinsätze
+    // Nur aktive Administratoren / freigegebene Benutzer (vs).
+    // Kein öffentlicher Zugriff und kein Whiteboard-Zugriff.
+    // Erfassung und Übernahme erfolgen ohne Änderung anderer Daten.
+    // ============================================================
+
+    match /versammlungenMobile/{entryId} {
+      function mobileMeetingAllowed() {
+        return canEdit('vs')
+          && !isWhiteboard()
+          && profile().get('active', true) != false;
+      }
+
+      // Auch das Lesen eines noch nicht vorhandenen Dokuments ist
+      // für die Transaktion zur dublettenfreien Erfassung erforderlich.
+      allow get, list: if mobileMeetingAllowed();
+
+      allow create: if mobileMeetingAllowed()
+        && request.resource.data.keys().hasAll([
+          'kind', 'title', 'desc', 'status', 'createdBy', 'createdAt'
+        ])
+        && request.resource.data.keys().hasOnly([
+          'kind', 'title', 'desc', 'status', 'createdBy', 'createdAt'
+        ])
+        && request.resource.data.kind in ['board', 'work']
+        && request.resource.data.title is string
+        && request.resource.data.title.size() > 0
+        && request.resource.data.title.size() <= 160
+        && request.resource.data.desc is string
+        && request.resource.data.desc.size() <= 10000
+        && request.resource.data.status == 'pending'
+        && request.resource.data.createdBy == request.auth.uid
+        && request.resource.data.createdAt is timestamp
+        && request.resource.data.createdAt == request.time;
+
+      // Nach bestätigter Speicherung des Versammlungsstands darf
+      // nur die Übernahme quittiert werden. Inhalt und Absender
+      // des Eingangspunkts bleiben unveränderlich.
+      allow update: if mobileMeetingAllowed()
+        && resource.data.status == 'pending'
+        && request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['status', 'importedAt', 'importedBy'])
+        && request.resource.data.status == 'imported'
+        && request.resource.data.importedBy == request.auth.uid
+        && request.resource.data.importedAt is timestamp
+        && request.resource.data.importedAt == request.time;
+
+      allow delete: if false;
+    }
+
+    // ============================================================
+    // Alles andere standardmäßig sperren
+    // ============================================================
+
+    // Veröffentlichte Ergebnisdateien für die Startseite (PDF/Fotos).
+    // Ausschließlich dieser neue Bereich ist öffentlich lesbar.
+    match /ergebnisdateien/{fileId}/blocks/{part} {
+      allow read: if true;
+      allow create: if (isAdmin() || canEdit('sh'))
+        && !isWhiteboard()
+        && request.resource.data.keys().hasOnly(['data', 'createdAt'])
+        && request.resource.data.data is string
+        && request.resource.data.data.size() <= 360000
+        && request.resource.data.createdAt is string;
+      allow update: if false;
+      allow delete: if (isAdmin() || canEdit('sh')) && !isWhiteboard();
+    }
+
+   match /reservierungPilot/testbuchung {
+  allow get: if signedIn()
+    && request.auth.uid == 'n9MpiKXZNLap8wsbRcP4fVjrT4D2';
+
+  allow create, update: if signedIn()
+    && request.auth.uid == 'n9MpiKXZNLap8wsbRcP4fVjrT4D2'
+    && request.resource.data.keys().hasOnly(['gebucht'])
+    && request.resource.data.gebucht is bool;
+}
+
+match /reservierungMigration/buchungen_20261112 {
+  function freigabePfad() {
+    return /databases/$(database)/documents/smartphoneFreigaben/$(request.auth.uid);
+  }
+
+  // Ohne eigenen Freigabe-Eintrag: Smartphone-Mitglieder (ecw-mobile-…) und Pilotkonto lesen,
+  // wie es die Server-Funktion ecwBahnreservierung erlaubt (V3.1.184).
+  allow get: if request.auth != null && (
+    (exists(freigabePfad())
+      && get(freigabePfad()).data.reservierungenLesen == true)
+    || ((request.auth.uid == 'n9MpiKXZNLap8wsbRcP4fVjrT4D2'
+        || request.auth.uid.matches('^ecw-mobile-[a-f0-9]{32}$'))
+      && !exists(freigabePfad()))
+  );
+}
+match /reservierungPilot/doppelbuchung {
+  function istTestkonto() {
+    return request.auth != null
+      && request.auth.uid == 'n9MpiKXZNLap8wsbRcP4fVjrT4D2';
+  }
+
+  allow get: if istTestkonto();
+
+  allow create: if istTestkonto()
+    && request.resource.data.keys().hasOnly(['ownerUid', 'createdAt'])
+    && request.resource.data.ownerUid == request.auth.uid
+    && request.resource.data.createdAt == request.time;
+
+  allow delete: if istTestkonto()
+    && resource.data.ownerUid == request.auth.uid;
+}
+
+    // ============================================================
+    // EC Wegscheid – ThermoBeacon Temperaturanzeige
+    // ============================================================
+
+    match /sensors/temperatures {
+      // Whiteboard und Smartphone duerfen Sensorwerte lesen.
+      allow get: if true;
+      allow list: if false;
+
+      // Nur der vorhandene Temperaturserver darf Messwerte schreiben.
+      allow create, update: if request.auth != null
+        && request.auth.uid == 'hie7r7k30hOGYF0GkYVzNeHpxKg2'
+        && request.resource.data.keys().hasAll([
+          'aussen', 'halle', 'vereinsheim', 'updatedAt',
+          'aussen_luftfeuchte_prozent', 'halle_luftfeuchte_prozent', 'vereinsheim_luftfeuchte_prozent',
+          'aussen_batteriespannung_v', 'halle_batteriespannung_v', 'vereinsheim_batteriespannung_v'
+        ])
+        && request.resource.data.keys().hasOnly([
+          'aussen', 'halle', 'vereinsheim', 'updatedAt',
+          'aussen_luftfeuchte_prozent', 'halle_luftfeuchte_prozent', 'vereinsheim_luftfeuchte_prozent',
+          'aussen_batteriespannung_v', 'halle_batteriespannung_v', 'vereinsheim_batteriespannung_v'
+        ])
+        && request.resource.data.aussen is number
+        && request.resource.data.halle is number
+        && request.resource.data.vereinsheim is number
+        && request.resource.data.aussen >= -60 && request.resource.data.aussen <= 85
+        && request.resource.data.halle >= -60 && request.resource.data.halle <= 85
+        && request.resource.data.vereinsheim >= -60 && request.resource.data.vereinsheim <= 85
+        && request.resource.data.aussen_luftfeuchte_prozent is number
+        && request.resource.data.halle_luftfeuchte_prozent is number
+        && request.resource.data.vereinsheim_luftfeuchte_prozent is number
+        && request.resource.data.aussen_luftfeuchte_prozent >= 0 && request.resource.data.aussen_luftfeuchte_prozent <= 100
+        && request.resource.data.halle_luftfeuchte_prozent >= 0 && request.resource.data.halle_luftfeuchte_prozent <= 100
+        && request.resource.data.vereinsheim_luftfeuchte_prozent >= 0 && request.resource.data.vereinsheim_luftfeuchte_prozent <= 100
+        && request.resource.data.aussen_batteriespannung_v is number
+        && request.resource.data.halle_batteriespannung_v is number
+        && request.resource.data.vereinsheim_batteriespannung_v is number
+        && request.resource.data.aussen_batteriespannung_v > 0 && request.resource.data.aussen_batteriespannung_v <= 5
+        && request.resource.data.halle_batteriespannung_v > 0 && request.resource.data.halle_batteriespannung_v <= 5
+        && request.resource.data.vereinsheim_batteriespannung_v > 0 && request.resource.data.vereinsheim_batteriespannung_v <= 5
+        && request.resource.data.updatedAt == request.time;
+
+      allow delete: if false;
+    }
+
+    match /smartphonePasswortstatus/{uid} {
+      allow read: if request.auth != null && isAdmin();
+      allow create, update: if request.auth != null
+        && request.auth.uid == uid
+        && request.auth.token.firebase.sign_in_provider == 'password'
+        && request.resource.data.keys().hasOnly(['confirmedAt'])
+        && request.resource.data.confirmedAt == request.time;
+    }
+
+    // ECW StockTV: vier StockTV-Zustände und optional der Whiteboard-Status vom ECWDRUCKSERVER.
+    function validStockTvStatus() {
+      return request.resource.data.anzeigen is map
+        && request.resource.data.anzeigen.keys().hasAll(['1', '2', '3', '4'])
+        && request.resource.data.anzeigen.keys().hasOnly(['1', '2', '3', '4', 'whiteboard'])
+        && (request.resource.data.anzeigen['1'] is bool || request.resource.data.anzeigen['1'] == null)
+        && (request.resource.data.anzeigen['2'] is bool || request.resource.data.anzeigen['2'] == null)
+        && (request.resource.data.anzeigen['3'] is bool || request.resource.data.anzeigen['3'] == null)
+        && (request.resource.data.anzeigen['4'] is bool || request.resource.data.anzeigen['4'] == null)
+        && (!request.resource.data.anzeigen.keys().hasAny(['whiteboard'])
+            || request.resource.data.anzeigen.whiteboard is bool
+            || request.resource.data.anzeigen.whiteboard == null)
+        && request.resource.data.updatedAt == request.time;
+    }
+
+    match /technik/stockTvStatus {
+      // Nur An/Aus der 4 StockTV-Anzeigen – öffentlich lesbar wie lichtStatus (Mitglieder-Smartphone, Hallenstatus).
+      allow get: if true;
+      allow create: if ecwPrintServer()
+        && request.resource.data.keys().hasAll(['anzeigen', 'updatedAt'])
+        && request.resource.data.keys().hasOnly(['anzeigen', 'updatedAt'])
+        && validStockTvStatus();
+      allow update: if ecwPrintServer()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['anzeigen', 'updatedAt'])
+        && validStockTvStatus();
+      allow list, delete: if false;
+    }
+
+    // Druckstatus: meldet der ECWDRUCKSERVER (ecw_druckserver.py), lesen nur Administratoren.
+    match /technik/druckStatus {
+      allow get: if isAdmin();
+      allow create, update: if ecwPrintServer()
+        && request.resource.data.keys().hasOnly(['offeneAuftraege', 'letzteAuftraege', 'updatedAt'])
+        && request.resource.data.offeneAuftraege is list && request.resource.data.offeneAuftraege.size() <= 20
+        && request.resource.data.letzteAuftraege is list && request.resource.data.letzteAuftraege.size() <= 20
+        && request.resource.data.updatedAt == request.time;
+      allow list, delete: if false;
+    }
+
+    // StockTV-Schaltanfrage: legt nur ein Administrator an. Ausgeführt wird sie erst,
+    // wenn der Pi „steuerungBereit“ meldet (derzeit nicht eingerichtet → Knöpfe gesperrt).
+    match /technik/stockTvSteuerung {
+      allow get: if isAdmin();
+      allow create, update: if isAdmin()
+        && request.resource.data.keys().hasOnly(['aktiv', 'anfrageId', 'angefordertVon', 'angefordertAm'])
+        && request.resource.data.aktiv is bool
+        && request.resource.data.anfrageId is string && request.resource.data.anfrageId.size() <= 40
+        && request.resource.data.angefordertVon == request.auth.uid
+        && request.resource.data.angefordertAm == request.time;
+      allow list, delete: if false;
+    }
+
+    // ============================================================
+    // Laufende Wettbewerbe für "Mein Überblick" (Smartphone Mitglieder)
+    // Lesen: für alle. Schreiben: nur Administratoren, nur diese Felder.
+    // ============================================================
+    match /smartphoneBetrieb/wettbewerbe {
+      allow read: if true;
+      allow write: if request.auth != null && isAdmin()
+        && request.resource.data.keys().hasOnly([
+          'duoCup', 'frauencup', 'montagsSolo', 'jahresmeisterschaft', 'geaendertAm'
+        ])
+        && request.resource.data.duoCup is bool
+        && request.resource.data.frauencup is bool
+        && request.resource.data.montagsSolo is bool
+        && request.resource.data.jahresmeisterschaft is bool
+        && request.resource.data.geaendertAm is string;
+    }
+
+    // ============================================================
+    // FAMILIENPLANER (privat, Familie Stadler)
+    // Zugriff nur über den aus der Familien-PIN berechneten Schlüssel.
+    // Keine Firebase-Anmeldung nötig, berührt keine Vereinsdaten.
+    // ============================================================
+    match /familien/{familie}/{sammlung}/{eintrag} {
+      allow read, write: if familie.matches('^f[0-9a-f]{40}$')
+        && sammlung in ['members', 'events', 'meals', 'dishes', 'items', 'news',
+                        'proposals', 'settings', 'birthdays', 'tokens', 'meta', 'pantry', 'aireq'];
+    }
+
+    // ============================================================
+    // Heizung (Homematic) – aus firebase-regelblock-heizung.txt, V3.1.185
+    // ============================================================
+    function ecwHeizungErlaubt() {
+      return request.auth != null && (isAdmin()
+        || get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('heizung', false) == true);
+    }
+
+    // Homematic-Status: schreibt nur der ECWDRUCKSERVER. Lesen: angemeldete Benutzer.
+    match /technik/homematicStatus {
+      allow read: if request.auth != null;
+      allow write: if ecwPrintServer();
+    }
+
+    // Heizungsbefehle aus „Aktivität Halle“ (Soll-Temperatur, Boost).
+    match /heizungBefehle/{id} {
+      allow read: if ecwPrintServer() || ecwHeizungErlaubt();
+      allow create: if ecwHeizungErlaubt()
+        && request.resource.data.keys().hasOnly(['raum','art','wert','status','erstellt','uid','name'])
+        && request.resource.data.raum in ['anbau','kueche','toiletten','theke']
+        && request.resource.data.status == 'offen'
+        && request.resource.data.erstellt == request.time
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.name is string && request.resource.data.name.size() <= 80
+        && ((request.resource.data.art == 'soll' && request.resource.data.wert is number
+              && request.resource.data.wert >= 5 && request.resource.data.wert <= 26)
+            || (request.resource.data.art == 'boost' && request.resource.data.wert is bool));
+      allow update: if ecwPrintServer()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','detail','erledigt'])
+        && request.resource.data.status in ['ausgefuehrt','fehler','verworfen'];
+    }
+
+    // ============================================================
+    // Licht (Casambi über Raspberry Pi) – aus firebase-regelblock-licht.txt
+    // ============================================================
+    // Lichtzustand der 16 Bahnleuchten: schreibt nur der Raspberry Pi. Lesen ohne Anmeldung.
+    match /technik/lichtStatus {
+      allow read: if true;
+      allow write: if ecwPrintServer();
+    }
+
+    // Lichtbefehle: Anlegen ohne Anmeldung, geschützt durch den 6-stelligen Code (codeHash),
+    // den nur der Raspberry Pi prüft. Lesen nur einzeln, Ausführen nur durch den Pi.
+    match /lichtBefehle/{id} {
+      allow get: if true;
+      allow list: if ecwPrintServer();
+      allow create: if request.resource.data.keys().hasOnly(['aktion','leuchten','an','helligkeit','effekt','hoch','tief','dauer','ablauf','wdh','codeHash','status','erstellt'])
+        && request.resource.data.status == 'offen'
+        && request.resource.data.erstellt == request.time
+        && request.resource.data.codeHash is string && request.resource.data.codeHash.size() == 64
+        && (request.resource.data.aktion in ['pruefen','effekt_stopp']
+            || (request.resource.data.aktion == 'effekt'
+                && request.resource.data.effekt in ['einlauf','siegerehrung','spotlight','welle','atmen','wechsel','feierabend']
+                && request.resource.data.leuchten is list
+                && request.resource.data.leuchten.size() >= 1 && request.resource.data.leuchten.size() <= 16
+                && request.resource.data.hoch is int && request.resource.data.hoch >= 10 && request.resource.data.hoch <= 100
+                && request.resource.data.tief is int && request.resource.data.tief >= 10 && request.resource.data.tief <= 100
+                && request.resource.data.dauer is number && request.resource.data.dauer >= 1 && request.resource.data.dauer <= 30
+                && request.resource.data.ablauf in ['vorne','pingpong']
+                && request.resource.data.wdh is int && request.resource.data.wdh >= 0 && request.resource.data.wdh <= 10)
+            || (request.resource.data.aktion == 'schalten'
+                && request.resource.data.leuchten is list
+                && request.resource.data.leuchten.size() >= 1 && request.resource.data.leuchten.size() <= 16
+                && request.resource.data.an is bool
+                && request.resource.data.helligkeit is int
+                && request.resource.data.helligkeit >= 10 && request.resource.data.helligkeit <= 100));
+      allow update: if ecwPrintServer()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','detail','erledigt','codeHash'])
+        && request.resource.data.status in ['ausgefuehrt','abgelehnt','fehler','verworfen']
+        && request.resource.data.codeHash == '';
+      allow delete: if ecwPrintServer();
+    }
+
+    // ============================================================
+    // Meisterschaftsfotos (Terminplaner) – aus firebase-regelblock-meisterschaftsfotos.txt
+    // Lesen: alle. Schreiben/Löschen: Administratoren oder Berechtigung Terminplaner (tp),
+    // nie das Whiteboard, nie die Smartphone-Konten. Nur Bilder bis ca. 900 KB. (V3.1.196)
+    // ============================================================
+    match /meisterschaftsFotos/{terminId} {
+      allow read: if true;
+      allow delete: if request.auth != null && !isWhiteboard()
+        && (isAdmin() || canEdit('tp'));
+      allow create, update: if request.auth != null && !isWhiteboard()
+        && (isAdmin() || canEdit('tp'))
+        && request.resource.data.keys().hasOnly(['data', 'eventId', 'name', 'date', 'updatedAt'])
+        && request.resource.data.data is string
+        && request.resource.data.data.size() < 950000
+        && request.resource.data.eventId == terminId;
+    }
+
+    // ============================================================
+    // Finanzverwaltung (Kassabuch, Abschläge, Jahresabschluss, Archiv) – V3.1.197
+    // Zugriff: Administratoren oder Berechtigung „Finanzverwaltung“ (fi), nie das Whiteboard.
+    // Kassenprüfer (fiPruefer): nur lesen. Archiv (archiv-JJJJ): einmal anlegen, danach unveränderlich.
+    // Belegfotos liegen nicht in Firebase, sondern im OneDrive-Ordner des Vereins.
+    // ============================================================
+    match /finanzen/{id} {
+      allow read: if id == 'state' && !isWhiteboard()
+        && (isAdmin() || canEdit('fi') || canEdit('fiPruefer'));
+      allow write: if id == 'state' && !isWhiteboard()
+        && (isAdmin() || canEdit('fi'));
+      allow read: if id.matches('^archiv-[0-9]{4}$') && !isWhiteboard()
+        && (isAdmin() || canEdit('fi') || canEdit('fiPruefer'));
+      allow create: if id.matches('^archiv-[0-9]{4}$') && !isWhiteboard()
+        && (isAdmin() || canEdit('fi'))
+        && request.resource.data.keys().hasOnly(['data', 'erstellt', 'von'])
+        && request.resource.data.von == request.auth.uid
+        && request.resource.data.erstellt == request.time;
+    }
+
+    // Kassenprüfung: eigene Prüfvermerke je Jahr, keine Kassabuchänderungen durch Kassenprüfer.
+    match /finanzpruefung/{jahr} {
+      allow read: if !isWhiteboard() && (isAdmin() || canEdit('fi') || canEdit('fiPruefer'));
+      allow create, update: if request.auth != null && !isWhiteboard()
+        && (isAdmin() || canEdit('fiPruefer'))
+        && jahr.matches('^[0-9]{4}$')
+        && request.resource.data.keys().hasOnly(['name1','name2','datum','notiz','vermerke','revision','version','updatedBy','updatedAt'])
+        && request.resource.data.updatedBy == request.auth.uid
+        && request.resource.data.updatedAt == request.time
+        && request.resource.data.name1 is string && request.resource.data.name1.size() <= 120
+        && request.resource.data.name2 is string && request.resource.data.name2.size() <= 120
+        && request.resource.data.datum is string && request.resource.data.datum.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && request.resource.data.notiz is string && request.resource.data.notiz.size() <= 8000
+        && request.resource.data.vermerke is map
+        && request.resource.data.revision is int
+        && request.resource.data.version is int
+        && request.resource.data.version >= 1;
+      allow delete: if false;
+    }
+
+    // ============================================================
+    // Schussbewertung (Handy/Tablet) – V3.1.193
+    // Ein Dokument je Spiel: schussbewertung/spiel-JJJJMMTT-hhmmss-xxxx
+    // ============================================================
+    match /schussbewertung/{id} {
+      function schussErlaubt() {
+        return signedIn() && (profileExists() || isInformationssystem());
+      }
+      allow read: if schussErlaubt();
+      allow create, update: if schussErlaubt()
+        && id.matches('^spiel-[0-9]{8}-[0-9]{6}-[a-z0-9]{4}$')
+        && request.resource.data.keys().hasOnly(['data', 'revision', 'updatedAt', 'updatedBy'])
+        && request.resource.data.data is string
+        && request.resource.data.data.size() <= 400000
+        && request.resource.data.revision is int
+        && request.resource.data.updatedAt == request.time
+        && request.resource.data.updatedBy == request.auth.uid;
+      allow delete: if isAdmin();
+    }
+
+    // ============================================================
+    // Wechsel Spielsystem (Duo-/Trio-Wechselcup) – aus firebase-regelblock-wechsel-spielsystem.txt, V3.1.188
+    // Zugriff: angemeldete Benutzer mit Profil und Konto „Informationssystem“.
+    // aktuell = laufendes Turnier, archiv-JJJJMMTT-hhmmss = beendete Turniere.
+    // ============================================================
+    match /wechselSpielsystem/{id} {
+      function wechselErlaubt() {
+        return signedIn() && (profileExists() || isInformationssystem());
+      }
+      allow read: if wechselErlaubt();
+      allow create, update: if wechselErlaubt()
+        && (id == 'aktuell' || id.matches('^archiv-[0-9]{8}-[0-9]{6}$'))
+        && request.resource.data.keys().hasOnly(['data', 'revision', 'updatedAt', 'updatedBy'])
+        && request.resource.data.data is string
+        && request.resource.data.data.size() <= 200000
+        && request.resource.data.revision is int
+        && request.resource.data.updatedAt == request.time
+        && request.resource.data.updatedBy == request.auth.uid;
+      allow delete: if isAdmin();
+    }
+
+    // Admin-Schalttest Bahn 1–4
+    match /lichtPilotBefehle/{id} {
+      allow get: if isAdmin() || ecwPrintServer();
+      allow list: if ecwPrintServer();
+
+      allow create: if isAdmin()
+        && request.resource.data.keys().hasOnly(['bahn','an','status','erstellt','angefordert','uid'])
+        && request.resource.data.bahn is int
+        && request.resource.data.bahn in [1,2,3,4]
+        && request.resource.data.an is bool
+        && request.resource.data.status == 'offen'
+        && request.resource.data.erstellt == request.time
+        && request.resource.data.angefordert is timestamp
+        && request.resource.data.angefordert >= request.time - duration.value(30, 's')
+        && request.resource.data.angefordert <= request.time + duration.value(10, 's')
+        && request.resource.data.uid == request.auth.uid;
+
+      allow update: if ecwPrintServer() && (
+        (resource.data.status == 'offen'
+          && request.resource.data.status == 'in_arbeit'
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','begonnen'])
+          && request.resource.data.begonnen == request.time)
+        ||
+        ((resource.data.status == 'in_arbeit'
+            && request.resource.data.status in ['ausgefuehrt','fehler','verworfen'])
+          || (resource.data.status == 'offen' && request.resource.data.status == 'verworfen'))
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','detail','erledigt'])
+          && request.resource.data.detail is string
+          && request.resource.data.detail.size() <= 160
+          && request.resource.data.erledigt == request.time
+      );
+    }
+
+    // Whiteboard-Lichtsteuerung mit PIN
+    match /lichtWhiteboardAuftraege/{id} {
+      function lampen() {
+        return request.resource.data.leuchten is list
+          && request.resource.data.leuchten.size() >= 1
+          && request.resource.data.leuchten.size() <= 16
+          && request.resource.data.leuchten.hasOnly([
+            'Bahn 1 Leuchte 1', 'Bahn 1 Leuchte 2', 'Bahn 1 Leuchte 3', 'Bahn 1 Leuchte 4', 'Bahn 2 Leuchte 1', 'Bahn 2 Leuchte 2', 'Bahn 2 Leuchte 3', 'Bahn 2 Leuchte 4', 'Bahn 3 Leuchte 1', 'Bahn 3 Leuchte 2', 'Bahn 3 Leuchte 3', 'Bahn 3 Leuchte 4', 'Bahn 4 Leuchte 1', 'Bahn 4 Leuchte 2', 'Bahn 4 Leuchte 3', 'Bahn 4 Leuchte 4'
+          ]);
+      }
+
+      allow read: if ecwPrintServer();
+
+      allow create: if isInformationssystem()
+        && id.matches('^[A-Za-z0-9]{20}$')
+        && !exists(/databases/$(database)/documents/lichtWhiteboardAntworten/$(id))
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.status == 'offen'
+        && request.resource.data.erstellt == request.time
+        && request.resource.data.angefordert is timestamp
+        && request.resource.data.angefordert >= request.time - duration.value(30, 's')
+        && request.resource.data.angefordert <= request.time + duration.value(10, 's')
+        // V3.1.208: Freigabe per QR-Code und Handy (lichtFreigaben) statt 6-stelligem Code
+        && request.resource.data.freigabe is string
+        && request.resource.data.freigabe.matches('^[A-Za-z0-9]{20}$')
+        && get(/databases/$(database)/documents/lichtFreigaben/$(request.resource.data.freigabe)).data.status == 'freigegeben'
+        && get(/databases/$(database)/documents/lichtFreigaben/$(request.resource.data.freigabe)).data.whiteboardUid == request.auth.uid
+        && (
+          (request.resource.data.aktion in ['pruefen','effekt_stopp']
+            && request.resource.data.keys().hasOnly([
+              'aktion','uid','status','erstellt','angefordert','freigabe'
+            ]))
+          || (request.resource.data.aktion == 'schalten'
+            && request.resource.data.keys().hasOnly([
+              'aktion','uid','status','erstellt','angefordert','freigabe','leuchten','an','helligkeit'
+            ])
+            && lampen()
+            && request.resource.data.an is bool
+            && request.resource.data.helligkeit is int
+            && request.resource.data.helligkeit >= 10 && request.resource.data.helligkeit <= 100)
+          || (request.resource.data.aktion == 'effekt'
+            && request.resource.data.keys().hasOnly([
+              'aktion','uid','status','erstellt','angefordert','freigabe',
+              'leuchten','effekt','hoch','tief','dauer','ablauf','wdh','richtung'
+            ])
+            && lampen()
+            && request.resource.data.effekt in [
+              'einlauf','siegerehrung','spotlight','welle','atmen','wechsel','feierabend'
+            ]
+            && request.resource.data.hoch is int && request.resource.data.tief is int
+            && request.resource.data.tief >= 10
+            && request.resource.data.tief <= request.resource.data.hoch
+            && request.resource.data.hoch <= 100
+            && request.resource.data.dauer is number
+            && request.resource.data.dauer >= 1 && request.resource.data.dauer <= 30
+            && request.resource.data.ablauf in ['vorne','pingpong']
+            && request.resource.data.wdh is int
+            && request.resource.data.wdh >= 0 && request.resource.data.wdh <= 10
+            && (!request.resource.data.keys().hasAny(['richtung'])
+              || request.resource.data.richtung in ['vorne-hinten','hinten-vorne','links-rechts','rechts-links','aussen-innen']))
+        );
+
+      allow update: if ecwPrintServer()
+        && resource.data.status == 'offen'
+        && request.resource.data.status == 'in_arbeit'
+        && !request.resource.data.keys().hasAny(['codeBeweis'])
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','codeBeweis']);
+
+      allow delete: if ecwPrintServer() && resource.data.status == 'in_arbeit';
+    }
+
+    // V3.1.208: Lichtsteuerung am Whiteboard per QR-Code mit dem Handy freigeben.
+    // Das Whiteboard legt die Anfrage an, freigeben dürfen Administratoren und Benutzer mit dem Recht „licht“.
+    match /lichtFreigaben/{id} {
+      allow get: if isInformationssystem()
+        || ecwPrintServer()
+        || isAdmin()
+        || (profileExists() && profile().get('licht', false) == true);
+
+      allow create: if isInformationssystem()
+        && id.matches('^[A-Za-z0-9]{20}$')
+        && request.resource.data.keys().hasOnly(['status','whiteboardUid','erstellt'])
+        && request.resource.data.status == 'wartet'
+        && request.resource.data.whiteboardUid == request.auth.uid
+        && request.resource.data.erstellt == request.time;
+
+      allow update: if !isInformationssystem()
+        && (isAdmin() || (profileExists() && profile().get('licht', false) == true))
+        && resource.data.status == 'wartet'
+        && resource.data.erstellt > request.time - duration.value(10, 'm')
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','freigegebenVon','freigegebenAm','name'])
+        && request.resource.data.status == 'freigegeben'
+        && request.resource.data.freigegebenVon == request.auth.uid
+        && request.resource.data.freigegebenAm == request.time
+        && request.resource.data.name is string
+        && request.resource.data.name.size() <= 80;
+
+      allow delete: if isInformationssystem()
+        && resource.data.whiteboardUid == request.auth.uid;
+    }
+
+    // V3.1.208: Verwaltungsmenü am Whiteboard per QR-Code öffnen. Anfragen legt nur die Server-Funktion
+    // ecwQrAnmeldung an; lesen darf das Whiteboard (auch ohne Anmeldung, die ID ist geheim),
+    // freigeben jeder angemeldete Benutzer mit Profil (die Server-Funktion prüft die Rechte nochmals).
+    match /anmeldeFreigaben/{id} {
+      allow get: if true;
+
+      allow update: if signedIn()
+        && !isInformationssystem()
+        && profileExists()
+        && !isWhiteboard()
+        && resource.data.status == 'wartet'
+        && resource.data.erstellt > request.time - duration.value(10, 'm')
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','freigegebenVon','freigegebenAm','name'])
+        && request.resource.data.status == 'freigegeben'
+        && request.resource.data.freigegebenVon == request.auth.uid
+        && request.resource.data.freigegebenAm == request.time
+        && request.resource.data.name is string
+        && request.resource.data.name.size() <= 80;
+    }
+
+    match /lichtWhiteboardAntworten/{id} {
+      allow get: if isInformationssystem();
+      allow create: if ecwPrintServer()
+        && request.resource.data.keys().hasOnly(['status','detail','erledigt'])
+        && request.resource.data.status in ['ausgefuehrt','abgelehnt','fehler','verworfen']
+        && request.resource.data.detail is string && request.resource.data.detail.size() <= 160
+        && request.resource.data.erledigt == request.time;
+    }
+
+    // ============================================================
+    // Werbung auf StockTV – V3.1.214 (firebase-regelblock-werbung.txt)
+    // ============================================================
+    // Werbung auf StockTV (ecw-werbung.html, ecw-werbung-anzeige.html, ecw_werbung_anzeige.py) – Stand V3.1.214
+    // In die vorhandenen Firestore-Regeln unter match /databases/{database}/documents einfügen
+    // (den älteren Werbung-Block vollständig ersetzen).
+    // isAdmin(), canEdit(), isInformationssystem(), profileExists() und profile() stammen aus den bestehenden Projektregeln.
+    //
+    // Lesen von Status, Medien und Lebenszeichen ist OHNE Anmeldung erlaubt: die 4 StockTV-Raspberrys
+    // haben keine Zugangsdaten. Die Dokumente enthalten nur Werbebilder/-videos und Ein/Aus.
+    //
+    // Am Whiteboard (Konto Informationssystem) ist die Werbung gesperrt, bis sie per QR-Code am Handy
+    // freigegeben wurde (werbungFreigaben). Jede Änderung vom Whiteboard trägt dann die Freigabe-ID.
+
+    function ecwWerbungRecht() {
+      return request.auth != null && !isInformationssystem() && (isAdmin() || canEdit('werbung'));
+    }
+    function ecwWerbungFreigabe(fid) {
+      return request.auth != null && isInformationssystem()
+        && fid is string && fid.matches('^[A-Za-z0-9]{20}$')
+        && get(/databases/$(database)/documents/werbungFreigaben/$(fid)).data.status == 'freigegeben'
+        && get(/databases/$(database)/documents/werbungFreigaben/$(fid)).data.whiteboardUid == request.auth.uid
+        && get(/databases/$(database)/documents/werbungFreigaben/$(fid)).data.freigegebenAm > request.time - duration.value(12, 'h');
+    }
+    function ecwWerbungDarf() {
+      return ecwWerbungRecht() || ecwWerbungFreigabe(request.resource.data.get('freigabe', ''));
+    }
+    function ecwWerbungDarfLoeschen() {
+      return ecwWerbungRecht() || ecwWerbungFreigabe(resource.data.get('freigabe', ''));
+    }
+
+    // Ein/Aus, Bahnen, Ablauf, Wechselzeit, Standardtext der Fußleiste
+    match /werbung/status {
+      allow read: if true;
+      allow create, update: if ecwWerbungDarf()
+        && request.resource.data.keys().hasOnly(['aktiv', 'bahnen', 'modus', 'wechselSek', 'fussText', 'freigabe', 'geaendertVon', 'geaendert'])
+        && request.resource.data.aktiv is bool
+        && request.resource.data.bahnen is list && request.resource.data.bahnen.size() <= 4
+        && request.resource.data.bahnen.toSet().difference([1, 2, 3, 4].toSet()).size() == 0
+        && request.resource.data.modus in ['einzeln', 'durchlauf']
+        && request.resource.data.wechselSek is int
+        && request.resource.data.wechselSek >= 5 && request.resource.data.wechselSek <= 600
+        && request.resource.data.get('fussText', '') is string && request.resource.data.get('fussText', '').size() <= 60
+        && request.resource.data.geaendertVon == request.auth.uid
+        && request.resource.data.geaendert == request.time;
+      allow delete: if false;
+    }
+
+    // Bilder (fertiges JPEG direkt im Dokument) und Videos (Adresse)
+    match /werbung_medien/{id} {
+      allow read: if true;
+      allow create, update: if ecwWerbungDarf()
+        && request.resource.data.keys().hasOnly(['typ', 'name', 'src', 'dauer', 'aktiv', 'reihenfolge', 'erstellt', 'maxDauer', 'freigabe'])
+        && request.resource.data.typ in ['bild', 'video']
+        && request.resource.data.src is string && request.resource.data.src.size() <= 950000
+        && (request.resource.data.src.matches('^data:image/jpeg;base64,.*') || request.resource.data.src.matches('^https://.*'))
+        && request.resource.data.name is string && request.resource.data.name.size() <= 80
+        && request.resource.data.dauer is int && request.resource.data.dauer >= 0 && request.resource.data.dauer <= 300
+        && request.resource.data.aktiv is bool
+        && request.resource.data.reihenfolge is int;
+      allow delete: if ecwWerbungDarfLoeschen();
+    }
+
+    // Original-Bild + Editor-Einstellungen (zum erneuten Bearbeiten). Nicht öffentlich.
+    match /werbung_quellen/{id} {
+      allow read: if ecwWerbungRecht() || (request.auth != null && isInformationssystem());
+      allow create, update: if ecwWerbungDarf()
+        && request.resource.data.keys().hasOnly(['src', 'einstellungen', 'geaendert', 'freigabe'])
+        && request.resource.data.src is string && request.resource.data.src.size() <= 950000
+        && request.resource.data.src.matches('^data:image/jpeg;base64,.*')
+        && request.resource.data.einstellungen is map
+        && request.resource.data.geaendert == request.time;
+      allow delete: if ecwWerbungDarfLoeschen();
+    }
+
+    // Freigabe der Werbe-Steuerung am Whiteboard per QR-Code und Handy (licht-freigabe.html?art=werbung).
+    // Das Whiteboard legt die Anfrage an, freigeben dürfen Administratoren und Benutzer mit dem Recht „werbung“.
+    match /werbungFreigaben/{id} {
+      allow get: if isInformationssystem()
+        || isAdmin()
+        || (profileExists() && profile().get('werbung', false) == true);
+
+      allow create: if isInformationssystem()
+        && id.matches('^[A-Za-z0-9]{20}$')
+        && request.resource.data.keys().hasOnly(['status','whiteboardUid','erstellt'])
+        && request.resource.data.status == 'wartet'
+        && request.resource.data.whiteboardUid == request.auth.uid
+        && request.resource.data.erstellt == request.time;
+
+      allow update: if !isInformationssystem()
+        && (isAdmin() || (profileExists() && profile().get('werbung', false) == true))
+        && resource.data.status == 'wartet'
+        && resource.data.erstellt > request.time - duration.value(10, 'm')
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','freigegebenVon','freigegebenAm','name'])
+        && request.resource.data.status == 'freigegeben'
+        && request.resource.data.freigegebenVon == request.auth.uid
+        && request.resource.data.freigegebenAm == request.time
+        && request.resource.data.name is string
+        && request.resource.data.name.size() <= 80;
+
+      allow delete: if isInformationssystem()
+        && resource.data.whiteboardUid == request.auth.uid;
+    }
+
+    // Lebenszeichen der Werbeseite auf den Raspberrys („zeigt Werbung“ in der Steuerung).
+    // Ohne Anmeldung, aber nur genau diese zwei Felder mit Serverzeit.
+    // Lesen ohne Anmeldung: im Durchlauf muss jeder Raspberry wissen, welche Bahnen gerade laufen.
+    match /werbung_anzeigen/{id} {
+      allow read: if true;
+      allow create, update: if id in ['bahn1', 'bahn2', 'bahn3', 'bahn4']
+        && request.resource.data.keys().hasOnly(['bahn', 'zuletzt'])
+        && request.resource.data.bahn is int
+        && request.resource.data.zuletzt == request.time;
+      allow delete: if false;
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
