@@ -247,7 +247,7 @@ if (window.self !== window.top && new URLSearchParams(location.search).get('smar
   <div class="bottom"><button onclick="closeUserPassword()">Zurück</button></div>
 </section>
 <section id="admin" class="view">
-  <div class="header"><div><div class="title">Verwaltung</div><div class="subtitle">Firebase-Administrator – <span id="currentUserLabel"></span></div></div><div class="row" style="gap:8px"><button type="button" id="ecwWideOn" onclick="ecwSetWide(true)" title="Menü ausblenden, Bereich im Vollbild">⛶ Vollbild</button><button id="adminLogoutBtn" onclick="logout()">Abmelden</button></div></div>
+  <div class="header"><div><div class="title">Verwaltung</div><div class="subtitle">Firebase-Administrator – <span id="currentUserLabel"></span></div></div><div class="row" style="gap:8px"><button type="button" id="ecwWideOn" onclick="ecwSetWide(true)" title="Menü ausblenden, Bereich im Vollbild">⛶ Vollbild</button><button id="adminLogoutBtn" onclick="logout()" title="Abmelden und zurück zum Informationssystem">Verwaltung verlassen</button></div></div>
   <button type="button" id="ecwWideOff" onclick="ecwSetWide(false)" title="Vollbild beenden (Esc)">✕ Vollbild beenden</button>
   <div class="member-wide-toolbar"><strong>Mitgliederverwaltung</strong><div class="row"><button type="button" class="ecw-zb ecw-zurueck-unten" onclick="returnFromMemberAdmin()">Zurück zur Verwaltung</button><button type="button" data-user-password hidden onclick="openUserPassword()">Benutzerkennwort ändern</button></div></div>
   <div class="admin-grid">

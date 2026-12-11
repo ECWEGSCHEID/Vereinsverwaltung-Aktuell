@@ -3943,7 +3943,14 @@ async function logout(){
  }
  try{window.tvSignOut&&window.tvSignOut()}catch(e){}
  try{if(window.firebaseAuth&&firebaseAuthUser)await window.firebaseAuth.signOut();}catch(e){console.error(e)}
- firebaseAuthUser=null;currentUser=null;updateHomeAdminButton();loginPurpose='admin';showView('login');
+ firebaseAuthUser=null;currentUser=null;updateHomeAdminButton();
+ // V3.1.209: nach dem Verlassen der Verwaltung immer als Informationssystem (ohne Anmeldung) weiter
+ location.href=ecwInfosystemUrl();
+}
+function ecwInfosystemUrl(){
+ const u=new URL('index.html',new URL('.',location.href));
+ if(u.hostname!=='ecwegscheid.github.io')u.searchParams.set('whiteboard','1');
+ return u.href;
 }
 
 function monthKey(d=new Date()){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')}
