@@ -38,6 +38,9 @@ function normalize(d,j){
  }
  d.stockTvFolderVersion=1;
  if(!d.utilityItems.some(x=>x.u==='#ecw-info-halle'||norm(x.t)==='info halle'))d.utilityItems.push({t:'INFO Halle',u:'#ecw-info-halle'});
+ // V3.1.211: Werbung auf den StockTV-Fernsehern (einmalig in Nützliches anlegen, danach frei verschiebbar/löschbar)
+ if(j.werbungItemAdded!==true&&!d.utilityItems.some(x=>x.u==='#ecw-werbung'))d.utilityItems.push({t:'Werbung',u:'#ecw-werbung'});
+ d.werbungItemAdded=true;
  d.utilityMenuInitialized=true;return d;
 }
 function dialog(){let d=document.getElementById('ecwUtilityDialog');if(!d){d=document.createElement('dialog');d.id='ecwUtilityDialog';d.className='ecw-results-dialog';d.setAttribute('aria-label','Nützliches und Links');d.addEventListener('cancel',()=>document.body.classList.remove('ecw-utility-open'));document.body.append(d)}return d}
@@ -79,12 +82,13 @@ function renderPage(){
  visible.forEach((item,i)=>{
   const [row,column]=cellMode?shSubCellPos(item.cell%pageSize):shStaggeredPosition(i,visible.length,columns);
   const isFolder=!folder&&Array.isArray(item.sub);
-  const b=(isFolder||item.u==='#ecw-info-halle')?shMakeBtn({t:item.t,u:''},-1):shMakeBtn(item,-1);
+  const b=(isFolder||item.u==='#ecw-info-halle'||item.u==='#ecw-werbung')?shMakeBtn({t:item.t,u:''},-1):shMakeBtn(item,-1);
   if(activeMenu==='useful')b.textContent=stockTvLabel(window.ecwTileLabel?.(item.t,'useful')??item.t);
   b.classList.add('utility-hex-tile');
   b.style.gridArea=row+' / '+column+' / span 1 / span 2';
   if(isFolder){b.classList.remove('nolink');b.classList.add('hassub');b.href='#';b.onclick=e=>{e.preventDefault();folder=item;page=0;renderPage()};}
   else if(item.u==='#ecw-info-halle'){b.classList.remove('nolink');b.href='#';b.onclick=e=>{e.preventDefault();e.stopImmediatePropagation();hallInfo();};}
+  else if(item.u==='#ecw-werbung'){b.classList.remove('nolink');b.href='#';b.onclick=e=>{e.preventDefault();e.stopImmediatePropagation();werbung();};}
   else b.addEventListener('click',()=>{if(!b.classList.contains('nolink')&&!b.classList.contains('app-disabled'))close()});
   holder.append(b);
  });
@@ -99,6 +103,8 @@ utilityColumns.addEventListener('change',()=>{
  if(document.getElementById('ecwUtilityDialog')?.open){page=0;renderPage()}
 });
 function hallInfo(){let d=document.getElementById('ecwHallInfoDialog');if(!d){d=document.createElement('dialog');d.id='ecwHallInfoDialog';d.setAttribute('aria-label','INFO Halle');d.style.cssText='width:96vw;height:94dvh;max-width:none;max-height:none;padding:8px;background:#151515;color:white;border:2px solid #a51d29;border-radius:12px';document.body.append(d);}d.innerHTML='<div style="height:100%;display:flex;flex-direction:column;gap:6px"><iframe title="INFO Halle" src="ecw-aktivitaet-halle.html?info=1&amp;v=20261207" style="flex:1;min-height:0;width:100%;border:0"></iframe><button type="button" style="align-self:flex-end" onclick="this.closest(\'dialog\').close()">Zurück</button></div>';if(!d.open)d.showModal();}
+// V3.1.211: Werbung auf StockTV – Steuerseite im Vollbild-Dialog, Zurück-Knöpfe rechts unten
+function werbung(){let d=document.getElementById('ecwWerbungDialog');if(!d){d=document.createElement('dialog');d.id='ecwWerbungDialog';d.setAttribute('aria-label','Werbung auf StockTV');d.style.cssText='width:100vw;height:100dvh;max-width:none;max-height:none;margin:0;padding:0;background:#151515;color:white;border:0';document.body.append(d);}d.innerHTML='<iframe title="Werbung auf StockTV" src="ecw-werbung.html?v=3.1.215" style="width:100%;height:100%;border:0;display:block"></iframe><div class="ecw-zb-stapel"><button type="button" class="ecw-zb" onclick="this.closest(\'dialog\').close()">Zurück</button><button type="button" class="ecw-zb" onclick="this.closest(\'dialog\').close();ecwUtility.home()">Zurück zum Startmenü</button></div>';if(!d.open)d.showModal();}
 function changePage(step){page=Math.max(0,page+step);renderPage()}
 function folderBack(){folder=null;page=0;renderPage()}
 function open(menu='useful'){
@@ -141,7 +147,7 @@ function wlan(){
  st.textContent='.ecw-wlan-dialog{border:2px solid #a51d29;border-radius:16px;background:#141416;color:#fff;padding:22px 26px;text-align:center;max-width:min(92vw,520px);font-family:inherit}.ecw-wlan-dialog::backdrop{background:rgba(0,0,0,.7)}.ecw-wlan-dialog h2{margin:0 0 8px;font-size:28px}.ecw-wlan-dialog .wlan-ssid{margin:0 0 10px;opacity:.85}.ecw-wlan-dialog .wlan-pass{font-size:clamp(30px,8vw,52px);font-weight:800;letter-spacing:.08em;font-variant-numeric:tabular-nums;background:#fff;color:#111;border-radius:10px;padding:8px 14px;margin:6px 0 14px;word-break:break-all}.ecw-wlan-dialog .wlan-qr{background:#fff;border-radius:10px;padding:10px;width:min(70vw,300px);margin:0 auto}.ecw-wlan-dialog .wlan-qr svg{display:block;width:100%;height:auto}.ecw-wlan-dialog .wlan-hint{font-size:13px;opacity:.8}.ecw-wlan-dialog button{margin-top:10px;padding:8px 22px;border-radius:8px;border:0;background:#a51d29;color:#fff;font-weight:700;font-size:16px;cursor:pointer}';
  document.head.append(st)})();
 const subOf=i=>Array.isArray(SH.utilityItems?.[i]?.sub)?SH.utilityItems[i].sub:null;
-window.ecwUtility={normalize,open,close,home,changePage,folderBack,adminHtml,wlan,
+window.ecwUtility={normalize,open,close,home,changePage,folderBack,adminHtml,wlan,werbung,
  setSub(i,j,k,v){const s=subOf(i);if(!allowed()||!s||!s[j]||!['t','u'].includes(k))return;s[j][k]=String(v).slice(0,k==='t'?250:2048);shSave()},
  addSub(i){const s=subOf(i);if(!allowed()||!s)return;s.push({t:'Neuer Eintrag',u:''});refresh()},
  moveSub(i,j,delta){const s=subOf(i),k=j+delta;if(!allowed()||!s||![-1,1].includes(delta)||k<0||k>=s.length)return;[s[j],s[k]]=[s[k],s[j]];refresh()},

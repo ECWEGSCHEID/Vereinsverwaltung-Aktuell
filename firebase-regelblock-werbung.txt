@@ -1,0 +1,112 @@
+// Werbung auf StockTV (ecw-werbung.html, ecw-werbung-anzeige.html, ecw_werbung_anzeige.py) – Stand V3.1.214
+// In die vorhandenen Firestore-Regeln unter match /databases/{database}/documents einfügen
+// (den älteren Werbung-Block vollständig ersetzen).
+// isAdmin(), canEdit(), isInformationssystem(), profileExists() und profile() stammen aus den bestehenden Projektregeln.
+//
+// Lesen von Status, Medien und Lebenszeichen ist OHNE Anmeldung erlaubt: die 4 StockTV-Raspberrys
+// haben keine Zugangsdaten. Die Dokumente enthalten nur Werbebilder/-videos und Ein/Aus.
+//
+// Am Whiteboard (Konto Informationssystem) ist die Werbung gesperrt, bis sie per QR-Code am Handy
+// freigegeben wurde (werbungFreigaben). Jede Änderung vom Whiteboard trägt dann die Freigabe-ID.
+
+function ecwWerbungRecht() {
+  return request.auth != null && !isInformationssystem() && (isAdmin() || canEdit('werbung'));
+}
+function ecwWerbungFreigabe(fid) {
+  return request.auth != null && isInformationssystem()
+    && fid is string && fid.matches('^[A-Za-z0-9]{20}$')
+    && get(/databases/$(database)/documents/werbungFreigaben/$(fid)).data.status == 'freigegeben'
+    && get(/databases/$(database)/documents/werbungFreigaben/$(fid)).data.whiteboardUid == request.auth.uid
+    && get(/databases/$(database)/documents/werbungFreigaben/$(fid)).data.freigegebenAm > request.time - duration.value(12, 'h');
+}
+function ecwWerbungDarf() {
+  return ecwWerbungRecht() || ecwWerbungFreigabe(request.resource.data.get('freigabe', ''));
+}
+function ecwWerbungDarfLoeschen() {
+  return ecwWerbungRecht() || ecwWerbungFreigabe(resource.data.get('freigabe', ''));
+}
+
+// Ein/Aus, Bahnen, Ablauf, Wechselzeit, Standardtext der Fußleiste
+match /werbung/status {
+  allow read: if true;
+  allow create, update: if ecwWerbungDarf()
+    && request.resource.data.keys().hasOnly(['aktiv', 'bahnen', 'modus', 'wechselSek', 'fussText', 'freigabe', 'geaendertVon', 'geaendert'])
+    && request.resource.data.aktiv is bool
+    && request.resource.data.bahnen is list && request.resource.data.bahnen.size() <= 4
+    && request.resource.data.bahnen.toSet().difference([1, 2, 3, 4].toSet()).size() == 0
+    && request.resource.data.modus in ['einzeln', 'durchlauf']
+    && request.resource.data.wechselSek is int
+    && request.resource.data.wechselSek >= 5 && request.resource.data.wechselSek <= 600
+    && request.resource.data.get('fussText', '') is string && request.resource.data.get('fussText', '').size() <= 60
+    && request.resource.data.geaendertVon == request.auth.uid
+    && request.resource.data.geaendert == request.time;
+  allow delete: if false;
+}
+
+// Bilder (fertiges JPEG direkt im Dokument) und Videos (Adresse)
+match /werbung_medien/{id} {
+  allow read: if true;
+  allow create, update: if ecwWerbungDarf()
+    && request.resource.data.keys().hasOnly(['typ', 'name', 'src', 'dauer', 'aktiv', 'reihenfolge', 'erstellt', 'maxDauer', 'freigabe'])
+    && request.resource.data.typ in ['bild', 'video']
+    && request.resource.data.src is string && request.resource.data.src.size() <= 950000
+    && (request.resource.data.src.matches('^data:image/jpeg;base64,.*') || request.resource.data.src.matches('^https://.*'))
+    && request.resource.data.name is string && request.resource.data.name.size() <= 80
+    && request.resource.data.dauer is int && request.resource.data.dauer >= 0 && request.resource.data.dauer <= 300
+    && request.resource.data.aktiv is bool
+    && request.resource.data.reihenfolge is int;
+  allow delete: if ecwWerbungDarfLoeschen();
+}
+
+// Original-Bild + Editor-Einstellungen (zum erneuten Bearbeiten). Nicht öffentlich.
+match /werbung_quellen/{id} {
+  allow read: if ecwWerbungRecht() || (request.auth != null && isInformationssystem());
+  allow create, update: if ecwWerbungDarf()
+    && request.resource.data.keys().hasOnly(['src', 'einstellungen', 'geaendert', 'freigabe'])
+    && request.resource.data.src is string && request.resource.data.src.size() <= 950000
+    && request.resource.data.src.matches('^data:image/jpeg;base64,.*')
+    && request.resource.data.einstellungen is map
+    && request.resource.data.geaendert == request.time;
+  allow delete: if ecwWerbungDarfLoeschen();
+}
+
+// Freigabe der Werbe-Steuerung am Whiteboard per QR-Code und Handy (licht-freigabe.html?art=werbung).
+// Das Whiteboard legt die Anfrage an, freigeben dürfen Administratoren und Benutzer mit dem Recht „werbung“.
+match /werbungFreigaben/{id} {
+  allow get: if isInformationssystem()
+    || isAdmin()
+    || (profileExists() && profile().get('werbung', false) == true);
+
+  allow create: if isInformationssystem()
+    && id.matches('^[A-Za-z0-9]{20}$')
+    && request.resource.data.keys().hasOnly(['status','whiteboardUid','erstellt'])
+    && request.resource.data.status == 'wartet'
+    && request.resource.data.whiteboardUid == request.auth.uid
+    && request.resource.data.erstellt == request.time;
+
+  allow update: if !isInformationssystem()
+    && (isAdmin() || (profileExists() && profile().get('werbung', false) == true))
+    && resource.data.status == 'wartet'
+    && resource.data.erstellt > request.time - duration.value(10, 'm')
+    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','freigegebenVon','freigegebenAm','name'])
+    && request.resource.data.status == 'freigegeben'
+    && request.resource.data.freigegebenVon == request.auth.uid
+    && request.resource.data.freigegebenAm == request.time
+    && request.resource.data.name is string
+    && request.resource.data.name.size() <= 80;
+
+  allow delete: if isInformationssystem()
+    && resource.data.whiteboardUid == request.auth.uid;
+}
+
+// Lebenszeichen der Werbeseite auf den Raspberrys („zeigt Werbung“ in der Steuerung).
+// Ohne Anmeldung, aber nur genau diese zwei Felder mit Serverzeit.
+// Lesen ohne Anmeldung: im Durchlauf muss jeder Raspberry wissen, welche Bahnen gerade laufen.
+match /werbung_anzeigen/{id} {
+  allow read: if true;
+  allow create, update: if id in ['bahn1', 'bahn2', 'bahn3', 'bahn4']
+    && request.resource.data.keys().hasOnly(['bahn', 'zuletzt'])
+    && request.resource.data.bahn is int
+    && request.resource.data.zuletzt == request.time;
+  allow delete: if false;
+}

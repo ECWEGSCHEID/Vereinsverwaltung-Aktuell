@@ -3,12 +3,13 @@
 <link rel="icon" type="image/png" sizes="512x512" href="icon-512.png"><link rel="apple-touch-icon" href="apple-touch-icon.png">
 <title>EC Wegscheid Freigabe per Handy</title>
 <!-- Lichtsteuerung bzw. Verwaltungsmenü am Whiteboard per Handy freigeben (V3.1.208).
-     ?art=verwaltung&id=… → anmeldeFreigaben (Verwaltungsmenü öffnen), sonst lichtFreigaben (Lichtsteuerung).
+     ?art=verwaltung&id=… → anmeldeFreigaben (Verwaltungsmenü öffnen), ?art=werbung&id=… → werbungFreigaben
+     (Werbung auf StockTV, V3.1.214), sonst lichtFreigaben (Lichtsteuerung).
      Aufruf über den QR-Code der Lichtsteuerung: licht-freigabe.html?id=<20 Zeichen>.
      Freigeben dürfen Administratoren und Benutzer mit dem Recht „licht“ (Firestore-Regeln lichtFreigaben).
      Vor dem Freigeben bestätigt das Handy den Benutzer mit Fingerabdruck / Gesichtserkennung (WebAuthn,
      Prüfung auf dem Gerät); ohne diese Möglichkeit wird das Kennwort erneut abgefragt. -->
-<script src="ecw-site-base.js?v=3.1.210.111226"></script>
+<script src="ecw-site-base.js?v=3.1.215.111226"></script>
 <script src="https://www.gstatic.com/firebasejs/12.1.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/12.1.0/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/12.1.0/firebase-firestore-compat.js"></script>
@@ -61,11 +62,15 @@ button:disabled{opacity:.55}
 const $=id=>document.getElementById(id);
 const msg=(t,c)=>{$('msg').textContent=t||'';$('msg').className='msg '+(c||'');};
 const qs=new URLSearchParams(location.search),id=qs.get('id')||'';
-const VERWALTUNG=qs.get('art')==='verwaltung';
+const VERWALTUNG=qs.get('art')==='verwaltung',WERBUNG=qs.get('art')==='werbung';
 const ART=VERWALTUNG?{sammlung:'anmeldeFreigaben',icon:'🔐',titel:'Verwaltungsmenü öffnen',knopf:'👆 Mit Fingerabdruck bestätigen',
   ok:'Bestätigt – das Verwaltungsmenü wird am Whiteboard geöffnet.',
   recht:p=>p.whiteboard!==true&&(p.admin===true||p.qrVerwaltung===true||(p.qrVerwaltung!==false&&Object.entries(p).some(([k,v])=>v===true&&!/View$/.test(k)&&!['whiteboard','licht','qrVerwaltung','admin'].includes(k)))),
   keinRecht:'Dein Konto hat keine Rechte für das Verwaltungsmenü.'}
+ :WERBUNG?{sammlung:'werbungFreigaben',icon:'📺',titel:'Werbung auf StockTV freigeben',knopf:'👆 Mit Fingerabdruck freigeben',
+  ok:'Freigegeben – die Werbe-Steuerung am Whiteboard wird in wenigen Sekunden entsperrt.',
+  recht:p=>p.admin===true||p.werbung===true,
+  keinRecht:'Dein Konto darf die Werbung nicht freigeben. Ein Administrator kann das Recht „Werbung auf StockTV“ vergeben.'}
  :{sammlung:'lichtFreigaben',icon:'💡',titel:'Lichtsteuerung freigeben',knopf:'👆 Mit Fingerabdruck freigeben',
   ok:'Freigegeben – das Whiteboard wird in wenigen Sekunden entsperrt.',
   recht:p=>p.admin===true||p.licht===true,

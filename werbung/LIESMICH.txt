@@ -1,0 +1,2 @@
+Werbe-Videos für die StockTV-Fernseher (MP4, H.264, am besten 1280x720, unter 50 MB).
+In der Steuerung (Nützliches > Werbung) mit werbung/dateiname.mp4 eintragen.

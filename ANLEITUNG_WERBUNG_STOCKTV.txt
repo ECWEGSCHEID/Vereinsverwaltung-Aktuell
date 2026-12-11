@@ -1,0 +1,86 @@
+EC Wegscheid · Werbung auf den StockTV-Fernsehern (ab V3.1.211, Durchlauf ab V3.1.212)
+================================================================
+
+SO FUNKTIONIERT ES
+------------------
+Informationssystem → Nützliches → „Werbung“:
+  - großer Schalter Werbung EIN/AUS
+  - Bahn 1–4 einzeln antippen (oder „Alle Bahnen“)
+  - je Bahn: Raspberry an/aus (aus technik/stockTvStatus) und „zeigt Werbung“
+  - Bilder hochladen / Videos eintragen, Reihenfolge, Anzeigedauer, aktiv
+  - Vorschau: vier Fernseher zeigen, was nach den aktuellen Einstellungen auf den Bahnen läuft –
+    auch solange die Raspberrys noch nicht eingerichtet sind; ausgeschaltete StockTVs simulierbar
+  - Ablauf wählen:
+      „Jede Bahn einzeln“  – jeder Fernseher zeigt alle Bilder nacheinander (Anzeigedauer je Bild)
+      „Durchlauf“          – Bild 1 auf Bahn 1, Bild 2 auf Bahn 2 … nach der Wechselzeit (5–600 s)
+                             wandert jedes Bild eine Bahn weiter (Bahn 4 → wieder Bahn 1).
+        * Mehr Bilder als Bahnen: die übrigen warten und rücken nacheinander auf Bahn 1 nach.
+        * Weniger Bilder als Bahnen: Bilder erscheinen auf mehreren Bahnen gleichzeitig.
+        * Bahnen, deren Raspberry nicht läuft (kein Lebenszeichen seit 2,5 Min.) oder die nicht
+          ausgewählt sind, werden übersprungen – die Bilder wandern nur über die laufenden Fernseher.
+        * Alle Raspberrys rechnen den Plan selbst aus (js/ecw-werbung-plan.js) und wechseln
+          gleichzeitig nach Serverzeit; die Steuerung zeigt je Bahn eine kleine Vorschau.
+        * Videos laufen im Durchlauf in Schleife, bis gewechselt wird.
+Firebase: werbung/status (aktiv, bahnen, modus, wechselSek), werbung_medien (Bilder/Videos), werbung_anzeigen (Lebenszeichen).
+
+Auf jedem StockTV-Raspberry läuft zusätzlich ecw_werbung_anzeige.py. StockTV selbst wird NICHT
+verändert. Das Programm fragt alle 15 Sekunden werbung/status ab. Ist die Werbung für diese Bahn
+eingeschaltet, öffnet es ein zweites Chromium-Fenster im Vollbild über StockTV
+(ecw-werbung-anzeige.html). Beim Ausschalten wird das Fenster geschlossen – StockTV läuft im
+Hintergrund normal weiter. Ist Firebase 2 Minuten nicht erreichbar, wird die Werbung geschlossen.
+
+RECHTE
+------
+Am PC/Handy angemeldet:  Administrator oder Recht „Werbung“ – alles (Ein/Aus, Bahnen, Bilder, Editor).
+Am Whiteboard (Konto Informationssystem): gesperrt, bis per QR-Code am Handy freigegeben
+  (licht-freigabe.html?art=werbung, Fingerabdruck). Freigeben dürfen Administratoren und Personen mit
+  dem Recht „Werbung“. Danach alles bedienbar; nach 2 Minuten ohne Bedienung wieder gesperrt.
+  Jede Änderung vom Whiteboard trägt die Freigabe-ID (werbungFreigaben), die Firebase-Regeln prüfen sie.
+Recht „Werbung“ vergeben:  Verwaltung → Benutzer & Rechte.
+
+TEXT UNTER DEN BILDERN
+----------------------
+Je Bild im Editor änderbar. Zusätzlich in der Steuerung: „Text unter den Bildern“ →
+„Als Standard speichern“ (gilt für neue Bilder) oder „Auf alle Bilder anwenden“ (zeichnet alle Bilder
+mit Fußleiste neu). Der Text steht immer mittig, das EC-Logo links.
+
+EINRICHTEN (einmalig, am besten beim Termin „Technik Halle“ – Claude macht die [C]-Schritte per SSH)
+-----------------------------------------------------------------------------------------------
+[DU] 1. Firestore-Regeln: Block aus firebase-regelblock-werbung.txt einfügen und veröffentlichen.
+        Ohne diese Regeln meldet die Steuerung „Keine Berechtigung für die Werbung“.
+[C]  2. Auf jedem StockTV-Raspberry (stocktv1 … stocktv4, IPs siehe ecw_stocktv_status.py):
+        - Benutzer, unter dem StockTV am Bildschirm läuft, feststellen (meist „pi“).
+        - prüfen, wie StockTV startet (Chromium im Kiosk-Modus oder eigenes Programm),
+          welcher Desktop läuft (X11/LXDE oder Wayland/labwc) und wie viel Arbeitsspeicher frei ist.
+        - ecw_werbung_anzeige.py nach /home/<benutzer>/ kopieren.
+        - Test ohne Wirkung:   python3 ~/ecw_werbung_anzeige.py --test
+          (zeigt Bahn, Ein/Aus und ob hier Werbung käme; ohne „stocktvN“ im Gerätenamen: --bahn N)
+[C]  3. Autostart: ecw-werbung-anzeige.desktop nach ~/.config/autostart/ kopieren
+        (Pfad in Exec= an den Benutzer anpassen, ggf. „--bahn N“ anhängen).
+        Bei labwc (Wayland) stattdessen in ~/.config/labwc/autostart eintragen:
+          /usr/bin/python3 /home/<benutzer>/ecw_werbung_anzeige.py &
+        Danach Raspberry neu starten.
+[BEIDE] 4. Test je Bahn: Werbung EIN für diese Bahn → nach ≤ 30 s Werbung im Vollbild,
+        „zeigt Werbung“ in der Steuerung. AUS → StockTV wieder sichtbar, laufendes Spiel unverändert.
+        Zusätzlich: Netzwerkkabel ziehen → nach ca. 2 Minuten wieder StockTV.
+
+BILDER UND VIDEOS
+-----------------
+Bilder: „+ Werbung einfügen“ öffnet den Editor (js/ecw-werbung-editor.js):
+  - Bild wählen, ins Fenster ziehen oder kopiertes Bild mit Strg+V einfügen
+  - Zuschneiden: im Bild mit einem Finger verschieben, mit zwei Fingern / + / − / Mausrad zoomen, „Ganz zeigen“, „Fläche füllen“,
+    „Zentrieren“, „Drehen“, Rand
+  - Hintergrund: Weiß, Schwarz, Vereinsrot oder das Bild unscharf
+  - Überschrift (optional), Fußleiste mit Text und EC-Logo (an/aus)
+  Gespeichert wird ein fertiges Bild 1920×1080 (werbung_medien) und zusätzlich das Original mit den
+  Einstellungen (werbung_quellen, nur für Verwalter lesbar) – „Bearbeiten“ öffnet es wieder.
+Videos: MP4 (H.264), am besten 1280×720 und unter 50 MB, in GitHub in den Ordner „werbung/“ hochladen
+        (Code → Datei hinzufügen → Dateien hochladen), dann in der Steuerung „+ Video hinzufügen“ →
+        werbung/dateiname.mp4. Videos laufen ohne Ton bis zum Ende.
+Ältere Raspberrys (Pi 3) spielen große Full-HD-Videos ruckelig – dann 720p verwenden.
+
+KOSTEN / FIREBASE-LESEZUGRIFFE
+------------------------------
+4 Raspberrys × alle 15 s = ca. 23.000 Lesezugriffe pro Tag, solange die Raspberrys laufen.
+Kostenlos sind 50.000 pro Tag (danach wenige Cent). ABFRAGE_S in ecw_werbung_anzeige.py erhöhen,
+wenn nötig (z. B. 30 s = halb so viele Zugriffe, Umschalten dauert dann bis 30 s).
