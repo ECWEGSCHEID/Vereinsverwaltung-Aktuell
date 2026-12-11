@@ -11,14 +11,16 @@ html,body{margin:0;height:100%;background:#151618;color:#fff;font-family:system-
 body{display:flex;flex-direction:column}
 .bar{display:flex;align-items:center;gap:14px;padding:10px 14px;background:linear-gradient(110deg,#8c080e,#c91b23 65%,#65090c);border-bottom:3px solid #ef4949}
 .bar a{display:inline-flex;align-items:center;gap:8px;border-radius:12px;font-weight:800;text-decoration:none;white-space:nowrap}
-#zurueck{position:fixed;right:18px;bottom:18px;z-index:10;padding:16px 26px;border-radius:12px;background:#141416;color:#fff;border:2px solid #d9dde2;font-weight:800;font-size:20px;text-decoration:none;box-shadow:0 8px 24px rgba(0,0,0,.55)}
+.unten{position:fixed;right:18px;bottom:18px;z-index:10;display:flex;gap:12px;align-items:center}
+#direkt{padding:12px 16px;border-radius:12px;background:rgba(20,20,22,.85);color:#fff;border:1px solid rgba(255,255,255,.6);font-weight:700;font-size:15px;text-decoration:none}
+#zurueck{padding:16px 26px;border-radius:12px;background:#141416;color:#fff;border:2px solid #d9dde2;font-weight:800;font-size:20px;text-decoration:none;box-shadow:0 8px 24px rgba(0,0,0,.55)}
 .bar h1{margin:0;font-size:22px;padding:6px 0;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .bar .direkt{background:transparent;color:#fff;border:1px solid rgba(255,255,255,.6);font-size:14px;padding:8px 12px}
 iframe{flex:1;width:100%;border:0;background:#fff}
 .fehler{padding:30px;font-size:18px;text-align:center}
 </style></head><body>
-<div class="bar"><h1 id="titel">Stock TV</h1><a id="direkt" class="direkt" href="#">Seite lädt nicht? Direkt öffnen</a></div>
-<a id="zurueck" href="#">Zurück zum Startmenü</a>
+<div class="bar"><h1 id="titel">Stock TV</h1></div>
+<div class="unten"><a id="direkt" href="#">Seite lädt nicht? Direkt öffnen</a><a id="zurueck" href="#">Zurück zum Startmenü</a></div>
 <script>
 (function(){
 const q=new URLSearchParams(location.search);
