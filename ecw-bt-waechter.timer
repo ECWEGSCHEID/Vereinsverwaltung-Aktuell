@@ -1,0 +1,11 @@
+[Unit]
+Description=EC Wegscheid Bluetooth-Wächter alle 5 Minuten
+
+[Timer]
+OnBootSec=10min
+OnUnitActiveSec=5min
+AccuracySec=30s
+Unit=ecw-bt-waechter.service
+
+[Install]
+WantedBy=timers.target
