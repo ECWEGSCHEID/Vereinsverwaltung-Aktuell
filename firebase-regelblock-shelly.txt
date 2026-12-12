@@ -4,10 +4,11 @@
 // ecwPrintServer(), isAdmin() und ecwHeizungErlaubt() stammen aus den bestehenden Regeln
 // bzw. aus dem Heizungs-Block – sie werden hier nur verwendet, nicht neu angelegt.
 
-// Status (Leistung, Verbrauch, Zeitschalter): schreibt nur der ECWDRUCKSERVER.
-// Lesen: angemeldete Benutzer (Aktivität Halle, INFO Halle am Whiteboard).
+// Status (Leistung, Verbrauch, Zeitschaltuhr): schreibt nur der ECWDRUCKSERVER.
+// Lesen ohne Anmeldung wie lichtStatus/stockTvStatus: die Mitglieder-App zeigt „Heizung je Bahn“
+// und „Halle geöffnet“ (V3.1.231). Enthält nur Heizungszustand und Verbrauch.
 match /technik/shellyStatus {
-  allow read: if request.auth != null;
+  allow read: if true;
   allow write: if ecwPrintServer();
 }
 
