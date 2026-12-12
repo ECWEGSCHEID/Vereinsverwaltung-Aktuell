@@ -1,0 +1,9 @@
+[Unit]
+Description=EC Wegscheid Bluetooth-Wächter (ThermoBeacon / Casambi)
+After=bluetooth.service
+
+[Service]
+Type=oneshot
+User=root
+ExecStart=/usr/bin/python3 /home/administrator/ecw_bt_waechter.py --waechter
+TimeoutStartSec=180
