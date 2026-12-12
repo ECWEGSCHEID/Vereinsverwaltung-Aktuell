@@ -54,7 +54,7 @@ STANDARD = {
 }
 SCHLUESSEL = re.compile(r'^[a-z][a-z0-9]{1,19}$')
 LAEUFT_AB_W = 100          # ab dieser Leistung gilt die Heizung als „läuft“
-KEIN_STROM_UNTER_W = 20    # Plug ein, aber weniger als das -> Schalter an der Heizung aus / defekt
+KEIN_STROM_UNTER_W = 20    # Plug ein, aber weniger als das -> Heizung an ihrem Schalter aus
 MAX_LUECKE_S = 180         # Betriebszeit zwischen zwei Messungen höchstens so lange anrechnen
 BEFEHL_MAX_ALTER = 300     # Sekunden; ältere Schaltbefehle werden verworfen
 MAX_BEFEHLE = 10
@@ -284,9 +284,7 @@ def status_bauen(konfig, messungen, zustand, jetzt):
     verlauf_summe = {}
     for key, e in konfig.items():
         m, z = messungen[key], zustand.setdefault(key, {})
-        problem = m.get('problem') or ''
-        if m.get('online') and m.get('an') is True and (m.get('leistung') or 0) < KEIN_STROM_UNTER_W:
-            problem = 'Plug ein, aber die Heizung zieht keinen Strom (Schalter an der Heizung aus oder defekt)'
+        problem = m.get('problem') or ''  # nur echte Probleme (z. B. IP geändert); Heizung aus ist normal
         g = {
             'name': e['name'], 'bahn': e.get('bahn'), 'online': bool(m.get('online')),
             'an': m.get('an') if m.get('online') else None,
@@ -335,9 +333,10 @@ def sammeln(zustand, jetzt):
 def ausgabe(daten):
     for key, g in daten['geraete'].items():
         if not g['online']:
-            zust = 'nicht erreichbar (Zeitschalter aus?)'
+            zust = 'nicht erreichbar (Zeitschaltuhr abgelaufen?)'
         else:
-            zust = ('EIN' if g['an'] else 'AUS') + f" · {g['leistung']} W · {g['spannung']} V"
+            zust = ('Plug ein' if g['an'] else 'Plug aus') + f" · {g['leistung']} W · {g['spannung']} V" + \
+                   ('' if not g['an'] else ' · heizt' if (g['leistung'] or 0) >= LAEUFT_AB_W else ' · Heizung aus')
         print(f"{g['name']} [{key}]: {zust} · heute {g['heuteKwh']} kWh · Monat {g['monatKwh']} kWh"
               + (f" · ⚠ {g['problem']}" if g['problem'] else ''))
     s = daten['summe']
@@ -402,11 +401,11 @@ def befehl_ausfuehren(konfig, f, erstellt, jetzt):
     try:
         ok, leistung = schalten(e, an)
     except ConnectionError:
-        return 'fehler', f"{e['name']} nicht erreichbar – Zeitschalter aus? Dann hat die Heizung keinen Strom."
+        return 'fehler', f"{e['name']} nicht erreichbar – Zeitschaltuhr abgelaufen? Bitte Zeitschaltuhr drücken."
     if not ok:
         return 'fehler', f"{e['name']} hat nicht geschaltet"
     if an and (leistung or 0) < KEIN_STROM_UNTER_W:
-        return 'ausgefuehrt', f"{e['name']} eingeschaltet, zieht aber keinen Strom – Schalter an der Heizung prüfen"
+        return 'ausgefuehrt', f"{e['name']}: Plug eingeschaltet, Heizung ist an ihrem Schalter aus"
     return 'ausgefuehrt', f"{e['name']} " + ('eingeschaltet' if an else 'ausgeschaltet')
 
 

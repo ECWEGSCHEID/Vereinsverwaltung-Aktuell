@@ -1,6 +1,6 @@
 EC Wegscheid · Infrarotheizungen (Shelly) in „Aktivität Halle“ / „INFO Halle“
 =============================================================================
-Stand: Dezember 2026 · Version 3.1.229
+Stand: Dezember 2026 · Version 3.1.230
 
 WAS ES TUT
 ----------
@@ -17,12 +17,15 @@ Anzeige:
   - INFO Halle (Whiteboard): Übersicht ohne Schaltknöpfe
 
 Status-Anzeigen:
-  ● HEIZT              Heizung zieht Strom (ab 100 W)
-  ● AUS                Plug per App/Vereinsverwaltung ausgeschaltet
-  ○ ZEITSCHALTER AUS   Plugs haben keinen Strom (Zeitschalter abgelaufen) – normal
-  ⚠ KEIN STROM         Plug ein, Heizung zieht aber nichts → Schalter an der Heizung
-                       aus oder Heizung defekt
-  ⚠ PRÜFEN             z. B. IP-Adresse eines Plugs hat sich geändert
+  ● HEIZT                       Heizung zieht Strom (ab 100 W)
+  ● HEIZUNG AUS                 Plug ein, Heizung an ihrem eigenen Schalter aus (normal)
+  ● PLUG AUS                    Plug per App/Vereinsverwaltung ausgeschaltet
+  ○ ZEITSCHALTUHR ABGELAUFEN    Plugs haben keinen Strom – normal nach max. 90 Minuten
+  ⚠ PRÜFEN                      z. B. IP-Adresse eines Plugs hat sich geändert
+
+Stromkosten: Verbrauch × Strompreis (Grundeinstellung 36 Cent je kWh). Den Preis ändern
+Administratoren in Aktivität Halle → Infrarotheizungen → „Strompreis“ (Firestore
+technik/strompreis). Die Kosten werden immer mit dem aktuellen Preis berechnet.
 
 Schalten: Ausschalten geht, solange der Zeitschalter läuft. Einschalten aus der Ferne
 geht nur, wenn der Zeitschalter gerade läuft (sonst hat der Plug keinen Strom).
@@ -58,7 +61,8 @@ Zeichen:  [C] = macht Claude   [DU] = machst du
         → je Heizung ca. 2.500 W, wenn sie läuft.
 
 5. [C]  Firebase-Regeln: Block aus firebase-regelblock-shelly.txt direkt nach dem
-        Heizungs-Block einfügen (Sicherung der aktuellen Regeln vorher anlegen).
+        Heizungs-Block einfügen, inkl. technik/strompreis (Sicherung der aktuellen Regeln
+        vorher anlegen).
    [DU] Änderung ansehen und freigeben.
    [C]  firebase deploy --only firestore:rules
 
