@@ -8,7 +8,9 @@ Mit --befehle werden freigegebene Schaltbefehle aus shellyBefehle ausgeführt.
 
   --scan               Shellys im Hallennetz suchen und anzeigen (keine Änderung)
   --einrichten         Shellys suchen und nach ihrem Namen in der Shelly-App
-                       („IR Innen 1“ … „IR Innen 4“) in ~/.ecw-shelly.json eintragen
+                       („Infrarotheizung Bahn 1“ … „… Bahn 4“) in ~/.ecw-shelly.json
+                       eintragen; bereits eingetragene Plugs werden über ihre
+                       Geräte-ID wiedergefunden (auch bei neuer IP-Adresse)
   --dry-run            Plugs lesen und anzeigen, keine Firebase-Änderung
   --publish            Status nach Firebase schreiben
   --publish --befehle  zusätzlich offene Schaltbefehle ausführen
@@ -45,14 +47,14 @@ ZUSTAND = os.path.expanduser('~/.ecw_shelly_zustand.json')
 
 # Standard-Belegung: Schlüssel in Firebase -> Name in der Shelly-App, Bahn in der Übersicht
 STANDARD = {
-    'ir1': {'name': 'IR Innen 1', 'bahn': 1},
-    'ir2': {'name': 'IR Innen 2', 'bahn': 2},
-    'ir3': {'name': 'IR Innen 3', 'bahn': 3},
-    'ir4': {'name': 'IR Innen 4', 'bahn': 4},
+    'ir1': {'name': 'Infrarotheizung Bahn 1', 'bahn': 1},
+    'ir2': {'name': 'Infrarotheizung Bahn 2', 'bahn': 2},
+    'ir3': {'name': 'Infrarotheizung Bahn 3', 'bahn': 3},
+    'ir4': {'name': 'Infrarotheizung Bahn 4', 'bahn': 4},
 }
 SCHLUESSEL = re.compile(r'^[a-z][a-z0-9]{1,19}$')
 LAEUFT_AB_W = 100          # ab dieser Leistung gilt die Heizung als „läuft“
-KEIN_STROM_UNTER_W = 20    # Plug ein, aber weniger als das -> Schalter an der Heizung aus / defekt
+KEIN_STROM_UNTER_W = 20    # Plug ein, aber weniger als das -> Heizung an ihrem Schalter aus
 MAX_LUECKE_S = 180         # Betriebszeit zwischen zwei Messungen höchstens so lange anrechnen
 BEFEHL_MAX_ALTER = 300     # Sekunden; ältere Schaltbefehle werden verworfen
 MAX_BEFEHLE = 10
@@ -169,7 +171,7 @@ def suchen(netz=None):
 
     def probe(ip):
         try:
-            info = geraet_info(str(ip), timeout=1.5, versuche=1)
+            info = geraet_info(str(ip), timeout=3, versuche=2)  # WLAN-Plugs antworten teils langsam
         except ConnectionError:
             return None
         if int(info.get('gen') or 0) < 2:
@@ -199,13 +201,18 @@ def einrichten(netz=None):
     alt = konfig_laden()
     neu = {}
     for key, std in STANDARD.items():
-        treffer = [g for g in gefunden if name_norm(g['name']) == name_norm(std['name'])]
         eintrag = dict(alt.get(key) or {'name': std['name'], 'bahn': std['bahn']})
+        # zuerst über die Geräte-ID (bleibt gleich), sonst über den Namen im Plug
+        treffer = [g for g in gefunden if eintrag.get('id') and g['id'] == eintrag['id']]
+        if not treffer:
+            treffer = [g for g in gefunden if name_norm(g['name']) in (name_norm(std['name']), name_norm(eintrag.get('name')))]
         if len(treffer) == 1:
             eintrag.update(ip=treffer[0]['ip'], id=treffer[0]['id'])
         neu[key] = eintrag
-    for key, e in alt.items():  # weitere, von Hand eingetragene Geräte behalten
-        neu.setdefault(key, e)
+    for key, e in alt.items():  # weitere, von Hand eingetragene Geräte behalten, IP über ID nachführen
+        if key not in neu:
+            t = [g for g in gefunden if e.get('id') and g['id'] == e['id']]
+            neu[key] = dict(e, ip=t[0]['ip']) if len(t) == 1 else e
     json_speichern(KONFIG, {'geraete': neu})
     print(f'{len(gefunden)} Shelly(s) gefunden:')
     for g in sorted(gefunden, key=lambda g: g['ip']):
@@ -277,9 +284,7 @@ def status_bauen(konfig, messungen, zustand, jetzt):
     verlauf_summe = {}
     for key, e in konfig.items():
         m, z = messungen[key], zustand.setdefault(key, {})
-        problem = m.get('problem') or ''
-        if m.get('online') and m.get('an') is True and (m.get('leistung') or 0) < KEIN_STROM_UNTER_W:
-            problem = 'Plug ein, aber die Heizung zieht keinen Strom (Schalter an der Heizung aus oder defekt)'
+        problem = m.get('problem') or ''  # nur echte Probleme (z. B. IP geändert); Heizung aus ist normal
         g = {
             'name': e['name'], 'bahn': e.get('bahn'), 'online': bool(m.get('online')),
             'an': m.get('an') if m.get('online') else None,
@@ -328,9 +333,10 @@ def sammeln(zustand, jetzt):
 def ausgabe(daten):
     for key, g in daten['geraete'].items():
         if not g['online']:
-            zust = 'nicht erreichbar (Zeitschalter aus?)'
+            zust = 'nicht erreichbar (Zeitschaltuhr abgelaufen?)'
         else:
-            zust = ('EIN' if g['an'] else 'AUS') + f" · {g['leistung']} W · {g['spannung']} V"
+            zust = ('Plug ein' if g['an'] else 'Plug aus') + f" · {g['leistung']} W · {g['spannung']} V" + \
+                   ('' if not g['an'] else ' · heizt' if (g['leistung'] or 0) >= LAEUFT_AB_W else ' · Heizung aus')
         print(f"{g['name']} [{key}]: {zust} · heute {g['heuteKwh']} kWh · Monat {g['monatKwh']} kWh"
               + (f" · ⚠ {g['problem']}" if g['problem'] else ''))
     s = daten['summe']
@@ -395,11 +401,11 @@ def befehl_ausfuehren(konfig, f, erstellt, jetzt):
     try:
         ok, leistung = schalten(e, an)
     except ConnectionError:
-        return 'fehler', f"{e['name']} nicht erreichbar – Zeitschalter aus? Dann hat die Heizung keinen Strom."
+        return 'fehler', f"{e['name']} nicht erreichbar – Zeitschaltuhr abgelaufen? Bitte Zeitschaltuhr drücken."
     if not ok:
         return 'fehler', f"{e['name']} hat nicht geschaltet"
     if an and (leistung or 0) < KEIN_STROM_UNTER_W:
-        return 'ausgefuehrt', f"{e['name']} eingeschaltet, zieht aber keinen Strom – Schalter an der Heizung prüfen"
+        return 'ausgefuehrt', f"{e['name']}: Plug eingeschaltet, Heizung ist an ihrem Schalter aus"
     return 'ausgefuehrt', f"{e['name']} " + ('eingeschaltet' if an else 'ausgeschaltet')
 
 
