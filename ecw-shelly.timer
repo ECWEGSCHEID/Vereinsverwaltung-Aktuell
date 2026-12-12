@@ -1,0 +1,11 @@
+[Unit]
+Description=EC Wegscheid Shelly-Messsteckdosen jede Minute
+
+[Timer]
+OnBootSec=50s
+OnUnitActiveSec=60s
+AccuracySec=5s
+Unit=ecw-shelly.service
+
+[Install]
+WantedBy=timers.target

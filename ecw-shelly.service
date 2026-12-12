@@ -1,0 +1,13 @@
+[Unit]
+Description=EC Wegscheid Shelly-Messsteckdosen (Infrarotheizungen) Status und Schaltbefehle
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=administrator
+WorkingDirectory=/home/administrator
+ExecStart=/usr/bin/python3 /home/administrator/ecw_shelly.py --publish --befehle
+TimeoutStartSec=60
+UMask=0077
+PrivateTmp=true

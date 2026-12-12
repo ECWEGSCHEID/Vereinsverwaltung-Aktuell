@@ -1,0 +1,484 @@
+#!/usr/bin/env python3
+"""EC Wegscheid · Shelly-Messsteckdosen (Infrarotheizungen) für „Aktivität Halle“.
+
+Fragt die Shelly Plug M Gen3 direkt im Hallennetz ab (lokale Schnittstelle der
+Shellys, keine Shelly-Cloud, kein Cloud-Schlüssel), zählt den Verbrauch für heute,
+Monat und Jahr und schreibt alles nach Firebase (technik/shellyStatus).
+Mit --befehle werden freigegebene Schaltbefehle aus shellyBefehle ausgeführt.
+
+  --scan               Shellys im Hallennetz suchen und anzeigen (keine Änderung)
+  --einrichten         Shellys suchen und nach ihrem Namen in der Shelly-App
+                       („IR Innen 1“ … „IR Innen 4“) in ~/.ecw-shelly.json eintragen
+  --dry-run            Plugs lesen und anzeigen, keine Firebase-Änderung
+  --publish            Status nach Firebase schreiben
+  --publish --befehle  zusätzlich offene Schaltbefehle ausführen
+
+Die Heizungen hängen an einem Zeitschalter (max. 90 Minuten). Ist er aus, haben
+die Plugs keinen Strom und sind nicht erreichbar – das ist normal und wird in
+„Aktivität Halle“ als „Zeitschalter aus“ angezeigt, nicht als Fehler.
+
+Der Verbrauch wird aus dem Energiezähler der Plugs berechnet (Differenz zwischen
+zwei Abfragen). Startet ein Plug neu und beginnt sein Zähler wieder bei 0, wird
+das erkannt. Zählerstände liegen in ~/.ecw_shelly_zustand.json.
+
+Feste IP-Adressen: In der Fritzbox für jeden Plug „immer dieselbe IP-Adresse
+zuweisen“ aktivieren. Ändert sich eine Adresse trotzdem, meldet der Dienst
+„IP-Adresse geändert“ – dann einmal  python3 ecw_shelly.py --einrichten  ausführen.
+"""
+import argparse
+from concurrent.futures import ThreadPoolExecutor
+import ipaddress
+import json
+import os
+import re
+import socket
+import sys
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+
+sys.path.insert(0, '/home/administrator')
+
+KONFIG = os.path.expanduser('~/.ecw-shelly.json')
+ZUSTAND = os.path.expanduser('~/.ecw_shelly_zustand.json')
+
+# Standard-Belegung: Schlüssel in Firebase -> Name in der Shelly-App, Bahn in der Übersicht
+STANDARD = {
+    'ir1': {'name': 'IR Innen 1', 'bahn': 1},
+    'ir2': {'name': 'IR Innen 2', 'bahn': 2},
+    'ir3': {'name': 'IR Innen 3', 'bahn': 3},
+    'ir4': {'name': 'IR Innen 4', 'bahn': 4},
+}
+SCHLUESSEL = re.compile(r'^[a-z][a-z0-9]{1,19}$')
+LAEUFT_AB_W = 100          # ab dieser Leistung gilt die Heizung als „läuft“
+KEIN_STROM_UNTER_W = 20    # Plug ein, aber weniger als das -> Schalter an der Heizung aus / defekt
+MAX_LUECKE_S = 180         # Betriebszeit zwischen zwei Messungen höchstens so lange anrechnen
+BEFEHL_MAX_ALTER = 300     # Sekunden; ältere Schaltbefehle werden verworfen
+MAX_BEFEHLE = 10
+RUHIG_MELDEN_S = 300       # alle Plugs aus/offline und nichts geändert: höchstens alle 5 Minuten melden
+VERLAUF_MONATE = 24
+HTTP_TIMEOUT = 3
+
+
+# ---------- Hilfen ----------
+def json_laden(pfad, standard):
+    try:
+        with open(pfad, encoding='utf-8') as f:
+            daten = json.load(f)
+        return daten if isinstance(daten, type(standard)) else standard
+    except (OSError, ValueError):
+        return standard
+
+
+def json_speichern(pfad, daten):
+    tmp = pfad + '.tmp'
+    with open(tmp, 'w', encoding='utf-8') as f:
+        json.dump(daten, f, ensure_ascii=False, indent=1)
+    os.chmod(tmp, 0o600)
+    os.replace(tmp, pfad)
+
+
+def name_norm(text):
+    return re.sub(r'\s+', ' ', str(text or '')).strip().lower()
+
+
+def zahl(v):
+    return float(v) if isinstance(v, (int, float)) and not isinstance(v, bool) else None
+
+
+def perioden(ts):
+    t = time.localtime(ts)
+    return time.strftime('%Y-%m-%d', t), time.strftime('%Y-%m', t), time.strftime('%Y', t)
+
+
+# ---------- Shelly (lokale Gen2/Gen3-Schnittstelle) ----------
+def rpc(ip, methode, params=None, timeout=HTTP_TIMEOUT, versuche=2):
+    url = f'http://{ip}/rpc/{methode}'
+    if params:
+        url += '?' + urllib.parse.urlencode(params)
+    letzter = None
+    for versuch in range(versuche):
+        try:
+            with urllib.request.urlopen(url, timeout=timeout) as antwort:
+                return json.load(antwort)
+        except (urllib.error.URLError, OSError, ValueError) as exc:
+            letzter = exc
+            if versuch + 1 < versuche:
+                time.sleep(0.5)
+    raise ConnectionError(str(letzter))
+
+
+def geraet_info(ip, timeout=HTTP_TIMEOUT, versuche=2):
+    info = rpc(ip, 'Shelly.GetDeviceInfo', timeout=timeout, versuche=versuche)
+    if not isinstance(info, dict) or 'id' not in info:
+        raise ConnectionError('keine Shelly-Antwort')
+    return info
+
+
+def lesen(eintrag):
+    """Einen Plug lesen. Gibt ein Messwert-Dict zurück, online=False wenn nicht erreichbar."""
+    ip = eintrag.get('ip')
+    if not ip:
+        return {'online': False, 'problem': 'keine IP-Adresse eingetragen'}
+    try:
+        st = rpc(ip, 'Switch.GetStatus', {'id': 0})
+    except ConnectionError:
+        return {'online': False, 'problem': ''}
+    soll_id = eintrag.get('id')
+    if soll_id:
+        try:
+            ist_id = geraet_info(ip, versuche=1).get('id')
+            if ist_id and ist_id != soll_id:
+                return {'online': False, 'problem': 'IP-Adresse geändert – ecw_shelly.py --einrichten ausführen'}
+        except ConnectionError:
+            pass  # Status kam, Geräteinfo nicht: kurzer Aussetzer, Messwert trotzdem verwenden
+    energie = st.get('aenergy') if isinstance(st.get('aenergy'), dict) else {}
+    temp = st.get('temperature') if isinstance(st.get('temperature'), dict) else {}
+    return {
+        'online': True,
+        'an': st.get('output') if isinstance(st.get('output'), bool) else None,
+        'leistung': zahl(st.get('apower')),
+        'spannung': zahl(st.get('voltage')),
+        'strom': zahl(st.get('current')),
+        'zaehlerWh': zahl(energie.get('total')),
+        'temperatur': zahl(temp.get('tC')),
+        'problem': '',
+    }
+
+
+def schalten(eintrag, an):
+    rpc(eintrag['ip'], 'Switch.Set', {'id': 0, 'on': 'true' if an else 'false'})
+    time.sleep(1.5)
+    st = rpc(eintrag['ip'], 'Switch.GetStatus', {'id': 0})
+    return st.get('output') is an, zahl(st.get('apower'))
+
+
+# ---------- Suche im Hallennetz ----------
+def eigene_ip():
+    s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    try:
+        s.connect(('192.168.178.1', 80))  # es wird nichts gesendet, nur die Route bestimmt
+        return s.getsockname()[0]
+    finally:
+        s.close()
+
+
+def suchen(netz=None):
+    netz = ipaddress.ip_network(netz or (eigene_ip() + '/24'), strict=False)
+
+    def probe(ip):
+        try:
+            info = geraet_info(str(ip), timeout=1.5, versuche=1)
+        except ConnectionError:
+            return None
+        if int(info.get('gen') or 0) < 2:
+            return None
+        return {'ip': str(ip), 'id': info.get('id'), 'name': info.get('name') or '',
+                'modell': info.get('model') or '', 'gen': info.get('gen')}
+
+    with ThreadPoolExecutor(max_workers=64) as pool:
+        return [g for g in pool.map(probe, netz.hosts()) if g]
+
+
+def konfig_laden():
+    k = json_laden(KONFIG, {})
+    geraete = k.get('geraete') if isinstance(k.get('geraete'), dict) else {}
+    sauber = {}
+    for key, e in geraete.items():
+        if SCHLUESSEL.match(str(key)) and isinstance(e, dict):
+            bahn = e.get('bahn')
+            sauber[key] = {'name': str(e.get('name') or key)[:60], 'ip': str(e.get('ip') or ''),
+                           'id': str(e.get('id') or ''),
+                           'bahn': bahn if isinstance(bahn, int) and 1 <= bahn <= 4 else None}
+    return sauber
+
+
+def einrichten(netz=None):
+    gefunden = suchen(netz)
+    alt = konfig_laden()
+    neu = {}
+    for key, std in STANDARD.items():
+        treffer = [g for g in gefunden if name_norm(g['name']) == name_norm(std['name'])]
+        eintrag = dict(alt.get(key) or {'name': std['name'], 'bahn': std['bahn']})
+        if len(treffer) == 1:
+            eintrag.update(ip=treffer[0]['ip'], id=treffer[0]['id'])
+        neu[key] = eintrag
+    for key, e in alt.items():  # weitere, von Hand eingetragene Geräte behalten
+        neu.setdefault(key, e)
+    json_speichern(KONFIG, {'geraete': neu})
+    print(f'{len(gefunden)} Shelly(s) gefunden:')
+    for g in sorted(gefunden, key=lambda g: g['ip']):
+        print(f"  {g['ip']:<16} {g['name'] or '(ohne Namen)':<20} {g['modell']} · {g['id']}")
+    print('Eingetragen in', KONFIG)
+    fehlt = []
+    for key, e in neu.items():
+        print(f"  {key}: {e['name']:<14} → {e.get('ip') or 'NICHT GEFUNDEN'}" + (f" (Bahn {e['bahn']})" if e.get('bahn') else ''))
+        if not e.get('ip'):
+            fehlt.append(e['name'])
+    if fehlt:
+        print('\nNicht gefunden:', ', '.join(fehlt))
+        print('Ist der Zeitschalter an? Heißen die Plugs in der Shelly-App genau so?')
+        print('Sonst IP-Adresse von Hand in', KONFIG, 'eintragen.')
+    return neu
+
+
+# ---------- Verbrauch zählen ----------
+def verbuchen(z, m, jetzt):
+    """Zählerstand eines Plugs fortschreiben. z = Zustand des Plugs (wird verändert)."""
+    tag, monat, jahr = perioden(jetzt)
+    if z.get('tag') != tag:
+        z.update(tag=tag, heuteWh=0.0, betriebHeuteS=0.0)
+    if z.get('monat') != monat:
+        z.update(monat=monat, monatWh=0.0, betriebMonatS=0.0)
+    if z.get('jahr') != jahr:
+        z.update(jahr=jahr, jahrWh=0.0)
+    verlauf = z.setdefault('verlauf', {})
+
+    if not m.get('online'):
+        z['anSeit'] = None
+        z['letzteMessung'] = None  # Lücke: keine Betriebszeit über die Offline-Zeit anrechnen
+        return
+    zaehler = m.get('zaehlerWh')
+    if zaehler is not None:
+        letzter = z.get('letzterZaehlerWh')
+        if isinstance(letzter, (int, float)):
+            delta = zaehler - letzter if zaehler >= letzter else zaehler  # Zähler neu gestartet
+        else:
+            delta = 0.0  # erste Messung: nur Startwert merken
+        delta = max(0.0, delta)
+        for k in ('heuteWh', 'monatWh', 'jahrWh'):
+            z[k] = float(z.get(k) or 0) + delta
+        verlauf[monat] = float(verlauf.get(monat) or 0) + delta
+        z['letzterZaehlerWh'] = zaehler
+    for alt in sorted(verlauf)[:-VERLAUF_MONATE]:
+        del verlauf[alt]
+
+    laeuft = (m.get('leistung') or 0) >= LAEUFT_AB_W
+    letzte = z.get('letzteMessung')
+    if laeuft and isinstance(letzte, (int, float)):
+        dauer = min(max(0.0, jetzt - letzte), MAX_LUECKE_S)
+        z['betriebHeuteS'] = float(z.get('betriebHeuteS') or 0) + dauer
+        z['betriebMonatS'] = float(z.get('betriebMonatS') or 0) + dauer
+    if laeuft and not z.get('anSeit'):
+        z['anSeit'] = jetzt
+    elif not laeuft:
+        z['anSeit'] = None
+    z['letzteMessung'] = jetzt
+
+
+def kwh(wh):
+    return round(float(wh or 0) / 1000, 3)
+
+
+def status_bauen(konfig, messungen, zustand, jetzt):
+    geraete, summe = {}, {'leistung': 0.0, 'heuteKwh': 0.0, 'monatKwh': 0.0, 'jahrKwh': 0.0,
+                          'laufend': 0, 'online': 0, 'gesamt': len(konfig)}
+    verlauf_summe = {}
+    for key, e in konfig.items():
+        m, z = messungen[key], zustand.setdefault(key, {})
+        problem = m.get('problem') or ''
+        if m.get('online') and m.get('an') is True and (m.get('leistung') or 0) < KEIN_STROM_UNTER_W:
+            problem = 'Plug ein, aber die Heizung zieht keinen Strom (Schalter an der Heizung aus oder defekt)'
+        g = {
+            'name': e['name'], 'bahn': e.get('bahn'), 'online': bool(m.get('online')),
+            'an': m.get('an') if m.get('online') else None,
+            'leistung': round(m['leistung'], 1) if m.get('online') and m.get('leistung') is not None else None,
+            'spannung': round(m['spannung'], 1) if m.get('online') and m.get('spannung') is not None else None,
+            'temperatur': round(m['temperatur'], 1) if m.get('online') and m.get('temperatur') is not None else None,
+            'heuteKwh': kwh(z.get('heuteWh')), 'monatKwh': kwh(z.get('monatWh')), 'jahrKwh': kwh(z.get('jahrWh')),
+            'betriebHeuteMin': round(float(z.get('betriebHeuteS') or 0) / 60),
+            'betriebMonatMin': round(float(z.get('betriebMonatS') or 0) / 60),
+            'anSeit': int(z['anSeit'] * 1000) if z.get('anSeit') else None,
+            'problem': problem,
+        }
+        geraete[key] = g
+        summe['online'] += g['online']
+        summe['laufend'] += (g['leistung'] or 0) >= LAEUFT_AB_W
+        summe['leistung'] += g['leistung'] or 0
+        for k in ('heuteKwh', 'monatKwh', 'jahrKwh'):
+            summe[k] += g[k]
+        for monat, wh in (z.get('verlauf') or {}).items():
+            verlauf_summe[monat] = verlauf_summe.get(monat, 0.0) + wh
+    for k in ('leistung', 'heuteKwh', 'monatKwh', 'jahrKwh'):
+        summe[k] = round(summe[k], 3 if k != 'leistung' else 1)
+    return {
+        'geraete': geraete,
+        'summe': summe,
+        'zeitschalter': 'ein' if summe['online'] else 'aus',
+        'monat': perioden(jetzt)[1],
+        'tagImMonat': time.localtime(jetzt).tm_mday,
+        'verlauf': {k: kwh(v) for k, v in sorted(verlauf_summe.items())[-VERLAUF_MONATE:]},
+        'hinweis': '',
+    }
+
+
+def sammeln(zustand, jetzt):
+    konfig = konfig_laden()
+    if not konfig:
+        raise RuntimeError(f'Keine Shellys eingetragen – zuerst  python3 ecw_shelly.py --einrichten  ausführen ({KONFIG})')
+    with ThreadPoolExecutor(max_workers=max(1, len(konfig))) as pool:
+        messungen = dict(zip(konfig, pool.map(lesen, konfig.values())))
+    geraete_zustand = zustand.setdefault('geraete', {})
+    for key, m in messungen.items():
+        verbuchen(geraete_zustand.setdefault(key, {}), m, jetzt)
+    return konfig, messungen, status_bauen(konfig, messungen, geraete_zustand, jetzt)
+
+
+def ausgabe(daten):
+    for key, g in daten['geraete'].items():
+        if not g['online']:
+            zust = 'nicht erreichbar (Zeitschalter aus?)'
+        else:
+            zust = ('EIN' if g['an'] else 'AUS') + f" · {g['leistung']} W · {g['spannung']} V"
+        print(f"{g['name']} [{key}]: {zust} · heute {g['heuteKwh']} kWh · Monat {g['monatKwh']} kWh"
+              + (f" · ⚠ {g['problem']}" if g['problem'] else ''))
+    s = daten['summe']
+    print(f"Summe: {s['leistung']} W · {s['laufend']}/{s['gesamt']} laufen · heute {s['heuteKwh']} kWh · "
+          f"Monat {s['monatKwh']} kWh · Jahr {s['jahrKwh']} kWh · Zeitschalter {daten['zeitschalter']}")
+
+
+# ---------- Firebase (über die bestehende Druckserver-Anmeldung) ----------
+def fs_wert(v):
+    if v is None: return {'nullValue': None}
+    if isinstance(v, bool): return {'booleanValue': v}
+    if isinstance(v, int): return {'integerValue': str(v)}
+    if isinstance(v, float): return {'doubleValue': v}
+    if isinstance(v, str): return {'stringValue': v}
+    if isinstance(v, list): return {'arrayValue': {'values': [fs_wert(x) for x in v]}}
+    if isinstance(v, dict): return {'mapValue': {'fields': {k: fs_wert(x) for k, x in v.items()}}}
+    raise TypeError(type(v))
+
+
+def veroeffentlichen(token, daten):
+    from ecw_druckserver import rest, fb
+    name = f'projects/{fb.PROJECT}/databases/(default)/documents/technik/shellyStatus'
+    rest('POST', ':commit', token, {'writes': [{
+        'update': {'name': name, 'fields': {k: fs_wert(v) for k, v in daten.items()}},
+        'updateTransforms': [{'fieldPath': 'updatedAt', 'setToServerValue': 'REQUEST_TIME'}]
+    }]})
+
+
+def offene_befehle(token):
+    from ecw_druckserver import rest
+    q = {'structuredQuery': {
+        'from': [{'collectionId': 'shellyBefehle'}],
+        'where': {'fieldFilter': {'field': {'fieldPath': 'status'}, 'op': 'EQUAL', 'value': {'stringValue': 'offen'}}},
+        'limit': MAX_BEFEHLE}}
+    return [x['document'] for x in rest('POST', ':runQuery', token, q) if 'document' in x]
+
+
+def befehl_status(token, d, status, detail):
+    from ecw_druckserver import rest
+    rest('POST', ':commit', token, {'writes': [{
+        'update': {'name': d['name'], 'fields': {'status': {'stringValue': status}, 'detail': {'stringValue': detail[:200]}}},
+        'updateMask': {'fieldPaths': ['status', 'detail']},
+        'updateTransforms': [{'fieldPath': 'erledigt', 'setToServerValue': 'REQUEST_TIME'}],
+        'currentDocument': {'updateTime': d['updateTime']}
+    }]})
+
+
+def zeit_sekunden(ts):
+    from datetime import datetime
+    return datetime.fromisoformat(ts.replace('Z', '+00:00')).timestamp()
+
+
+def befehl_ausfuehren(konfig, f, erstellt, jetzt):
+    if jetzt - erstellt > BEFEHL_MAX_ALTER:
+        return 'verworfen', 'Befehl zu alt (über 5 Minuten)'
+    e = konfig.get(f.get('geraet'))
+    if e is None or not e.get('ip'):
+        return 'fehler', 'Heizung unbekannt'
+    if not isinstance(f.get('an'), bool):
+        return 'fehler', 'Befehl unvollständig'
+    an = f['an']
+    try:
+        ok, leistung = schalten(e, an)
+    except ConnectionError:
+        return 'fehler', f"{e['name']} nicht erreichbar – Zeitschalter aus? Dann hat die Heizung keinen Strom."
+    if not ok:
+        return 'fehler', f"{e['name']} hat nicht geschaltet"
+    if an and (leistung or 0) < KEIN_STROM_UNTER_W:
+        return 'ausgefuehrt', f"{e['name']} eingeschaltet, zieht aber keinen Strom – Schalter an der Heizung prüfen"
+    return 'ausgefuehrt', f"{e['name']} " + ('eingeschaltet' if an else 'ausgeschaltet')
+
+
+def befehle_verarbeiten(token, konfig, befehle, jetzt):
+    from ecw_druckserver import field
+    geschaltet = 0
+    for d in befehle:
+        f = {k: field(v) for k, v in d.get('fields', {}).items()}
+        try:
+            status, detail = befehl_ausfuehren(konfig, f, zeit_sekunden(d['createTime']), jetzt)
+        except Exception as exc:  # pro Befehl melden, nicht abbrechen
+            status, detail = 'fehler', 'Shelly: ' + str(exc)
+        befehl_status(token, d, status, detail)
+        print(f"Befehl {f.get('geraet')} {'ein' if f.get('an') else 'aus'}: {status} – {detail}")
+        geschaltet += status == 'ausgefuehrt'
+    return geschaltet
+
+
+def lauf_publish(args):
+    from ecw_druckserver import auth_token
+    jetzt = time.time()
+    zustand = json_laden(ZUSTAND, {})
+    konfig, messungen, daten = sammeln(zustand, jetzt)
+    token = None
+    if args.befehle:
+        token = auth_token()
+        befehle = offene_befehle(token)
+        if befehle and befehle_verarbeiten(token, konfig, befehle, jetzt):
+            time.sleep(1)
+            jetzt = time.time()
+            konfig, messungen, daten = sammeln(zustand, jetzt)  # neuen Zustand gleich mitmelden
+    ausgabe(daten)
+
+    # Firebase schonen: Laufen Heizungen oder hat sich etwas geändert, jede Minute melden,
+    # sonst höchstens alle 5 Minuten.
+    vergleich = json.dumps({k: (g['online'], g['an'], g['problem']) for k, g in daten['geraete'].items()}, sort_keys=True)
+    ruhig = daten['summe']['online'] == 0 and vergleich == zustand.get('letzterVergleich')
+    if ruhig and jetzt - float(zustand.get('letzteMeldung') or 0) < RUHIG_MELDEN_S:
+        json_speichern(ZUSTAND, zustand)
+        print('Keine Änderung, alle Plugs offline – nächste Meldung spätestens in 5 Minuten')
+        return
+    veroeffentlichen(token or auth_token(), daten)
+    zustand.update(letzteMeldung=jetzt, letzterVergleich=vergleich)
+    json_speichern(ZUSTAND, zustand)
+    print('Shelly-Status in Firebase aktualisiert')
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    mode = ap.add_mutually_exclusive_group(required=True)
+    mode.add_argument('--scan', action='store_true')
+    mode.add_argument('--einrichten', action='store_true')
+    mode.add_argument('--dry-run', action='store_true')
+    mode.add_argument('--publish', action='store_true')
+    ap.add_argument('--befehle', action='store_true', help='offene Schaltbefehle ausführen (nur mit --publish)')
+    ap.add_argument('--netz', help='Netz für --scan/--einrichten, z. B. 192.168.178.0/24 (Standard: eigenes Netz)')
+    args = ap.parse_args()
+    if args.scan:
+        gefunden = suchen(args.netz)
+        print(f'{len(gefunden)} Shelly(s) gefunden:')
+        for g in sorted(gefunden, key=lambda g: g['ip']):
+            print(f"  {g['ip']:<16} {g['name'] or '(ohne Namen)':<20} {g['modell']} · {g['id']}")
+        return
+    if args.einrichten:
+        einrichten(args.netz)
+        return
+    if args.publish:
+        lauf_publish(args)
+        return
+    # --dry-run: Zählerstände nicht fortschreiben, nur anzeigen
+    zustand = json_laden(ZUSTAND, {})
+    _, _, daten = sammeln(zustand, time.time())
+    ausgabe(daten)
+    print('Test: keine Firebase-Änderung, keine Befehle, Zählerstände nicht gespeichert')
+
+
+if __name__ == '__main__':
+    try:
+        main()
+    except Exception as exc:
+        print('Shelly fehlgeschlagen:', exc, file=sys.stderr)
+        raise SystemExit(1)
