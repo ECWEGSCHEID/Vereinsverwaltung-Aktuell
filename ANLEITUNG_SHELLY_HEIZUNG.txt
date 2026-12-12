@@ -4,7 +4,7 @@ Stand: Dezember 2026 · Version 3.1.229
 
 WAS ES TUT
 ----------
-Vier Shelly Plug M Gen3 („IR Innen 1“ bis „IR Innen 4“, je 2.500 W) messen die
+Vier Shelly Plug M Gen3 („Infrarotheizung Bahn 1“ bis „… Bahn 4“, je 2.500 W) messen die
 Infrarotheizungen in der Halle. Der ECWDRUCKSERVER (Raspberry Pi 3B in der Halle) fragt
 sie jede Minute direkt im Hallennetz ab – ohne Shelly-Cloud und ohne Cloud-Schlüssel –
 und schreibt Leistung und Verbrauch nach Firebase (technik/shellyStatus).
@@ -29,7 +29,7 @@ geht nur, wenn der Zeitschalter gerade läuft (sonst hat der Plug keinen Strom).
 Am Plug muss „Power On Default Mode“ = „On“ eingestellt sein, sonst geht die Heizung
 beim Drücken des Zeitschalters nicht an.
 
-Zuordnung Heizung → Bahn: Standard IR Innen 1 = Bahn 1 … IR Innen 4 = Bahn 4.
+Zuordnung Heizung → Bahn: ir1 = Bahn 1 … ir4 = Bahn 4 (Plugs …5130, …e57c, …4b18, …919c).
 Stimmt das nicht, in ~/.ecw-shelly.json am Pi beim jeweiligen Plug "bahn" ändern.
 
 
@@ -47,9 +47,11 @@ Zeichen:  [C] = macht Claude   [DU] = machst du
 3. [DU] Zeitschalter drücken (Plugs müssen Strom haben).
    [C]  Plugs suchen und eintragen:
           ssh administrator@ECWDRUCKSERVER.local "python3 ecw_shelly.py --einrichten"
-        → Es müssen alle 4 Plugs mit IP-Adresse erscheinen. Gesucht wird nach den Namen
-          in der Shelly-App („IR Innen 1“ …). Fehlt einer: Name in der App prüfen oder
-          IP-Adresse von Hand in ~/.ecw-shelly.json eintragen.
+        → Es müssen alle 4 Plugs mit IP-Adresse erscheinen. Bereits eingetragene Plugs
+          werden über ihre Geräte-ID gefunden, neue über den im Plug gespeicherten Namen
+          („Infrarotheizung Bahn 1“ …). Achtung: Der Name aus der Shelly-App steht nicht
+          automatisch im Plug – beim ersten Einrichten (12.12.2026) wurde er per
+          Sys.SetConfig in die Plugs geschrieben.
 
 4. [C]  Test ohne Firebase-Änderung:
           ssh administrator@ECWDRUCKSERVER.local "python3 ecw_shelly.py --dry-run"
