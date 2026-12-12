@@ -8,7 +8,9 @@ Mit --befehle werden freigegebene Schaltbefehle aus shellyBefehle ausgeführt.
 
   --scan               Shellys im Hallennetz suchen und anzeigen (keine Änderung)
   --einrichten         Shellys suchen und nach ihrem Namen in der Shelly-App
-                       („IR Innen 1“ … „IR Innen 4“) in ~/.ecw-shelly.json eintragen
+                       („Infrarotheizung Bahn 1“ … „… Bahn 4“) in ~/.ecw-shelly.json
+                       eintragen; bereits eingetragene Plugs werden über ihre
+                       Geräte-ID wiedergefunden (auch bei neuer IP-Adresse)
   --dry-run            Plugs lesen und anzeigen, keine Firebase-Änderung
   --publish            Status nach Firebase schreiben
   --publish --befehle  zusätzlich offene Schaltbefehle ausführen
@@ -45,10 +47,10 @@ ZUSTAND = os.path.expanduser('~/.ecw_shelly_zustand.json')
 
 # Standard-Belegung: Schlüssel in Firebase -> Name in der Shelly-App, Bahn in der Übersicht
 STANDARD = {
-    'ir1': {'name': 'IR Innen 1', 'bahn': 1},
-    'ir2': {'name': 'IR Innen 2', 'bahn': 2},
-    'ir3': {'name': 'IR Innen 3', 'bahn': 3},
-    'ir4': {'name': 'IR Innen 4', 'bahn': 4},
+    'ir1': {'name': 'Infrarotheizung Bahn 1', 'bahn': 1},
+    'ir2': {'name': 'Infrarotheizung Bahn 2', 'bahn': 2},
+    'ir3': {'name': 'Infrarotheizung Bahn 3', 'bahn': 3},
+    'ir4': {'name': 'Infrarotheizung Bahn 4', 'bahn': 4},
 }
 SCHLUESSEL = re.compile(r'^[a-z][a-z0-9]{1,19}$')
 LAEUFT_AB_W = 100          # ab dieser Leistung gilt die Heizung als „läuft“
@@ -169,7 +171,7 @@ def suchen(netz=None):
 
     def probe(ip):
         try:
-            info = geraet_info(str(ip), timeout=1.5, versuche=1)
+            info = geraet_info(str(ip), timeout=3, versuche=2)  # WLAN-Plugs antworten teils langsam
         except ConnectionError:
             return None
         if int(info.get('gen') or 0) < 2:
@@ -199,13 +201,18 @@ def einrichten(netz=None):
     alt = konfig_laden()
     neu = {}
     for key, std in STANDARD.items():
-        treffer = [g for g in gefunden if name_norm(g['name']) == name_norm(std['name'])]
         eintrag = dict(alt.get(key) or {'name': std['name'], 'bahn': std['bahn']})
+        # zuerst über die Geräte-ID (bleibt gleich), sonst über den Namen im Plug
+        treffer = [g for g in gefunden if eintrag.get('id') and g['id'] == eintrag['id']]
+        if not treffer:
+            treffer = [g for g in gefunden if name_norm(g['name']) in (name_norm(std['name']), name_norm(eintrag.get('name')))]
         if len(treffer) == 1:
             eintrag.update(ip=treffer[0]['ip'], id=treffer[0]['id'])
         neu[key] = eintrag
-    for key, e in alt.items():  # weitere, von Hand eingetragene Geräte behalten
-        neu.setdefault(key, e)
+    for key, e in alt.items():  # weitere, von Hand eingetragene Geräte behalten, IP über ID nachführen
+        if key not in neu:
+            t = [g for g in gefunden if e.get('id') and g['id'] == e['id']]
+            neu[key] = dict(e, ip=t[0]['ip']) if len(t) == 1 else e
     json_speichern(KONFIG, {'geraete': neu})
     print(f'{len(gefunden)} Shelly(s) gefunden:')
     for g in sorted(gefunden, key=lambda g: g['ip']):
