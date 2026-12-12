@@ -2204,6 +2204,9 @@ function ecwZurueckUpdate(){
   const ext=v==='externalPage',extPage=document.getElementById('externalPage');
   // Aus dem Verwaltungsmenü geöffnete Seiten (nicht Vorschau): nur zurück zur Verwaltung
   const ausVerwaltung=ext&&externalPreviousView==='admin'&&!!firebaseAuthUser;
+  // V3.1.232.121226: Vollbild-Programme mit eigenem Zurück-Knopf oben (z. B. Wechsel Spielsystem) – die Leiste
+  // rechts unten würde sonst die Knöpfe des Programms verdecken.
+  if(ext&&/wechsel-spielsystem\.html/i.test(document.getElementById('externalFrame')?.src||'')){box.replaceChildren();box.hidden=true;document.body.classList.remove('ecw-zl-aktiv');return;}
   if(ecwVorschauAktiv()||ausVerwaltung)knoepfe.push(['Zurück zur Verwaltung',zurVerwaltung,'verwaltung']);
   const normal=['tournamentPlanner','teams','teamDetail','tournaments','tournamentMonths','news','photos','sponsorPhotos','links','druckdokumente','externalPage'];
   if(v==='startseite'){
