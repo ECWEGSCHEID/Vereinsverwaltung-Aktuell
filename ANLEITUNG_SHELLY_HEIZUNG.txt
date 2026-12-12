@@ -1,0 +1,85 @@
+EC Wegscheid · Infrarotheizungen (Shelly) in „Aktivität Halle“ / „INFO Halle“
+=============================================================================
+Stand: Dezember 2026 · Version 3.1.229
+
+WAS ES TUT
+----------
+Vier Shelly Plug M Gen3 („IR Innen 1“ bis „IR Innen 4“, je 2.500 W) messen die
+Infrarotheizungen in der Halle. Der ECWDRUCKSERVER (Raspberry Pi 3B in der Halle) fragt
+sie jede Minute direkt im Hallennetz ab – ohne Shelly-Cloud und ohne Cloud-Schlüssel –
+und schreibt Leistung und Verbrauch nach Firebase (technik/shellyStatus).
+
+Anzeige:
+  - Aktivität Halle → Übersicht: Heizung je Bahn, Heizleistung, Verbrauch heute/Monat
+  - Aktivität Halle → Infrarotheizungen: je Heizung Status, Leistung, Verbrauch heute,
+    Monat, Ø/Tag, Jahr, Betriebszeit; Ein/Aus für Benutzer mit Recht „Heizung“
+  - Aktivität Halle → Energie: Verbrauch je Monat
+  - INFO Halle (Whiteboard): Übersicht ohne Schaltknöpfe
+
+Status-Anzeigen:
+  ● HEIZT              Heizung zieht Strom (ab 100 W)
+  ● AUS                Plug per App/Vereinsverwaltung ausgeschaltet
+  ○ ZEITSCHALTER AUS   Plugs haben keinen Strom (Zeitschalter abgelaufen) – normal
+  ⚠ KEIN STROM         Plug ein, Heizung zieht aber nichts → Schalter an der Heizung
+                       aus oder Heizung defekt
+  ⚠ PRÜFEN             z. B. IP-Adresse eines Plugs hat sich geändert
+
+Schalten: Ausschalten geht, solange der Zeitschalter läuft. Einschalten aus der Ferne
+geht nur, wenn der Zeitschalter gerade läuft (sonst hat der Plug keinen Strom).
+Am Plug muss „Power On Default Mode“ = „On“ eingestellt sein, sonst geht die Heizung
+beim Drücken des Zeitschalters nicht an.
+
+Zuordnung Heizung → Bahn: Standard IR Innen 1 = Bahn 1 … IR Innen 4 = Bahn 4.
+Stimmt das nicht, in ~/.ecw-shelly.json am Pi beim jeweiligen Plug "bahn" ändern.
+
+
+EINRICHTEN (einmalig, am Vereins-PC mit SSH zum ECWDRUCKSERVER)
+---------------------------------------------------------------
+Zeichen:  [C] = macht Claude   [DU] = machst du
+
+1. [DU] Fritzbox: für die 4 Plugs „Diesem Netzwerkgerät immer die gleiche IPv4-Adresse
+        zuweisen“ aktivieren (Heimnetz → Netzwerk → Gerät bearbeiten). Zeitschalter
+        dabei laufen lassen, damit die Plugs in der Fritzbox sichtbar sind.
+
+2. [C]  Dateien auf den Pi kopieren:
+          scp ecw_shelly.py ecw-shelly.service ecw-shelly.timer administrator@ECWDRUCKSERVER.local:/home/administrator/
+
+3. [DU] Zeitschalter drücken (Plugs müssen Strom haben).
+   [C]  Plugs suchen und eintragen:
+          ssh administrator@ECWDRUCKSERVER.local "python3 ecw_shelly.py --einrichten"
+        → Es müssen alle 4 Plugs mit IP-Adresse erscheinen. Gesucht wird nach den Namen
+          in der Shelly-App („IR Innen 1“ …). Fehlt einer: Name in der App prüfen oder
+          IP-Adresse von Hand in ~/.ecw-shelly.json eintragen.
+
+4. [C]  Test ohne Firebase-Änderung:
+          ssh administrator@ECWDRUCKSERVER.local "python3 ecw_shelly.py --dry-run"
+        → je Heizung ca. 2.500 W, wenn sie läuft.
+
+5. [C]  Firebase-Regeln: Block aus firebase-regelblock-shelly.txt direkt nach dem
+        Heizungs-Block einfügen (Sicherung der aktuellen Regeln vorher anlegen).
+   [DU] Änderung ansehen und freigeben.
+   [C]  firebase deploy --only firestore:rules
+
+6. [C]  Dienst einrichten und starten:
+          sudo cp /home/administrator/ecw-shelly.service /home/administrator/ecw-shelly.timer /etc/systemd/system/
+          sudo systemctl daemon-reload
+          sudo systemctl enable --now ecw-shelly.timer
+          journalctl -u ecw-shelly.service -n 20
+
+7. [BEIDE] Test in „Aktivität Halle“ → Infrarotheizungen:
+        - alle 4 Heizungen mit Leistung sichtbar
+        - eine Heizung ausschalten → innerhalb ca. 1 Minute „AUS“ → wieder einschalten
+        - Zeitschalter ablaufen lassen → „ZEITSCHALTER AUS“, beim nächsten Drücken
+          gehen die Heizungen von selbst wieder an
+        - INFO Halle am Whiteboard: Spalte „Heizung“ je Bahn
+
+
+HINWEISE
+--------
+- Verbrauch wird aus dem Energiezähler der Plugs berechnet. Zählerstände und Tages-/
+  Monats-/Jahressummen liegen in ~/.ecw_shelly_zustand.json am Pi. Diese Datei bei
+  einer Neuinstallation des Pi mitsichern, sonst beginnen die Summen bei 0.
+- Firebase wird geschont: Laufen Heizungen, wird jede Minute gemeldet, sonst höchstens
+  alle 5 Minuten.
+- Weitere Plugs (Außenheizung, Lüftung, Kühlgeräte) kommen später dazu; dafür werden
+  Dienst, Regelblock und Anzeige erweitert.
