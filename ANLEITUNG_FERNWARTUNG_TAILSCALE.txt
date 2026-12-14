@@ -11,10 +11,10 @@ ist Tailscale kostenlos (Stand Dezember 2026, bitte auf tailscale.com/pricing pr
 
 Geräte:
   ECWDRUCKSERVER   192.168.178.x    Benutzer: administrator
-  StockTV Bahn 1   192.168.178.168  Benutzer: ________  (bitte eintragen)
-  StockTV Bahn 2   192.168.178.196  Benutzer: ________
-  StockTV Bahn 3   192.168.178.158  Benutzer: ________
-  StockTV Bahn 4   192.168.178.71   Benutzer: ________
+  StockTV Bahn 1   192.168.178.168  Benutzer: pi
+  StockTV Bahn 2   192.168.178.196  Benutzer: pi
+  StockTV Bahn 3   192.168.178.158  Benutzer: pi
+  StockTV Bahn 4   192.168.178.71   Benutzer: pi
 Die StockTVs schalten nach 2,5 Stunden ab – erreichbar sind sie nur, solange sie laufen.
 
 Dauer: ca. 45–60 Minuten. Für die Einrichtung musst du IM HALLENNETZ sein.
@@ -49,7 +49,7 @@ Zeichen:  [DU] = machst du   (Befehle in PowerShell bzw. am Pi einfügen)
 4. DIE 4 STOCKTV-RASPBERRYS (je ca. 5 Minuten, StockTV muss laufen)
 -------------------------------------------------------------------
 [DU] Vom ECWDRUCKSERVER aus (dort bist du noch angemeldet), z. B. Bahn 1:
-       ssh BENUTZER@192.168.178.168
+       ssh pi@192.168.178.168
        curl -fsSL https://tailscale.com/install.sh | sh
        sudo tailscale up --hostname=stocktv-bahn1
        (Link wieder am PC öffnen und bestätigen)
@@ -69,7 +69,7 @@ Sonst müssen sich die Raspberrys nach einigen Monaten neu anmelden – das geht
 -----------------------------------------
 [DU] Tailscale am PC eingeschaltet, dann in PowerShell:
        ssh administrator@ecwdruckserver
-       ssh BENUTZER@stocktv-bahn1
+       ssh pi@stocktv-bahn1
      Klappt der Name nicht, die 100.x.x.x-Adresse aus der Admin-Seite verwenden.
 
 
