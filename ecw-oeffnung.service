@@ -1,0 +1,13 @@
+[Unit]
+Description=EC Wegscheid Öffnungstage-Statistik der Halle
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=administrator
+WorkingDirectory=/home/administrator
+ExecStart=/usr/bin/python3 /home/administrator/ecw_oeffnung.py --publish
+TimeoutStartSec=60
+UMask=0077
+PrivateTmp=true

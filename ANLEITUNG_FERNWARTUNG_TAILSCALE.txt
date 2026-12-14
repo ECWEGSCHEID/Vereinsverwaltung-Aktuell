@@ -1,0 +1,82 @@
+EC Wegscheid · Fernwartung der Raspberrys mit Tailscale
+=========================================================
+Stand: Dezember 2026
+
+WAS ES TUT
+----------
+Tailscale verbindet den ECWDRUCKSERVER, die 4 StockTV-Raspberrys und deinen PC zu einem
+privaten, verschlüsselten Netz. Danach kommst du von überall (zu Hause, unterwegs) per SSH
+auf die Raspberrys – ohne Portfreigabe in der Fritzbox. Für bis zu 3 Benutzer und 100 Geräte
+ist Tailscale kostenlos (Stand Dezember 2026, bitte auf tailscale.com/pricing prüfen).
+
+Geräte:
+  ECWDRUCKSERVER   192.168.178.x    Benutzer: administrator
+  StockTV Bahn 1   192.168.178.168  Benutzer: ________  (bitte eintragen)
+  StockTV Bahn 2   192.168.178.196  Benutzer: ________
+  StockTV Bahn 3   192.168.178.158  Benutzer: ________
+  StockTV Bahn 4   192.168.178.71   Benutzer: ________
+Die StockTVs schalten nach 2,5 Stunden ab – erreichbar sind sie nur, solange sie laufen.
+
+Dauer: ca. 45–60 Minuten. Für die Einrichtung musst du IM HALLENNETZ sein.
+
+Zeichen:  [DU] = machst du   (Befehle in PowerShell bzw. am Pi einfügen)
+
+
+1. KONTO ANLEGEN (einmalig)
+---------------------------
+[DU] https://login.tailscale.com öffnen → mit einem Google- oder Microsoft-Konto anmelden.
+     Am besten ein Vereinskonto, auf das auch ein Vertreter Zugriff hat.
+     Dort die Zwei-Faktor-Anmeldung des Google-/Microsoft-Kontos eingeschaltet lassen.
+
+
+2. TAILSCALE AUF DEINEM PC
+--------------------------
+[DU] https://tailscale.com/download → Windows → installieren → mit demselben Konto anmelden.
+     Im Infobereich der Taskleiste erscheint das Tailscale-Symbol („Connected“).
+
+
+3. ECWDRUCKSERVER
+-----------------
+[DU] In PowerShell:   ssh administrator@ECWDRUCKSERVER.local
+     Dann am Pi:
+       curl -fsSL https://tailscale.com/install.sh | sh
+       sudo tailscale up --hostname=ecwdruckserver
+     → Es erscheint ein Link „To authenticate, visit: https://login.tailscale.com/a/…“.
+       Den Link am PC im Browser öffnen und mit deinem Konto bestätigen.
+       tailscale ip -4      (zeigt die neue Adresse, beginnt mit 100.)
+
+
+4. DIE 4 STOCKTV-RASPBERRYS (je ca. 5 Minuten, StockTV muss laufen)
+-------------------------------------------------------------------
+[DU] Vom ECWDRUCKSERVER aus (dort bist du noch angemeldet), z. B. Bahn 1:
+       ssh BENUTZER@192.168.178.168
+       curl -fsSL https://tailscale.com/install.sh | sh
+       sudo tailscale up --hostname=stocktv-bahn1
+       (Link wieder am PC öffnen und bestätigen)
+       exit
+     Dasselbe für Bahn 2 (192.168.178.196, stocktv-bahn2), Bahn 3 (192.168.178.158,
+     stocktv-bahn3) und Bahn 4 (192.168.178.71, stocktv-bahn4).
+
+
+5. ABLAUF DER ANMELDUNG ABSCHALTEN
+----------------------------------
+Sonst müssen sich die Raspberrys nach einigen Monaten neu anmelden – das geht dann nur vor Ort.
+[DU] https://login.tailscale.com/admin/machines → bei jedem der 5 Raspberrys auf „…“
+     → „Disable key expiry“. (Deinen PC nicht – der darf ablaufen.)
+
+
+6. TEST (z. B. zu Hause, ohne Hallennetz)
+-----------------------------------------
+[DU] Tailscale am PC eingeschaltet, dann in PowerShell:
+       ssh administrator@ecwdruckserver
+       ssh BENUTZER@stocktv-bahn1
+     Klappt der Name nicht, die 100.x.x.x-Adresse aus der Admin-Seite verwenden.
+
+
+SICHERHEIT
+----------
+- Nur eigene Geräte ins Tailscale-Netz aufnehmen. Wer im Netz ist, erreicht die Raspberrys
+  (Anmeldung per SSH-Kennwort bleibt trotzdem nötig).
+- Gerät verloren / Person scheidet aus: in der Admin-Seite das Gerät entfernen.
+- Ausschalten an einem Raspberry:  sudo tailscale down   (Deinstallieren: sudo apt remove tailscale)
+- Tailscale ändert nichts an der Fritzbox und öffnet keine Ports nach außen.

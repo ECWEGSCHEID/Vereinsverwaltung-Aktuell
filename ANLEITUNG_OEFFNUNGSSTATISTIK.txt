@@ -1,0 +1,26 @@
+EC Wegscheid · Öffnungstage-Statistik der Halle
+===============================================
+Stand: Dezember 2026 · Version 3.1.233
+
+Halle geöffnet = mindestens ein Bahnlicht an ODER ein StockTV an ODER eine Infrarotheizung
+heizt (ab 100 W). Ein Tag zählt ab 15 Minuten als Öffnungstag.
+Der ECWDRUCKSERVER prüft jede Minute (ecw_oeffnung.py) und speichert je Jahr ein Dokument
+statistik/oeffnung-JJJJ (Minuten je Tag, von–bis, Minuten je Bahn für Licht/StockTV/Heizung).
+
+Anzeige: Aktivität Halle → Öffnungstage (Jahr, Monate, letzte Tage) sowie Betriebszeiten
+je Bahn in den Reitern Beleuchtung und StockTV.
+
+EINRICHTEN (am ECWDRUCKSERVER, ca. 10 Minuten)
+1. Firebase-Regeln: Block aus firebase-regelblock-statistik.txt einfügen und veröffentlichen.
+2. Am Pi:
+   for f in ecw_oeffnung.py ecw-oeffnung.service ecw-oeffnung.timer; do wget -q -O $f https://raw.githubusercontent.com/ECWEGSCHEID/Vereinsverwaltung-Aktuell/main/$f; done
+   python3 ecw_oeffnung.py --dry-run
+   sudo cp ecw-oeffnung.service ecw-oeffnung.timer /etc/systemd/system/
+   sudo systemctl daemon-reload && sudo systemctl enable --now ecw-oeffnung.timer
+   sleep 70; journalctl -u ecw-oeffnung.service -n 10 --no-pager
+
+HINWEISE
+- Die Zählung hängt an den Meldungen von Licht, StockTV und Heizung. Steht einer dieser Dienste,
+  zählt diese Quelle als „aus“ (z. B. Licht bei hängendem Bluetooth).
+- Lokale Zwischenstände: ~/.ecw_oeffnung_zustand.json (bei Neuinstallation des Pi mitsichern).
+- Für die Generalversammlung: Aktivität Halle → Öffnungstage → Jahr wählen.
