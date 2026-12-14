@@ -1,6 +1,27 @@
 
 const APP_VERSION=window.ECW_APP_VERSION || '3.1.25.171126';
 const APP_RELEASE=APP_VERSION;
+// V3.1.234.141226: Abweichung der Geräte-Uhr bestimmen (Serverzeit aus dem Date-Kopf von GitHub Pages).
+// Datumsabhängige Anzeigen nutzen ecwJetzt(); bei großer Abweichung erscheint ein Hinweis.
+window.ecwZeitVersatz=0;
+window.ecwJetzt=()=>new Date(Date.now()+(window.ecwZeitVersatz||0));
+(async function ecwZeitPruefen(){
+ try{
+  const t0=Date.now(),r=await fetch('version.json?zeit='+t0,{cache:'no-store'}),t1=Date.now();
+  const d=Date.parse(r.headers.get('date')||'');if(!Number.isFinite(d))return;
+  const v=d-Math.round((t0+t1)/2);if(Math.abs(v)<3000)return;
+  window.ecwZeitVersatz=v;
+  if(Math.abs(v)>=5*60000){
+   const zeigen=()=>{if(document.getElementById('ecwUhrWarnung'))return;const b=document.createElement('div');b.id='ecwUhrWarnung';
+    b.style.cssText='position:fixed;top:0;left:50%;transform:translateX(-50%);z-index:99999;background:#b00000;color:#fff;font:600 15px system-ui,sans-serif;padding:6px 16px;border-radius:0 0 10px 10px;box-shadow:0 2px 8px #0008;cursor:pointer';
+    const min=Math.round(Math.abs(v)/60000),txt=min>=1440?Math.round(min/1440)+' Tage':min>=120?Math.round(min/60)+' Stunden':min+' Minuten';
+    b.textContent='⚠ Die Uhr dieses Geräts geht '+txt+(v>0?' nach':' vor')+' – bitte Datum/Uhrzeit auf „automatisch“ stellen.';
+    b.title='Antippen zum Ausblenden';b.onclick=()=>b.remove();document.body.appendChild(b);};
+   if(document.body)zeigen();else addEventListener('DOMContentLoaded',zeigen);
+  }
+  try{if(typeof wbRefreshLiveStartlistButtons==='function'){wbLivePanelKey='';wbRefreshLiveStartlistButtons();}}catch(e){}
+ }catch(e){}
+})();
 const APP_VERSION_URL='version.json';
 (function ecwVersionCheck(){
   if(!/^https?:$/.test(location.protocol))return;
@@ -3471,6 +3492,7 @@ window.__ecwVerifiedWhiteboardUid=null;
 window.__ecwPendingInternalResult=null;
 async function ecwVerifyResultUser(){
  const u=firebaseAuthUser;
+ window.__ecwVerifyFehler=null;
  if(!u||!firestoreDb)return false;
  try{
   const snap=await firestoreDb.collection('users').doc(u.uid).get();
@@ -3485,7 +3507,7 @@ async function ecwVerifyResultUser(){
   // beim erneuten Oeffnen der Solo-Pyramide den Kiosk-Modus erhalten.
   window.__ecwVerifiedWhiteboardUid=isVerifiedWhiteboard?u.uid:null;
   return profile.admin===true || isVerifiedWhiteboard;
- }catch(e){window.__ecwVerifiedWhiteboardUid=null;console.error('Ergebnis-Berechtigung:',e);return false;}
+ }catch(e){window.__ecwVerifiedWhiteboardUid=null;window.__ecwVerifyFehler=e.code||e.message||'Fehler';console.error('Ergebnis-Berechtigung:',e);return false;}
 }
 function isWhiteboardReservationLink(value){
  // V3.1.184: Alle Reservierungslinks öffnen das neue System (zentrale Buchungsansicht mit der
@@ -3523,7 +3545,7 @@ async function openExternalPage(value,title){
   if(!await ecwVerifyResultUser()){
    window.__ecwVerifiedResultUid=null;
    window.__ecwVerifiedWhiteboardUid=null;
-   showToast('Benutzer nicht fuer interne Ergebnisse freigegeben.',5000);
+   showToast(window.__ecwVerifyFehler?('Berechtigung konnte nicht geprüft werden ('+window.__ecwVerifyFehler+'). Bitte Datum/Uhrzeit des Geräts prüfen und neu laden.'):'Benutzer nicht für interne Ergebnisse freigegeben.',8000);
    return;
   }
   window.__ecwVerifiedResultUid=firebaseAuthUser.uid;
@@ -4298,7 +4320,7 @@ function wbLiveStartlistVisible(x){
  const iso=/^(\d{4})-(\d{2})-(\d{2})/.exec(raw);
  const de=/^(\d{2})\.(\d{2})\.(\d{4})/.exec(raw);
  const date=iso?iso[1]+'-'+iso[2]+'-'+iso[3]:(de?de[3]+'-'+de[2]+'-'+de[1]:'');
- const now=new Date(),today=now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0')+'-'+String(now.getDate()).padStart(2,'0');
+ const now=window.ecwJetzt?ecwJetzt():new Date(),today=now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0')+'-'+String(now.getDate()).padStart(2,'0');
  return !date||date>=today;
 }
 let wbLivePanelKey='';
