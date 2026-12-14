@@ -1,0 +1,11 @@
+[Unit]
+Description=EC Wegscheid Öffnungstage-Statistik jede Minute
+
+[Timer]
+OnBootSec=70s
+OnUnitActiveSec=60s
+AccuracySec=5s
+Unit=ecw-oeffnung.service
+
+[Install]
+WantedBy=timers.target

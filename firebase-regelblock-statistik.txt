@@ -1,0 +1,9 @@
+// Öffnungstage-Statistik der Halle (ecw_oeffnung.py auf dem ECWDRUCKSERVER) – V3.1.233
+// In die vorhandenen Firestore-Regeln unter match /databases/{database}/documents einfügen.
+// ecwPrintServer() stammt aus den bestehenden Regeln.
+// Ein Dokument je Jahr: statistik/oeffnung-JJJJ. Schreiben nur der ECWDRUCKSERVER,
+// lesen angemeldete Benutzer (Aktivität Halle → Öffnungstage).
+match /statistik/{id} {
+  allow read: if request.auth != null && id.matches('^oeffnung-[0-9]{4}$');
+  allow write: if ecwPrintServer() && id.matches('^oeffnung-[0-9]{4}$');
+}
