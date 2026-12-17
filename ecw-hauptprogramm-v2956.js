@@ -1,7 +1,7 @@
 
 const APP_VERSION=window.ECW_APP_VERSION || '3.1.25.171126';
 const APP_RELEASE=APP_VERSION;
-// V3.1.235.171226: Abweichung der Geräte-Uhr bestimmen (Serverzeit aus dem Date-Kopf von GitHub Pages).
+// V3.1.236.171226: Abweichung der Geräte-Uhr bestimmen (Serverzeit aus dem Date-Kopf von GitHub Pages).
 // Datumsabhängige Anzeigen nutzen ecwJetzt(); bei großer Abweichung erscheint ein Hinweis.
 window.ecwZeitVersatz=0;
 window.ecwJetzt=()=>new Date(Date.now()+(window.ecwZeitVersatz||0));
