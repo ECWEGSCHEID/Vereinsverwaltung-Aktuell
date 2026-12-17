@@ -273,7 +273,7 @@ main:has(#menu:not([hidden])){
 #invitation-prev{margin:0 0 10px;background:#302529;border-color:#6f626b}
 [hidden]{display:none!important}
 </style>
-<script src="ecw-site-base.js?v=3.1.235.171226"></script>
+<script src="ecw-site-base.js?v=3.1.236.171226"></script>
 <script src="ecw-cup-results.js?v=20261121-meine"></script>
 <script src="js/ecw-meine-ergebnisse.js?v=18-antippen"></script>
 <script src="js/ecw-mein-ueberblick.js?v=9-pyramide-damen"></script>
@@ -430,7 +430,7 @@ main:has(#menu:not([hidden])){
  window.addEventListener('appinstalled',function(){box.hidden=true;});
 })();
 </script>
-<script src="ecw-smartphone-einstellungen.js?v=3.1.235.171226"></script>
+<script src="ecw-smartphone-einstellungen.js?v=3.1.236.171226"></script>
 <script type="module">
 import { signInWithEmailAndPassword, verifyPasswordResetCode, confirmPasswordReset, onAuthStateChanged, signOut } from 'https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js';
 import { getMemberSession, restoreMemberSession } from './ecw-smartphone-session.mjs?v=3.1.25.171126';
@@ -1317,48 +1317,52 @@ async function loadHallStatus(signal) {
     : [1, 2, 3, 4].every(n => tv[n] === 'off') ? 'StockTV: alle aus' : 'StockTV: kein aktueller Status';
 }
 
-// V3.1.235: Öffnungstage der Halle (statistik/oeffnung-JJJJ vom ECWDRUCKSERVER, ecw_oeffnung.py).
+// V3.1.236: Öffnungstage der Halle (statistik/oeffnung-JJJJ vom ECWDRUCKSERVER, ecw_oeffnung.py).
 // Geöffnet = Bahnlicht an, StockTV an oder Infrarotheizung heizt; ein Tag zählt ab 15 Minuten.
+// Gezählt wird ab 01.01.2027; „Heute“ zeigt nur, seit wann die Halle heute geöffnet ist.
+const HALL_COUNT_START = 2027;
 async function loadOpeningDays(signal) {
   const set = (id, value) => { document.getElementById(id).textContent = value; };
   const status = document.getElementById('hall-open-status');
-  const now = new Date();
-  const parts = Object.fromEntries(new Intl.DateTimeFormat('en-CA', {timeZone: 'Europe/Berlin', year: 'numeric', month: '2-digit', day: '2-digit'}).formatToParts(now).map(p => [p.type, p.value]));
-  const year = Number(parts.year), todayKey = parts.month + '-' + parts.day;
+  const parts = Object.fromEntries(new Intl.DateTimeFormat('en-CA', {timeZone: 'Europe/Berlin', year: 'numeric', month: '2-digit', day: '2-digit'}).formatToParts(new Date()).map(p => [p.type, p.value]));
+  const currentYear = Number(parts.year), year = Math.max(currentYear, HALL_COUNT_START), todayKey = parts.month + '-' + parts.day;
   document.getElementById('hall-open-title').textContent = 'Öffnungstage ' + year;
   for (const id of ['hall-open-days', 'hall-open-hours', 'hall-open-today']) set(id, '–');
   for (const id of ['hall-open-of', 'hall-open-month', 'hall-open-today-dur']) set(id, '\u00a0');
   status.textContent = 'Öffnungstage werden geladen …';
   const duration = min => { const h = Math.floor(min / 60), m = Math.round(min % 60); return h + ':' + String(m).padStart(2, '0') + ' h'; };
+  const leap = year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
   try {
     const token = await auth.currentUser?.getIdToken();
     if (!token) throw new Error('nicht angemeldet');
-    const response = await fetch('https://firestore.googleapis.com/v1/projects/ec-wegscheid-verwaltung-neu/databases/(default)/documents/statistik/oeffnung-' + year,
-      {signal, cache: 'no-store', headers: {Authorization: 'Bearer ' + token}});
-    if (signal.aborted) return;
-    if (response.status === 404) { status.textContent = 'Für ' + year + ' gibt es noch keine Aufzeichnung.'; return; }
-    if (!response.ok) throw new Error('Statistik nicht erreichbar');
-    const {fields} = await response.json();
-    if (signal.aborted) return;
-    const threshold = restNumber(fields?.offenAbMinuten) || 15;
-    const days = Object.entries(fields?.tage?.mapValue?.fields || {}).map(([key, value]) => {
+    const read = async y => {
+      const response = await fetch('https://firestore.googleapis.com/v1/projects/ec-wegscheid-verwaltung-neu/databases/(default)/documents/statistik/oeffnung-' + y,
+        {signal, cache: 'no-store', headers: {Authorization: 'Bearer ' + token}});
+      if (response.status === 404) return {};
+      if (!response.ok) throw new Error('Statistik nicht erreichbar');
+      return (await response.json()).fields || {};
+    };
+    const days = fields => Object.entries(fields?.tage?.mapValue?.fields || {}).map(([key, value]) => {
       const f = value?.mapValue?.fields || {};
-      return {key, m: restNumber(f.m) || 0, von: f.von?.stringValue || '', bis: f.bis?.stringValue || ''};
+      return {key, m: restNumber(f.m) || 0, von: f.von?.stringValue || ''};
     });
-    const open = days.filter(d => d.m >= threshold);
-    const minutes = days.reduce((a, d) => a + d.m, 0);
-    const monthMinutes = days.filter(d => d.key.startsWith(parts.month + '-')).reduce((a, d) => a + d.m, 0);
-    const leap = year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
-    set('hall-open-days', String(open.length));
+    // „Heute“ immer aus dem laufenden Jahr, Summen erst ab dem Zählbeginn.
+    const [currentFields, yearFields] = await Promise.all([read(currentYear), year === currentYear ? null : Promise.resolve({})]);
+    if (signal.aborted) return;
+    const totals = year === currentYear ? currentFields : yearFields;
+    const threshold = restNumber(totals?.offenAbMinuten) || 15;
+    const list = days(totals);
+    const minutes = list.reduce((a, d) => a + d.m, 0);
+    const monthMinutes = year === currentYear ? list.filter(d => d.key.startsWith(parts.month + '-')).reduce((a, d) => a + d.m, 0) : 0;
+    set('hall-open-days', String(list.filter(d => d.m >= threshold).length));
     set('hall-open-of', 'von ' + (leap ? 366 : 365));
     set('hall-open-hours', duration(minutes));
     set('hall-open-month', 'Monat: ' + duration(monthMinutes));
-    const today = days.find(d => d.key === todayKey);
-    set('hall-open-today', today?.von ? today.von + '–' + today.bis : 'zu');
-    set('hall-open-today-dur', today?.von ? duration(today.m) : 'noch nicht geöffnet');
-    const updated = new Date(fields?.updatedAt?.timestampValue);
-    status.textContent = 'Geöffnet = Bahnlicht, StockTV oder Heizung an; ein Tag zählt ab ' + threshold + ' Minuten.'
-      + (Number.isFinite(updated.getTime()) ? ' Stand: ' + dateFormat.format(updated) + ' Uhr.' : '');
+    const today = days(currentFields).find(d => d.key === todayKey);
+    set('hall-open-today', today?.von ? 'seit ' + today.von : '–');
+    set('hall-open-today-dur', today?.von ? '\u00a0' : 'noch nicht geöffnet');
+    status.textContent = (year > currentYear ? 'Die Zählung beginnt am 01.01.' + year + '. ' : '')
+      + 'Geöffnet = Bahnlicht, StockTV oder Heizung an; ein Tag zählt ab ' + threshold + ' Minuten.';
   } catch {
     if (!signal.aborted) status.textContent = 'Öffnungstage konnten nicht geladen werden.';
   }
