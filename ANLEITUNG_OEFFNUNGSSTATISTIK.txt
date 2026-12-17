@@ -1,13 +1,14 @@
 EC Wegscheid · Öffnungstage-Statistik der Halle
 ===============================================
-Stand: Dezember 2026 · Version 3.1.233
+Stand: Dezember 2026 · Version 3.1.235
 
 Halle geöffnet = mindestens ein Bahnlicht an ODER ein StockTV an ODER eine Infrarotheizung
 heizt (ab 100 W). Ein Tag zählt ab 15 Minuten als Öffnungstag.
 Der ECWDRUCKSERVER prüft jede Minute (ecw_oeffnung.py) und speichert je Jahr ein Dokument
 statistik/oeffnung-JJJJ (Minuten je Tag, von–bis, Minuten je Bahn für Licht/StockTV/Heizung).
 
-Anzeige: Aktivität Halle → Öffnungstage (Jahr, Monate, letzte Tage) sowie Betriebszeiten
+Anzeige: Aktivität Halle → Öffnungstage (Jahr, Monate, letzte Tage), Kurzübersicht in INFO Halle
+und im Mitgliederbereich (Smartphone → Halle) sowie Betriebszeiten
 je Bahn in den Reitern Beleuchtung und StockTV.
 
 EINRICHTEN (am ECWDRUCKSERVER, ca. 10 Minuten)
