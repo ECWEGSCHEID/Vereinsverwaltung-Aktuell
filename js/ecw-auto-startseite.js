@@ -28,10 +28,11 @@
     const e = cfg.eintraege || {};
     if (key in e) return e[key];
     const teil = key.indexOf('/');
-    if (teil > 0) {               // Eintrag im Untermenü → Einstellung des Untermenüs
+    if (teil > 0) {               // Eintrag im Untermenü → eigene Werkseinstellung, sonst Einstellung des Untermenüs
       const g = key.slice(0, teil);
+      if (werksAus(key)) return 'aus';   // z. B. laufende Spiele in „Neue Spielmöglichkeiten“
       if (g in e) return e[g];
-      if (werksAus(key) || werksAus(g)) return 'aus';
+      if (werksAus(g)) return 'aus';
     } else if (werksAus(key)) return 'aus';
     return cfg.standard ?? 5;
   }
@@ -148,16 +149,16 @@
     const s = sh(), e = cfg.eintraege || {};
     const zeilen = (s?.buttons || []).map(b => {
       const k = schluessel(b), subs = b.sub || [];
-      const kopf = '<tr><td><b>' + esc(norm(b.t)) + '</b>' + (subs.length ? ' <span class="muted">(Untermenü)</span>' : '') + '</td><td>' +
+      const kopf = '<tr' + (subs.length ? ' style="border-top:1px solid #444"' : '') + '><td><b>' + esc(norm(b.t)) + '</b>' + (subs.length ? ' <span class="muted">– Untermenü-Seite selbst</span>' : '') + '</td><td>' +
         auswahl(k, k in e ? e[k] : '', true, 'Standard (' + beschreibung(werksAus(k) ? 'aus' : cfg.standard ?? 5) + ')') + '</td></tr>';
       return kopf + subs.map(u => {
         const ku = schluessel(b, u);
-        const geerbt = k in e ? e[k] : (werksAus(ku) || werksAus(k) ? 'aus' : cfg.standard ?? 5);
-        return '<tr><td style="padding-left:26px">› ' + esc(norm(u.t)) + '</td><td>' + auswahl(ku, ku in e ? e[ku] : '', true, 'wie ' + esc(norm(b.t)) + ' (' + beschreibung(geerbt) + ')') + '</td></tr>';
+        const werk = werksAus(ku), geerbt = werk ? 'aus' : k in e ? e[k] : (werksAus(k) ? 'aus' : cfg.standard ?? 5);
+        return '<tr><td style="padding-left:26px">› ' + esc(norm(u.t)) + '</td><td>' + auswahl(ku, ku in e ? e[ku] : '', true, (werk ? 'Standard' : 'wie Untermenü') + ' (' + beschreibung(geerbt) + ')') + '</td></tr>';
       }).join('');
     }).join('');
     am.innerHTML = '<h2>Automatisch zur Startseite</h2>' +
-      '<p class="muted">Wird das Informationssystem eine bestimmte Zeit nicht bedient, springt es aus dem jeweiligen Menü zurück zur Startseite. 10 Sekunden vorher erscheint oben ein Hinweis – Antippen hält die Seite offen. Einträge ohne eigene Einstellung übernehmen die Zeit ihres Untermenüs bzw. den Standard. Sponsoren, Fotos/Diashow und Neue Spielmöglichkeiten sind ab Werk auf „Aus“.</p>' +
+      '<p class="muted">Wird das Informationssystem eine bestimmte Zeit nicht bedient, springt es aus dem jeweiligen Menü zurück zur Startseite. 10 Sekunden vorher erscheint oben ein Hinweis – Antippen hält die Seite offen. Für ein Untermenü gilt die Zeile „Untermenü-Seite selbst“, jeder Eintrag darin kann eine eigene Zeit oder „Aus“ bekommen; ohne eigene Einstellung übernimmt er die Zeit des Untermenüs. Sponsoren, Fotos/Diashow und Neue Spielmöglichkeiten sind ab Werk auf „Aus“.</p>' +
       '<div class="card" style="padding:12px;margin:10px 0"><label><b>Standard:</b> ' + auswahl('__standard', cfg.standard ?? 5, false) + '</label></div>' +
       '<div class="card" style="padding:6px 12px;overflow:auto"><table style="width:100%;border-collapse:collapse"><thead><tr><th style="text-align:left">Kachel / Untermenü</th><th style="text-align:left">Zeit ohne Bedienung</th></tr></thead><tbody>' + zeilen + '</tbody></table></div>' +
       '<div class="row" style="gap:8px;margin-top:12px"><button type="button" id="autoSpeichern">Speichern</button><span id="autoStatus" class="muted"></span></div>';
