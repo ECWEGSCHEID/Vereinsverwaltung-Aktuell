@@ -12,7 +12,7 @@ const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const stockAddresses={stocktv1:'192.168.178.168',stocktv2:'192.168.178.196',stocktv3:'192.168.178.158',stocktv4:'192.168.178.71'};
 let stockReport=null,stockError='Warte auf StockTV-Status vom ECWDRUCKSERVER.',stockCached=false;
 function stockTime(v){if(typeof v?.toMillis==='function')return v.toMillis();return typeof v==='number'?v:Date.parse(v);}
-// V3.1.2xx: Datenstand je Quelle – „Live“ oder „Alt“ mit Uhrzeit der letzten Meldung (Serverzeit-Abgleich der Vereinsverwaltung)
+// V3.1.237.181226: Datenstand je Quelle – „Live“ oder „Alt“ mit Uhrzeit der letzten Meldung (Serverzeit-Abgleich der Vereinsverwaltung)
 function jetztMs(){try{const p=window.parent;if(p&&p!==window&&typeof p.ecwJetzt==='function')return p.ecwJetzt().getTime();}catch(_){}return Date.now();}
 const STAND_QUELLEN=[
  ['temp','Temperaturen (ThermoBeacon)',()=>tempReport?.updatedAt,420000,()=>tempCached,()=>tempError],
