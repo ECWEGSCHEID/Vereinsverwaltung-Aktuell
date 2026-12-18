@@ -13,7 +13,7 @@
   let cfg = {standard: 5, eintraege: {}}, geladen = false, abo = null;
   let letzteAktivitaet = Date.now(), letzterSchluessel = null, warnEl = null;
 
-  const norm = t => String(t || '').replace(/\s+/g, ' ').trim();
+  const norm = t => String(t || '').replace(/-\s*\n\s*/g, '-').replace(/\s+/g, ' ').trim();
   const sh = () => window.SH || (typeof SH !== 'undefined' ? SH : null);
   const offen = () => (typeof shOpen !== 'undefined' ? shOpen : -1);
   const gruppe = () => { const s = sh(), i = offen(); return s && i >= 0 ? s.buttons[i] : null; };
