@@ -1,0 +1,22 @@
+// Begrüßungstext (begruessung-eingabe.html, begruessung.html, js/ecw-begruessung.js) – V3.1.239
+// In die vorhandenen Firestore-Regeln unter match /databases/{database}/documents einfügen.
+    // ============================================================
+    // Begrüßungstext am Bildschirm des Informationssystems – V3.1.239
+    // Eingabe: Nützliches › Begrüßungstext (Konto Informationssystem, Administratoren, Recht „Startseite“).
+    // Ein Dokument begruessung/state: aktiv, aktuell (Texte), vorlagen (max. 30).
+    // ============================================================
+    match /begruessung/{id} {
+      function begruessungDarf() {
+        return isInformationssystem() || isAdmin() || canEdit('sh');
+      }
+      allow read: if id == 'state' && signedIn() && (isInformationssystem() || profileExists());
+      allow create, update: if id == 'state' && begruessungDarf()
+        && request.resource.data.keys().hasOnly(['aktiv', 'aktuell', 'vorlagen', 'geaendertVon', 'geaendert'])
+        && request.resource.data.aktiv is bool
+        && (request.resource.data.aktuell == null || request.resource.data.aktuell is map)
+        && request.resource.data.vorlagen is list && request.resource.data.vorlagen.size() <= 30
+        && request.resource.data.geaendertVon == request.auth.uid
+        && request.resource.data.geaendert == request.time;
+      allow delete: if false;
+    }
+
