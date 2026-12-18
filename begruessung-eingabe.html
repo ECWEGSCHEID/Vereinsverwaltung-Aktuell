@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>EC Wegscheid – Begrüßungstext</title>
+<style>
+/* Eingabe für den Begrüßungstext (V3.1.239) – Nützliches › Begrüßungstext */
+:root{color-scheme:dark;--rot:#b51e2d;--linie:#41434a;--feld:#1b1c20;--muted:#aeb3bd}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:#151515 url("assets/hintergrund-carbon-rot.jpg") center/cover fixed;font-family:"Segoe UI",system-ui,sans-serif;color:#fff}
+main{max-width:1500px;margin:0 auto;padding:18px 22px 110px;display:grid;grid-template-columns:minmax(340px,560px) 1fr;gap:22px}
+@media(max-width:1000px){main{grid-template-columns:1fr}}
+h1{grid-column:1/-1;margin:0;font-size:30px;text-shadow:0 2px 6px #000a}
+.karte{background:rgba(20,21,25,.9);border:1px solid var(--linie);border-radius:14px;padding:16px 18px;box-shadow:0 6px 24px #0008}
+label{display:block;font-weight:650;margin:12px 0 5px}
+label small{font-weight:400;color:var(--muted)}
+input,textarea,select{width:100%;font:inherit;font-size:19px;padding:10px 12px;border-radius:9px;border:1px solid var(--linie);background:var(--feld);color:#fff}
+textarea{min-height:92px;resize:vertical}
+.reihe{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.reihe>*{flex:1}
+button{font:inherit;font-size:18px;font-weight:700;padding:12px 18px;border-radius:10px;border:1px solid #666;background:#2a2c33;color:#fff;cursor:pointer}
+button.ein{background:#1f7a43;border-color:#2fa862;font-size:22px}
+button.aus{background:var(--rot);border-color:#e04555;font-size:22px}
+button:disabled{opacity:.45;cursor:default}
+.modi{display:flex;gap:8px}.modi label{flex:1;margin:0;padding:10px;border:1px solid var(--linie);border-radius:9px;background:var(--feld);font-weight:600;cursor:pointer;text-align:center}
+.modi input{width:auto;margin-right:6px}
+.vorschau{position:relative;width:100%;aspect-ratio:16/9;border-radius:12px;overflow:hidden;border:2px solid #c9ccd3;background:#000}
+.vorschau iframe{position:absolute;left:0;top:0;width:1920px;height:1080px;border:0;transform-origin:0 0}
+.status{margin-top:12px;font-size:20px;font-weight:700}
+.status.an{color:#65db98}.status.aus{color:#ffb4b4}
+.meldung{min-height:24px;margin-top:8px;color:var(--muted)}
+</style>
+</head>
+<body>
+<main>
+  <h1>Begrüßungstext</h1>
+  <section class="karte">
+    <label>Gespeicherte Begrüßung
+      <div class="reihe"><select id="vorlage"><option value="">– neue Begrüßung –</option></select></div>
+    </label>
+    <label>Kleine Zeile oben <small>(z. B. „Der EC Wegscheid begrüßt“)</small><input id="oben" maxlength="80"></label>
+    <label>Überschrift <small>(groß, z. B. Name des Gastvereins)</small><input id="titel" maxlength="80"></label>
+    <label>Text <small>(mehrzeilig möglich)</small><textarea id="text" maxlength="300"></textarea></label>
+    <label>Schlusszeile <small>(z. B. „Gut Holz!“)</small><input id="unten" maxlength="100"></label>
+    <label>Lauftext unten <small>(leer = kein Lauftext)</small><input id="lauf" maxlength="300"></label>
+    <label>Ablauf</label>
+    <div class="modi"><label><input type="radio" name="modus" value="einblenden" checked>Einblenden</label><label><input type="radio" name="modus" value="statisch">Statisch</label></div>
+    <div class="reihe" style="margin-top:16px"><button type="button" id="vorlageSpeichern">Als Vorlage speichern</button><button type="button" id="vorlageLoeschen">Vorlage löschen</button></div>
+  </section>
+  <section>
+    <div class="vorschau" id="vorschauBox"><iframe id="vorschau" title="Vorschau Begrüßung" src="about:blank"></iframe></div>
+    <div class="karte" style="margin-top:16px">
+      <div class="reihe"><button type="button" class="ein" id="ein">Begrüßung EIN</button><button type="button" class="aus" id="aus">Begrüßung AUS</button></div>
+      <div class="status" id="status">Status wird geladen …</div>
+      <div class="meldung" id="meldung"></div>
+      <p style="color:var(--muted);margin:8px 0 0">Bei „EIN“ zeigt der Bildschirm des Informationssystems die Begrüßung im Vollbild, bis sie hier oder am Bildschirm (antippen → „Begrüßung beenden“) ausgeschaltet wird.</p>
+    </div>
+  </section>
+</main>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+let app=null;try{app=window.parent!==window?window.parent:null;}catch(_){}
+const db=app?.firestoreDb||null;
+const ref=db?db.collection('begruessung').doc('state'):null;
+let stand={aktiv:false,aktuell:null,vorlagen:[]};
+const FELDER=['oben','titel','text','unten','lauf'];
+
+function formular(){const d={};FELDER.forEach(k=>d[k]=$(k).value.trim());d.modus=document.querySelector('input[name=modus]:checked')?.value||'einblenden';return d;}
+function fuellen(d){d=d||{};FELDER.forEach(k=>$(k).value=d[k]||'');const m=d.modus==='statisch'?'statisch':'einblenden';document.querySelector('input[name=modus][value='+m+']').checked=true;vorschau();}
+let vt=null;
+function vorschau(){clearTimeout(vt);vt=setTimeout(()=>{const q=new URLSearchParams(formular());$('vorschau').src='begruessung.html?'+q.toString();},350);}
+function skalieren(){const b=$('vorschauBox').clientWidth;$('vorschau').style.transform='scale('+(b/1920)+')';}
+addEventListener('resize',skalieren);
+function meldung(t){$('meldung').textContent=t||'';}
+function vorlagenListe(){const s=$('vorlage'),alt=s.value;s.innerHTML='<option value="">– neue Begrüßung –</option>'+(stand.vorlagen||[]).map((v,i)=>'<option value="'+i+'">'+String(v.name||v.titel||'Vorlage '+(i+1)).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))+'</option>').join('');if(alt&&s.querySelector('option[value="'+alt+'"]'))s.value=alt;}
+function statusAnzeigen(){const s=$('status');s.textContent=stand.aktiv?'● Begrüßung läuft gerade':'● Begrüßung ist aus';s.className='status '+(stand.aktiv?'an':'aus');}
+
+/* Schreiben: Objekte im Fenster der Vereinsverwaltung anlegen (sonst lehnt Firestore sie ab) */
+async function schreiben(neu){
+  if(!ref){meldung('Bitte über die Vereinsverwaltung öffnen.');return false;}
+  const uid=app.firebaseAuthUser?.uid;if(!uid){meldung('Nicht angemeldet.');return false;}
+  const daten=app.JSON.parse(JSON.stringify({aktiv:!!neu.aktiv,aktuell:neu.aktuell||null,vorlagen:(neu.vorlagen||[]).slice(0,30),geaendertVon:uid}));
+  daten.geaendert=app.firebase.firestore.FieldValue.serverTimestamp();
+  try{await ref.set(daten);return true;}
+  catch(e){meldung(e.code==='permission-denied'?'Keine Berechtigung (Firebase-Regeln für den Begrüßungstext fehlen?).':'Speichern fehlgeschlagen: '+(e.code||e.message));return false;}
+}
+
+$('ein').onclick=async()=>{const d=formular();if(!d.titel&&!d.text){meldung('Bitte zumindest Überschrift oder Text eingeben.');return;}meldung('Wird eingeschaltet …');if(await schreiben({...stand,aktiv:true,aktuell:d}))meldung('Begrüßung läuft.');};
+$('aus').onclick=async()=>{meldung('Wird ausgeschaltet …');if(await schreiben({...stand,aktiv:false}))meldung('Begrüßung ist aus.');};
+$('vorlageSpeichern').onclick=async()=>{const d=formular();if(!d.titel&&!d.text){meldung('Bitte zuerst Texte eingeben.');return;}
+  const name=prompt('Name der Vorlage:',d.titel||'Begrüßung');if(!name)return;
+  const v=[...(stand.vorlagen||[])],i=v.findIndex(x=>x.name===name),neu={name:name.slice(0,60),...d};
+  if(i>=0)v[i]=neu;else v.push(neu);
+  if(await schreiben({...stand,vorlagen:v}))meldung('Vorlage „'+name+'“ gespeichert.');};
+$('vorlageLoeschen').onclick=async()=>{const i=$('vorlage').value;if(i==='')return;const v=[...(stand.vorlagen||[])];const n=v[i]?.name;if(!confirm('Vorlage „'+n+'“ löschen?'))return;v.splice(Number(i),1);if(await schreiben({...stand,vorlagen:v})){$('vorlage').value='';meldung('Vorlage gelöscht.');}};
+$('vorlage').onchange=()=>{const i=$('vorlage').value;if(i!=='')fuellen(stand.vorlagen[i]);};
+document.querySelectorAll('input,textarea').forEach(el=>el.addEventListener('input',vorschau));
+
+let erstesLaden=true;
+if(ref){ref.onSnapshot(s=>{const d=s.data()||{};stand={aktiv:d.aktiv===true,aktuell:d.aktuell||null,vorlagen:Array.isArray(d.vorlagen)?d.vorlagen:[]};vorlagenListe();statusAnzeigen();
+  if(erstesLaden){erstesLaden=false;fuellen(stand.aktuell||{oben:'Der EC Wegscheid begrüßt',titel:'Herzlich willkommen!',text:'',unten:'Gut Holz!',lauf:'',modus:'einblenden'});}},
+  e=>{$('status').textContent='Status nicht erreichbar'+(e.code==='permission-denied'?' (Firebase-Regeln für den Begrüßungstext fehlen?)':'');if(erstesLaden){erstesLaden=false;fuellen({oben:'Der EC Wegscheid begrüßt',titel:'Herzlich willkommen!',unten:'Gut Holz!',modus:'einblenden'});}});}
+else{$('status').textContent='Bitte über die Vereinsverwaltung öffnen.';fuellen({oben:'Der EC Wegscheid begrüßt',titel:'Herzlich willkommen!',unten:'Gut Holz!'});}
+skalieren();
+</script>
+</body>
+</html>

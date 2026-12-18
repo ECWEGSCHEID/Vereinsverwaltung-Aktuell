@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>EC Wegscheid – Begrüßung</title>
+<style>
+/* Begrüßungsanzeige am Informationssystem (Entwurf) – Hintergrund wie die Startseite */
+html,body{margin:0;height:100%;overflow:hidden;background:#5a0b10;font-family:"Segoe UI",system-ui,sans-serif;color:#fff}
+.buehne{position:fixed;inset:0;background:url("assets/hintergrund-carbon-rot.jpg") center/cover no-repeat}
+.logo{position:absolute;left:2.2%;bottom:7.5%;width:19vw;max-width:46vh;height:auto;z-index:1;filter:drop-shadow(0 6px 10px rgba(0,0,0,.45))}
+.buehne::after{content:"";position:absolute;inset:0;background:radial-gradient(ellipse at 66% 42%,rgba(0,0,0,0) 0,rgba(0,0,0,.18) 60%,rgba(0,0,0,.45) 100%);pointer-events:none}
+/* Textfeld im freien roten Bereich rechts vom Logo */
+.textfeld{position:absolute;left:23%;right:5%;top:9%;bottom:14%;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;z-index:2}
+.oben{font-size:clamp(18px,2.6vw,46px);letter-spacing:.32em;text-transform:uppercase;font-weight:600;color:#f3d5d8;opacity:.92;margin-bottom:1.2vh}
+.titel{font-size:clamp(48px,8.6vw,170px);font-weight:800;line-height:1.02;margin:0;
+  background:linear-gradient(180deg,#ffffff 0%,#e9e9ec 45%,#b9bcc4 55%,#f4f4f6 100%);-webkit-background-clip:text;background-clip:text;color:transparent;
+  filter:drop-shadow(0 4px 6px rgba(0,0,0,.55))}
+.trenner{width:min(46%,520px);height:4px;margin:2.6vh auto;border-radius:3px;background:linear-gradient(90deg,transparent,#d9dbe0 20%,#ffffff 50%,#d9dbe0 80%,transparent);box-shadow:0 2px 6px rgba(0,0,0,.5)}
+.text{font-size:clamp(26px,3.9vw,76px);font-weight:600;line-height:1.25;text-shadow:0 3px 8px rgba(0,0,0,.6);white-space:pre-line}
+.unten{margin-top:2.4vh;font-size:clamp(18px,2.4vw,44px);color:#f3d5d8;text-shadow:0 2px 6px rgba(0,0,0,.6)}
+/* Lauftext-Band unten */
+.band{position:absolute;left:0;right:0;bottom:0;height:clamp(44px,6.2vh,72px);background:linear-gradient(180deg,rgba(20,20,24,.82),rgba(8,8,10,.9));border-top:2px solid #c9ccd3;border-bottom:2px solid #c9ccd3;overflow:hidden;z-index:2;display:none}
+.band span{position:absolute;white-space:nowrap;top:50%;transform:translateY(-50%);font-size:clamp(22px,3.4vh,40px);font-weight:650;padding-left:100%;animation:lauf var(--dauer,22s) linear infinite}
+@keyframes lauf{from{transform:translate(0,-50%)}to{transform:translate(-100%,-50%)}}
+.modus-lauftext .band{display:block}
+[hidden]{display:none!important}
+/* Einblenden */
+.modus-einblenden .oben,.modus-einblenden .titel,.modus-einblenden .trenner,.modus-einblenden .text,.modus-einblenden .unten{opacity:0;animation:rein 1.2s ease forwards}
+.modus-einblenden .titel{animation-delay:.4s}.modus-einblenden .trenner{animation-delay:1s}.modus-einblenden .text{animation-delay:1.5s}.modus-einblenden .unten{animation-delay:2.1s}
+@keyframes rein{from{opacity:0;transform:translateY(24px)}to{opacity:1;transform:none}}
+.modus-einblenden .titel{animation-name:reinTitel}
+@keyframes reinTitel{from{opacity:0;transform:scale(.92)}to{opacity:1;transform:none}}
+/* Uhr unten rechts */
+.uhr{position:absolute;right:2.2%;top:2.4%;z-index:2;font-size:clamp(16px,2vw,30px);font-weight:650;text-shadow:0 2px 6px rgba(0,0,0,.7);text-align:right}
+.uhr small{display:block;font-size:.6em;font-weight:500;opacity:.85}
+</style>
+</head>
+<body>
+<div class="buehne" id="buehne">
+  <img class="logo" src="assets/begruessung-logo.png" alt="EC Wegscheid">
+  <div class="uhr" id="uhr"></div>
+  <div class="textfeld">
+    <div class="oben" id="oben"></div>
+    <h1 class="titel" id="titel"></h1>
+    <div class="trenner"></div>
+    <div class="text" id="text"></div>
+    <div class="unten" id="unten"></div>
+  </div>
+  <div class="band" id="band"><span id="bandText"></span></div>
+</div>
+<script>
+'use strict';
+/* Begrüßungstext (V3.1.239)
+   ?live=1      → Inhalt live aus Firebase (begruessung/state.aktuell) über die Vereinsverwaltung im Elternfenster
+   sonst        → Inhalt aus der Adresse (Vorschau in der Eingabe): oben, titel, text, unten, lauf, modus */
+const p=new URLSearchParams(location.search);
+const $=id=>document.getElementById(id);
+let letzterModus='';
+function zeigen(d){
+  d=d||{};
+  $('oben').textContent=d.oben||'';$('titel').textContent=d.titel||'';$('text').textContent=d.text||'';$('unten').textContent=d.unten||'';
+  $('oben').hidden=!d.oben;$('unten').hidden=!d.unten;document.querySelector('.trenner').hidden=!d.text;
+  const lauf=d.lauf||'';$('bandText').textContent=lauf;$('bandText').style.setProperty('--dauer',Math.max(12,lauf.length/7)+'s');
+  const modus=(d.modus==='statisch'||d.modus==='einblenden')?d.modus:'einblenden';
+  const key=modus+'|'+JSON.stringify(d);
+  if(key!==letzterModus){ // Einblenden bei jeder Textänderung neu abspielen
+    document.body.className='';void document.body.offsetWidth;
+    document.body.classList.add('modus-'+modus);if(lauf)document.body.classList.add('modus-lauftext');letzterModus=key;
+  }
+  // sehr lange Überschriften verkleinern
+  const t=$('titel');t.style.fontSize='';requestAnimationFrame(()=>{let f=parseFloat(getComputedStyle(t).fontSize);const box=document.querySelector('.textfeld');let n=0;while((t.scrollWidth>box.clientWidth||box.scrollHeight>box.clientHeight)&&f>28&&n++<40){f*=.93;t.style.fontSize=f+'px';}});
+}
+if(p.get('live')==='1'){
+  let db=null;try{db=window.parent!==window?window.parent.firestoreDb:null;}catch(_){}
+  if(db)db.collection('begruessung').doc('state').onSnapshot(s=>zeigen(s.data()?.aktuell),()=>{});
+}else{
+  zeigen({oben:p.get('oben')??'Der EC Wegscheid begrüßt',titel:p.get('titel')??'Herzlich willkommen!',text:p.get('text')??'',unten:p.get('unten')??'',lauf:p.get('lauf')??'',modus:p.get('modus')||'einblenden'});
+}
+const uhr=()=>{const d=new Date();$('uhr').innerHTML=d.toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit',timeZone:'Europe/Berlin'})+'<small>'+d.toLocaleDateString('de-DE',{weekday:'long',day:'numeric',month:'long',timeZone:'Europe/Berlin'})+'</small>';};
+uhr();setInterval(uhr,15000);
+</script>
+</body>
+</html>

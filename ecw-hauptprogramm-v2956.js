@@ -7970,7 +7970,7 @@ function renderHomepageAdmin(){
 function adminSection(s){
  if(isWhiteboardUser()){showToast('Bearbeitungsverwaltung für Whiteboard gesperrt.');return;}
  if(s==='password'){openUserPassword();return;}
- const permKey=(s==='zr'?'t':s==='docs'||s==='ergebnisse'||s==='homepage'?'sh':s==='players'?'tp':s);
+ const permKey=(s==='zr'?'t':s==='docs'||s==='ergebnisse'||s==='homepage'||s==='autostart'?'sh':s==='players'?'tp':s);
  const adminOnly=['u','backup','wb','solo','ic','sysconfig','reservadmin','checklists','ea'];
  if((adminOnly.includes(s) && appPermissions.admin!==true) || (!adminOnly.includes(s) && !hasAppPermission(permKey))){showToast('Dieser Bereich ist für Sie nicht freigegeben.',4000);return;}
  window.__adminBack=null;
@@ -7979,6 +7979,7 @@ function adminSection(s){
  if(s==='reservadmin'){ecwReservationAdmin();return}
  if(s==='checklists'){openECWChecklists();return}
  if(s==='players'){adminSection('tp');tpAdminSubSection('players');const am=document.getElementById('adminMain');const h=am?.querySelector('h2');if(h)h.textContent='Spielerliste';const tb=am?.querySelector('.tp-subnav');if(tb)tb.style.display='none';return}
+ if(s==='autostart'){if(window.ECWAutoStartseite)ECWAutoStartseite.admin();return}
  if(s==='docs'){ecwDocsAdmin();return}
  if(s==='homepage'){renderHomepageAdmin();return}
  if(s==='ergebnisse'){ecwResults.admin();return}
