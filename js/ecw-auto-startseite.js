@@ -143,8 +143,10 @@
       (mitErben ? opt('', erbtText) : '') + opt('aus', 'Aus') + ZEITEN.map(z => opt(z, z + ' Min.')).join('') + '</select>';
   }
   function beschreibung(v) { return v === 'aus' ? 'Aus' : v + ' Min.'; }
-  function admin() {
-    const am = document.getElementById('adminMain');
+  let adminBox = null;
+  function admin(ziel) {
+    const am = ziel || document.getElementById('adminMain');
+    adminBox = am;
     if (!am) return;
     const s = sh(), e = cfg.eintraege || {};
     const zeilen = (s?.buttons || []).map(b => {
@@ -157,15 +159,15 @@
         return '<tr><td style="padding-left:26px">› ' + esc(norm(u.t)) + '</td><td>' + auswahl(ku, ku in e ? e[ku] : '', true, (werk ? 'Standard' : 'wie Untermenü') + ' (' + beschreibung(geerbt) + ')') + '</td></tr>';
       }).join('');
     }).join('');
-    am.innerHTML = '<h2>Automatisch zur Startseite</h2>' +
+    am.innerHTML = (ziel ? '' : '<h2>Automatisch zur Startseite</h2>') +
       '<p class="muted">Wird das Informationssystem eine bestimmte Zeit nicht bedient, springt es aus dem jeweiligen Menü zurück zur Startseite. 10 Sekunden vorher erscheint oben ein Hinweis – Antippen hält die Seite offen. Für ein Untermenü gilt die Zeile „Untermenü-Seite selbst“, jeder Eintrag darin kann eine eigene Zeit oder „Aus“ bekommen; ohne eigene Einstellung übernimmt er die Zeit des Untermenüs. Sponsoren, Fotos/Diashow und Neue Spielmöglichkeiten sind ab Werk auf „Aus“.</p>' +
       '<div class="card" style="padding:12px;margin:10px 0"><label><b>Standard:</b> ' + auswahl('__standard', cfg.standard ?? 5, false) + '</label></div>' +
       '<div class="card" style="padding:6px 12px;overflow:auto"><table style="width:100%;border-collapse:collapse"><thead><tr><th style="text-align:left">Kachel / Untermenü</th><th style="text-align:left">Zeit ohne Bedienung</th></tr></thead><tbody>' + zeilen + '</tbody></table></div>' +
-      '<div class="row" style="gap:8px;margin-top:12px"><button type="button" id="autoSpeichern">Speichern</button><span id="autoStatus" class="muted"></span></div>';
+      '<div class="row" style="gap:8px;margin-top:12px"><button type="button" class="primary" id="autoSpeichern">Zeiten speichern</button><span id="autoStatus" class="muted"></span></div>';
     am.querySelector('#autoSpeichern').onclick = speichern;
   }
   async function speichern() {
-    const am = document.getElementById('adminMain'), st = am.querySelector('#autoStatus');
+    const am = adminBox || document.getElementById('adminMain'), st = am.querySelector('#autoStatus');
     const eintraege = {};
     let standard = 5;
     am.querySelectorAll('select[data-auto-key]').forEach(sel => {

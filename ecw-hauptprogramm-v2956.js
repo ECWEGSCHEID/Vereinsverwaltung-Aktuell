@@ -2298,6 +2298,7 @@ function renderStartseiteAdmin(){if(!hasAppPermission('sh')){showToast('Startsei
  +shDetails('shdLayout','Startbildschirm – Anordnung der Kacheln',shScreenHtml(),'verschieben und tauschen')
  +shDetails('shdSubLayout','Untermenüs – Anordnung der Kacheln',shSubLayoutHtml(),'Nützliches, Links und alle Untermenüs')
  +shDetails('shdButtons','Buttons ('+SH.buttons.length+')',SH.buttons.map(shAdminRow).join('')+'<div class="row" style="margin:10px 0 0"><button class="primary" onclick="shAdd()">+ Button hinzufügen</button></div>','Namen, Links und Unterbuttons')
+ +shDetails('shdAuto','Automatisch zur Startseite','<div id="shAutoStartBox"></div>','Zeit ohne Bedienung je Kachel und Untermenü, eigener Speichern-Knopf')
  +shDetails('shdUtility','Nützliches verwalten',window.ecwUtility?window.ecwUtility.adminHtml():'')
  +shDetails('shdExternal','Verbände, Regelwerk und Sonstiges',shExternalLinksAdminHtml())
  +shDetails('shdLinks','Links für die Startseite','<div id="shLinksEmbedded"></div>','Adressen der Bereiche')
@@ -2313,6 +2314,7 @@ function renderStartseiteAdmin(){if(!hasAppPermission('sh')){showToast('Startsei
  const h=links?.querySelector('h2');if(h)h.remove();
  // Innere Überschriften, die jetzt im Aufklappkopf stehen, entfernen
  ['#utilityItemsAdmin > h3','#shExternalLinksAdmin > h3'].forEach(q=>a.querySelector(q)?.remove());
+ try{const ab=document.getElementById('shAutoStartBox');if(ab&&window.ECWAutoStartseite)ECWAutoStartseite.admin(ab);}catch(e){}
  shScreenInit();shSubScreenInit();
 }
 // Vorschau: der ganze Startbildschirm (Hintergrund, Logos, Laufschrift) mit allen Plätzen.
@@ -7979,7 +7981,7 @@ function adminSection(s){
  if(s==='reservadmin'){ecwReservationAdmin();return}
  if(s==='checklists'){openECWChecklists();return}
  if(s==='players'){adminSection('tp');tpAdminSubSection('players');const am=document.getElementById('adminMain');const h=am?.querySelector('h2');if(h)h.textContent='Spielerliste';const tb=am?.querySelector('.tp-subnav');if(tb)tb.style.display='none';return}
- if(s==='autostart'){if(window.ECWAutoStartseite)ECWAutoStartseite.admin();return}
+ if(s==='autostart'){shDetailsOpen.add('shdAuto');adminSection('sh');setTimeout(()=>document.getElementById('shdAuto')?.scrollIntoView({block:'start'}),50);return}
  if(s==='docs'){ecwDocsAdmin();return}
  if(s==='homepage'){renderHomepageAdmin();return}
  if(s==='ergebnisse'){ecwResults.admin();return}
