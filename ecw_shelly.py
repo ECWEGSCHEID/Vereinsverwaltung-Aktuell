@@ -275,7 +275,8 @@ def verbuchen(z, m, jetzt):
     z['letzteMessung'] = jetzt
 
 
-VERBRAUCHER_STROM_AB_W = 5   # Kühlgerät zieht Strom (Kompressor läuft)
+VERBRAUCHER_STROM_AB_W = 2   # darunter: Gerät zieht gar keinen Strom (aus / Stecker lose)
+KOMPRESSOR_AB_W = 25         # ab hier läuft der Kompressor (Anzeige, Elektronik und Licht liegen darunter)
 
 
 def verbraucher_ueberwachen(z, m, jetzt):
@@ -283,9 +284,12 @@ def verbraucher_ueberwachen(z, m, jetzt):
     if not m.get('online'):
         return
     z.setdefault('beobachtetSeit', jetzt)
-    if (m.get('leistung') or 0) >= VERBRAUCHER_STROM_AB_W:
+    w = m.get('leistung') or 0
+    if w >= VERBRAUCHER_STROM_AB_W:
         z['letzterStrom'] = jetzt
-        z.setdefault('stromSeit', jetzt)
+    if w >= KOMPRESSOR_AB_W:
+        if not z.get('stromSeit'):
+            z['stromSeit'] = jetzt
     else:
         z['stromSeit'] = None
 

@@ -328,7 +328,7 @@ function oeffnungTab(){
 }
 // ---------- Zusätzliche Verbraucher (Kühl-/Gefrierschränke, Shelly Plug M Gen3, nur Messung – nie schalten) ----------
 // Aus technik/shellyStatus: geraete.{…, typ:'verbraucher', ohneStromMin, dauerlaufMin}, verbraucher:{leistung,heuteKwh,monatKwh,jahrKwh,online,gesamt}
-const VB_STROM_W=5,VB_OHNE_STROM_MIN=120,VB_DAUERLAUF_MIN=180;
+const VB_STROM_W=25,VB_OHNE_STROM_MIN=240,VB_DAUERLAUF_MIN=180;
 function vbKeys(){const g=shReport?.geraete||{};return Object.keys(g).filter(k=>g[k]?.typ==='verbraucher').sort((a,b)=>String(g[a].name).localeCompare(String(g[b].name),'de'));}
 function vbState(g){
  if(!g||!shFresh())return {state:'unknown',text:'● UNBEKANNT',warn:''};
