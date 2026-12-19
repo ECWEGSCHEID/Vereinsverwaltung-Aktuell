@@ -35,7 +35,7 @@ STATUS_URL = (f'https://firestore.googleapis.com/v1/projects/{PROJECT}'
 ANZEIGE_URL = 'https://ecwegscheid.github.io/Vereinsverwaltung-Aktuell/ecw-werbung-anzeige.html'
 # V3.1.251: Werbeseite bevorzugt vom Hallen-Server (http im Hallennetz), damit Videos von dort laufen.
 # Ist er nicht erreichbar, wird wie bisher die Seite von GitHub geöffnet.
-LOKAL_ANZEIGE_URL = 'http://ecwdruckserver.local:8090/ecw-werbung-anzeige.html'
+LOKAL_ANZEIGE_URL = 'http://192.168.178.125:8090/ecw-werbung-anzeige.html'   # feste IP des ECWDRUCKSERVER
 ABFRAGE_S = 15          # wie oft Firebase gefragt wird (Sekunden)
 AUSFALL_S = 120         # ohne Verbindung so lange -> Werbung schließen
 PROFIL = os.path.expanduser('~/.cache/ecw-werbung-chromium')
