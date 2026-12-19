@@ -96,6 +96,6 @@ ZUSÄTZLICHE VERBRAUCHER (Kühl-/Gefrierschränke) – ab Version 3.1.240
 Plugs, die nur messen und NIE geschaltet werden. In ~/.ecw-shelly.json mit "typ": "verbraucher"
 eintragen (Schlüssel frei wählbar, z. B. kuehl1, kuehl2, gefrier1). Anzeige: Aktivität Halle →
 „Zusätzliche Verbraucher“; Warnung in der Übersicht, wenn ein Gerät nicht erreichbar ist,
-2 Stunden keinen Strom zieht („Ohne Strom“) oder 3 Stunden ohne Pause läuft („Läuft durch“).
+4 Stunden keinen Strom zieht („Ohne Strom“) oder 3 Stunden ohne Pause läuft („Läuft durch“). Kompressor läuft = ab 25 W (Digitalanzeige/Elektronik ziehen weniger).
 Ihr Verbrauch zählt NICHT zu den Heizkosten und nicht zur Öffnungsstatistik.
 In der Shelly-App: „Power On Default Mode“ = On und Taste sperren (falls möglich).
