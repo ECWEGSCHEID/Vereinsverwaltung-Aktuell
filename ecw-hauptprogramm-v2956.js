@@ -429,11 +429,20 @@ if(firebaseReady&&window.firebaseAuth){
    }
    if(!isPublicWhiteboardMode()){
      centralStopListeners();
+     // V3.1.243: Startseite sofort nach den Berechtigungen zeigen, nicht erst nach dem Laden aller Daten
+     // (sonst bleibt das Whiteboard nach „Jetzt aktualisieren“ lange ohne Buttons).
+     const praesentation=user && !userSwitchPending && prefersPresentationStart();
+     if(praesentation && !document.getElementById('startseite')?.classList.contains('active')){window.__adminPreviewMode=false;currentUser=null;showView('startseite');}
      if(user){
        await centralFirebaseBootstrap();
        centralStartListeners();
      }
-     if(user && !userSwitchPending && prefersPresentationStart()){window.__adminPreviewMode=false;currentUser=null;showView('startseite');}
+     // Danach nur neu zeichnen – nicht zurück zur Startseite springen, falls inzwischen etwas geöffnet wurde.
+     if(praesentation){
+       const aktiv=document.querySelector('.view.active')?.id;
+       if(!aktiv||aktiv==='login'){window.__adminPreviewMode=false;currentUser=null;showView('startseite');}
+       else if(document.getElementById('startseite')?.classList.contains('active')){try{shRender()}catch(e){}}
+     }
      if(user) centralSetStatus('Firebase Live · '+(user.email||user.uid)+' · Daueranmeldung aktiv',true);
      else centralSetStatus('Nicht angemeldet',false);
    }
@@ -972,8 +981,12 @@ function loadAppPermissions(user){
  task.finally(()=>{if(permissionsFlight===task){permissionsFlight=null;permissionsFlightUid=null;}});
  return task;
 }
+let permissionsUid=null;
 async function readAppPermissions(user){
-  appPermissions={};
+  // V3.1.243: Beim erneuten Laden für denselben Benutzer die bisherigen Rechte behalten,
+  // sonst werden in der Zwischenzeit gezeichnete Startseiten-Buttons gesperrt.
+  if(!user||permissionsUid!==user.uid)appPermissions={};
+  permissionsUid=user?.uid||null;
   if(!user||!firestoreDb){window.appPermissions=appPermissions;updateStartLoginStatus(user);applyAppPermissionsUI();return;}
   try{
     const ref=firestoreDb.collection('users').doc(user.uid);
