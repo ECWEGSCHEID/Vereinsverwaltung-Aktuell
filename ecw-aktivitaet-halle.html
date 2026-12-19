@@ -333,8 +333,8 @@ function vbKeys(){const g=shReport?.geraete||{};return Object.keys(g).filter(k=>
 function vbState(g){
  if(!g||!shFresh())return {state:'unknown',text:'● UNBEKANNT',warn:''};
  if(!g.online)return {state:'partial',text:'⚠ NICHT ERREICHBAR',warn:'Plug nicht erreichbar – Stecker gezogen, Plug aus oder WLAN-Problem'};
- if((g.ohneStromMin||0)>=VB_OHNE_STROM_MIN)return {state:'partial',text:'⚠ OHNE STROM',warn:'Zieht seit '+shDauer(g.ohneStromMin)+' keinen Strom – Gerät aus, Stecker lose oder defekt?'};
- if((g.dauerlaufMin||0)>=VB_DAUERLAUF_MIN)return {state:'partial',text:'⚠ LÄUFT DURCH',warn:'Läuft seit '+shDauer(g.dauerlaufMin)+' ununterbrochen – Tür offen oder Gerät defekt?'};
+ if((g.ohneStromMin||0)>=VB_OHNE_STROM_MIN&&(g.leistung||0)<2)return {state:'partial',text:'⚠ OHNE STROM',warn:'Zieht seit '+shDauer(g.ohneStromMin)+' keinen Strom – Gerät aus, Stecker lose oder defekt?'};
+ if((g.dauerlaufMin||0)>=VB_DAUERLAUF_MIN&&(g.leistung||0)>=VB_STROM_W)return {state:'partial',text:'⚠ LÄUFT DURCH',warn:'Läuft seit '+shDauer(g.dauerlaufMin)+' ununterbrochen – Tür offen oder Gerät defekt?'};
  if((g.leistung||0)>=VB_STROM_W)return {state:'on',text:'● KÜHLT',warn:''};
  return {state:'unknown',text:'○ PAUSE',warn:''};
 }
