@@ -26,7 +26,10 @@ import os
 import re
 import subprocess
 import sys
+import socket
 import tempfile
+import time
+import urllib.parse
 import urllib.request
 
 from ecw_druckserver import auth_token, rest, field, fb
@@ -37,6 +40,16 @@ HAUPTORDNER = 'EC Wegscheid'        # Hauptordner in OneDrive (bestehender Verei
 ORDNER = {'02.Auslosungen', 'StockTV', 'Montags Solo', 'Turniere', 'Ergebnisse', 'Rechnungen', 'Spendenbestaetigungen', 'Belege'}
 WERBE_ORDNER = 'EC Wegscheid/Diverses/Sponsoren'   # einziger Ordner, den die Werbe-Steuerung sieht (ab OneDrive-Stamm)
 VIDEO = re.compile(r'\.(mp4|m4v|webm|mov)$', re.I)
+# V3.1.251: Werbevideos im Hallennetz bereitstellen (OneDrive-Freigabelinks lassen sich bei privaten Konten
+# nicht mehr direkt abspielen). Der Pi kopiert das Video in den Ordner des lokalen Webservers (ecw-web.service,
+# Port 8090); die StockTV-Raspberrys laden die Werbeseite und die Videos von hier.
+WEB_DIR = '/home/administrator/ecw-web'
+VIDEO_DIR = os.path.join(WEB_DIR, 'werbung')
+LOKAL_HOST = socket.gethostname().lower() + '.local'
+LOKAL_URL = f'http://{LOKAL_HOST}:8090/werbung/'
+SEITE_QUELLE = 'https://raw.githubusercontent.com/ECWEGSCHEID/Vereinsverwaltung-Aktuell/main/ecw-werbung-anzeige.html'
+SEITE_BASIS = 'https://ecwegscheid.github.io/Vereinsverwaltung-Aktuell/'
+SEITE_ALLE_S = 600      # Werbeseite höchstens alle 10 Minuten von GitHub aktualisieren
 ID = re.compile(r'^[A-Za-z0-9]{20}$')
 PREFIX = f'projects/{fb.PROJECT}/databases/(default)/documents/'
 
@@ -106,31 +119,50 @@ def liste(rel):
     return {'pfad': '/'.join(werbe_pfad(rel).split('/')[len(WERBE_ORDNER.split('/')):]), 'eintraege': eintraege[:300]}
 
 
-def abspielbar(url):
-    req = urllib.request.Request(url, headers={'Range': 'bytes=0-2047', 'User-Agent': 'Mozilla/5.0 ECW-Werbung'})
-    try:
-        with urllib.request.urlopen(req, timeout=30) as r:
-            typ = r.headers.get('Content-Type', '')
-            return r.status in (200, 206) and (typ.startswith('video/') or typ.startswith('application/octet-stream'))
-    except Exception:
-        return False
+def lokaler_name(pfad):
+    """Eindeutiger, sicherer Dateiname für das lokale Video (Unterordner im Namen, damit nichts kollidiert)."""
+    rel = pfad[len(WERBE_ORDNER):].strip('/') if pfad.startswith(WERBE_ORDNER) else pfad
+    name = re.sub(r'[^A-Za-z0-9._-]+', '_', rel.replace('/', '__')).strip('._')
+    return name[:150] or 'video.mp4'
 
 
 def link(rel):
+    """Video aus dem Werbe-Ordner auf den Pi kopieren und die Adresse im Hallennetz zurückgeben."""
     pfad = werbe_pfad(rel)
     if not VIDEO.search(pfad):
-        raise ValueError('Nur Videos (MP4, WebM, MOV) können verlinkt werden')
-    r = rclone('link', f'{REMOTE}:{pfad}', timeout=60)
-    teilen = (r.stdout or '').strip().splitlines()[-1] if r.returncode == 0 and r.stdout.strip() else ''
-    if not teilen.startswith('https://'):
-        raise RuntimeError('OneDrive hat keinen Freigabe-Link erstellt: ' + (r.stderr or '').strip()[-200:])
-    kandidaten = ['https://api.onedrive.com/v1.0/shares/u!'
-                  + base64.urlsafe_b64encode(teilen.encode()).decode().rstrip('=') + '/root/content',
-                  teilen + ('&' if '?' in teilen else '?') + 'download=1']
-    for k in kandidaten:
-        if abspielbar(k):
-            return {'link': teilen, 'src': k}
-    raise RuntimeError('OneDrive gibt das Video über den Link nicht direkt zum Abspielen frei')
+        raise ValueError('Nur Videos (MP4, WebM, MOV) können übernommen werden')
+    os.makedirs(VIDEO_DIR, exist_ok=True)
+    name = lokaler_name(pfad)
+    ziel = os.path.join(VIDEO_DIR, name)
+    r = rclone('copyto', f'{REMOTE}:{pfad}', ziel, timeout=600)
+    if r.returncode != 0 or not os.path.isfile(ziel) or os.path.getsize(ziel) == 0:
+        raise RuntimeError('Video konnte nicht vom OneDrive geladen werden: ' + (r.stderr or '').strip()[-200:])
+    os.chmod(ziel, 0o644)
+    return {'link': '', 'src': LOKAL_URL + urllib.parse.quote(name), 'lokal': True}
+
+
+def werbeseite_aktualisieren():
+    """Werbeseite für die StockTV-Raspberrys lokal bereitstellen (http, damit die lokalen Videos laufen).
+    Bilder, Skripte usw. kommen über <base> weiterhin von GitHub."""
+    ziel = os.path.join(WEB_DIR, 'ecw-werbung-anzeige.html')
+    try:
+        if os.path.isfile(ziel) and time.time() - os.path.getmtime(ziel) < SEITE_ALLE_S:
+            return
+        with urllib.request.urlopen(SEITE_QUELLE + '?t=' + str(int(time.time())), timeout=20) as r:
+            html = r.read().decode('utf-8')
+        if '<head>' not in html or 'firebase' not in html:
+            raise ValueError('unerwarteter Inhalt')
+        html = html.replace('<head>', f'<head>\n<base href="{SEITE_BASIS}">', 1)
+        os.makedirs(WEB_DIR, exist_ok=True)
+        tmp = ziel + '.neu'
+        with open(tmp, 'w', encoding='utf-8') as f:
+            f.write(html)
+        os.chmod(tmp, 0o644)
+        os.replace(tmp, ziel)
+    except Exception as exc:
+        print('Werbeseite nicht aktualisiert:', exc, file=sys.stderr)
+        if os.path.isfile(ziel):
+            os.utime(ziel)   # nicht bei jedem Lauf erneut versuchen
 
 
 def anfragen(token):
@@ -218,9 +250,12 @@ def main():
             print(f'Werbe-Ordner „{WERBE_ORDNER}“:', len(l['eintraege']), 'Einträge')
         except Exception as exc:
             print(f'Werbe-Ordner „{WERBE_ORDNER}“ nicht lesbar:', exc)
+        print('Lokale Werbe-Adresse:', LOKAL_URL, '| Videos auf dem Pi:',
+              len(os.listdir(VIDEO_DIR)) if os.path.isdir(VIDEO_DIR) else 0)
         print('Test: nichts gespeichert, kein Status gemeldet')
         return
     status_melden(token, bereit)
+    werbeseite_aktualisieren()
     if not bereit:
         return                       # Aufträge bleiben offen und werden beim nächsten Lauf gespeichert
     for d in jobs:
@@ -231,6 +266,7 @@ def main():
     for d in anfragen(token):
         try:
             anfrage_beantworten(token, d)
+            print('Anfrage beantwortet:', d['name'].rsplit('/', 1)[-1])
         except Exception as exc:
             print('Anfrage fehlgeschlagen:', exc, file=sys.stderr)
 

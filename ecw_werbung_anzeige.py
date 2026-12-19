@@ -33,6 +33,9 @@ PROJECT = 'ec-wegscheid-verwaltung-neu'
 STATUS_URL = (f'https://firestore.googleapis.com/v1/projects/{PROJECT}'
               '/databases/(default)/documents/werbung/status')
 ANZEIGE_URL = 'https://ecwegscheid.github.io/Vereinsverwaltung-Aktuell/ecw-werbung-anzeige.html'
+# V3.1.251: Werbeseite bevorzugt vom Hallen-Server (http im Hallennetz), damit Videos von dort laufen.
+# Ist er nicht erreichbar, wird wie bisher die Seite von GitHub geöffnet.
+LOKAL_ANZEIGE_URL = 'http://ecwdruckserver.local:8090/ecw-werbung-anzeige.html'
 ABFRAGE_S = 15          # wie oft Firebase gefragt wird (Sekunden)
 AUSFALL_S = 120         # ohne Verbindung so lange -> Werbung schließen
 PROFIL = os.path.expanduser('~/.cache/ecw-werbung-chromium')
@@ -77,6 +80,16 @@ def chromium():
     raise SystemExit('Chromium wurde nicht gefunden (chromium-browser / chromium).')
 
 
+def anzeige_url():
+    try:
+        with urllib.request.urlopen(LOKAL_ANZEIGE_URL, timeout=4) as r:
+            if r.status == 200 and b'firebase' in r.read(4096):
+                return LOKAL_ANZEIGE_URL
+    except Exception:
+        pass
+    return ANZEIGE_URL
+
+
 class Werbefenster:
     def __init__(self, bahn):
         self.bahn = bahn
@@ -89,7 +102,7 @@ class Werbefenster:
         if self.offen():
             return
         os.makedirs(PROFIL, exist_ok=True)
-        url = f'{ANZEIGE_URL}?bahn={self.bahn}&t={int(time.time())}'
+        url = f'{anzeige_url()}?bahn={self.bahn}&t={int(time.time())}'
         cmd = [chromium(), '--kiosk', '--start-fullscreen', f'--app={url}',
                f'--user-data-dir={PROFIL}',            # eigenes Profil: StockTV bleibt unberührt
                '--noerrdialogs', '--disable-infobars', '--no-first-run',
