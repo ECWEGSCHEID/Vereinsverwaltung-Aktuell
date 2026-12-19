@@ -9256,9 +9256,13 @@ async function ecwStartupAfterAuth(){
       if(window.firebaseAuth?.currentUser?.uid!==user.uid)return;
 
       if(prefersPresentationStart()){
+        // V3.1.244: Nicht zurück zur Startseite springen, wenn inzwischen schon etwas geöffnet wurde
+        // (die Startseite erscheint seit V3.1.243 bereits früher über die Anmeldung).
+        const aktiv=document.querySelector('.view.active')?.id;
+        if(aktiv&&aktiv!=='login'&&aktiv!=='startseite')return;
         window.__adminPreviewMode=false;
         currentUser=null;
-        showView('startseite');
+        if(aktiv!=='startseite')showView('startseite');else{try{shRender()}catch(e){}}
         try{enterPresentationFullscreen()}catch(e){}
         return;
       }
