@@ -35,7 +35,7 @@ REMOTE = 'onedrive'                 # Name des rclone-Remotes
 HAUPTORDNER = 'EC Wegscheid'        # Hauptordner in OneDrive (bestehender Vereinsordner)
 # Erlaubte Hauptordner unter HAUPTORDNER (gleiche Liste in js/ecw-onedrive-server.js und den Firebase-Regeln)
 ORDNER = {'02.Auslosungen', 'StockTV', 'Montags Solo', 'Turniere', 'Ergebnisse', 'Rechnungen', 'Spendenbestaetigungen', 'Belege'}
-WERBE_ORDNER = 'Infotafel Testordner/Whiteboard'   # einziger Ordner, den die Werbe-Steuerung sieht (ab OneDrive-Stamm)
+WERBE_ORDNER = 'EC Wegscheid/Diverses/Sponsoren'   # einziger Ordner, den die Werbe-Steuerung sieht (ab OneDrive-Stamm)
 VIDEO = re.compile(r'\.(mp4|m4v|webm|mov)$', re.I)
 ID = re.compile(r'^[A-Za-z0-9]{20}$')
 PREFIX = f'projects/{fb.PROJECT}/databases/(default)/documents/'
