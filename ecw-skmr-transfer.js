@@ -18,6 +18,21 @@ function read(source){
  if(!structured&&!strings)throw Error('Diese SKMR-Datei verwendet ein noch nicht unterstütztes Spielerformat.');
  return {doc,groups,playerFormat:structured?'structured':'strings'};
 }
+/* V3.1.248: Ausgabe genau im Format von StockTV (.NET XmlSerializer): Namensräume am <Turnier>,
+   2 Leerzeichen Einrückung, leere Elemente als <Tag />, Windows-Zeilenenden. */
+const escXml=t=>String(t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+function stocktvXml(doc){
+ const out=['<?xml version="1.0" encoding="utf-8"?>'];
+ const walk=(el,depth)=>{
+  const pad='  '.repeat(depth),kids=[...el.children];
+  let attrs='';
+  if(depth===0)attrs=' xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema"';
+  if(!kids.length){const t=el.textContent;out.push(t===''?pad+'<'+el.localName+attrs+' />':pad+'<'+el.localName+attrs+'>'+escXml(t).replace(/\r?\n/g,'\r\n')+'</'+el.localName+'>');return;}
+  out.push(pad+'<'+el.localName+attrs+'>');kids.forEach(k=>walk(k,depth+1));out.push(pad+'</'+el.localName+'>');
+ };
+ walk(doc.documentElement,0);
+ return out.join('\r\n');
+}
 function fill(source,draw,withPlayers=true){
  const parsed=read(source),{doc,groups}=parsed;
  if(!Array.isArray(draw)||!draw.length)throw Error('Bitte zuerst die Auslosung abschließen.');
@@ -52,9 +67,9 @@ function fill(source,draw,withPlayers=true){
    }
   });
  });
- let xml=new XMLSerializer().serializeToString(doc);
- xml=xml.replace(/^<\?xml[^?]*\?>\s*/,'');
- return {xml:'<?xml version="1.0" encoding="utf-8"?>\n'+xml,mapping,withPlayers};
+ // V3.1.248: wie StockTV selbst – Spielernamen-Anzeige (PlayerNames 10 statt 3), wenn Spieler eingetragen sind
+ if(withPlayers){for(const g of groups){const pn=child(g.node,'PlayerNames');if(pn&&g.teams.some(t=>child(child(t,'Spieler')||t,'Spieler')))pn.textContent='10';}}
+ return {xml:stocktvXml(doc),mapping,withPlayers};
 }
 /* V3.1.241: Neue, leere SKMR-Datei ohne eigene Vorlage erzeugen (Auslosung → SKMR).
    Grundlage ist die geprüfte StockApp-Vorlage assets/stockapp-vorlage-9-teams.skmr (auch in der Turnierverwaltung).
