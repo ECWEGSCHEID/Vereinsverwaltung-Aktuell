@@ -56,5 +56,61 @@ function fill(source,draw,withPlayers=true){
  xml=xml.replace(/^<\?xml[^?]*\?>\s*/,'');
  return {xml:'<?xml version="1.0" encoding="utf-8"?>\n'+xml,mapping,withPlayers};
 }
-window.ecwSkmrTransfer={read,fill};
+/* V3.1.241: Neue, leere SKMR-Datei ohne eigene Vorlage erzeugen (Auslosung → SKMR).
+   Grundlage ist die geprüfte StockApp-Vorlage assets/stockapp-vorlage-9-teams.skmr (auch in der Turnierverwaltung).
+   Je Gruppe ein Teambewerb mit Platzhalter-Mannschaften und Spielplan „jeder gegen jeden“;
+   die Namen trägt danach fill() ein. 9 Mannschaften in einer Gruppe: Original-Spielplan der Vorlage. */
+const VORLAGE='assets/stockapp-vorlage-9-teams.skmr?v=2.5.2c';
+let vorlageText=null;
+async function template(){
+ if(vorlageText)return vorlageText;
+ const r=await fetch(VORLAGE,{cache:'no-store'});
+ if(!r.ok)throw Error('Die SKMR-Grundvorlage (assets/stockapp-vorlage-9-teams.skmr) fehlt.');
+ vorlageText=await r.text();return vorlageText;
+}
+const set=(parent,tag,value)=>{const n=parent.querySelector(':scope > '+tag);if(n)n.textContent=String(value??'');};
+function schedule(b,n){
+ const parent=b.querySelector(':scope > Mannschaften'),matches=b.querySelector(':scope > Spiele');
+ const sample=parent?.querySelector(':scope > Mannschaft'),gameSample=matches?.querySelector(':scope > Spiel');
+ if(!sample||!gameSample)throw Error('Die SKMR-Grundvorlage enthält keine Mannschaften oder Spiele.');
+ const teamProto=sample.cloneNode(true),gameProto=gameSample.cloneNode(true);
+ parent.replaceChildren();
+ for(let i=0;i<n;i++){const t=teamProto.cloneNode(true);set(t,'StartNumber',i+1);set(t,'TeamName','Mannschaft '+(i+1));t.querySelector(':scope > Spieler')?.replaceChildren();parent.appendChild(t);}
+ if(n===9)return;   // geprüfter Original-Spielplan der Vorlage bleibt
+ matches.replaceChildren();
+ // Circle-Methode wie in der Turnierverwaltung: jede Paarung genau einmal, bei ungerader Zahl ein Freilos je Runde.
+ const count=n%2?n+1:n,slots=Array.from({length:count},(_,i)=>i<n?i+1:0);
+ for(let round=1;round<count;round++){
+  let court=0;
+  for(let i=0;i<count/2;i++){
+   const a=slots[i],c=slots[count-1-i],bye=!a||!c,g=gameProto.cloneNode(true);
+   if(!bye)court++;
+   const aNum=bye?(a||c):a,bNum=bye?aNum:c;
+   for(const [tag,value] of Object.entries({RoundOfGame:1,CourtNumber:bye?0:court,GameNumber:round,GameNumberOverAll:round,StartnummerA:aNum,StartnummerB:bNum,IsTeamA_Starting:(round+i)%2===0?'true':'false'}))set(g,tag,value);
+   const st=g.querySelector(':scope > Spielstand');if(st){set(st,'A',0);set(st,'B',0);st.querySelector(':scope > Kehren')?.replaceChildren();}
+   matches.appendChild(g);
+  }
+  slots.splice(1,0,slots.pop());
+ }
+ set(b,'Spielplan','0');set(b,'AnzahlAussetzer',n%2);set(b,'SpielRunden','1');
+}
+// gruppen: [{name:'Gruppe A', anzahl:8}, …]; info: {titel, datum:'JJJJ-MM-TT', ort}
+async function create(gruppen,info={}){
+ if(!Array.isArray(gruppen)||!gruppen.length)throw Error('Bitte zuerst die Auslosung abschließen.');
+ if(gruppen.some(g=>!Number.isInteger(g.anzahl)||g.anzahl<2||g.anzahl>16))throw Error('Für eine SKMR-Datei braucht jede Gruppe 2 bis 16 Mannschaften.');
+ const doc=new DOMParser().parseFromString(await template(),'application/xml');
+ if(doc.querySelector('parsererror'))throw Error('Die SKMR-Grundvorlage ist ungültig.');
+ const org=doc.querySelector('Turnier > Organisation'),b0=doc.querySelector('Teambewerb'),box=b0?.parentNode;
+ if(!org||!b0)throw Error('Die SKMR-Grundvorlage enthält nicht die erwarteten Turnierdaten.');
+ for(const [tag,val] of Object.entries({TournamentName:info.titel||'',DateOfTournament:info.datum?info.datum+'T00:00:00':'',Organizer:'EC Wegscheid',Operator:'EC Wegscheid',Venue:info.ort||''}))set(org,tag,val);
+ const proto=b0.cloneNode(true);
+ [...box.children].filter(x=>x.localName==='Teambewerb').forEach(x=>x.remove());
+ gruppen.forEach((g,i)=>{
+  const b=proto.cloneNode(true);
+  set(b,'ID',i+1);set(b,'SpielGruppe',i);set(b,'Gruppenname',g.name||'Gruppe '+(i+1));
+  schedule(b,g.anzahl);box.appendChild(b);
+ });
+ return '<?xml version="1.0" encoding="utf-8"?>\n'+new XMLSerializer().serializeToString(doc).replace(/^<\?xml[^?]*\?>\s*/,'');
+}
+window.ecwSkmrTransfer={read,fill,create,preload:()=>template().catch(()=>null)};
 })();
