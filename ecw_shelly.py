@@ -190,9 +190,10 @@ def konfig_laden():
     for key, e in geraete.items():
         if SCHLUESSEL.match(str(key)) and isinstance(e, dict):
             bahn = e.get('bahn')
+            typ = 'heizung' if key.startswith('ir') else ('heizung' if e.get('typ') == 'heizung' else 'verbraucher')
             sauber[key] = {'name': str(e.get('name') or key)[:60], 'ip': str(e.get('ip') or ''),
-                           'id': str(e.get('id') or ''),
-                           'bahn': bahn if isinstance(bahn, int) and 1 <= bahn <= 4 else None}
+                           'id': str(e.get('id') or ''), 'typ': typ,
+                           'bahn': bahn if typ == 'heizung' and isinstance(bahn, int) and 1 <= bahn <= 4 else None}
     return sauber
 
 
@@ -274,14 +275,32 @@ def verbuchen(z, m, jetzt):
     z['letzteMessung'] = jetzt
 
 
+VERBRAUCHER_STROM_AB_W = 5   # Kühlgerät zieht Strom (Kompressor läuft)
+
+
+def verbraucher_ueberwachen(z, m, jetzt):
+    """Für Kühlgeräte: wie lange schon ohne Strom bzw. ununterbrochen mit Strom."""
+    if not m.get('online'):
+        return
+    z.setdefault('beobachtetSeit', jetzt)
+    if (m.get('leistung') or 0) >= VERBRAUCHER_STROM_AB_W:
+        z['letzterStrom'] = jetzt
+        z.setdefault('stromSeit', jetzt)
+    else:
+        z['stromSeit'] = None
+
+
 def kwh(wh):
     return round(float(wh or 0) / 1000, 3)
 
 
 def status_bauen(konfig, messungen, zustand, jetzt):
+    heiz = {k: e for k, e in konfig.items() if e.get('typ') != 'verbraucher'}
     geraete, summe = {}, {'leistung': 0.0, 'heuteKwh': 0.0, 'monatKwh': 0.0, 'jahrKwh': 0.0,
-                          'laufend': 0, 'online': 0, 'gesamt': len(konfig)}
-    verlauf_summe = {}
+                          'laufend': 0, 'online': 0, 'gesamt': len(heiz)}
+    vsumme = {'leistung': 0.0, 'heuteKwh': 0.0, 'monatKwh': 0.0, 'jahrKwh': 0.0, 'online': 0,
+              'gesamt': len(konfig) - len(heiz)}
+    verlauf_summe, verlauf_verbraucher = {}, {}
     for key, e in konfig.items():
         m, z = messungen[key], zustand.setdefault(key, {})
         problem = m.get('problem') or ''  # nur echte Probleme (z. B. IP geändert); Heizung aus ist normal
@@ -295,9 +314,21 @@ def status_bauen(konfig, messungen, zustand, jetzt):
             'betriebHeuteMin': round(float(z.get('betriebHeuteS') or 0) / 60),
             'betriebMonatMin': round(float(z.get('betriebMonatS') or 0) / 60),
             'anSeit': int(z['anSeit'] * 1000) if z.get('anSeit') else None,
-            'problem': problem,
+            'problem': problem, 'typ': e.get('typ', 'heizung'),
         }
         geraete[key] = g
+        if g['typ'] == 'verbraucher':
+            letzter, seit = z.get('letzterStrom'), z.get('stromSeit')
+            basis = letzter if isinstance(letzter, (int, float)) else z.get('beobachtetSeit')
+            g['ohneStromMin'] = round((jetzt - basis) / 60) if g['online'] and isinstance(basis, (int, float)) and (g['leistung'] or 0) < VERBRAUCHER_STROM_AB_W else 0
+            g['dauerlaufMin'] = round((jetzt - seit) / 60) if g['online'] and isinstance(seit, (int, float)) else 0
+            vsumme['online'] += g['online']
+            vsumme['leistung'] += g['leistung'] or 0
+            for k in ('heuteKwh', 'monatKwh', 'jahrKwh'):
+                vsumme[k] += g[k]
+            for monat, wh in (z.get('verlauf') or {}).items():
+                verlauf_verbraucher[monat] = verlauf_verbraucher.get(monat, 0.0) + wh
+            continue
         summe['online'] += g['online']
         summe['laufend'] += (g['leistung'] or 0) >= LAEUFT_AB_W
         summe['leistung'] += g['leistung'] or 0
@@ -307,7 +338,10 @@ def status_bauen(konfig, messungen, zustand, jetzt):
             verlauf_summe[monat] = verlauf_summe.get(monat, 0.0) + wh
     for k in ('leistung', 'heuteKwh', 'monatKwh', 'jahrKwh'):
         summe[k] = round(summe[k], 3 if k != 'leistung' else 1)
+        vsumme[k] = round(vsumme[k], 3 if k != 'leistung' else 1)
     return {
+        'verbraucher': vsumme,
+        'verlaufVerbraucher': {k: kwh(v) for k, v in sorted(verlauf_verbraucher.items())[-VERLAUF_MONATE:]},
         'geraete': geraete,
         'summe': summe,
         'zeitschalter': 'ein' if summe['online'] else 'aus',
@@ -327,12 +361,18 @@ def sammeln(zustand, jetzt):
     geraete_zustand = zustand.setdefault('geraete', {})
     for key, m in messungen.items():
         verbuchen(geraete_zustand.setdefault(key, {}), m, jetzt)
+        if konfig[key].get('typ') == 'verbraucher':
+            verbraucher_ueberwachen(geraete_zustand[key], m, jetzt)
     return konfig, messungen, status_bauen(konfig, messungen, geraete_zustand, jetzt)
 
 
 def ausgabe(daten):
     for key, g in daten['geraete'].items():
-        if not g['online']:
+        if g.get('typ') == 'verbraucher':
+            zust = ('NICHT ERREICHBAR' if not g['online'] else f"{g['leistung']} W · {g['spannung']} V"
+                    + (f" · ohne Strom seit {g['ohneStromMin']} Min." if g.get('ohneStromMin') else '')
+                    + (f" · läuft seit {g['dauerlaufMin']} Min." if g.get('dauerlaufMin') else ''))
+        elif not g['online']:
             zust = 'nicht erreichbar (Zeitschaltuhr abgelaufen?)'
         else:
             zust = ('Plug ein' if g['an'] else 'Plug aus') + f" · {g['leistung']} W · {g['spannung']} V" + \
@@ -342,6 +382,9 @@ def ausgabe(daten):
     s = daten['summe']
     print(f"Summe: {s['leistung']} W · {s['laufend']}/{s['gesamt']} laufen · heute {s['heuteKwh']} kWh · "
           f"Monat {s['monatKwh']} kWh · Jahr {s['jahrKwh']} kWh · Zeitschalter {daten['zeitschalter']}")
+    v = daten.get('verbraucher') or {}
+    if v.get('gesamt'):
+        print(f"Zusätzliche Verbraucher: {v['leistung']} W · {v['online']}/{v['gesamt']} erreichbar · heute {v['heuteKwh']} kWh · Monat {v['monatKwh']} kWh")
 
 
 # ---------- Firebase (über die bestehende Druckserver-Anmeldung) ----------
@@ -395,6 +438,8 @@ def befehl_ausfuehren(konfig, f, erstellt, jetzt):
     e = konfig.get(f.get('geraet'))
     if e is None or not e.get('ip'):
         return 'fehler', 'Heizung unbekannt'
+    if e.get('typ') == 'verbraucher':
+        return 'fehler', f"{e['name']} wird nie geschaltet (Kühlgerät, nur Messung)"
     if not isinstance(f.get('an'), bool):
         return 'fehler', 'Befehl unvollständig'
     an = f['an']
