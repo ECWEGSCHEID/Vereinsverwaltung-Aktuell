@@ -558,7 +558,10 @@ let centralFirebaseUnsubs=[];
 let centralFirebaseReady=false;
 let centralFirebaseOffline=false;
 
+let centralListenerGeneration=0;
+const CENTRAL_FOTO_VERZOEGERUNG=20000;   // V3.1.250: Fotos erst 20 s nach dem Start live laden
 function centralStopListeners(){
+  centralListenerGeneration++;
   for(const u of centralFirebaseUnsubs){try{u()}catch(e){}}
   centralFirebaseUnsubs=[];
 }
@@ -888,8 +891,8 @@ async function centralFirebaseBootstrap(){
     }
     if(canViewApp('o')) jobs.push(centralServerGet('ownTournamentInvitations').then(s=>centralApplyTournamentInvitations(s,true)));
     if(canViewApp('n')) jobs.push(centralServerGet('news').then(centralApplyNews));
-    if(canViewApp('p')) jobs.push(centralServerGet('photos').then(s=>centralApplyPhotos(s,'photos')));
-    if(canViewApp('sp')) jobs.push(centralServerGet('sponsorPhotos').then(s=>centralApplyPhotos(s,'sponsorPhotos')));
+    // V3.1.250: Fotos (große Datenmenge) nicht beim Start laden – sonst sind die Buttons lange blockiert.
+    // Sie kommen verzögert über die Live-Verbindung (centralStartListeners) bzw. beim Öffnen der Diashow.
     if(canViewApp('tp')) jobs.push(centralServerGet('tournamentPlanner').then(centralApplyTournamentPlanner));
     if(canViewApp('m')) jobs.push(centralServerGet('teams').then(centralApplyTeams));
     if(canViewApp('sh')) jobs.push(shLoadFromFirebase(false));
@@ -927,8 +930,14 @@ function centralStartListeners(){
   }
   if(canViewApp('o'))watch('ownTournamentInvitations',s=>centralApplyTournamentInvitations(s,true));
   if(canViewApp('n'))watch('news',centralApplyNews);
-  if(canViewApp('p'))watch('photos',s=>centralApplyPhotos(s,'photos'));
-  if(canViewApp('sp'))watch('sponsorPhotos',s=>centralApplyPhotos(s,'sponsorPhotos'));
+  {
+    const gen=centralListenerGeneration;
+    setTimeout(()=>{
+      if(gen!==centralListenerGeneration||!firebaseAuthUser)return;   // inzwischen abgemeldet/neu gestartet
+      if(canViewApp('p'))watch('photos',s=>centralApplyPhotos(s,'photos'));
+      if(canViewApp('sp'))watch('sponsorPhotos',s=>centralApplyPhotos(s,'sponsorPhotos'));
+    },CENTRAL_FOTO_VERZOEGERUNG);
+  }
   if(canViewApp('tp'))watch('tournamentPlanner',centralApplyTournamentPlanner);
   if(canViewApp('m'))watch('teams',centralApplyTeams);
 
@@ -1005,8 +1014,9 @@ async function readAppPermissions(user){
   applyAppPermissionsUI();
   // Only after the permissions have been loaded can the design configuration
   // be read reliably; otherwise an arbitrary timer may miss the admin login.
+  // V3.1.250: Design im Hintergrund laden – die Startseite wartet nicht mehr darauf.
   if(typeof ECWConfig!=='undefined'){
-    try{await ECWConfig.load()}catch(e){console.warn('Design konnte nicht geladen werden',e)}
+    try{Promise.resolve(ECWConfig.load()).catch(e=>console.warn('Design konnte nicht geladen werden',e));}catch(e){console.warn('Design konnte nicht geladen werden',e)}
   }
 }
 function hasAppPermission(k){
@@ -3508,9 +3518,15 @@ async function ecwVerifyResultUser(){
  window.__ecwVerifyFehler=null;
  if(!u||!firestoreDb)return false;
  try{
-  const snap=await firestoreDb.collection('users').doc(u.uid).get();
-  if(!snap.exists)return false;
-  const profile=snap.data()||{};
+  // V3.1.250: Das Profil wurde beim Start bereits gelesen (readAppPermissions) – nicht erneut auf Firebase warten.
+  // Die eigentliche Absicherung bleibt in den Firestore-Regeln.
+  let profile=null;
+  if(permissionsUid===u.uid&&appPermissions&&Object.keys(appPermissions).length)profile=appPermissions;
+  else{
+   const snap=await firestoreDb.collection('users').doc(u.uid).get();
+   if(!snap.exists)return false;
+   profile=snap.data()||{};
+  }
   const legacy=!Object.prototype.hasOwnProperty.call(profile,'whiteboard')
    && profile.shView===true && profile.tp===true
    && !['tv','jm','t','o','n','p','sp','mv','m','lk','sh'].some(k=>profile[k]===true);
