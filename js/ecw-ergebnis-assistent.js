@@ -148,7 +148,7 @@ function folderNode(pathIds,newChild){
   n.links=n.links||[];return n;
 }
 function odReady(){return !!(st.od&&(st.od.local||st.od.server||st.od.configured));}
-function odRootName(){return st.od?.local?(st.od.folder||'ECWegscheid'):st.od?.server?'ECWegscheid':(window.ECWOneDrive?.config?.root||'ECWegscheid');}
+function odRootName(){return st.od?.local?(st.od.folder||'ECWegscheid'):st.od?.server?'EC Wegscheid':(window.ECWOneDrive?.config?.root||'ECWegscheid');}
 function odPath(){const parts=folderLabel().split(' / ').filter(x=>x&&x!=='…');return [(st.kind2==='intern'||st.kind2==='veranstalter')?'Turniere':'Ergebnisse',...parts].join('/');}
 function folderLabel(){const f=folders().find(x=>x.path.join('>')===st?.folder);return [f?f.label:'',st?.subfolder||''].filter(Boolean).join(' / ')||'…';}
 // Spielernamen mit der Spielerliste abgleichen (nur für die Vereinsrangliste nötig)

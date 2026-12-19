@@ -32,7 +32,7 @@ import urllib.request
 from ecw_druckserver import auth_token, rest, field, fb
 
 REMOTE = 'onedrive'                 # Name des rclone-Remotes
-HAUPTORDNER = 'ECWegscheid'         # Hauptordner in OneDrive
+HAUPTORDNER = 'EC Wegscheid'        # Hauptordner in OneDrive (bestehender Vereinsordner)
 # Erlaubte Hauptordner unter HAUPTORDNER (gleiche Liste in js/ecw-onedrive-server.js und den Firebase-Regeln)
 ORDNER = {'02.Auslosungen', 'StockTV', 'Montags Solo', 'Turniere', 'Ergebnisse', 'Rechnungen', 'Spendenbestaetigungen', 'Belege'}
 WERBE_ORDNER = 'Infotafel Testordner/Whiteboard'   # einziger Ordner, den die Werbe-Steuerung sieht (ab OneDrive-Stamm)
