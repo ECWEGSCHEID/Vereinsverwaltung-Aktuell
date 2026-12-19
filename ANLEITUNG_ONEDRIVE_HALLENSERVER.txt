@@ -34,7 +34,10 @@ Programm schreibt aber nur in die zwei erlaubten Ordner. Die Zugangsdaten liegen
 EINRICHTEN (einmalig, ca. 15 Minuten – am besten beim Termin „Technik Halle“, Claude macht die [C]-Schritte)
 ----------------------------------------------------------------------------------------------------
 [DU]  1. Firestore-Regeln: Block aus firebase-regelblock-onedrive.txt einfügen und veröffentlichen.
-[C]   2. Am Pi:  sudo apt install -y rclone
+[C]   2. Am Pi:  curl -fsSL https://rclone.org/install.sh | sudo bash
+         NICHT „apt install rclone“: Die Debian-Version (1.60) kann nicht in OneDrive hochladen
+         (Fehler „unauthenticated: Unauthenticated“). Ab 1.76 funktioniert es (getestet Dez 2026).
+         Bei „Select drive“ das Laufwerk „OneDrive (personal)“ wählen (beim Vereinskonto Nr. 3).
 [C]   3. Am Pi:  rclone config
          n (neues Remote) → Name: onedrive → Speichertyp: onedrive → client_id/client_secret LEER lassen
          → region: global → erweiterte Einstellungen: nein → automatische Konfiguration: NEIN (Pi hat keinen Browser)
@@ -60,4 +63,5 @@ FEHLERSUCHE
 -----------
 - „Der Hallen-Server hat noch nicht geantwortet“: Pi aus oder Dienst gestoppt. Der Auftrag bleibt
   liegen und wird gespeichert, sobald der Pi läuft (systemctl status ecw-onedrive-sync.timer).
+- „OneDrive: … unauthenticated“: rclone zu alt → Schritt 2 (install.sh) ausführen.
 - „OneDrive: …“: rclone-Anmeldung abgelaufen → am Pi  rclone config reconnect onedrive:  (Schritt 4 wiederholen).
