@@ -1,7 +1,7 @@
 /* EC Wegscheid – In OneDrive speichern über den Hallen-Server (ECWDRUCKSERVER, ab V3.1.220).
    Für Geräte ohne OneDrive-Ordner (Whiteboard, Handy, Tablet): Die Datei wird als Auftrag in Firebase
    (onedriveAuftraege/<id>) abgelegt, der Raspberry Pi (ecw_onedrive_sync.py, rclone) speichert sie in
-   OneDrive unter ECWegscheid/<ordner>/<name> und meldet „gespeichert“ zurück. Keine Microsoft-Anmeldung
+   OneDrive unter EC Wegscheid/<ordner>/<name> und meldet „gespeichert“ zurück. Keine Microsoft-Anmeldung
    im Browser, kein Azure. Funktioniert in eingebetteten Seiten (nutzt Firebase der Vereinsverwaltung)
    und in eigenständigen Seiten mit eigener Firebase-Anmeldung (z. B. Finanzverwaltung).
 
@@ -87,7 +87,7 @@ async function speichernAlle(dateien,ordner,fortschritt){
       (r.status==='gespeichert'?ok:r.status==='wartet'?offen:fehler).push(f.name+(r.status==='fehler'?': '+r.detail:''));}
     catch(e){fehler.push(f.name+': '+e.message);}
   }
-  return {ok,offen,fehler,text:[ok.length?'OneDrive: '+ok.length+' Datei(en) in „ECWegscheid/'+ordner+'“ gespeichert':'',
+  return {ok,offen,fehler,text:[ok.length?'OneDrive: '+ok.length+' Datei(en) in „EC Wegscheid/'+ordner+'“ gespeichert':'',
     offen.length?offen.length+' Datei(en) warten auf den Hallen-Server':'',
     fehler.length?'Nicht gespeichert: '+fehler.join('; '):''].filter(Boolean).join(' · ')};
 }

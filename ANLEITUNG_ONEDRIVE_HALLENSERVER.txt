@@ -6,17 +6,17 @@ WIE ES FUNKTIONIERT
 Am Whiteboard (und am Handy) gibt es keinen OneDrive-Ordner und keine Microsoft-Anmeldung ohne Azure.
 Deshalb: „In OneDrive speichern“ legt die Datei als Auftrag in Firebase ab (onedriveAuftraege).
 Der Raspberry Pi in der Halle (ECWDRUCKSERVER) holt den Auftrag alle 20 Sekunden ab, speichert ihn mit
-rclone in OneDrive unter ECWegscheid/<Ordner>/<Datei> und meldet „gespeichert“ zurück. Am Whiteboard
+rclone in OneDrive unter EC Wegscheid/<Ordner>/<Datei> und meldet „gespeichert“ zurück. Am Whiteboard
 erscheint „✓ In OneDrive gespeichert“. Am PC (Chrome/Edge) wird weiterhin direkt in den OneDrive-Ordner
 geschrieben.
 Wo das genutzt wird (am PC weiterhin direkt in den OneDrive-Ordner, sonst über den Hallen-Server):
-  - Auslosung: befüllte SKMR-Datei                    → ECWegscheid/02.Auslosungen
-  - Turnierverwaltung: „☁ StockApp-Datei in OneDrive“  → ECWegscheid/StockTV          (immer über den Hallen-Server)
-  - Montags Solo: „☁ In OneDrive speichern“            → ECWegscheid/Montags Solo
-  - Ergebnisse eingeben: Ergebnislisten/Fotos         → ECWegscheid/Turniere/… bzw. Ergebnisse/…
+  - Auslosung: befüllte SKMR-Datei                    → EC Wegscheid/02.Auslosungen
+  - Turnierverwaltung: „☁ StockApp-Datei in OneDrive“  → EC Wegscheid/StockTV          (immer über den Hallen-Server)
+  - Montags Solo: „☁ In OneDrive speichern“            → EC Wegscheid/Montags Solo
+  - Ergebnisse eingeben: Ergebnislisten/Fotos         → EC Wegscheid/Turniere/… bzw. Ergebnisse/…
   - Mitgliederverwaltung › Sponsoren: Rechnungen/Spendenbestätigungen (auch „zusätzlich ablegen“ beim Senden)
-                                                      → ECWegscheid/Rechnungen/Jahr, Spendenbestaetigungen/Jahr
-  - Finanzverwaltung: Belegfotos vom Handy            → ECWegscheid/Belege/Jahr/Einnahmen|Ausgaben/Kategorie
+                                                      → EC Wegscheid/Rechnungen/Jahr, Spendenbestaetigungen/Jahr
+  - Finanzverwaltung: Belegfotos vom Handy            → EC Wegscheid/Belege/Jahr/Einnahmen|Ausgaben/Kategorie
   - Werbung: Videos auswählen (nur WERBE_ORDNER)
   Datensicherung (ZIP) bleibt am PC.
 Erlaubte Hauptordner: 02.Auslosungen, StockTV, Montags Solo, Turniere, Ergebnisse, Rechnungen,
@@ -34,7 +34,10 @@ Programm schreibt aber nur in die zwei erlaubten Ordner. Die Zugangsdaten liegen
 EINRICHTEN (einmalig, ca. 15 Minuten – am besten beim Termin „Technik Halle“, Claude macht die [C]-Schritte)
 ----------------------------------------------------------------------------------------------------
 [DU]  1. Firestore-Regeln: Block aus firebase-regelblock-onedrive.txt einfügen und veröffentlichen.
-[C]   2. Am Pi:  sudo apt install -y rclone
+[C]   2. Am Pi:  curl -fsSL https://rclone.org/install.sh | sudo bash
+         NICHT „apt install rclone“: Die Debian-Version (1.60) kann nicht in OneDrive hochladen
+         (Fehler „unauthenticated: Unauthenticated“). Ab 1.76 funktioniert es (getestet Dez 2026).
+         Bei „Select drive“ das Laufwerk „OneDrive (personal)“ wählen (beim Vereinskonto Nr. 3).
 [C]   3. Am Pi:  rclone config
          n (neues Remote) → Name: onedrive → Speichertyp: onedrive → client_id/client_secret LEER lassen
          → region: global → erweiterte Einstellungen: nein → automatische Konfiguration: NEIN (Pi hat keinen Browser)
@@ -44,7 +47,7 @@ EINRICHTEN (einmalig, ca. 15 Minuten – am besten beim Termin „Technik Halle�
          Den angezeigten Token-Text (beginnt mit {"access_token"…) kopieren und am Pi bei „config_token>“
          einfügen. (Den Token nicht in den Chat kopieren.)
 [C]   5. Am Pi weiter: Laufwerk „OneDrive Personal“ wählen → bestätigen → q (beenden).
-         Test:  rclone lsd onedrive:      (die OneDrive-Ordner müssen erscheinen, auch ECWegscheid)
+         Test:  rclone lsd onedrive:      (die OneDrive-Ordner müssen erscheinen, auch „EC Wegscheid“)
 [DU]  5b. Prüfen, dass der Ordner „Infotafel Testordner“ › „Whiteboard“ im OneDrive-Stamm liegt
          (sonst WERBE_ORDNER in ecw_onedrive_sync.py anpassen). Test:  rclone lsd "onedrive:Infotafel Testordner"
 [C]   6. ecw_onedrive_sync.py nach /home/administrator/ kopieren, testen (zeigt auch den Werbe-Ordner):
@@ -54,10 +57,11 @@ EINRICHTEN (einmalig, ca. 15 Minuten – am besten beim Termin „Technik Halle�
          sudo systemctl daemon-reload && sudo systemctl enable --now ecw-onedrive-sync.timer
 [BEIDE] 8b. Werbung → „+ Video aus OneDrive“ → Ordner erscheint → Video antippen → in Liste und Vorschau.
 [BEIDE] 8. Test am Whiteboard: Auslosung → SKMR-Datei befüllen → „In OneDrive speichern“
-         → nach ≤ 30 s „✓ In OneDrive gespeichert: ECWegscheid/02.Auslosungen/…“, Datei in OneDrive prüfen.
+         → nach ≤ 30 s „✓ In OneDrive gespeichert: EC Wegscheid/02.Auslosungen/…“, Datei in OneDrive prüfen.
 
 FEHLERSUCHE
 -----------
 - „Der Hallen-Server hat noch nicht geantwortet“: Pi aus oder Dienst gestoppt. Der Auftrag bleibt
   liegen und wird gespeichert, sobald der Pi läuft (systemctl status ecw-onedrive-sync.timer).
+- „OneDrive: … unauthenticated“: rclone zu alt → Schritt 2 (install.sh) ausführen.
 - „OneDrive: …“: rclone-Anmeldung abgelaufen → am Pi  rclone config reconnect onedrive:  (Schritt 4 wiederholen).

@@ -265,7 +265,7 @@
     if (!window.showDirectoryPicker && window.ecwOneDriveServer) {
       const r = await window.ecwOneDriveServer.speichern({name, ordner: sub.join('/'), blob: new Blob([bytes], {type: 'application/pdf'})});
       if (r.status === 'fehler') throw new Error(r.detail || 'Hallen-Server: Fehler');
-      return r.status === 'gespeichert' ? (r.detail || 'ECWegscheid/' + sub.join('/') + '/' + name) : 'ECWegscheid/' + sub.join('/') + '/' + name + ' (wartet auf den Hallen-Server)';
+      return r.status === 'gespeichert' ? (r.detail || 'EC Wegscheid/' + sub.join('/') + '/' + name) : 'EC Wegscheid/' + sub.join('/') + '/' + name + ' (wartet auf den Hallen-Server)';
     }
     let root = await getFolder();
     if (root && (await root.queryPermission({mode: 'readwrite'})) !== 'granted' && (await root.requestPermission({mode: 'readwrite'})) !== 'granted') root = null;

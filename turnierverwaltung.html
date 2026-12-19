@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="de">
-<head><script src="ecw-site-base.js?v=3.1.244.191226"></script>
+<head><script src="ecw-site-base.js?v=3.1.246.191226"></script>
 <script>if(window.self!==window.top)document.documentElement.classList.add("ecw-inside-frame");</script>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -5634,7 +5634,7 @@ async function ecwExportStockApp(ziel='datei'){
  if(games!==expectedGames)throw Error('Spielplanprüfung fehlgeschlagen ('+games+' statt '+expectedGames+' Spiele).');
  let result;
  if(ziel==='onedrive'){
-  // V3.1.222: über den Hallen-Server (ECWDRUCKSERVER, rclone) nach ECWegscheid/StockTV – auch vom Whiteboard
+  // V3.1.222: über den Hallen-Server (ECWDRUCKSERVER, rclone) nach EC Wegscheid/StockTV – auch vom Whiteboard
   if(!window.ecwOneDriveServer)throw Error('Die OneDrive-Übertragung ist nicht geladen. Bitte die Seite neu laden.');
   const text='<?xml version="1.0" encoding="utf-8"?>\n'+new XMLSerializer().serializeToString(xml).replace(/^<\?xml[^>]*>\s*/,'');
   ecwStockStatus('Wird über den Hallen-Server in OneDrive gespeichert …');
