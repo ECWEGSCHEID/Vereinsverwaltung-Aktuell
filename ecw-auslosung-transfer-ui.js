@@ -118,6 +118,8 @@ async function skmrResult(){
  const r=window.ecwSkmrTransfer.fill(source,data,!!skmr?!$('transfer-only-names').checked:true);
  r.neu=!skmr;return r;
 }
+// Zeitstempel in Ortszeit (Hallenzeit), nicht UTC: JJJJ-MM-TT_hh-mm-ss
+function localStamp(){const d=new Date(),z=n=>String(n).padStart(2,'0');return d.getFullYear()+'-'+z(d.getMonth()+1)+'-'+z(d.getDate())+'_'+z(d.getHours())+'-'+z(d.getMinutes())+'-'+z(d.getSeconds());}
 function baseName(){
  if(filename)return filename.replace(/\.skmr$/i,'');
  return drawTitle().replace(/[^a-zA-Z0-9äöüÄÖÜß_-]+/g,'_').replace(/^_+|_+$/g,'').slice(0,65)||'Auslosung';
@@ -155,7 +157,7 @@ $('transfer-onedrive-save').onclick=async()=>{
   try{
    const dir=await window.ecwOneDriveOrdner.ensure();   // direkt im Klick, sonst verweigert der Browser das Ordnerfenster
    const r=await skmrResult();renderMapping(r.mapping);busy=true;$('transfer-onedrive-save').disabled=true;
-   const stamp=new Date().toISOString().replace(/[:.]/g,'-').replace('T','_').slice(0,19);
+   const stamp=localStamp();
    const name=baseName()+'_Auslosung_'+stamp+'.skmr';
    const where=await window.ecwOneDriveOrdner.write(dir,'02.Auslosungen',name,new Blob([r.xml],{type:'application/xml;charset=utf-8'}));
    status('In OneDrive gespeichert: '+where+(r.withPlayers?'':' (nur Mannschaftsnamen)')+' – die OneDrive-App lädt die Datei hoch.');
@@ -169,7 +171,7 @@ $('transfer-onedrive-save').onclick=async()=>{
   const r=await skmrResult();renderMapping(r.mapping);
   if(!confirm(r.withPlayers?'Die befüllte SKMR-Datei in OneDrive (ECWegscheid/02.Auslosungen) speichern?':'Nur Mannschaftsnamen in OneDrive speichern? Die Spielernamen werden nicht übernommen.'))return;
   busy=true;$('transfer-onedrive-save').disabled=true;
-  const stamp=new Date().toISOString().replace(/[:.]/g,'-').replace('T','_').slice(0,19);
+  const stamp=localStamp();
   const name=baseName()+'_Auslosung_'+stamp+'.skmr';
   const bereit=await window.ecwOneDriveServer.bereit();
   status(bereit?'Wird über den Hallen-Server in OneDrive gespeichert …':'Auftrag wird abgelegt – der Hallen-Server meldet sich gerade nicht, die Datei wird gespeichert, sobald er erreichbar ist …');
