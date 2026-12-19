@@ -7,7 +7,7 @@
     <Operator />
     <TournamentName />
     <Starttgebuehr>
-      <Value />
+      <Value>0</Value>
       <Verbal />
     </Starttgebuehr>
     <Schiedsrichter>
@@ -46,7 +46,6 @@
             <VorergebnisStockpunktePlus>0</VorergebnisStockpunktePlus>
             <VorergebnisStockpunkteMinus>0</VorergebnisStockpunkteMinus>
             <TeamStatus>Normal</TeamStatus>
-            <Nation />
             <Spieler />
           </Mannschaft>
           <Mannschaft>
@@ -58,7 +57,6 @@
             <VorergebnisStockpunktePlus>0</VorergebnisStockpunktePlus>
             <VorergebnisStockpunkteMinus>0</VorergebnisStockpunkteMinus>
             <TeamStatus>Normal</TeamStatus>
-            <Nation />
             <Spieler />
           </Mannschaft>
           <Mannschaft>
@@ -70,7 +68,6 @@
             <VorergebnisStockpunktePlus>0</VorergebnisStockpunktePlus>
             <VorergebnisStockpunkteMinus>0</VorergebnisStockpunkteMinus>
             <TeamStatus>Normal</TeamStatus>
-            <Nation />
             <Spieler />
           </Mannschaft>
           <Mannschaft>
@@ -82,7 +79,6 @@
             <VorergebnisStockpunktePlus>0</VorergebnisStockpunktePlus>
             <VorergebnisStockpunkteMinus>0</VorergebnisStockpunkteMinus>
             <TeamStatus>Normal</TeamStatus>
-            <Nation />
             <Spieler />
           </Mannschaft>
           <Mannschaft>
@@ -94,7 +90,6 @@
             <VorergebnisStockpunktePlus>0</VorergebnisStockpunktePlus>
             <VorergebnisStockpunkteMinus>0</VorergebnisStockpunkteMinus>
             <TeamStatus>Normal</TeamStatus>
-            <Nation />
             <Spieler />
           </Mannschaft>
           <Mannschaft>
@@ -106,7 +101,6 @@
             <VorergebnisStockpunktePlus>0</VorergebnisStockpunktePlus>
             <VorergebnisStockpunkteMinus>0</VorergebnisStockpunkteMinus>
             <TeamStatus>Normal</TeamStatus>
-            <Nation />
             <Spieler />
           </Mannschaft>
           <Mannschaft>
@@ -118,7 +112,6 @@
             <VorergebnisStockpunktePlus>0</VorergebnisStockpunktePlus>
             <VorergebnisStockpunkteMinus>0</VorergebnisStockpunkteMinus>
             <TeamStatus>Normal</TeamStatus>
-            <Nation />
             <Spieler />
           </Mannschaft>
           <Mannschaft>
@@ -130,7 +123,6 @@
             <VorergebnisStockpunktePlus>0</VorergebnisStockpunktePlus>
             <VorergebnisStockpunkteMinus>0</VorergebnisStockpunkteMinus>
             <TeamStatus>Normal</TeamStatus>
-            <Nation />
             <Spieler />
           </Mannschaft>
           <Mannschaft>
@@ -142,7 +134,6 @@
             <VorergebnisStockpunktePlus>0</VorergebnisStockpunktePlus>
             <VorergebnisStockpunkteMinus>0</VorergebnisStockpunkteMinus>
             <TeamStatus>Normal</TeamStatus>
-            <Nation />
             <Spieler />
           </Mannschaft>
         </Mannschaften>

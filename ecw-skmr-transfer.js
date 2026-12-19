@@ -22,12 +22,19 @@ function read(source){
    2 Leerzeichen Einrückung, leere Elemente als <Tag />, Windows-Zeilenenden. */
 const escXml=t=>String(t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
 function stocktvXml(doc){
+ // V3.1.249: Werte, an denen StockTV die ganze Datei verwirft: leere Nation (nur GER/AUT/… oder gar nicht),
+ // leere Startgebühr (Zahl erwartet)
+ [...doc.getElementsByTagName('Nation')].forEach(n=>{if(!n.textContent.trim())n.remove();});
+ [...doc.getElementsByTagName('Starttgebuehr')].forEach(f=>{const v=[...f.children].find(x=>x.localName==='Value');if(v&&!v.textContent.trim())v.textContent='0';});
+ // leere Textfelder der Organisation weglassen (so speichert StockTV selbst, z. B. <Schiedsrichter />)
+ const org=doc.documentElement.querySelector(':scope > Organisation');
+ if(org)[...org.querySelectorAll('*')].reverse().forEach(e=>{if(!e.children.length&&!e.textContent.trim()&&e.localName!=='Value'&&e.parentNode!==org)e.remove();else if(!e.children.length&&!e.textContent.trim()&&e.parentNode===org&&!['Schiedsrichter','Wettbewerbsleiter','Rechenbuero','Starttgebuehr'].includes(e.localName))e.remove();});
  const out=['<?xml version="1.0" encoding="utf-8"?>'];
  const walk=(el,depth)=>{
   const pad='  '.repeat(depth),kids=[...el.children];
   let attrs='';
   if(depth===0)attrs=' xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema"';
-  if(!kids.length){const t=el.textContent;out.push(t===''?pad+'<'+el.localName+attrs+' />':pad+'<'+el.localName+attrs+'>'+escXml(t).replace(/\r?\n/g,'\r\n')+'</'+el.localName+'>');return;}
+  if(!kids.length){const t=el.textContent.trim()===''?'':el.textContent;out.push(t===''?pad+'<'+el.localName+attrs+' />':pad+'<'+el.localName+attrs+'>'+escXml(t).replace(/\r?\n/g,'\r\n')+'</'+el.localName+'>');return;}
   out.push(pad+'<'+el.localName+attrs+'>');kids.forEach(k=>walk(k,depth+1));out.push(pad+'</'+el.localName+'>');
  };
  walk(doc.documentElement,0);
@@ -89,6 +96,8 @@ const set=(parent,tag,value)=>{const n=parent.querySelector(':scope > '+tag);if(
    Je Runde (GameNumber) höchstens ein Spiel pro Bahn; jede Mannschaft ohne Spiel steht als Aussetzer
    (CourtNumber 0, gegen sich selbst) in derselben Runde. Bahn 1 und 3: Team A beginnt, Bahn 2 und 4: Team B. */
 const STOCKTV_PLAENE={
+ // Original StockTV „420“ (Testdatei 4 Mannschaften, 2 Bahnen)
+ 4:[[1,1,1,4],[1,2,2,3],[2,2,1,2],[2,1,4,3],[3,2,3,1],[3,1,4,2]],
  // Original StockTV „1040“ (Brotzeitturnier Herbst 2026): [Runde, Bahn, A, B]
  10:[[1,1,1,10],[1,2,9,2],[1,3,3,8],[1,4,7,4],[2,1,9,3],[2,2,4,8],[2,3,7,5],[2,4,6,10],[3,4,1,3],[3,3,2,10],[3,1,5,8],[3,2,7,6],
   [4,3,1,4],[4,2,3,2],[4,4,5,9],[4,1,10,7],[5,2,1,5],[5,1,4,2],[5,3,6,9],[5,4,8,7],[6,1,1,6],[6,4,4,3],[6,2,7,9],[6,3,10,8],
@@ -117,7 +126,7 @@ function schedule(b,n){
  parent.replaceChildren();
  for(let i=0;i<n;i++){const t=teamProto.cloneNode(true);set(t,'StartNumber',i+1);set(t,'TeamName','Mannschaft '+(i+1));t.querySelector(':scope > Spieler')?.replaceChildren();parent.appendChild(t);}
  if(n===9)return;   // Original-Spielplan „940“ der Vorlage bleibt
- const {plan,bahnen}=STOCKTV_PLAENE[n]?{plan:STOCKTV_PLAENE[n],bahnen:4}:eigenerPlan(n);
+ const {plan,bahnen}=STOCKTV_PLAENE[n]?{plan:STOCKTV_PLAENE[n],bahnen:Math.max(...STOCKTV_PLAENE[n].map(x=>x[1]))}:eigenerPlan(n);
  matches.replaceChildren();
  const runden=[...new Set(plan.map(x=>x[0]))].sort((a,b)=>a-b);
  for(const r of runden){
