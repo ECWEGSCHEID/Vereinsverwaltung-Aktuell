@@ -69,6 +69,31 @@ async function template(){
  vorlageText=await r.text();return vorlageText;
 }
 const set=(parent,tag,value)=>{const n=parent.querySelector(':scope > '+tag);if(n)n.textContent=String(value??'');};
+/* V3.1.246: Spielplan im StockTV-Format (aus echten StockTV-Dateien abgeleitet):
+   Spielplan-Nummer = Mannschaften·100 + Bahnen·10 (9 Teams/4 Bahnen = 940, 10 Teams/4 Bahnen = 1040).
+   Je Runde (GameNumber) höchstens ein Spiel pro Bahn; jede Mannschaft ohne Spiel steht als Aussetzer
+   (CourtNumber 0, gegen sich selbst) in derselben Runde. Bahn 1 und 3: Team A beginnt, Bahn 2 und 4: Team B. */
+const STOCKTV_PLAENE={
+ // Original StockTV „1040“ (Brotzeitturnier Herbst 2026): [Runde, Bahn, A, B]
+ 10:[[1,1,1,10],[1,2,9,2],[1,3,3,8],[1,4,7,4],[2,1,9,3],[2,2,4,8],[2,3,7,5],[2,4,6,10],[3,4,1,3],[3,3,2,10],[3,1,5,8],[3,2,7,6],
+  [4,3,1,4],[4,2,3,2],[4,4,5,9],[4,1,10,7],[5,2,1,5],[5,1,4,2],[5,3,6,9],[5,4,8,7],[6,1,1,6],[6,4,4,3],[6,2,7,9],[6,3,10,8],
+  [7,4,2,6],[7,3,5,3],[7,2,10,4],[7,1,8,9],[8,4,8,1],[8,3,2,7],[8,2,6,3],[8,1,4,5],[9,3,9,1],[9,2,2,8],[9,1,7,3],[9,4,10,5],
+  [10,4,7,1],[10,3,3,10],[10,2,9,4],[10,1,5,6],[11,2,2,1],[11,1,6,4],[11,3,10,9],[12,1,2,5],[12,2,6,8]]
+};
+const BAHNEN=4;
+function eigenerPlan(n){
+ // Jeder gegen jeden (Circle-Methode), dann auf Runden mit höchstens BAHNEN Spielen verteilen.
+ const count=n%2?n+1:n,slots=Array.from({length:count},(_,i)=>i<n?i+1:0),paare=[];
+ for(let r=1;r<count;r++){for(let i=0;i<count/2;i++){const a=slots[i],c=slots[count-1-i];if(a&&c)paare.push(r%2?[a,c]:[c,a]);}slots.splice(1,0,slots.pop());}
+ const bahnen=Math.min(BAHNEN,Math.floor(n/2)),plan=[],gespielt=new Array(n+1).fill(0);let runde=0;
+ while(paare.length){
+  runde++;const belegt=new Set(),diese=[];
+  const reihe=paare.map((p,i)=>({p,i,last:gespielt[p[0]]+gespielt[p[1]]})).sort((x,y)=>x.last-y.last||x.i-y.i);
+  for(const {p} of reihe){if(diese.length>=bahnen)break;if(belegt.has(p[0])||belegt.has(p[1]))continue;belegt.add(p[0]);belegt.add(p[1]);diese.push(p);}
+  diese.forEach((p,k)=>{plan.push([runde,k+1,p[0],p[1]]);gespielt[p[0]]++;gespielt[p[1]]++;paare.splice(paare.indexOf(p),1);});
+ }
+ return {plan,bahnen};
+}
 function schedule(b,n){
  const parent=b.querySelector(':scope > Mannschaften'),matches=b.querySelector(':scope > Spiele');
  const sample=parent?.querySelector(':scope > Mannschaft'),gameSample=matches?.querySelector(':scope > Spiel');
@@ -76,23 +101,23 @@ function schedule(b,n){
  const teamProto=sample.cloneNode(true),gameProto=gameSample.cloneNode(true);
  parent.replaceChildren();
  for(let i=0;i<n;i++){const t=teamProto.cloneNode(true);set(t,'StartNumber',i+1);set(t,'TeamName','Mannschaft '+(i+1));t.querySelector(':scope > Spieler')?.replaceChildren();parent.appendChild(t);}
- if(n===9)return;   // geprüfter Original-Spielplan der Vorlage bleibt
+ if(n===9)return;   // Original-Spielplan „940“ der Vorlage bleibt
+ const {plan,bahnen}=STOCKTV_PLAENE[n]?{plan:STOCKTV_PLAENE[n],bahnen:4}:eigenerPlan(n);
  matches.replaceChildren();
- // Circle-Methode wie in der Turnierverwaltung: jede Paarung genau einmal, bei ungerader Zahl ein Freilos je Runde.
- const count=n%2?n+1:n,slots=Array.from({length:count},(_,i)=>i<n?i+1:0);
- for(let round=1;round<count;round++){
-  let court=0;
-  for(let i=0;i<count/2;i++){
-   const a=slots[i],c=slots[count-1-i],bye=!a||!c,g=gameProto.cloneNode(true);
-   if(!bye)court++;
-   const aNum=bye?(a||c):a,bNum=bye?aNum:c;
-   for(const [tag,value] of Object.entries({RoundOfGame:1,CourtNumber:bye?0:court,GameNumber:round,GameNumberOverAll:round,StartnummerA:aNum,StartnummerB:bNum,IsTeamA_Starting:(round+i)%2===0?'true':'false'}))set(g,tag,value);
+ const runden=[...new Set(plan.map(x=>x[0]))].sort((a,b)=>a-b);
+ for(const r of runden){
+  const spiele=plan.filter(x=>x[0]===r),aktiv=new Set(spiele.flatMap(x=>[x[2],x[3]]));
+  const eintraege=[...spiele.map(x=>({bahn:x[1],a:x[2],b:x[3]})),
+   ...Array.from({length:n},(_,i)=>i+1).filter(t=>!aktiv.has(t)).map(t=>({bahn:0,a:t,b:t}))];
+  eintraege.sort((x,y)=>Math.min(x.a,x.b)-Math.min(y.a,y.b));
+  for(const e of eintraege){
+   const g=gameProto.cloneNode(true);
+   for(const [tag,value] of Object.entries({RoundOfGame:1,CourtNumber:e.bahn,GameNumber:r,GameNumberOverAll:r,IsTeamA_Starting:e.bahn===1||e.bahn===3?'true':'false',StartnummerA:e.a,StartnummerB:e.b}))set(g,tag,value);
    const st=g.querySelector(':scope > Spielstand');if(st){set(st,'A',0);set(st,'B',0);st.querySelector(':scope > Kehren')?.replaceChildren();}
    matches.appendChild(g);
   }
-  slots.splice(1,0,slots.pop());
  }
- set(b,'Spielplan','0');set(b,'AnzahlAussetzer',n%2);set(b,'SpielRunden','1');
+ set(b,'Spielplan',n*100+bahnen*10);set(b,'AnzahlAussetzer',0);set(b,'SpielRunden','1');
 }
 // gruppen: [{name:'Gruppe A', anzahl:8}, …]; info: {titel, datum:'JJJJ-MM-TT', ort}
 async function create(gruppen,info={}){
