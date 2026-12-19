@@ -5,7 +5,7 @@ window.ecwLocalUrl=function(value){try{const u=new URL(value,location.href);if(u
 })();
 
 /* Gemeinsamer Versionsstand der aktiven Vereinsverwaltung. version.json führt denselben Stand für den Update-Check. */
-window.ECW_APP_VERSION = '3.1.242.191226';
+window.ECW_APP_VERSION = '3.1.243.191226';
 (function () {
   const page = location.pathname.split('/').pop();
   if (/^START_VEREINSVERWALTUNG_|^ecw-versammlungen-v295[56]\.html$/.test(page)) return;
@@ -122,7 +122,8 @@ window.ecwTileLabel = function (title, menu) {
       button.textContent = 'Jetzt aktualisieren';
       button.style.cssText = 'background:#fff;color:#1f6f3f;border:0;border-radius:6px;padding:7px 12px;font-weight:700;cursor:pointer';
       button.addEventListener('click', () => {
-        const target = new URL(location.href);
+        // V3.1.243: wie ein Neustart laden – ohne #startseite o. Ä., sonst läuft der langsame Direktaufruf-Start
+        const target = new URL(location.pathname + location.search, location.href);
         target.searchParams.set('v', latest);
         location.replace(target.href);
       });
