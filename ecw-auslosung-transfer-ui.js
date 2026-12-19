@@ -62,9 +62,11 @@ panel.innerHTML=`<h2>4. Auslosung übernehmen</h2>
 <button type="button" id="transfer-refresh" class="btn btn-secondary">Turnierliste aktualisieren</button>
 <button type="button" id="transfer-cup-preview" class="btn btn-primary">Übernahme prüfen</button>
 <button type="button" id="transfer-cup-save" class="btn btn-success" disabled>In Cup / Firebase übernehmen</button>
-<h3>Vorhandene SKMR-Datei</h3>
-<p>Vorlage mit gleicher Gruppen- und Mannschaftsanzahl wählen. Die Zuordnung erfolgt je Gruppe nach Startnummer. Spielplan und Einstellungen bleiben erhalten.</p>
+<h3>SKMR-Datei</h3>
+<p><strong>Ohne Vorlage:</strong> Es wird automatisch eine neue SKMR-Datei mit allen Gruppen, Mannschaften und Spielern erzeugt (Spielplan „jeder gegen jeden“, bitte in StockApp kontrollieren).<br>
+<strong>Mit eigener Vorlage (optional):</strong> Vorlage mit gleicher Gruppen- und Mannschaftsanzahl wählen. Die Zuordnung erfolgt je Gruppe nach Startnummer, Spielplan und Einstellungen bleiben erhalten.</p>
 <input id="transfer-skmr" type="file" accept=".skmr">
+<button type="button" id="transfer-skmr-clear" class="btn btn-secondary">Ohne Vorlage (neu erzeugen)</button>
 <label style="display:block;margin:12px 0"><input type="checkbox" id="transfer-only-names"> Nur Mannschaftsnamen ändern; vorhandene Spielerfelder unverändert lassen</label>
 <p id="transfer-skmr-info">Die Spielernamen werden in die SKMR-Felder für Vor- und Nachname geschrieben. Die vorgeschlagene Trennung bitte oben prüfen (Anmeldeliste: Nachname Vorname).</p>
 <button type="button" id="transfer-skmr-preview" class="btn btn-primary">SKMR-Vorschau</button>
@@ -73,6 +75,7 @@ panel.innerHTML=`<h2>4. Auslosung übernehmen</h2>
 <p id="transfer-status" role="status" aria-live="polite"></p><div id="transfer-preview" style="overflow-x:auto"></div>`;
 (document.querySelector('.container')||document.body).append(panel);
 $('transfer-refresh').onclick=refresh;
+window.ecwSkmrTransfer?.preload?.();   // Grundvorlage vorab laden, damit das Speichern-Fenster sofort aufgeht
 $('transfer-name-mode').onchange=()=>{sync();if(savedDrawResultTeams?.length)renderOverlayGroups(savedDrawResultTeams,null,null,null,null);};
 $('transfer-cup').onchange=()=>{
  invalidate();
@@ -98,15 +101,44 @@ $('transfer-skmr').onchange=async e=>{
  try{if(f.size>12*1024*1024)throw Error('Die Datei ist zu groß (maximal 12 MB).');const source=await f.text(),p=window.ecwSkmrTransfer.read(source);skmr=source;filename=f.name;$('transfer-skmr-info').textContent=`${f.name}: ${p.groups.map(g=>g.name+' ('+g.teams.length+')').join(', ')}. `+'Spielerformat erkannt. Vor- und Nachnamen bitte vor dem Speichern prüfen.';status('SKMR-Datei lokal geladen. Es wurde nichts hochgeladen oder gespeichert.');}catch(err){status(err.message);}
 };
 $('transfer-only-names').onchange=invalidate;
-function skmrResult(){if(!skmr)throw Error('Bitte eine vorhandene SKMR-Datei auswählen.');return window.ecwSkmrTransfer.fill(skmr,draw(),!$('transfer-only-names').checked);}
-$('transfer-skmr-preview').onclick=()=>{try{const r=skmrResult();renderMapping(r.mapping);status(r.withPlayers?'SKMR-Vorschau einschließlich Spielernamen.':'SKMR-Vorschau: Nur Mannschaftsnamen werden geändert. Spielernamen werden NICHT übernommen.');}catch(e){invalidate();status(e.message);}};
+// V3.1.241: Ohne gewählte Vorlage wird eine neue SKMR-Datei aus der Auslosung erzeugt.
+function drawTitle(){
+ const typ=document.getElementById('tournament-type')?.value||'Auslosung',frei=(document.getElementById('custom-tournament-name')?.value||'').trim();
+ return frei?typ+' - '+frei:typ;
+}
+async function skmrResult(){
+ const data=draw();
+ let source=skmr;
+ if(!source){
+  const ids=[...new Set(data.map(t=>t.groupIndex))].sort((a,b)=>a-b);
+  const gruppen=ids.map(id=>{const teams=data.filter(t=>t.groupIndex===id);return {name:'Gruppe '+(teams[0]?.group||id+1),anzahl:teams.length};});
+  const d=new Date(),datum=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+  source=await window.ecwSkmrTransfer.create(gruppen,{titel:drawTitle(),datum});
+ }
+ const r=window.ecwSkmrTransfer.fill(source,data,!!skmr?!$('transfer-only-names').checked:true);
+ r.neu=!skmr;return r;
+}
+function baseName(){
+ if(filename)return filename.replace(/\.skmr$/i,'');
+ return drawTitle().replace(/[^a-zA-Z0-9äöüÄÖÜß_-]+/g,'_').replace(/^_+|_+$/g,'').slice(0,65)||'Auslosung';
+}
+// Whiteboard: immer über den Hallen-Server speichern (kein OneDrive-Ordner am Whiteboard)
+function amWhiteboard(){
+ try{let p=window;for(;;){
+  if(typeof p.isForcedWhiteboardView==='function'&&p.isForcedWhiteboardView())return true;
+  if(typeof p.getEffectiveRole==='function'&&p.getEffectiveRole()==='whiteboard')return true;
+  if(p.parent===p)break;p=p.parent;}}catch(_){}
+ return false;
+}
+$('transfer-skmr-clear').onclick=()=>{skmr=null;filename='';fileHandle=null;$('transfer-skmr').value='';invalidate();$('transfer-skmr-info').textContent='Keine Vorlage gewählt – die SKMR-Datei wird neu erzeugt.';status('Ohne Vorlage: Die SKMR-Datei wird beim Speichern neu erzeugt.');};
+$('transfer-skmr-preview').onclick=async()=>{try{const r=await skmrResult();renderMapping(r.mapping);status((r.neu?'Neue SKMR-Datei (ohne Vorlage). ':'')+(r.withPlayers?'SKMR-Vorschau einschließlich Spielernamen.':'SKMR-Vorschau: Nur Mannschaftsnamen werden geändert. Spielernamen werden NICHT übernommen.'));}catch(e){invalidate();status(e.message);}};
 $('transfer-skmr-save').onclick=async()=>{
  if(busy)return;
  try{
-  const r=skmrResult();renderMapping(r.mapping);
+  const r=await skmrResult();renderMapping(r.mapping);
   if(!confirm(r.withPlayers?'Mannschafts- und Spielernamen in der SKMR-Datei speichern?':'Nur Mannschaftsnamen speichern? Die Spielernamen aus der Auslosung werden dabei NICHT in die SKMR-Datei übernommen.'))return;
   busy=true;const blob=new Blob([r.xml],{type:'application/xml;charset=utf-8'});
-  const suggested=filename.replace(/\.skmr$/i,'')+'_Auslosung.skmr';
+  const suggested=baseName()+'_Auslosung.skmr';
   if(window.showSaveFilePicker){
    fileHandle=await window.showSaveFilePicker({suggestedName:suggested,types:[{description:'SKMR Turnierdatei',accept:{'application/xml':['.skmr']}}]});
    const stream=await fileHandle.createWritable();try{await stream.write(blob);await stream.close();}catch(e){await stream.abort().catch(()=>{});throw e;}
@@ -119,12 +151,12 @@ $('transfer-skmr-save').onclick=async()=>{
 $('transfer-onedrive-save').onclick=async()=>{
  if(busy)return;
  // Bevorzugt: direkt in den OneDrive-Ordner am PC (ohne Microsoft-App)
- if(window.ecwOneDriveOrdner?.supported()){
+ if(!amWhiteboard()&&window.ecwOneDriveOrdner?.supported()){
   try{
-   const r=skmrResult();renderMapping(r.mapping);
-   const dir=await window.ecwOneDriveOrdner.ensure();busy=true;$('transfer-onedrive-save').disabled=true;
+   const dir=await window.ecwOneDriveOrdner.ensure();   // direkt im Klick, sonst verweigert der Browser das Ordnerfenster
+   const r=await skmrResult();renderMapping(r.mapping);busy=true;$('transfer-onedrive-save').disabled=true;
    const stamp=new Date().toISOString().replace(/[:.]/g,'-').replace('T','_').slice(0,19);
-   const name=filename.replace(/\.skmr$/i,'')+'_Auslosung_'+stamp+'.skmr';
+   const name=baseName()+'_Auslosung_'+stamp+'.skmr';
    const where=await window.ecwOneDriveOrdner.write(dir,'02.Auslosungen',name,new Blob([r.xml],{type:'application/xml;charset=utf-8'}));
    status('In OneDrive gespeichert: '+where+(r.withPlayers?'':' (nur Mannschaftsnamen)')+' – die OneDrive-App lädt die Datei hoch.');
   }catch(e){status('Nicht in OneDrive gespeichert: '+e.message);}
@@ -134,11 +166,11 @@ $('transfer-onedrive-save').onclick=async()=>{
  // Whiteboard/Handy (kein OneDrive-Ordner): über den Hallen-Server (ECWDRUCKSERVER + rclone), ohne Microsoft-Anmeldung
  try{
   if(!window.ecwOneDriveServer)throw Error('Die OneDrive-Übertragung konnte nicht geladen werden. Bitte die Seite neu laden.');
-  const r=skmrResult();renderMapping(r.mapping);
+  const r=await skmrResult();renderMapping(r.mapping);
   if(!confirm(r.withPlayers?'Die befüllte SKMR-Datei in OneDrive (ECWegscheid/02.Auslosungen) speichern?':'Nur Mannschaftsnamen in OneDrive speichern? Die Spielernamen werden nicht übernommen.'))return;
   busy=true;$('transfer-onedrive-save').disabled=true;
   const stamp=new Date().toISOString().replace(/[:.]/g,'-').replace('T','_').slice(0,19);
-  const name=filename.replace(/\.skmr$/i,'')+'_Auslosung_'+stamp+'.skmr';
+  const name=baseName()+'_Auslosung_'+stamp+'.skmr';
   const bereit=await window.ecwOneDriveServer.bereit();
   status(bereit?'Wird über den Hallen-Server in OneDrive gespeichert …':'Auftrag wird abgelegt – der Hallen-Server meldet sich gerade nicht, die Datei wird gespeichert, sobald er erreichbar ist …');
   const erg=await window.ecwOneDriveServer.speichern({name,ordner:'02.Auslosungen',text:r.xml});
