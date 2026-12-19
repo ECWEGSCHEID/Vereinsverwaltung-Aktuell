@@ -75,7 +75,7 @@ Bilder: „+ Werbung einfügen“ öffnet den Editor (js/ecw-werbung-editor.js):
   Gespeichert wird ein fertiges Bild 1920×1080 (werbung_medien) und zusätzlich das Original mit den
   Einstellungen (werbung_quellen, nur für Verwalter lesbar) – „Bearbeiten“ öffnet es wieder.
 Videos aus OneDrive: „+ Video aus OneDrive“ → der Hallen-Server (ECWDRUCKSERVER, rclone) zeigt nur den
-        Werbe-Ordner „Infotafel Testordner/Whiteboard“ → Video antippen → Freigabe-Link wird angelegt und geprüft.
+        Werbe-Ordner „EC Wegscheid/Diverses/Sponsoren“ → Video antippen → Freigabe-Link wird angelegt und geprüft.
         Keine Microsoft-Anmeldung am Gerät, kein Azure. Einrichtung: ANLEITUNG_ONEDRIVE_HALLENSERVER.txt.
 Videos aus GitHub: MP4 (H.264), am besten 1280×720 und unter 50 MB, in GitHub in den Ordner „werbung/“ hochladen
         (Code → Datei hinzufügen → Dateien hochladen), dann in der Steuerung „+ Video per Adresse“ →
@@ -87,3 +87,17 @@ KOSTEN / FIREBASE-LESEZUGRIFFE
 4 Raspberrys × alle 15 s = ca. 23.000 Lesezugriffe pro Tag, solange die Raspberrys laufen.
 Kostenlos sind 50.000 pro Tag (danach wenige Cent). ABFRAGE_S in ecw_werbung_anzeige.py erhöhen,
 wenn nötig (z. B. 30 s = halb so viele Zugriffe, Umschalten dauert dann bis 30 s).
+
+
+VIDEOS AUS ONEDRIVE IM HALLENNETZ (ab V3.1.251)
+----------------------------------------------
+Freigabe-Links eines privaten OneDrive lassen sich nicht mehr direkt abspielen. Deshalb kopiert der
+ECWDRUCKSERVER ein in der Steuerung gewähltes Video aus dem Werbe-Ordner (EC Wegscheid/Diverses/Sponsoren)
+nach /home/administrator/ecw-web/werbung/ und stellt es über ecw-web.service (Port 8090) bereit:
+  http://ecwdruckserver.local:8090/werbung/<Datei>
+Die Werbeseite liegt ebenfalls dort (ecw-web/ecw-werbung-anzeige.html, holt sich der Pi alle 10 Minuten
+von GitHub, Bilder/Skripte kommen weiter von GitHub). Die StockTV-Raspberrys öffnen diese lokale Seite;
+ist der Druckserver nicht erreichbar, wie bisher die Seite auf GitHub (dann laufen nur die lokalen Videos nicht).
+Am Whiteboard gibt es für diese Videos keine Vorschau (🎬), sie laufen nur auf den StockTV-Fernsehern.
+Einrichtung: Firestore-Regel aus firebase-regelblock-werbung.txt veröffentlichen, am Druckserver
+ecw_onedrive_sync.py ersetzen, auf jedem StockTV-Raspberry ecw_werbung_anzeige.py ersetzen und neu starten.

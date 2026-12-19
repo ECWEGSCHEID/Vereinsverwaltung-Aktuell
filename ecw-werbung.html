@@ -153,7 +153,7 @@ button.b,label.b{min-height:52px;touch-action:manipulation}
     <div class="hinweis" id="medienHinweis">
       „Werbung einfügen“ öffnet den Editor: Bild wählen, hineinziehen oder mit Strg+V einfügen, dann zuschneiden, zoomen, drehen,
       Hintergrund, Überschrift und Sponsoren-Fußleiste mit EC-Logo festlegen. Gespeichert wird ein fertiges Full-HD-Bild; mit „Bearbeiten“ lässt es sich jederzeit ändern.
-      Videos: „+ Video aus OneDrive“ zeigt den Werbe-Ordner in OneDrive (über den Hallen-Server, ohne Microsoft-Anmeldung am Gerät) – Video antippen, es wird per Freigabe-Link übernommen. Alternativ als MP4 im GitHub-Ordner <b>werbung/</b> ablegen und per Adresse <b>werbung/name.mp4</b> eintragen. Am besten MP4 (H.264), 1280×720, unter 50 MB.
+      Videos: „+ Video aus OneDrive“ zeigt den Werbe-Ordner in OneDrive (über den Hallen-Server, ohne Microsoft-Anmeldung am Gerät) – Video antippen, der Hallen-Server kopiert es zu sich und stellt es im Hallennetz für die StockTV-Fernseher bereit. Alternativ als MP4 im GitHub-Ordner <b>werbung/</b> ablegen und per Adresse <b>werbung/name.mp4</b> eintragen. Am besten MP4 (H.264), 1280×720, unter 50 MB.
       Videos laufen ohne Ton bis zum Ende, dann kommt das nächste Medium. Im Durchlauf gilt für alle Bilder die Wechselzeit; Videos laufen dort in Schleife, bis gewechselt wird.
     </div>
   </section>
@@ -255,7 +255,7 @@ function zeichneMedien(){
   $('medienAktionen').style.display=v?'':'none';$('medienHinweis').style.display=v?'':'none';$('fstdZeile').style.display=v?'':'none';
   if(!l.length){$('medien').innerHTML='<div class="leer">Noch keine Werbung angelegt.'+(v?'':' Bilder und Videos legt ein Administrator an.')+'</div>';return;}
   $('medien').innerHTML=l.map((m,i)=>'<div class="med'+(m.aktiv===false?' inaktiv':'')+'" data-id="'+esc(m.id)+'">'
-    +'<div class="vs">'+(m.typ==='video'?'<video src="'+esc(m.src)+'" muted preload="metadata"></video>':'<img src="'+esc(m.src)+'" alt="">')+'</div>'
+    +'<div class="vs">'+(m.typ==='video'?(istLokal(m.src)?'<div style="display:flex;align-items:center;justify-content:center;height:100%;font-size:2em" title="Video am Hallen-Server – Vorschau nur auf den StockTV-Fernsehern">🎬</div>':'<video src="'+esc(m.src)+'" muted preload="metadata"></video>'):'<img src="'+esc(m.src)+'" alt="">')+'</div>'
     +'<div><div class="mn">'+(m.typ==='video'?'🎬 ':'🖼️ ')+esc(m.name||'(ohne Name)')+'</div><div class="md">'
     +'<label><input type="checkbox" data-f="aktiv"'+(m.aktiv!==false?' checked':'')+(v?'':' disabled')+'> aktiv</label>'
     +(m.typ==='video'?'<span>läuft bis zum Ende</span>':'<label>Anzeigedauer <input type="number" min="3" max="300" data-f="dauer" value="'+(Number(m.dauer)||10)+'"'+(v?'':' disabled')+'> s</label>')
@@ -339,6 +339,8 @@ $('startpaket').onclick=async()=>{
 };
 
 /* ---------- Video aus OneDrive (über den Hallen-Server, nur der Werbe-Ordner) ---------- */
+// V3.1.251: Video liegt am Hallen-Server (http://…local:8090/werbung/…) – im Browser hier nicht abspielbar
+const istLokal=src=>/^http:\/\/[a-z0-9-]+\.local:8090\/werbung\/[^/]+$/i.test(String(src||''));
 function abspielbar(url){return new Promise(ok=>{const v=document.createElement('video');let f=false;
   const ende=x=>{if(f)return;f=true;clearTimeout(t);v.removeAttribute('src');v.load();ok(x);};
   const t=setTimeout(()=>ende(false),25000);v.muted=true;v.preload='metadata';v.onloadedmetadata=()=>ende(true);v.onerror=()=>ende(false);v.src=url;});}
@@ -371,12 +373,13 @@ async function odWaehlen(x){
   try{
     odMeld('Freigabe-Link für „'+x.name+'“ wird am Hallen-Server angelegt …');
     const r=await window.ecwOneDriveServer.anfrage('link',(odPfad?odPfad+'/':'')+x.name,90000);
-    if(!r.src||!/^https:\/\//.test(r.src))throw Error('Keine abspielbare Adresse erhalten.');
-    odMeld('Prüfe, ob das Video abspielbar ist …');
-    if(!await abspielbar(r.src))throw Error('Das Video lässt sich über den OneDrive-Link nicht abspielen. Bitte als MP4 (H.264) speichern oder über GitHub (werbung/) einbinden.');
+    if(!r.src||!(/^https:\/\//.test(r.src)||istLokal(r.src)))throw Error('Keine abspielbare Adresse erhalten.');
+    // V3.1.251: Videos vom Hallen-Server laufen nur im Hallennetz (http) – hier keine Abspielprüfung möglich
+    if(!istLokal(r.src)){odMeld('Prüfe, ob das Video abspielbar ist …');
+    if(!await abspielbar(r.src))throw Error('Das Video lässt sich über den OneDrive-Link nicht abspielen. Bitte als MP4 (H.264) speichern oder über GitHub (werbung/) einbinden.');}
     const name=x.name.replace(/\.[^.]+$/,'').slice(0,80);
     await col().add(mit({typ:'video',name,src:r.src,dauer:0,aktiv:true,reihenfolge:naechste(),erstellt:FV.serverTimestamp()}));
-    meldung('Video „'+name+'“ aus OneDrive hinzugefügt');document.getElementById('odDialog').hidden=true;
+    meldung('Video „'+name+'“ aus OneDrive hinzugefügt'+(istLokal(r.src)?' – liegt am Hallen-Server, Vorschau nur auf den StockTV-Fernsehern':''));document.getElementById('odDialog').hidden=true;
   }catch(err){odMeld('Nicht übernommen: '+err.message);}
   finally{document.querySelectorAll('#odListe button').forEach(b=>b.disabled=false);}
 }
@@ -485,9 +488,11 @@ function vEbene(i,art,m){
   if(vzeigt[i]===schl)return;vzeigt[i]=schl;
   let el;
   if(art==='werbung'){
-    el=document.createElement(m.typ==='video'?'video':'img');
-    if(m.typ==='video'){el.muted=true;el.loop=true;el.autoplay=true;el.playsInline=true;}
-    el.src=m.src;el.className='vmed';
+    const lokal=m.typ==='video'&&istLokal(m.src);
+    el=document.createElement(lokal?'div':m.typ==='video'?'video':'img');
+    if(lokal){el.textContent='🎬 '+(m.name||'Video');el.style.cssText='display:flex;align-items:center;justify-content:center;color:#fff;font:700 1.2em system-ui';}
+    else{if(m.typ==='video'){el.muted=true;el.loop=true;el.autoplay=true;el.playsInline=true;}el.src=m.src;}
+    el.className='vmed';
     sc.append(el);requestAnimationFrame(()=>requestAnimationFrame(()=>el.classList.add('an')));
   }else el=sc.querySelector(art==='aus'?'.vaus':'.vstv');
   sc.querySelectorAll(':scope>*').forEach(x=>{if(x!==el){x.classList.remove('an');if(x.classList.contains('vmed'))setTimeout(()=>{if(!x.classList.contains('an'))x.remove();},700);}});
