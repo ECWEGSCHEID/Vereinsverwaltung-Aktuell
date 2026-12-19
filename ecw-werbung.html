@@ -340,7 +340,7 @@ $('startpaket').onclick=async()=>{
 
 /* ---------- Video aus OneDrive (über den Hallen-Server, nur der Werbe-Ordner) ---------- */
 // V3.1.251: Video liegt am Hallen-Server (http://…local:8090/werbung/…) – im Browser hier nicht abspielbar
-const istLokal=src=>/^http:\/\/[a-z0-9-]+\.local:8090\/werbung\/[^/]+$/i.test(String(src||''));
+const istLokal=src=>/^http:\/\/([a-z0-9-]+\.local|192\.168\.\d{1,3}\.\d{1,3}):8090\/werbung\/[^/]+$/i.test(String(src||''));
 function abspielbar(url){return new Promise(ok=>{const v=document.createElement('video');let f=false;
   const ende=x=>{if(f)return;f=true;clearTimeout(t);v.removeAttribute('src');v.load();ok(x);};
   const t=setTimeout(()=>ende(false),25000);v.muted=true;v.preload='metadata';v.onloadedmetadata=()=>ende(true);v.onerror=()=>ende(false);v.src=url;});}

@@ -45,7 +45,9 @@ VIDEO = re.compile(r'\.(mp4|m4v|webm|mov)$', re.I)
 # Port 8090); die StockTV-Raspberrys laden die Werbeseite und die Videos von hier.
 WEB_DIR = '/home/administrator/ecw-web'
 VIDEO_DIR = os.path.join(WEB_DIR, 'werbung')
-LOKAL_HOST = socket.gethostname().lower() + '.local'
+# Feste IPv4-Adresse des Druckservers (in der Fritzbox fest vergeben). Die StockTVs lösen „.local“ nicht auf,
+# und „ecwdruckserver“ nur über IPv6 – der Webserver auf Port 8090 hört aber nur auf IPv4.
+LOKAL_HOST = '192.168.178.125'
 LOKAL_URL = f'http://{LOKAL_HOST}:8090/werbung/'
 SEITE_QUELLE = 'https://raw.githubusercontent.com/ECWEGSCHEID/Vereinsverwaltung-Aktuell/main/ecw-werbung-anzeige.html'
 SEITE_BASIS = 'https://ecwegscheid.github.io/Vereinsverwaltung-Aktuell/'

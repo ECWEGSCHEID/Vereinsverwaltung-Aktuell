@@ -94,7 +94,7 @@ VIDEOS AUS ONEDRIVE IM HALLENNETZ (ab V3.1.251)
 Freigabe-Links eines privaten OneDrive lassen sich nicht mehr direkt abspielen. Deshalb kopiert der
 ECWDRUCKSERVER ein in der Steuerung gewähltes Video aus dem Werbe-Ordner (EC Wegscheid/Diverses/Sponsoren)
 nach /home/administrator/ecw-web/werbung/ und stellt es über ecw-web.service (Port 8090) bereit:
-  http://ecwdruckserver.local:8090/werbung/<Datei>
+  http://192.168.178.125:8090/werbung/<Datei>  (feste IP des Druckservers in der Fritzbox)
 Die Werbeseite liegt ebenfalls dort (ecw-web/ecw-werbung-anzeige.html, holt sich der Pi alle 10 Minuten
 von GitHub, Bilder/Skripte kommen weiter von GitHub). Die StockTV-Raspberrys öffnen diese lokale Seite;
 ist der Druckserver nicht erreichbar, wie bisher die Seite auf GitHub (dann laufen nur die lokalen Videos nicht).
