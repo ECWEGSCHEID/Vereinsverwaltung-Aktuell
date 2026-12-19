@@ -104,7 +104,7 @@ async function createSkmr(name,date,players){
   const org=xml.querySelector('Organisation'),b=xml.querySelector('Teambewerb');
   if(!org||!b)throw Error('StockTV-Vorlage ist ungültig.');
   for(const [t,v] of Object.entries({Venue:state.location||'',Organizer:'EC Wegscheid',Operator:'EC Wegscheid',TournamentName:name,DateOfTournament:date?date+'T00:00:00':''}))xText(org,t,v);
-  xText(org,'Starttgebuehr > Value',state.fee?String(state.fee):'');
+  xText(org,'Starttgebuehr > Value',state.fee?String(state.fee):'0');   // StockTV erwartet eine Zahl
   buildSchedule(b,players);
   const written=[...b.querySelectorAll('Mannschaften > Mannschaft')].map(n=>n.querySelector('TeamName')?.textContent||'');
   if(written.join('|')!==players.join('|'))throw Error('Kontrolle fehlgeschlagen: Spielernamen wurden nicht vollständig übernommen.');

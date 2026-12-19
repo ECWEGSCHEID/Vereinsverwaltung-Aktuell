@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="de">
-<head><script src="ecw-site-base.js?v=3.1.248.191226"></script>
+<head><script src="ecw-site-base.js?v=3.1.249.191226"></script>
 <script>if(window.self!==window.top)document.documentElement.classList.add("ecw-inside-frame");</script>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -5610,7 +5610,7 @@ async function ecwExportStockApp(ziel='datei'){
  const org=xml.querySelector('Organisation'),b=xml.querySelector('Teambewerb'),x=t.stockApp||{};
  if(!org||!b)throw Error('StockApp-Vorlage enthält nicht die erwarteten Turnierdaten.');
  for(const [tag,val] of Object.entries({Venue:x.venue||t.ort||'',Organizer:x.organizer||'EC Wegscheid',Operator:x.operator||'EC Wegscheid',TournamentName:t.name||'',DateOfTournament:t.datum?t.datum+'T00:00:00':''}))ecwStockText(org,tag,val);
- ecwStockText(org,'Starttgebuehr > Value',x.fee||'');ecwStockText(org,'Starttgebuehr > Verbal',x.feeWords||'');
+ ecwStockText(org,'Starttgebuehr > Value',x.fee||'0');ecwStockText(org,'Starttgebuehr > Verbal',x.feeWords||'');
  for(const [tag,n,c] of [['Schiedsrichter',x.refName,x.refClub],['Wettbewerbsleiter',x.leaderName,x.leaderClub],['Rechenbuero',x.scoreName,x.scoreClub]]){ecwStockText(org,tag+' > Name',n);ecwStockText(org,tag+' > ClubName',c);}
  for(const [tag,val] of Object.entries({Endtext:x.endText,RowSpace:x.rowSpace,FontSize:x.fontSize,FontSizeVorText:x.fontBefore,FontSizeEndText:x.fontAfter,Aufsteiger:x.up,Absteiger:x.down}))if(val!==undefined&&val!=='')ecwStockText(b,tag,val);
  // StockApp liest den Briefkopf aus ImageHeader als lokalen Windows-Dateipfad.
