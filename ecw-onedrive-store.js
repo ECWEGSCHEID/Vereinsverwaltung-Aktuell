@@ -29,13 +29,13 @@ async function putJob(files,title,source){
 // Alte Form eines Auftrags (eine SKMR-Datei als Text) in die neue Form bringen.
 function normalize(j){
  if(!j||Array.isArray(j.files))return j;
- return {...j,title:j.name,source:'auslosung',files:[{name:j.name,blob:new Blob([j.xml],{type:'application/xml;charset=utf-8'}),path:'02.Auslosungen',unique:true}]};
+ return {...j,title:j.name,source:'auslosung',files:[{name:j.name,blob:new Blob([j.xml],{type:'application/xml;charset=utf-8'}),path:'Turniere/02. Auslosungen',unique:true}]};
 }
 window.ecwOneDriveStore={
- // Auslosung: befüllte SKMR-Datei nach ECWegscheid/02.Auslosungen
+ // Auslosung: befüllte SKMR-Datei nach EC Wegscheid/Turniere/02. Auslosungen
  async put(xml,name){
   if(typeof xml!=='string'||!xml.trim()||new Blob([xml]).size>12*1024*1024)throw Error('Die SKMR-Datei fehlt oder ist zu groß (maximal 12 MB).');
-  return putJob([{name:String(name||'Auslosung.skmr'),blob:new Blob([xml],{type:'application/xml;charset=utf-8'}),path:'02.Auslosungen',unique:true}],String(name||'Auslosung'),'auslosung');
+  return putJob([{name:String(name||'Auslosung.skmr'),blob:new Blob([xml],{type:'application/xml;charset=utf-8'}),path:'Turniere/02. Auslosungen',unique:true}],String(name||'Auslosung'),'auslosung');
  },
  // Allgemein: [{name,blob,path,unique?}]
  putFiles:putJob,
