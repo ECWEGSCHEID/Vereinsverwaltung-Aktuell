@@ -9,6 +9,49 @@ window.ecwActivationControls = function (container, name, allowed, generate, dia
   const result = document.createElement('div');
   container.append(heading, button, status, result);
 
+  const kontoFunktion = () => firebase.app().functions('europe-west3').httpsCallable('ecwSmartphoneKonto');
+  async function kontoAnlegenAnbieten() {
+    const info = (await kontoFunktion()({aktion: 'pruefen', name})).data;
+    if (info.vorhanden || !dialog.open || !allowed()) return;
+    const box = document.createElement('div');
+    box.style.cssText = 'margin-top:10px;padding:10px;border:1px solid #999;border-radius:8px';
+    const text = document.createElement('p');
+    text.textContent = 'Für „' + name + '“ gibt es noch kein Smartphone-Konto. Es kann jetzt angelegt werden.';
+    box.append(text);
+    let auswahl = null;
+    if (info.verwaist && info.verwaist.length) {
+      const label = document.createElement('label');
+      label.textContent = 'Wurde das Konto unter einer anderen Schreibweise angelegt? Dann diesen Eintrag ersetzen (altes Konto wird gesperrt):';
+      auswahl = document.createElement('select');
+      auswahl.style.cssText = 'display:block;width:100%;margin:6px 0';
+      auswahl.append(new Option('– nein, neues Konto anlegen –', ''));
+      info.verwaist.forEach(n => auswahl.append(new Option(n, n)));
+      label.append(auswahl);
+      box.append(label);
+    }
+    const anlegen = document.createElement('button');
+    anlegen.type = 'button';
+    anlegen.textContent = 'Smartphone-Konto anlegen';
+    anlegen.onclick = async () => {
+      if (!allowed()) return;
+      const ersetzt = auswahl ? auswahl.value : '';
+      if (ersetzt && !confirm('„' + ersetzt + '“ durch „' + name + '“ ersetzen?\nDas alte Konto wird gesperrt.')) return;
+      anlegen.disabled = true;
+      status.textContent = 'Konto wird angelegt …';
+      try {
+        await kontoFunktion()({aktion: 'anlegen', name, ersetzt});
+        box.remove();
+        status.textContent = 'Konto angelegt. Link wird erstellt …';
+        button.click();
+      } catch (e) {
+        status.textContent = 'Konto konnte nicht angelegt werden: ' + e.message;
+        anlegen.disabled = false;
+      }
+    };
+    box.append(anlegen);
+    result.append(box);
+  }
+
   button.onclick = async () => {
     if (!allowed()) return;
     button.disabled = true;
@@ -70,7 +113,13 @@ window.ecwActivationControls = function (container, name, allowed, generate, dia
       }
       status.textContent = 'QR-Code scannen oder den Link privat verschicken.';
     } catch (error) {
-      if (dialog.open && allowed()) status.textContent = 'Link konnte nicht erstellt werden. ' + error.message;
+      if (dialog.open && allowed()) {
+        status.textContent = 'Link konnte nicht erstellt werden. ' + error.message;
+        // V3.1.254: Fehlt das Smartphone-Konto, kann es hier angelegt werden.
+        if (/kein eindeutiges Smartphonekonto|not-found/i.test(error.message + ' ' + (error.code || ''))) {
+          kontoAnlegenAnbieten().catch(() => {});
+        }
+      }
     } finally {
       button.disabled = false;
     }

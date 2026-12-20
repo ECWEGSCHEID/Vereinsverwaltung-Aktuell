@@ -306,3 +306,5 @@ exports.ecwTurnierMail = require('./mail').ecwTurnierMail;
 exports.ecwBelegLesen = require('./beleg').ecwBelegLesen;
 exports.ecwSicherungsstatus = require('./sicherung').ecwSicherungsstatus;
 exports.ecwQrAnmeldung = require('./anmeldung').ecwQrAnmeldung;
+// Smartphone-Konto für ein Mitglied anlegen (Verwaltung › Spielerliste › Smartphone-Freigaben)
+exports.ecwSmartphoneKonto = require('./smartphone-konto').ecwSmartphoneKonto;
