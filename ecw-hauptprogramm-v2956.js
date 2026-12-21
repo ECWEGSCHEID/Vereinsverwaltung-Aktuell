@@ -2817,7 +2817,7 @@ function teamSpielerFotosAdmin(t,i){
       return '<div class="thumb" data-sf-team="'+i+'" data-sf="'+j+'" title="'+esc(nm)+'"><div class="team-sf-bild" onpointerdown="teamSfZiehenStart(event,'+i+','+j+')"><img draggable="false" src="'+esc(f||'assets/spieler-platzhalter.jpg')+'" alt=""'+(f?'':' style="opacity:.55"')+'>'
         +(f?'<button title="Spielerfoto löschen" onclick="teamSpielerFotoLoeschen('+i+','+j+')">✕</button>'
             +'<button class="rot" title="Links drehen" onclick="teamSpielerFotoDrehen('+i+','+j+',-1)">↺</button>'
-            +'<button class="crop-btn" title="Zuschneiden" onclick="teamSpielerFotoZuschneiden('+i+','+j+')">✂</button>'
+            +'<button class="crop-btn" title="Ausschnitt wählen (verschieben, vergrößern)" onclick="teamSpielerFotoZuschneiden('+i+','+j+')">✂</button>'
             +'<button class="rot3" title="Rechts drehen" onclick="teamSpielerFotoDrehen('+i+','+j+',1)">↻</button>':'')
         +'</div>'
         +'<div class="team-sf-schieben"><button title="Nach links verschieben" onclick="teamSpielerVerschieben('+i+','+j+',-1)"'+(j?'':' disabled')+'>◀</button><button title="Nach rechts verschieben" onclick="teamSpielerVerschieben('+i+','+j+',1)"'+(j<pl.length-1?'':' disabled')+'>▶</button></div>'
@@ -2831,29 +2831,35 @@ async function teamSpielerFotoSetzen(i,j,input){
   const t=teamsData[i],file=input.files&&input.files[0];if(!t||!file)return;
   const nm=teamSpielerName(t.players[j]);
   try{
-    const data=await teamSpielerBild(file);
+    const data=await ecwBildAusschnitt(file,'Ausschnitt für '+nm);if(!data)return;
     await firestoreDb.collection(TEAMS_FB).doc(await teamSpielerFotoId(nm)).set({type:'spielerfoto',name:nm,data,updatedAt:new Date().toISOString()});
     ecwSpielerFotoMerken({name:nm,data});renderTeamsAdmin();showToast('Spielerfoto für '+nm+' gespeichert.');
   }catch(e){showToast('Spielerfoto konnte nicht gespeichert werden: '+(e?.message||e),6000);}
 }
 // V3.1.263: Zuschneiden, Drehen, Verschieben der Spielerfotos (Reihenfolge = Spielerliste)
 async function teamSpielerFotoSpeichern(nm,canvas){
-  const W=480,sc=Math.min(1,W/Math.max(canvas.width,canvas.height)),c=document.createElement('canvas');c.width=Math.max(1,Math.round(canvas.width*sc));c.height=Math.max(1,Math.round(canvas.height*sc));
+  const W=800,sc=Math.min(1,W/Math.max(canvas.width,canvas.height)),c=document.createElement('canvas');c.width=Math.max(1,Math.round(canvas.width*sc));c.height=Math.max(1,Math.round(canvas.height*sc));
   const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);g.imageSmoothingQuality='high';g.drawImage(canvas,0,0,c.width,c.height);
-  let q=.88,data=c.toDataURL('image/jpeg',q);while(data.length>180000&&q>.4){q-=.08;data=c.toDataURL('image/jpeg',q);}
+  let q=.92,data=c.toDataURL('image/jpeg',q);while(data.length>240000&&q>.5){q-=.05;data=c.toDataURL('image/jpeg',q);}
   await firestoreDb.collection(TEAMS_FB).doc(await teamSpielerFotoId(nm)).set({type:'spielerfoto',name:nm,data,updatedAt:new Date().toISOString()});
   ecwSpielerFotoMerken({name:nm,data});
 }
 async function teamSpielerFotoZuschneiden(i,j){
   const t=teamsData[i];if(!t)return;const nm=teamSpielerName(t.players[j]),f=ecwSpielerFoto(nm);if(!f)return;
-  try{cropImage=await cropLoadImage(f);cropState={type:'spieler',name:nm};cropReset();document.getElementById('cropModal').hidden=false;cropRender();}
-  catch(e){console.error(e);showToast('Bild konnte nicht zum Zuschneiden geöffnet werden');}
+  // V3.1.265: Ausschnitt verschieben/vergrößern, Seitenverhältnis bleibt immer 3:4
+  try{const data=await ecwBildAusschnitt(f,'Ausschnitt für '+nm);if(!data)return;
+    await firestoreDb.collection(TEAMS_FB).doc(await teamSpielerFotoId(nm)).set({type:'spielerfoto',name:nm,data,updatedAt:new Date().toISOString()});
+    ecwSpielerFotoMerken({name:nm,data});renderTeamsAdmin();showToast('Spielerfoto gespeichert',3000);}
+  catch(e){console.error(e);showToast('Spielerfoto konnte nicht gespeichert werden: '+(e?.message||e),6000);}
 }
 async function teamSpielerFotoDrehen(i,j,dir){
   const t=teamsData[i];if(!t)return;const nm=teamSpielerName(t.players[j]),f=ecwSpielerFoto(nm);if(!f)return;
   try{const im=await cropLoadImage(f),c=document.createElement('canvas');c.width=im.naturalHeight;c.height=im.naturalWidth;const g=c.getContext('2d');
     g.translate(c.width/2,c.height/2);g.rotate(dir*Math.PI/2);g.drawImage(im,-im.naturalWidth/2,-im.naturalHeight/2);
-    await teamSpielerFotoSpeichern(nm,c);renderTeamsAdmin();}
+    // gedrehtes Bild im 3:4-Rahmen ausrichten
+    const data=await ecwBildAusschnitt(c.toDataURL('image/png'),'Gedrehtes Foto ausrichten');if(!data)return;
+    await firestoreDb.collection(TEAMS_FB).doc(await teamSpielerFotoId(nm)).set({type:'spielerfoto',name:nm,data,updatedAt:new Date().toISOString()});
+    ecwSpielerFotoMerken({name:nm,data});renderTeamsAdmin();}
   catch(e){showToast('Foto konnte nicht gedreht werden: '+(e?.message||e),6000);}
 }
 // V3.1.264: Spielerfoto mit der Maus / dem Finger auf einen anderen Platz ziehen (tauscht die Spieler in der Liste)

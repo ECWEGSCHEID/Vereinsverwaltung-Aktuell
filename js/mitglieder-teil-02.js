@@ -1471,7 +1471,7 @@ function meisterFotoZelle(p){
  const id=esc(JSON.stringify(String(p.id)));
  return `<img src="${d||"assets/spieler-platzhalter.jpg"}" alt="" style="width:36px;height:46px;object-fit:cover;border-radius:5px;vertical-align:middle;margin-right:6px${d?"":";opacity:.6"}">`
   +`<button class="btn" style="padding:3px 8px" onclick="meisterFotoWaehlen(${id})">${d?"Ändern":"Foto"}</button>`
-  +(d?` <button class="btn" style="padding:3px 8px" title="Foto löschen" onclick="meisterFotoLoeschen(${id})">✕</button>`:"");
+  +(d?` <button class="btn" style="padding:3px 8px" title="Ausschnitt verschieben/vergrößern" onclick="meisterFotoAusschnitt(${id})">⤢</button> <button class="btn" style="padding:3px 8px" title="Foto löschen" onclick="meisterFotoLoeschen(${id})">✕</button>`:"");
 }
 async function meisterFotosLaden(){
  if(msFotos)return;
@@ -1489,10 +1489,17 @@ async function meisterFotoDatei(input){
  const file=input.files&&input.files[0],id=msFotoZiel;if(!file||!id)return;
  const p=(S.passes||[]).find(x=>String(x.id)===String(id));if(!p)return;
  try{
-  const data=await meisterBildVerkleinern(file);
+  const data=window.ecwBildAusschnitt?await window.ecwBildAusschnitt(file,'Ausschnitt für '+`${p.firstName||""} ${p.lastName||""}`.trim()):await meisterBildVerkleinern(file);if(!data)return;
   await msDb().collection("spielerFotos").doc(String(id)).set(msWert({data,name:`${p.lastName||""} ${p.firstName||""}`.trim(),geaendert:new Date().toISOString(),von:window.parent.firebaseAuthUser?.uid||""}));
   msFotos=msFotos||{};msFotos[String(id)]=data;meisterListe();
  }catch(e){alert("Foto konnte nicht gespeichert werden: "+(e.code==="permission-denied"?"keine Berechtigung (Firebase-Regeln für spielerFotos)":(e.message||e)));}
+}
+async function meisterFotoAusschnitt(id){
+ const alt=msFotos&&msFotos[String(id)],p=(S.passes||[]).find(x=>String(x.id)===String(id));if(!alt||!p||!window.ecwBildAusschnitt)return;
+ try{const data=await window.ecwBildAusschnitt(alt,'Ausschnitt für '+`${p.firstName||""} ${p.lastName||""}`.trim());if(!data)return;
+  await msDb().collection("spielerFotos").doc(String(id)).set(msWert({data,name:`${p.lastName||""} ${p.firstName||""}`.trim(),geaendert:new Date().toISOString(),von:window.parent.firebaseAuthUser?.uid||""}));
+  msFotos[String(id)]=data;meisterListe();}
+ catch(e){alert("Foto konnte nicht gespeichert werden: "+(e.message||e));}
 }
 async function meisterFotoLoeschen(id){
  if(!ensureAdmin()||!confirm("Spielerfoto löschen?"))return;
@@ -1537,5 +1544,5 @@ async function meisterUebernehmen(){
  }catch(e){st.textContent="Übernahme fehlgeschlagen: "+(e.code==="permission-denied"?"keine Berechtigung für Mannschaften":(e.message||e));}
  finally{if(btn)btn.disabled=false;}
 }
-Object.assign(window,{msInfoSetzen,meisterFotoWaehlen,meisterFotoDatei,meisterFotoLoeschen,meisterUebernehmen});
+Object.assign(window,{meisterFotoAusschnitt,msInfoSetzen,meisterFotoWaehlen,meisterFotoDatei,meisterFotoLoeschen,meisterUebernehmen});
 
