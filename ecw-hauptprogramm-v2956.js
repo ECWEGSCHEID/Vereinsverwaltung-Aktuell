@@ -786,6 +786,9 @@ function centralApplyTournamentPlanner(snap){
   renderTournamentPlanner();
 }
 
+const ecwSpielerFotos={};
+function ecwSpielerFotoMerken(x){ecwSpielerFotos[String(x.name).trim().replace(/\s+/g,' ').toLowerCase()]=x.data;}
+function ecwSpielerFoto(n){return ecwSpielerFotos[String(n||'').trim().replace(/\s+/g,' ').toLowerCase()]||'';}
 function centralTeamsFromSnapshot(snap){
   const teams=[],photos=[];
   snap.forEach(doc=>{
@@ -795,6 +798,7 @@ function centralTeamsFromSnapshot(snap){
       photos:[],order:Number.isFinite(x.order)?x.order:0
     });
     else if(x.type==='photo'&&x.teamId&&x.data)photos.push(x);
+    else if(x.type==='spielerfoto'&&x.name&&x.data)ecwSpielerFotoMerken(x);
   });
   teams.sort((a,b)=>a.order-b.order);
   photos.sort((a,b)=>(a.index||0)-(b.index||0));
@@ -2683,7 +2687,7 @@ async function teamsSyncToFirebase(){
 async function teamsFetchFromFirebase(){
   const snap=await fbTimeout(firestoreDb.collection(TEAMS_FB).get(),30000,'Firebase');
   const teams=[],photos=[];
-  snap.forEach(doc=>{const x=doc.data()||{};if(x.type==='team'&&x.id)teams.push({id:x.id,name:x.name||x.id,league:x.league||'',players:Array.isArray(x.players)?x.players:[],photos:[],order:Number.isFinite(x.order)?x.order:0});else if(x.type==='photo'&&x.teamId&&x.data)photos.push(x)});
+  snap.forEach(doc=>{const x=doc.data()||{};if(x.type==='team'&&x.id)teams.push({id:x.id,name:x.name||x.id,league:x.league||'',players:Array.isArray(x.players)?x.players:[],photos:[],order:Number.isFinite(x.order)?x.order:0});else if(x.type==='photo'&&x.teamId&&x.data)photos.push(x);else if(x.type==='spielerfoto'&&x.name&&x.data)ecwSpielerFotoMerken(x)});
   if(!teams.length)return null;
   teams.sort((a,b)=>a.order-b.order);
   photos.sort((a,b)=>(a.index||0)-(b.index||0));
@@ -2781,7 +2785,12 @@ function renderTeamDetail(){
   document.getElementById('tdTitle').textContent=t.name;
   document.getElementById('tdLeague').textContent=t.league||'';
   const pl=document.getElementById('tdPlayers');
-  pl.innerHTML=(t.players&&t.players.length)?t.players.map(n=>'<div class="team-player">'+esc(n)+'</div>').join(''):'<div class="small">Noch keine Spieler eingetragen.</div>';
+  // V3.1.256: Spielerfotos (aus Mitgliederverwaltung › Mannschaften übernommen)
+  const mitFoto=(t.players||[]).some(n=>ecwSpielerFoto(n));
+  pl.classList.toggle('team-players-fotos',mitFoto);
+  pl.innerHTML=(t.players&&t.players.length)?t.players.map(n=>{const f=ecwSpielerFoto(n);
+    return mitFoto?'<div class="team-player team-player-karte">'+(f?'<img src="'+f+'" alt="" onclick="teamZoom(this.src)">':'<span class="team-player-ohne">'+esc(String(n).trim().split(/\s+/).map(w=>w[0]||'').join('').slice(0,2).toUpperCase())+'</span>')+'<span>'+esc(n)+'</span></div>'
+      :'<div class="team-player">'+esc(n)+'</div>';}).join(''):'<div class="small">Noch keine Spieler eingetragen.</div>';
   const ph=document.getElementById('tdPhotos');ph.innerHTML='';
   const visiblePhotos=(t.photos||[]).filter(p=>p&&p.data);
   ph.className='team-photos count-'+Math.min(6,visiblePhotos.length);

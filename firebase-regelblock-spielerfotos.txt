@@ -1,0 +1,20 @@
+// Spielerfotos (Mitgliederverwaltung › Admin › Mannschaften) – V3.1.256
+// In die vorhandenen Firestore-Regeln unter match /databases/{database}/documents einfügen.
+    // ============================================================
+    // Spielerfotos – Mitgliederverwaltung › Admin › Mannschaften – V3.1.256
+    // Ein Dokument je Spielerpass (spielerFotos/{Pass-ID}), nicht öffentlich.
+    // Lesen/Schreiben: Administratoren und Recht „Mitgliederverwaltung“ (mv), nie das Whiteboard.
+    // Für die Mannschaftsanzeige werden Fotos bewusst nach teams/spielerfoto_… übernommen (öffentlich).
+    // ============================================================
+    match /spielerFotos/{id} {
+      allow read, delete: if canEdit('mv') && !isWhiteboard();
+      allow create, update: if canEdit('mv') && !isWhiteboard()
+        && id.matches('^[A-Za-z0-9_-]{1,60}$')
+        && request.resource.data.keys().hasOnly(['data', 'name', 'geaendert', 'von'])
+        && request.resource.data.data is string
+        && request.resource.data.data.size() <= 250000
+        && request.resource.data.data.matches('^data:image/jpeg;base64,.*')
+        && request.resource.data.name is string && request.resource.data.name.size() <= 120
+        && request.resource.data.geaendert is string
+        && request.resource.data.von == request.auth.uid;
+    }

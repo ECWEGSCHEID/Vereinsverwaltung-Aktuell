@@ -733,7 +733,7 @@ function admin(){
   <button class="btn" data-at="sponsors" onclick="adminSection('sponsors')">Sponsoren</button>
   <button class="btn" data-at="members" onclick="adminEmbed('members')">Mitglieder bearbeiten</button>
   <button class="btn" data-at="passes" onclick="adminEmbed('passes')">Spielerpässe bearbeiten</button>
-  <button class="btn" data-at="championships" onclick="adminSection('championships')">Meisterschaften</button>
+  <button class="btn" data-at="championships" onclick="adminSection('championships')">Mannschaften</button>
  </div>
  <div id="adminSectionChampionships" class="adminSection" style="display:none"></div>
  <div id="adminSectionSettings" class="adminSection"></div>
@@ -1386,23 +1386,23 @@ function exitedRender(){
 }
 window.exitedOpen=exitedOpen;window.exitedClose=exitedClose;window.exitedRender=exitedRender;
 
-/* V3.1.256: Meisterschaften – Spieler aus den Spielerpässen mit Passgruppe und aktueller Mannschaft */
+/* V3.1.256: Mannschaften – Spieler aus den Spielerpässen mit Passgruppe und aktueller Mannschaft */
 function meisterRender(){
  const box=$("adminSectionChampionships");if(!box)return;
  const passes=(S.passes||[]).slice();
  const teams=[...new Set(passes.map(p=>String(p.mannschaft||"").trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b,"de"));
  const alt={g:$("msGruppe")?.value||"",t:$("msTeam")?.value||"",q:$("msQ")?.value||"",s:$("msSort")?.value||"name"};
- box.innerHTML=`<div class="card"><h3>Meisterschaften</h3><p class="smallnote">Spieler aus „Spielerpässe“. In der Spalte Mannschaft eintragen, in welcher Mannschaft der Spieler momentan spielt – wird beim Verlassen des Feldes gespeichert.</p>
+ box.innerHTML=`<div class="card"><h3>Mannschaften</h3><p class="smallnote">Spieler aus „Spielerpässe“. In der Spalte Mannschaft eintragen, in welcher Mannschaft der Spieler momentan spielt – wird beim Verlassen des Feldes gespeichert. Über „Foto“ ein Spielerfoto hinzufügen. Mit Filter „Mannschaft“ kann die Mannschaft samt Fotos in die Mannschaftsanzeige der Startseite übernommen werden.</p>
  <div style="display:flex;gap:10px;flex-wrap:wrap;margin:10px 0">
   <div class="field"><label>Passgruppe</label><select id="msGruppe" onchange="meisterListe()"><option value="">Alle</option>${PASS_GROUPS.map(g=>`<option>${esc(g)}</option>`).join("")}</select></div>
   <div class="field"><label>Mannschaft</label><select id="msTeam" onchange="meisterListe()"><option value="">Alle</option><option value="-">ohne Mannschaft</option>${teams.map(t=>`<option>${esc(t)}</option>`).join("")}</select></div>
   <div class="field"><label>Sortieren nach</label><select id="msSort" onchange="meisterListe()"><option value="name">Name</option><option value="team">Mannschaft</option><option value="group">Passgruppe</option></select></div>
   <div class="field"><label>Suche</label><input id="msQ" oninput="meisterListe()" placeholder="Name …"></div>
- </div><div id="msSumme" class="smallnote"></div>
+ </div><div id="msUebernahme"></div><div id="msSumme" class="smallnote"></div>
  <datalist id="msTeams">${teams.map(t=>`<option value="${esc(t)}">`).join("")}</datalist>
- <div class="tablewrap"><table class="table" style="min-width:0"><thead><tr><th>Nr.</th><th>Name</th><th>Passgruppe</th><th>Mannschaft</th></tr></thead><tbody id="msBody"></tbody></table></div></div>`;
+ <div class="tablewrap"><table class="table" style="min-width:0"><thead><tr><th>Nr.</th><th>Foto</th><th>Name</th><th>Passgruppe</th><th>Mannschaft</th></tr></thead><tbody id="msBody"></tbody></table></div><input type="file" id="msFotoDatei" accept="image/*" style="display:none" onchange="meisterFotoDatei(this)"></div>`;
  $("msGruppe").value=alt.g;$("msTeam").value=teams.includes(alt.t)||alt.t==="-"?alt.t:"";$("msQ").value=alt.q;$("msSort").value=alt.s;
- meisterListe();
+ meisterListe();meisterFotosLaden();
 }
 function meisterListe(){
  const g=$("msGruppe").value,t=$("msTeam").value,q=($("msQ").value||"").toLowerCase(),sort=$("msSort").value;
@@ -1411,7 +1411,8 @@ function meisterListe(){
  let a=(S.passes||[]).filter(p=>(!g||passGroups(p).includes(g))&&(!t||(t==="-"?!String(p.mannschaft||"").trim():String(p.mannschaft||"").trim()===t))&&(!q||name(p).toLowerCase().includes(q)));
  const cmp={name:nm,team:(x,y)=>{const a1=String(x.mannschaft||"").trim(),b1=String(y.mannschaft||"").trim();return (!a1)-(!b1)||a1.localeCompare(b1,"de")||nm(x,y)},group:(x,y)=>passGroups(x).join(",").localeCompare(passGroups(y).join(","),"de")||nm(x,y)}[sort]||nm;
  a.sort(cmp);
- $("msBody").innerHTML=a.map((p,i)=>`<tr><td>${i+1}</td><td>${esc(name(p))}</td><td>${esc(passGroups(p).join(", "))}</td><td><input list="msTeams" value="${esc(p.mannschaft||"")}" placeholder="–" style="min-width:180px" onchange="meisterSetzen(${esc(JSON.stringify(String(p.id)))},this.value)"></td></tr>`).join("")||'<tr><td colspan="4">Keine Spieler</td></tr>';
+ $("msBody").innerHTML=a.map((p,i)=>`<tr><td>${i+1}</td><td style="white-space:nowrap">${meisterFotoZelle(p)}</td><td>${esc(name(p))}</td><td>${esc(passGroups(p).join(", "))}</td><td><input list="msTeams" value="${esc(p.mannschaft||"")}" placeholder="–" style="min-width:180px" onchange="meisterSetzen(${esc(JSON.stringify(String(p.id)))},this.value)"></td></tr>`).join("")||'<tr><td colspan="5">Keine Spieler</td></tr>';
+ meisterUebernahmeZeigen(t);
  const proTeam={};a.forEach(p=>{const k=String(p.mannschaft||"").trim()||"ohne Mannschaft";proTeam[k]=(proTeam[k]||0)+1;});
  $("msSumme").textContent=`${a.length} Spieler · `+Object.entries(proTeam).sort((x,y)=>x[0].localeCompare(y[0],"de")).map(([k,v])=>`${k}: ${v}`).join(" · ");
 }
@@ -1428,3 +1429,80 @@ function meisterSetzen(id,wert){
  const ts=$("msTeam");if(ts){const alt=ts.value;ts.innerHTML='<option value="">Alle</option><option value="-">ohne Mannschaft</option>'+neu.map(t=>`<option>${esc(t)}</option>`).join("");ts.value=neu.includes(alt)||alt==="-"?alt:"";}
 }
 window.meisterRender=meisterRender;window.meisterListe=meisterListe;window.meisterSetzen=meisterSetzen;
+
+/* Spielerfotos: Firestore spielerFotos/{Pass-ID} (nur Mitgliederverwaltung). Übernahme in die
+   Mannschaftsanzeige: teams/team_<id>.players und öffentliche Dokumente teams/spielerfoto_<Kennung>. */
+let msFotos=null,msFotoZiel=null;
+const msDb=()=>window.parent?.firestoreDb;
+const msWert=v=>window.parent.JSON.parse(JSON.stringify(v));
+function meisterFotoZelle(p){
+ const d=msFotos&&msFotos[String(p.id)];
+ const id=esc(JSON.stringify(String(p.id)));
+ return (d?`<img src="${d}" alt="" style="width:36px;height:46px;object-fit:cover;border-radius:5px;vertical-align:middle;margin-right:6px">`:"")
+  +`<button class="btn" style="padding:3px 8px" onclick="meisterFotoWaehlen(${id})">${d?"Ändern":"Foto"}</button>`
+  +(d?` <button class="btn" style="padding:3px 8px" title="Foto löschen" onclick="meisterFotoLoeschen(${id})">✕</button>`:"");
+}
+async function meisterFotosLaden(){
+ if(msFotos)return;
+ try{const snap=await msDb().collection("spielerFotos").get();msFotos={};snap.forEach(d=>{const x=d.data()||{};if(x.data)msFotos[d.id]=x.data;});meisterListe();}
+ catch(e){msFotos=null;const z=$("msSumme");if(z)z.textContent="Spielerfotos konnten nicht geladen werden ("+(e.code||e.message)+"). Firebase-Regeln für spielerFotos veröffentlicht?";}
+}
+function meisterFotoWaehlen(id){if(!ensureAdmin())return;msFotoZiel=id;const f=$("msFotoDatei");f.value="";f.click();}
+function meisterBildVerkleinern(file){return new Promise((ok,err)=>{const img=new Image(),url=URL.createObjectURL(file);img.onload=()=>{
+ // Hochformat 3:4, mittig zugeschnitten, 360×480
+ const W=360,H=480,r=Math.max(W/img.width,H/img.height),w=img.width*r,h=img.height*r,c=document.createElement("canvas");c.width=W;c.height=H;
+ const g=c.getContext("2d");g.fillStyle="#fff";g.fillRect(0,0,W,H);g.drawImage(img,(W-w)/2,(H-h)/2,w,h);URL.revokeObjectURL(url);
+ let q=.85,d=c.toDataURL("image/jpeg",q);while(d.length>180000&&q>.4){q-=.1;d=c.toDataURL("image/jpeg",q);}ok(d);};
+ img.onerror=()=>{URL.revokeObjectURL(url);err(new Error("Bild konnte nicht gelesen werden."));};img.src=url;});}
+async function meisterFotoDatei(input){
+ const file=input.files&&input.files[0],id=msFotoZiel;if(!file||!id)return;
+ const p=(S.passes||[]).find(x=>String(x.id)===String(id));if(!p)return;
+ try{
+  const data=await meisterBildVerkleinern(file);
+  await msDb().collection("spielerFotos").doc(String(id)).set(msWert({data,name:`${p.lastName||""} ${p.firstName||""}`.trim(),geaendert:new Date().toISOString(),von:window.parent.firebaseAuthUser?.uid||""}));
+  msFotos=msFotos||{};msFotos[String(id)]=data;meisterListe();
+ }catch(e){alert("Foto konnte nicht gespeichert werden: "+(e.code==="permission-denied"?"keine Berechtigung (Firebase-Regeln für spielerFotos)":(e.message||e)));}
+}
+async function meisterFotoLoeschen(id){
+ if(!ensureAdmin()||!confirm("Spielerfoto löschen?"))return;
+ try{await msDb().collection("spielerFotos").doc(String(id)).delete();delete msFotos[String(id)];meisterListe();}
+ catch(e){alert("Foto konnte nicht gelöscht werden: "+(e.message||e));}
+}
+let msTeamsCache=null;
+async function meisterUebernahmeZeigen(team){
+ const box=$("msUebernahme");if(!box)return;
+ if(!team||team==="-"){box.innerHTML="";return;}
+ if(box.dataset.team===team&&box.innerHTML)return;
+ box.dataset.team=team;
+ box.innerHTML=`<div style="margin:6px 0 10px;padding:10px;border:1px solid #ffffff40;border-radius:8px">Mannschaftsanzeige: <select id="msZiel"><option value="">wird geladen …</option></select> <button class="btn primary" id="msUebernehmen" onclick="meisterUebernehmen()">„${esc(team)}“ mit Fotos übernehmen</button><div id="msUebStatus" class="smallnote"></div></div>`;
+ try{
+  if(!msTeamsCache){const snap=await msDb().collection("teams").where("type","==","team").get();msTeamsCache=[];snap.forEach(d=>{const x=d.data()||{};if(x.id)msTeamsCache.push({id:x.id,name:x.name||x.id,order:x.order||0});});msTeamsCache.sort((a,b)=>a.order-b.order);}
+  const sel=$("msZiel");if(!sel)return;
+  sel.innerHTML='<option value="">– Mannschaft der Startseite wählen –</option>'+msTeamsCache.map(t=>`<option value="${esc(t.id)}">${esc(t.name)}</option>`).join("");
+  const gleich=msTeamsCache.find(t=>t.name.trim().toLowerCase()===team.trim().toLowerCase());if(gleich)sel.value=gleich.id;
+ }catch(e){const st=$("msUebStatus");if(st)st.textContent="Mannschaften der Startseite konnten nicht geladen werden: "+(e.message||e);}
+}
+async function meisterSchluessel(name){const b=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(String(name).trim().replace(/\s+/g," ").toLowerCase()));return [...new Uint8Array(b)].slice(0,12).map(x=>x.toString(16).padStart(2,"0")).join("");}
+async function meisterUebernehmen(){
+ if(!ensureAdmin())return;
+ const team=$("msTeam").value,zielId=$("msZiel")?.value,st=$("msUebStatus");
+ const ziel=(msTeamsCache||[]).find(t=>t.id===zielId);if(!ziel)return alert("Bitte die Mannschaft der Startseite wählen.");
+ const spieler=(S.passes||[]).filter(p=>String(p.mannschaft||"").trim()===team).sort((x,y)=>`${x.lastName} ${x.firstName}`.localeCompare(`${y.lastName} ${y.firstName}`,"de"));
+ if(!spieler.length)return alert("Keine Spieler in dieser Mannschaft.");
+ const namen=spieler.map(p=>`${p.firstName||""} ${p.lastName||""}`.trim());
+ const mitFoto=spieler.filter(p=>msFotos&&msFotos[String(p.id)]);
+ if(!confirm(`In der Mannschaftsanzeige „${ziel.name}“ die Spielerliste ersetzen?\n\n${namen.join("\n")}\n\n${mitFoto.length} Spielerfoto(s) werden öffentlich angezeigt.`))return;
+ const btn=$("msUebernehmen");if(btn)btn.disabled=true;st.textContent="Wird übernommen …";
+ try{
+  const db=msDb();
+  await db.collection("teams").doc("team_"+ziel.id).update(msWert({players:namen,updatedAt:new Date().toISOString()}));
+  for(const p of mitFoto){
+   const n=`${p.firstName||""} ${p.lastName||""}`.trim();
+   await db.collection("teams").doc("spielerfoto_"+await meisterSchluessel(n)).set(msWert({type:"spielerfoto",name:n,data:msFotos[String(p.id)],updatedAt:new Date().toISOString()}));
+  }
+  st.textContent=`Übernommen: ${namen.length} Spieler, ${mitFoto.length} Foto(s) in „${ziel.name}“.`;
+ }catch(e){st.textContent="Übernahme fehlgeschlagen: "+(e.code==="permission-denied"?"keine Berechtigung für Mannschaften":(e.message||e));}
+ finally{if(btn)btn.disabled=false;}
+}
+Object.assign(window,{meisterFotoWaehlen,meisterFotoDatei,meisterFotoLoeschen,meisterUebernehmen});
+
