@@ -823,7 +823,7 @@ function currentCalendar(){let y=new Date().getFullYear();$("cy").value=y;calend
 function importMemberFile(file){
  if(!file)return;
  let r=new FileReader();r.onload=()=>{
-  let lines=r.result.replace(/^\uFEFF/,"").split(/\r?\n/).filter(x=>x.trim());if(lines.length<2)return alert("Keine Daten gefunden.");
+  let lines=r.result.replace(/^\uFEFF/,"").split(/\r?\n/).filter(x=>x.trim());{const k=lines.findIndex(x=>/(^|[;,"])\s*nachname\s*("|[;,]|$)/i.test(x));if(k>0)lines.splice(0,k);}if(lines.length<2)return alert("Keine Daten gefunden.");
   let sep=lines[0].includes(";")?";":",";let h=lines[0].split(sep).map(x=>x.replace(/^"|"$/g,"").trim().toLowerCase());
   let val=(p,names)=>{for(let n of names){let i=h.indexOf(n);if(i>=0)return p[i]?.replace(/^"|"$/g,"").trim()||""}return""};
   let added=0,updated=0;
@@ -831,7 +831,7 @@ function importMemberFile(file){
    if(!last&&!first&&!nr) return;
    let m=S.members.find(x=>nr&&String(x.id)===String(nr)||(last&&first&&String(x.lastName||"").toLowerCase()===last.toLowerCase()&&String(x.firstName||"").toLowerCase()===first.toLowerCase()));
    if(!m){m={id:Math.max(0,...S.members.map(x=>+x.id))+1};S.members.push(m);added++}else updated++;
-   m.lastName=last||m.lastName||"";m.firstName=first||m.firstName||"";m.birthDate=val(p,["geburtsdatum","birthdate"])||m.birthDate||"";m.memberSince=val(p,["mitglied seit","mitgliedseit","membersince"])||m.memberSince||"";m.address=val(p,["adresse"])||m.address||"";m.country=val(p,["land"])||m.country||"";m.zip=val(p,["plz"])||m.zip||"";m.city=val(p,["ort","stadt"])||m.city||"";m.phoneMobile=val(p,["mobil","handy"])||m.phoneMobile||"";m.phoneFixed=val(p,["festnetz"])||m.phoneFixed||"";m.email=val(p,["email","e-mail"])||m.email||"";});
+   m.lastName=last||m.lastName||"";m.firstName=first||m.firstName||"";m.birthDate=mvIsoDatum(val(p,["geburtsdatum","birthdate"]))||m.birthDate||"";m.memberSince=val(p,["mitglied seit","mitgliedseit","membersince"])||m.memberSince||"";m.address=val(p,["adresse"])||m.address||"";m.country=val(p,["land"])||m.country||"";m.zip=val(p,["plz"])||m.zip||"";m.city=val(p,["ort","stadt"])||m.city||"";m.phoneMobile=val(p,["mobil","handy"])||m.phoneMobile||"";m.phoneFixed=val(p,["festnetz"])||m.phoneFixed||"";m.email=val(p,["email","e-mail"])||m.email||"";});
   S.members=S.members.filter(m=>m&&[m.lastName,m.firstName,m.birthDate,m.memberSince,m.address,m.zip,m.city,m.phoneMobile,m.phoneFixed,m.email,m.accountHolder,m.iban,m.bic,m.bank,m.notes].some(v=>String(v??"").trim()!==""));
   S.members.forEach(normalizePaymentMethod);
   save();renderM();dashboard();alert(`${added} neue Mitglieder, ${updated} vorhandene Mitglieder aktualisiert.`);
@@ -843,7 +843,7 @@ let memberCompareRows=[];
 function memberCompareFileLoad(file){
  if(!file||!ensureAdmin())return;
  const r=new FileReader();r.onload=()=>{
-  const lines=r.result.replace(/^﻿/,"").split(/\r?\n/).filter(x=>x.trim());if(lines.length<2)return alert("Keine Daten gefunden.");
+  const lines=r.result.replace(/^﻿/,"").split(/\r?\n/).filter(x=>x.trim());{const k=lines.findIndex(x=>/(^|[;,"])\s*nachname\s*("|[;,]|$)/i.test(x));if(k>0)lines.splice(0,k);}if(lines.length<2)return alert("Keine Daten gefunden.");
   const sep=lines[0].includes(";")?";":",";const h=lines[0].split(sep).map(x=>x.replace(/^"|"$/g,"").trim().toLowerCase());
   const val=(p,names)=>{for(const n of names){const i=h.indexOf(n);if(i>=0)return (p[i]||"").replace(/^"|"$/g,"").trim()}return""};
   const norm=v=>String(v||"").trim().toLowerCase().replace(/\s+/g," ");
@@ -851,7 +851,7 @@ function memberCompareFileLoad(file){
   memberCompareRows=lines.slice(1).map((line,idx)=>{
    const p=line.split(sep),nr=val(p,["id","nr","mitgliedsnummer"]),last=val(p,["nachname","name"]),first=val(p,["vorname"]);
    if(!last&&!first&&!nr)return null;
-   const data={lastName:last,firstName:first};MC_FIELDS.forEach(([k,,n])=>data[k]=val(p,n));
+   const data={lastName:last,firstName:first};MC_FIELDS.forEach(([k,,n])=>data[k]=val(p,n));data.birthDate=mvIsoDatum(data.birthDate);
    const key=norm(last)+"|"+norm(first);
    const byNr=nr?S.members.filter(x=>String(x.id)===String(nr)):[];
    const byName=S.members.filter(x=>norm(x.lastName)===norm(last)&&norm(x.firstName)===norm(first));
@@ -1229,11 +1229,22 @@ function exportContributionExempt(){
   ]);
   downloadCsv("EC_Wegscheid_Beitragsbefreite_Mitglieder.csv",headers,rows);
 }
+// V3.1.256: 28.11.1977 / 28/11/1977 → 1977-11-28 (Import der eigenen Exportdatei)
+function mvIsoDatum(v){const t=String(v||"").trim(),x=t.match(/^(\d{1,2})[./](\d{1,2})[./](\d{4})$/);return x?`${x[3]}-${x[2].padStart(2,"0")}-${x[1].padStart(2,"0")}`:t;}
 function csv(){
   if(!U.export)return alert("Keine Berechtigung für den Mitglieder-Export.");
-  let c=["id","lastName","firstName","birthDate","memberSince","address","country","zip","city","phoneMobile","phoneFixed","email","accountHolder","iban","bic","bank","notes","exitType","exitDate"];
+  // V3.1.256: deutsche Überschriften, gleiche Spalten, Reihenfolge und Datumsformat wie die Mitgliederliste.
+  // „Lfd. Nr.“ ist nur eine Zählung (wird beim Import nicht als Mitgliedsnummer gelesen).
+  const labels=memberDisplayLabels(),skip=new Set(['exitType','exitDate']);
+  const keys=memberDisplayOrder().filter(k=>labels[k]&&!skip.has(k)&&memberFieldVisible(k)&&(!memberSensitiveFields.has(k)||U?.bank));
+  const aktiv=(S.members||[]).filter(m=>m.exitType!=="departed"&&m.exitType!=="deceased")
+    .sort((x,y)=>(x.lastName||"").localeCompare(y.lastName||"","de")||(x.firstName||"").localeCompare(y.firstName||"","de"));
+  const wert=(m,k)=>k==="countryCode"?memberCountryCode(m.country):["birthDate"].includes(k)?fd(m[k]):(m[k]??"");
+  const withExempt=aktiv.some(m=>contributionExemptUntil(m));
+  const head=["Lfd. Nr.",...keys.map(k=>labels[k]),...(withExempt?["Beitragsbefreit bis"]:[])];
   let now=new Date(),year=now.getFullYear(),exportDate=fmtDate(now);
-  let rows=[[`Kalenderjahr ${year}`],[`Exportdatum: ${exportDate}`],[],c,...S.members.map(m=>c.map(k=>m[k]))];
+  let rows=[[`Kalenderjahr ${year}`],[`Exportdatum: ${exportDate}`],[`Aktive Mitglieder: ${aktiv.length}`],[],head,
+    ...aktiv.map((m,i)=>[i+1,...keys.map(k=>wert(m,k)),...(withExempt?[fd(contributionExemptUntil(m))]:[])])];
   let csvText="\ufeff"+rows.map(r=>r.map(csvCell).join(";")).join("\r\n");
   let a=document.createElement("a");
   a.href=URL.createObjectURL(new Blob([csvText],{type:"text/csv;charset=utf-8"}));
