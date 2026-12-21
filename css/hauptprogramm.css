@@ -2449,3 +2449,6 @@ body.ecw-zl-unten #ecwZurueck{bottom:12px}
 .team-sf-bild{position:relative}
 /* V3.1.263: Menüzeilen, deren Knöpfe alle ausgeblendet sind (z. B. Kassenprüfung), keinen Abstand mehr erzeugen lassen */
 .row:has(>[hidden]):not(:has(>:not([hidden]))){display:none!important}
+.team-sf-bild{cursor:grab;touch-action:none}
+.team-sf-zieht{position:relative;z-index:50;opacity:.85;box-shadow:0 8px 24px rgba(0,0,0,.6);transition:none}
+.team-sf-ziel{outline:3px dashed #fff;outline-offset:2px}

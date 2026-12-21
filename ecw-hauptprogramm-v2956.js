@@ -2814,7 +2814,7 @@ function teamSpielerFotosAdmin(t,i){
   const pl=t.players||[];if(!pl.length)return '';
   return '<label>Spielerfotos (Reihenfolge wie die Spielerliste)</label><div class="thumb-grid team-spielerfotos-admin">'
     +pl.map((n,j)=>{const f=ecwSpielerFoto(n),nm=teamSpielerName(n);
-      return '<div class="thumb" title="'+esc(nm)+'"><div class="team-sf-bild"><img src="'+esc(f||'assets/spieler-platzhalter.jpg')+'" alt=""'+(f?'':' style="opacity:.55"')+'>'
+      return '<div class="thumb" data-sf-team="'+i+'" data-sf="'+j+'" title="'+esc(nm)+'"><div class="team-sf-bild" onpointerdown="teamSfZiehenStart(event,'+i+','+j+')"><img draggable="false" src="'+esc(f||'assets/spieler-platzhalter.jpg')+'" alt=""'+(f?'':' style="opacity:.55"')+'>'
         +(f?'<button title="Spielerfoto löschen" onclick="teamSpielerFotoLoeschen('+i+','+j+')">✕</button>'
             +'<button class="rot" title="Links drehen" onclick="teamSpielerFotoDrehen('+i+','+j+',-1)">↺</button>'
             +'<button class="crop-btn" title="Zuschneiden" onclick="teamSpielerFotoZuschneiden('+i+','+j+')">✂</button>'
@@ -2855,6 +2855,41 @@ async function teamSpielerFotoDrehen(i,j,dir){
     g.translate(c.width/2,c.height/2);g.rotate(dir*Math.PI/2);g.drawImage(im,-im.naturalWidth/2,-im.naturalHeight/2);
     await teamSpielerFotoSpeichern(nm,c);renderTeamsAdmin();}
   catch(e){showToast('Foto konnte nicht gedreht werden: '+(e?.message||e),6000);}
+}
+// V3.1.264: Spielerfoto mit der Maus / dem Finger auf einen anderen Platz ziehen (tauscht die Spieler in der Liste)
+let teamSfZug=null;
+function teamSfZiehenStart(e,i,j){
+  if(e.button>0||e.target.closest('button'))return;
+  const el=e.currentTarget.closest('.thumb');if(!el)return;
+  e.preventDefault();
+  teamSfZug={i,j,el,x:e.clientX,y:e.clientY,aktiv:false};
+  document.addEventListener('pointermove',teamSfZiehenBewegen);
+  document.addEventListener('pointerup',teamSfZiehenEnde,{once:true});
+  document.addEventListener('pointercancel',teamSfZiehenAbbruch,{once:true});
+}
+function teamSfZiel(x,y){const z=document.elementFromPoint(x,y)?.closest('.team-spielerfotos-admin .thumb');return z&&z.dataset.sfTeam===String(teamSfZug?.i)?z:null;}
+function teamSfZiehenBewegen(e){
+  const z=teamSfZug;if(!z)return;
+  if(!z.aktiv&&Math.hypot(e.clientX-z.x,e.clientY-z.y)<8)return;
+  z.aktiv=true;z.el.classList.add('team-sf-zieht');
+  z.el.style.transform='translate('+(e.clientX-z.x)+'px,'+(e.clientY-z.y)+'px)';
+  document.querySelectorAll('.team-sf-ziel').forEach(x=>x.classList.remove('team-sf-ziel'));
+  z.el.style.pointerEvents='none';const ziel=teamSfZiel(e.clientX,e.clientY);z.el.style.pointerEvents='';
+  if(ziel&&ziel!==z.el)ziel.classList.add('team-sf-ziel');
+}
+function teamSfAufraeumen(){
+  document.removeEventListener('pointermove',teamSfZiehenBewegen);
+  document.querySelectorAll('.team-sf-ziel').forEach(x=>x.classList.remove('team-sf-ziel'));
+  if(teamSfZug){teamSfZug.el.classList.remove('team-sf-zieht');teamSfZug.el.style.transform='';}
+}
+function teamSfZiehenAbbruch(){teamSfAufraeumen();teamSfZug=null;}
+function teamSfZiehenEnde(e){
+  const z=teamSfZug;teamSfAufraeumen();teamSfZug=null;if(!z||!z.aktiv)return;
+  z.el.style.pointerEvents='none';const ziel=teamSfZiel(e.clientX,e.clientY);z.el.style.pointerEvents='';
+  if(!ziel)return;const k=+ziel.dataset.sf;if(k===z.j)return;
+  const t=teamsData[z.i];if(!t)return;
+  const [sp]=t.players.splice(z.j,1);t.players.splice(k,0,sp);
+  teamsPersist();renderTeamsAdmin();showToast('Reihenfolge geändert – bitte noch „Speichern“ klicken',4000);
 }
 function teamSpielerVerschieben(i,j,d){
   const t=teamsData[i],k=j+d;if(!t||k<0||k>=t.players.length)return;
