@@ -1471,7 +1471,7 @@ function meisterFotoZelle(p){
  const id=esc(JSON.stringify(String(p.id)));
  return `<img src="${d||"assets/spieler-platzhalter.jpg"}" alt="" style="width:36px;height:46px;object-fit:cover;border-radius:5px;vertical-align:middle;margin-right:6px${d?"":";opacity:.6"}">`
   +`<button class="btn" style="padding:3px 8px" onclick="meisterFotoWaehlen(${id})">${d?"Ändern":"Foto"}</button>`
-  +(d?` <button class="btn" style="padding:3px 8px" title="Ausschnitt verschieben/vergrößern" onclick="meisterFotoAusschnitt(${id})">⤢</button> <button class="btn" style="padding:3px 8px" title="Foto löschen" onclick="meisterFotoLoeschen(${id})">✕</button>`:"");
+  +(d?` <button class="btn" style="padding:3px 8px" title="Foto löschen" onclick="meisterFotoLoeschen(${id})">✕</button>`:"");
 }
 async function meisterFotosLaden(){
  if(msFotos)return;
@@ -1479,17 +1479,17 @@ async function meisterFotosLaden(){
  catch(e){msFotos=null;const z=$("msSumme");if(z)z.textContent="Spielerfotos konnten nicht geladen werden ("+(e.code||e.message)+"). Firebase-Regeln für spielerFotos veröffentlicht?";}
 }
 function meisterFotoWaehlen(id){if(!ensureAdmin())return;msFotoZiel=id;const f=$("msFotoDatei");f.value="";f.click();}
+// V3.1.267: Original-Seitenverhältnis behalten (nichts abschneiden), nur verkleinern (längste Seite 1000 px)
 function meisterBildVerkleinern(file){return new Promise((ok,err)=>{const img=new Image(),url=URL.createObjectURL(file);img.onload=()=>{
- // Hochformat 3:4, mittig zugeschnitten, 360×480
- const W=360,H=480,r=Math.max(W/img.width,H/img.height),w=img.width*r,h=img.height*r,c=document.createElement("canvas");c.width=W;c.height=H;
- const g=c.getContext("2d");g.fillStyle="#fff";g.fillRect(0,0,W,H);g.drawImage(img,(W-w)/2,(H-h)/2,w,h);URL.revokeObjectURL(url);
- let q=.85,d=c.toDataURL("image/jpeg",q);while(d.length>180000&&q>.4){q-=.1;d=c.toDataURL("image/jpeg",q);}ok(d);};
+ const sc=Math.min(1,1000/Math.max(img.width,img.height)),c=document.createElement("canvas");c.width=Math.round(img.width*sc);c.height=Math.round(img.height*sc);
+ const g=c.getContext("2d");g.fillStyle="#fff";g.fillRect(0,0,c.width,c.height);g.imageSmoothingQuality="high";g.drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(url);
+ let q=.92,d=c.toDataURL("image/jpeg",q);while(d.length>240000&&q>.45){q-=.05;d=c.toDataURL("image/jpeg",q);}ok(d);};
  img.onerror=()=>{URL.revokeObjectURL(url);err(new Error("Bild konnte nicht gelesen werden."));};img.src=url;});}
 async function meisterFotoDatei(input){
  const file=input.files&&input.files[0],id=msFotoZiel;if(!file||!id)return;
  const p=(S.passes||[]).find(x=>String(x.id)===String(id));if(!p)return;
  try{
-  const data=window.ecwBildAusschnitt?await window.ecwBildAusschnitt(file,'Ausschnitt für '+`${p.firstName||""} ${p.lastName||""}`.trim()):await meisterBildVerkleinern(file);if(!data)return;
+  const data=await meisterBildVerkleinern(file);
   await msDb().collection("spielerFotos").doc(String(id)).set(msWert({data,name:`${p.lastName||""} ${p.firstName||""}`.trim(),geaendert:new Date().toISOString(),von:window.parent.firebaseAuthUser?.uid||""}));
   msFotos=msFotos||{};msFotos[String(id)]=data;meisterListe();
  }catch(e){alert("Foto konnte nicht gespeichert werden: "+(e.code==="permission-denied"?"keine Berechtigung (Firebase-Regeln für spielerFotos)":(e.message||e)));}
