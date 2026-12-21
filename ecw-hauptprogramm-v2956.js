@@ -2935,8 +2935,45 @@ async function teamSpielerFotoLoeschen(i,j){
     delete ecwSpielerFotos[nm.replace(/\s+/g,' ').toLowerCase()];renderTeamsAdmin();showToast('Spielerfoto gelöscht.');
   }catch(e){showToast('Spielerfoto konnte nicht gelöscht werden: '+(e?.message||e),6000);}
 }
+// V3.1.271: Mannschaftsführer, Stellvertreter und Spieler aus den Spielerpässen direkt hier (statt Mitgliederverwaltung)
+let teamPassListe=null;
+async function teamPassListeLaden(){
+  if(teamPassListe)return teamPassListe;
+  try{const d=await firestoreDb.collection('ecw').doc('publicMembers').get();const x=d.exists?d.data():{};
+    teamPassListe=(Array.isArray(x.passes)?x.passes:[]).map(p=>({name:(String(p.firstName||'')+' '+String(p.lastName||'')).trim(),
+      gruppe:(Array.isArray(p.passportGroups)?p.passportGroups:String(p.passportGroup||'').split(/[,;|]+/)).map(g=>String(g).trim().replace(/^Jugend\s+/i,'')).filter(Boolean).join(', ')}))
+      .filter(p=>p.name).sort((a,b)=>a.name.split(' ').slice(-1)[0].localeCompare(b.name.split(' ').slice(-1)[0],'de')||a.name.localeCompare(b.name,'de'));
+  }catch(e){console.warn('Spielerpässe',e);teamPassListe=[];}
+  return teamPassListe;
+}
+function teamRolle(n){const m=String(n||'').match(/\((Mannschaftsführer|Stellvertreter)\)\s*$/);return m?m[1]:'';}
+function teamRollenAdmin(t,i){
+  const pl=(t.players||[]).map(teamSpielerName),mf=(t.players||[]).find(n=>teamRolle(n)==='Mannschaftsführer'),st=(t.players||[]).find(n=>teamRolle(n)==='Stellvertreter');
+  const opt=(sel)=>'<option value="">– keiner –</option>'+pl.map(n=>'<option'+(sel&&teamSpielerName(sel)===n?' selected':'')+'>'+esc(n)+'</option>').join('');
+  const vorhanden=new Set(pl.map(n=>n.toLowerCase()));
+  const pass=(teamPassListe||[]).filter(p=>!vorhanden.has(p.name.toLowerCase()));
+  return '<div class="row" style="align-items:flex-end;flex-wrap:wrap">'
+    +'<div style="flex:1;min-width:180px"><label>Mannschaftsführer</label><select onchange="teamRolleSetzen('+i+',\'Mannschaftsführer\',this.value)">'+opt(mf)+'</select></div>'
+    +'<div style="flex:1;min-width:180px"><label>Stellvertreter</label><select onchange="teamRolleSetzen('+i+',\'Stellvertreter\',this.value)">'+opt(st)+'</select></div>'
+    +'<div style="flex:2;min-width:220px"><label>Spieler aus Spielerpässen hinzufügen</label><select onchange="teamSpielerHinzu('+i+',this.value);this.value=\'\'">'
+      +'<option value="">'+(teamPassListe?(pass.length?'– Spieler wählen –':'alle bereits eingetragen'):'wird geladen …')+'</option>'
+      +pass.map(p=>'<option value="'+esc(p.name)+'">'+esc(p.name)+(p.gruppe?' ('+esc(p.gruppe)+')':'')+'</option>').join('')+'</select></div></div>';
+}
+function teamRollenSortieren(t){const rang=n=>teamRolle(n)==='Mannschaftsführer'?0:teamRolle(n)==='Stellvertreter'?1:2;t.players=t.players.map((n,k)=>({n,k})).sort((a,b)=>rang(a.n)-rang(b.n)||a.k-b.k).map(x=>x.n);}
+function teamRolleSetzen(i,rolle,name){
+  const t=teamsData[i];if(!t)return;
+  t.players=(t.players||[]).map(n=>teamRolle(n)===rolle?teamSpielerName(n):n);
+  if(name){const k=t.players.findIndex(n=>teamSpielerName(n)===name);if(k>=0)t.players[k]=teamSpielerName(t.players[k])+' ('+rolle+')';}
+  teamRollenSortieren(t);teamsPersist();renderTeamsAdmin();showToast('Geändert – bitte noch „Speichern“ klicken',3500);
+}
+function teamSpielerHinzu(i,name){
+  const t=teamsData[i];if(!t||!name)return;
+  if((t.players||[]).some(n=>teamSpielerName(n).toLowerCase()===name.toLowerCase()))return;
+  (t.players=t.players||[]).push(name);teamsPersist();renderTeamsAdmin();showToast(name+' hinzugefügt – bitte noch „Speichern“ klicken',3500);
+}
 function renderTeamsAdmin(){
   teamsAdminEnsure();
+  if(!teamPassListe)teamPassListeLaden().then(()=>{if(document.querySelector('#adminMain h2')?.textContent==='Mannschaften')renderTeamsAdmin();});
   const a=document.getElementById('adminMain');
   let h='<h2>Mannschaften</h2><div class="card"><p class="small">Pro Mannschaft: Name, Liga, Spieler (ein Name pro Zeile) und Fotos. Nach dem Ändern auf „Speichern“ klicken. Mannschaften werden nur nach ausdrücklichem Löschen entfernt; vor jeder Firebase-Änderung wird der aktuelle Bestand gesichert.</p>'
     +'<div class="row"><button class="primary" onclick="teamAdd()">+ Mannschaft hinzufügen</button><button type="button" onclick="teamOriginalfotosUebernehmen()" title="Ersetzt die Spielerfotos durch die ursprünglichen Mannschaftsfotos des jeweiligen Spielers (ganzes Bild, nichts abgeschnitten)">Originalfotos als Spielerfotos …</button><button class="primary" onclick="teamsSaveAll()">Speichern</button><button type="button" onclick="openHomepageEditor(\'Mannschaften\')">Für Website speichern …</button></div>'
@@ -2946,6 +2983,7 @@ function renderTeamsAdmin(){
       +'<div style="flex:2"><label>Name</label><input type="text" value="'+esc(t.name)+'" oninput="teamEdit('+i+',\'name\',this.value)"></div>'
       +'<div style="flex:2"><label>Liga</label><input type="text" value="'+esc(t.league)+'" placeholder="z. B. Kreisliga" oninput="teamEdit('+i+',\'league\',this.value)"></div>'
       +'<div style="flex:none;display:flex;gap:6px"><button title="Nach oben" onclick="teamMove('+i+',-1)">↑</button><button title="Nach unten" onclick="teamMove('+i+',1)">↓</button><button class="danger" title="Mannschaft löschen" onclick="teamDelete('+i+')">✕</button></div></div>'
+      +teamRollenAdmin(t,i)
       +'<label>Spieler (ein Name pro Zeile)</label><textarea rows="'+Math.max(3,Math.min(8,(t.players||[]).length+1))+'" oninput="teamEdit('+i+',\'players\',this.value)">'+esc((t.players||[]).join('\n'))+'</textarea>'
       +teamSpielerFotosAdmin(t,i)
       // V3.1.270: alte Mannschaftsfotos eingeklappt, solange Spielerfotos vorhanden sind (werden dann nicht angezeigt)
