@@ -2814,8 +2814,13 @@ function teamSpielerFotosAdmin(t,i){
   const pl=t.players||[];if(!pl.length)return '';
   return '<label>Spielerfotos (Reihenfolge wie die Spielerliste)</label><div class="thumb-grid team-spielerfotos-admin">'
     +pl.map((n,j)=>{const f=ecwSpielerFoto(n),nm=teamSpielerName(n);
-      return '<div class="thumb" title="'+esc(nm)+'"><img src="'+esc(f||'assets/spieler-platzhalter.jpg')+'" alt=""'+(f?'':' style="opacity:.55"')+'>'
-        +(f?'<button title="Spielerfoto löschen" onclick="teamSpielerFotoLoeschen('+i+','+j+')">✕</button>':'')
+      return '<div class="thumb" title="'+esc(nm)+'"><div class="team-sf-bild"><img src="'+esc(f||'assets/spieler-platzhalter.jpg')+'" alt=""'+(f?'':' style="opacity:.55"')+'>'
+        +(f?'<button title="Spielerfoto löschen" onclick="teamSpielerFotoLoeschen('+i+','+j+')">✕</button>'
+            +'<button class="rot" title="Links drehen" onclick="teamSpielerFotoDrehen('+i+','+j+',-1)">↺</button>'
+            +'<button class="crop-btn" title="Zuschneiden" onclick="teamSpielerFotoZuschneiden('+i+','+j+')">✂</button>'
+            +'<button class="rot3" title="Rechts drehen" onclick="teamSpielerFotoDrehen('+i+','+j+',1)">↻</button>':'')
+        +'</div>'
+        +'<div class="team-sf-schieben"><button title="Nach links verschieben" onclick="teamSpielerVerschieben('+i+','+j+',-1)"'+(j?'':' disabled')+'>◀</button><button title="Nach rechts verschieben" onclick="teamSpielerVerschieben('+i+','+j+',1)"'+(j<pl.length-1?'':' disabled')+'>▶</button></div>'
         +'<div class="team-sf-name">'+esc(nm)+'</div>'
         +'<label class="team-sf-aendern">'+(f?'Ändern':'Foto')+'<input type="file" accept="image/*" style="display:none" onchange="teamSpielerFotoSetzen('+i+','+j+',this)"></label></div>';}).join('')
     +'</div><div class="small" style="margin:4px 0 10px">Spielerfotos werden sofort gespeichert und sind öffentlich sichtbar.</div>';
@@ -2830,6 +2835,31 @@ async function teamSpielerFotoSetzen(i,j,input){
     await firestoreDb.collection(TEAMS_FB).doc(await teamSpielerFotoId(nm)).set({type:'spielerfoto',name:nm,data,updatedAt:new Date().toISOString()});
     ecwSpielerFotoMerken({name:nm,data});renderTeamsAdmin();showToast('Spielerfoto für '+nm+' gespeichert.');
   }catch(e){showToast('Spielerfoto konnte nicht gespeichert werden: '+(e?.message||e),6000);}
+}
+// V3.1.263: Zuschneiden, Drehen, Verschieben der Spielerfotos (Reihenfolge = Spielerliste)
+async function teamSpielerFotoSpeichern(nm,canvas){
+  const W=480,sc=Math.min(1,W/Math.max(canvas.width,canvas.height)),c=document.createElement('canvas');c.width=Math.max(1,Math.round(canvas.width*sc));c.height=Math.max(1,Math.round(canvas.height*sc));
+  const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);g.imageSmoothingQuality='high';g.drawImage(canvas,0,0,c.width,c.height);
+  let q=.88,data=c.toDataURL('image/jpeg',q);while(data.length>180000&&q>.4){q-=.08;data=c.toDataURL('image/jpeg',q);}
+  await firestoreDb.collection(TEAMS_FB).doc(await teamSpielerFotoId(nm)).set({type:'spielerfoto',name:nm,data,updatedAt:new Date().toISOString()});
+  ecwSpielerFotoMerken({name:nm,data});
+}
+async function teamSpielerFotoZuschneiden(i,j){
+  const t=teamsData[i];if(!t)return;const nm=teamSpielerName(t.players[j]),f=ecwSpielerFoto(nm);if(!f)return;
+  try{cropImage=await cropLoadImage(f);cropState={type:'spieler',name:nm};cropReset();document.getElementById('cropModal').hidden=false;cropRender();}
+  catch(e){console.error(e);showToast('Bild konnte nicht zum Zuschneiden geöffnet werden');}
+}
+async function teamSpielerFotoDrehen(i,j,dir){
+  const t=teamsData[i];if(!t)return;const nm=teamSpielerName(t.players[j]),f=ecwSpielerFoto(nm);if(!f)return;
+  try{const im=await cropLoadImage(f),c=document.createElement('canvas');c.width=im.naturalHeight;c.height=im.naturalWidth;const g=c.getContext('2d');
+    g.translate(c.width/2,c.height/2);g.rotate(dir*Math.PI/2);g.drawImage(im,-im.naturalWidth/2,-im.naturalHeight/2);
+    await teamSpielerFotoSpeichern(nm,c);renderTeamsAdmin();}
+  catch(e){showToast('Foto konnte nicht gedreht werden: '+(e?.message||e),6000);}
+}
+function teamSpielerVerschieben(i,j,d){
+  const t=teamsData[i],k=j+d;if(!t||k<0||k>=t.players.length)return;
+  [t.players[j],t.players[k]]=[t.players[k],t.players[j]];
+  teamsPersist();renderTeamsAdmin();showToast('Reihenfolge geändert – bitte noch „Speichern“ klicken',4000);
 }
 async function teamSpielerFotoLoeschen(i,j){
   const t=teamsData[i];if(!t)return;const nm=teamSpielerName(t.players[j]);
@@ -3051,7 +3081,9 @@ async function cropApply(){
  const scale=Math.min(1,1800/Math.max(sw,sh)),c=document.createElement('canvas');c.width=Math.max(1,Math.round(sw*scale));c.height=Math.max(1,Math.round(sh*scale));
  const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.imageSmoothingEnabled=true;x.imageSmoothingQuality='high';x.drawImage(cropImage,sx,sy,sw,sh,0,0,c.width,c.height);
  try{
-  if(cropState.type==='team'){
+  if(cropState.type==='spieler'){
+   await teamSpielerFotoSpeichern(cropState.name,c);renderTeamsAdmin();showToast('Spielerfoto zugeschnitten und gespeichert',3500);
+  }else if(cropState.type==='team'){
    const p=teamsData?.[cropState.teamIndex]?.photos?.[cropState.photoIndex];if(!p)throw new Error('Mannschaftsfoto nicht gefunden');
    const url=await teamEncode(c);
    const nid='m_crop_'+Date.now()+'_'+Math.random().toString(36).slice(2),st=await storeMedia('m',nid,url);
