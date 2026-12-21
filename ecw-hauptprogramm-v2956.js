@@ -2788,7 +2788,8 @@ function renderTeamDetail(){
   document.getElementById('tdLeague').textContent=t.league||'';
   const pl=document.getElementById('tdPlayers');
   // V3.1.256: Spielerfotos (aus Mitgliederverwaltung › Mannschaften übernommen)
-  const mitFoto=(t.players||[]).some(n=>ecwSpielerFoto(n));
+  // V3.1.260: immer Karten – Spieler ohne Foto bekommen das Symbolfoto
+  const mitFoto=(t.players||[]).length>0;
   pl.classList.toggle('team-players-fotos',mitFoto);
   pl.innerHTML=(t.players&&t.players.length)?t.players.map(n=>{const f=ecwSpielerFoto(n);
     return mitFoto?'<div class="team-player team-player-karte">'+(f?'<img src="'+f+'" alt="" onclick="teamZoom(this.src)">':'<img class="team-player-platzhalter" src="assets/spieler-platzhalter.jpg" alt="">')+'<span>'+ecwSpielerName(n)+'</span></div>'
