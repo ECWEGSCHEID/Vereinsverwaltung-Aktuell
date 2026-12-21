@@ -1386,11 +1386,13 @@ function exitedRender(){
 }
 window.exitedOpen=exitedOpen;window.exitedClose=exitedClose;window.exitedRender=exitedRender;
 
+// V3.1.257: zweite Mannschaft (mannschaft2), z. B. Damen 1 und Mixed 3
+function msTeamsVon(p){return [p.mannschaft,p.mannschaft2].map(x=>String(x||"").trim()).filter(Boolean);}
 /* V3.1.256: Mannschaften – Spieler aus den Spielerpässen mit Passgruppe und aktueller Mannschaft */
 function meisterRender(){
  const box=$("adminSectionChampionships");if(!box)return;
  const passes=(S.passes||[]).slice();
- const teams=[...new Set(passes.map(p=>String(p.mannschaft||"").trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b,"de"));
+ const teams=[...new Set(passes.flatMap(msTeamsVon))].sort((a,b)=>a.localeCompare(b,"de"));
  const alt={g:$("msGruppe")?.value||"",t:$("msTeam")?.value||"",q:$("msQ")?.value||"",s:$("msSort")?.value||"name"};
  box.innerHTML=`<div class="card"><h3>Mannschaften</h3><p class="smallnote">Spieler aus „Spielerpässe“. In der Spalte Mannschaft eintragen, in welcher Mannschaft der Spieler momentan spielt – wird beim Verlassen des Feldes gespeichert. Über „Foto“ ein Spielerfoto hinzufügen. Mit Filter „Mannschaft“ kann die Mannschaft samt Fotos in die Mannschaftsanzeige der Startseite übernommen werden.</p>
  <div style="display:flex;gap:10px;flex-wrap:wrap;margin:10px 0">
@@ -1400,7 +1402,7 @@ function meisterRender(){
   <div class="field"><label>Suche</label><input id="msQ" oninput="meisterListe()" placeholder="Name …"></div>
  </div><div id="msUebernahme"></div><div id="msSumme" class="smallnote"></div>
  <datalist id="msTeams">${teams.map(t=>`<option value="${esc(t)}">`).join("")}</datalist>
- <div class="tablewrap"><table class="table" style="min-width:0"><thead><tr><th>Nr.</th><th>Foto</th><th>Name</th><th>Passgruppe</th><th>Mannschaft</th></tr></thead><tbody id="msBody"></tbody></table></div><input type="file" id="msFotoDatei" accept="image/*" style="display:none" onchange="meisterFotoDatei(this)"></div>`;
+ <div class="tablewrap"><table class="table" style="min-width:0"><thead><tr><th>Nr.</th><th>Foto</th><th>Name</th><th>Passgruppe</th><th>Mannschaft</th><th>2. Mannschaft</th></tr></thead><tbody id="msBody"></tbody></table></div><input type="file" id="msFotoDatei" accept="image/*" style="display:none" onchange="meisterFotoDatei(this)"></div>`;
  $("msGruppe").value=alt.g;$("msTeam").value=teams.includes(alt.t)||alt.t==="-"?alt.t:"";$("msQ").value=alt.q;$("msSort").value=alt.s;
  meisterListe();meisterFotosLaden();
 }
@@ -1408,23 +1410,24 @@ function meisterListe(){
  const g=$("msGruppe").value,t=$("msTeam").value,q=($("msQ").value||"").toLowerCase(),sort=$("msSort").value;
  const name=p=>`${p.lastName||""} ${p.firstName||""}`.trim();
  const nm=(a,b)=>name(a).localeCompare(name(b),"de");
- let a=(S.passes||[]).filter(p=>(!g||passGroups(p).includes(g))&&(!t||(t==="-"?!String(p.mannschaft||"").trim():String(p.mannschaft||"").trim()===t))&&(!q||name(p).toLowerCase().includes(q)));
+ let a=(S.passes||[]).filter(p=>(!g||passGroups(p).includes(g))&&(!t||(t==="-"?!msTeamsVon(p).length:msTeamsVon(p).includes(t)))&&(!q||name(p).toLowerCase().includes(q)));
  const cmp={name:nm,team:(x,y)=>{const a1=String(x.mannschaft||"").trim(),b1=String(y.mannschaft||"").trim();return (!a1)-(!b1)||a1.localeCompare(b1,"de")||nm(x,y)},group:(x,y)=>passGroups(x).join(",").localeCompare(passGroups(y).join(","),"de")||nm(x,y)}[sort]||nm;
  a.sort(cmp);
- $("msBody").innerHTML=a.map((p,i)=>`<tr><td>${i+1}</td><td style="white-space:nowrap">${meisterFotoZelle(p)}</td><td>${esc(name(p))}</td><td>${esc(passGroups(p).join(", "))}</td><td><input list="msTeams" value="${esc(p.mannschaft||"")}" placeholder="–" style="min-width:180px" onchange="meisterSetzen(${esc(JSON.stringify(String(p.id)))},this.value)"></td></tr>`).join("")||'<tr><td colspan="5">Keine Spieler</td></tr>';
+ $("msBody").innerHTML=a.map((p,i)=>`<tr><td>${i+1}</td><td style="white-space:nowrap">${meisterFotoZelle(p)}</td><td>${esc(name(p))}</td><td>${esc(passGroups(p).join(", "))}</td><td><input list="msTeams" value="${esc(p.mannschaft||"")}" placeholder="–" style="min-width:180px" onchange="meisterSetzen(${esc(JSON.stringify(String(p.id)))},this.value)"></td><td><input list="msTeams" value="${esc(p.mannschaft2||"")}" placeholder="–" style="min-width:150px" onchange="meisterSetzen(${esc(JSON.stringify(String(p.id)))},this.value,2)"></td></tr>`).join("")||'<tr><td colspan="6">Keine Spieler</td></tr>';
  meisterUebernahmeZeigen(t);
- const proTeam={};a.forEach(p=>{const k=String(p.mannschaft||"").trim()||"ohne Mannschaft";proTeam[k]=(proTeam[k]||0)+1;});
+ const proTeam={};a.forEach(p=>{const ts=msTeamsVon(p);(ts.length?ts:["ohne Mannschaft"]).forEach(k=>proTeam[k]=(proTeam[k]||0)+1);});
  $("msSumme").textContent=`${a.length} Spieler · `+Object.entries(proTeam).sort((x,y)=>x[0].localeCompare(y[0],"de")).map(([k,v])=>`${k}: ${v}`).join(" · ");
 }
-function meisterSetzen(id,wert){
+function meisterSetzen(id,wert,nr){
+ const feld=nr===2?"mannschaft2":"mannschaft";
  if(!ensureAdmin())return;
  const p=(S.passes||[]).find(x=>String(x.id)===String(id));if(!p)return;
  const v=String(wert||"").trim().replace(/\s+/g," ").slice(0,60);
- if((p.mannschaft||"")===v)return;
- if(v)p.mannschaft=v;else delete p.mannschaft;
+ if((p[feld]||"")===v)return;
+ if(v)p[feld]=v;else delete p[feld];
  save();
  // Auswahllisten (Mannschaften) aktualisieren, Eingabefokus bleibt erhalten
- const neu=[...new Set((S.passes||[]).map(x=>String(x.mannschaft||"").trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b,"de"));
+ const neu=[...new Set((S.passes||[]).flatMap(msTeamsVon))].sort((a,b)=>a.localeCompare(b,"de"));
  const dl=$("msTeams");if(dl)dl.innerHTML=neu.map(t=>`<option value="${esc(t)}">`).join("");
  const ts=$("msTeam");if(ts){const alt=ts.value;ts.innerHTML='<option value="">Alle</option><option value="-">ohne Mannschaft</option>'+neu.map(t=>`<option>${esc(t)}</option>`).join("");ts.value=neu.includes(alt)||alt==="-"?alt:"";}
 }
@@ -1487,7 +1490,7 @@ async function meisterUebernehmen(){
  if(!ensureAdmin())return;
  const team=$("msTeam").value,zielId=$("msZiel")?.value,st=$("msUebStatus");
  const ziel=(msTeamsCache||[]).find(t=>t.id===zielId);if(!ziel)return alert("Bitte die Mannschaft der Startseite wählen.");
- const spieler=(S.passes||[]).filter(p=>String(p.mannschaft||"").trim()===team).sort((x,y)=>`${x.lastName} ${x.firstName}`.localeCompare(`${y.lastName} ${y.firstName}`,"de"));
+ const spieler=(S.passes||[]).filter(p=>msTeamsVon(p).includes(team)).sort((x,y)=>`${x.lastName} ${x.firstName}`.localeCompare(`${y.lastName} ${y.firstName}`,"de"));
  if(!spieler.length)return alert("Keine Spieler in dieser Mannschaft.");
  const namen=spieler.map(p=>`${p.firstName||""} ${p.lastName||""}`.trim());
  const mitFoto=spieler.filter(p=>msFotos&&msFotos[String(p.id)]);
