@@ -2425,3 +2425,23 @@ body.ecw-zl-unten #ecwZurueck{bottom:12px}
 .team-mf.team-st{background:#555}
 .team-player-karte img.team-player-platzhalter{cursor:default;opacity:.85;background:#fff}
 .team-photos img.team-foto-platzhalter{cursor:default}
+/* V3.1.262: Spielerfotos mit Namen, gleiche Raster-Positionen wie die bisherigen Fotos */
+.team-photos .team-foto{margin:0;min-width:0;display:flex;flex-direction:column;align-items:center}
+.team-photos .team-foto img{grid-column:auto!important}
+.team-photos .team-foto figcaption{margin-top:6px;font-size:clamp(13px,1.2vw,17px);font-weight:600;text-align:center;line-height:1.2}
+.team-photos.count-1 .team-foto{grid-column:2 / span 4}
+.team-photos.count-2 .team-foto{grid-column:span 3}
+.team-photos.count-3 .team-foto{grid-column:span 2}
+.team-photos.count-4 .team-foto{grid-column:span 3}
+.team-photos.count-5 .team-foto{grid-column:span 2}
+.team-photos.count-5 .team-foto:nth-child(4){grid-column:2 / span 2}
+.team-photos.count-5 .team-foto:nth-child(5){grid-column:4 / span 2}
+.team-photos.count-6 .team-foto{grid-column:span 2}
+@media(max-width:900px){.team-photos .team-foto,.team-photos[class*="count-"] .team-foto{grid-column:auto!important}}
+/* dezentere Kennzeichnung Mannschaftsführer/Stellvertreter */
+.team-mf{background:transparent!important;border:1px solid rgba(255,255,255,.4);color:rgba(255,255,255,.75);font-weight:600;font-size:.5em;letter-spacing:.02em;text-transform:none;padding:1px 7px}
+.team-mf.team-st{border-color:rgba(255,255,255,.25);color:rgba(255,255,255,.6)}
+.team-spielerfotos-admin .thumb{position:relative;aspect-ratio:auto;overflow:visible;background:transparent}
+.team-spielerfotos-admin .thumb img{width:100%;height:auto;aspect-ratio:3/4;object-fit:cover;border-radius:6px;background:#fff}
+.team-sf-name{font-size:12px;text-align:center;margin-top:3px;line-height:1.15}
+.team-sf-aendern{display:block;text-align:center;font-size:12px;cursor:pointer;text-decoration:underline;margin-top:2px}
