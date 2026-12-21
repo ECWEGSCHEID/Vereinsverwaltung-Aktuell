@@ -20,12 +20,12 @@
     const img=await laden(quelle);stil();
     return new Promise(ok=>{
       const d=document.createElement('div');d.id='ecwBa';
-      d.innerHTML='<div class="ba-box"><b>'+(titel||'Bildausschnitt wählen')+'</b><div class="ba-hinweis">Bild verschieben (ziehen) und mit dem Regler vergrößern, bis der Kopf gut im Rahmen ist.</div>'
-        +'<canvas width="'+W+'" height="'+H+'"></canvas><input type="range" min="0" max="100" value="0" aria-label="Vergrößern">'
+      d.innerHTML='<div class="ba-box"><b>'+(titel||'Bildausschnitt wählen')+'</b><div class="ba-hinweis">Bild verschieben (ziehen) und mit dem Regler verkleinern oder vergrößern, bis der Kopf gut im Rahmen ist.</div>'
+        +'<canvas width="'+W+'" height="'+H+'"></canvas><input type="range" min="0" max="100" value="0" aria-label="Größe">'
         +'<div class="ba-knoepfe"><button type="button" class="ba-abbr">Abbrechen</button><button type="button" class="ba-zur">Zurücksetzen</button><button type="button" class="ba-ok">Übernehmen</button></div></div>';
       document.body.appendChild(d);
       const c=d.querySelector('canvas'),g=c.getContext('2d'),r=d.querySelector('input');
-      const min=Math.min(W/img.naturalWidth,H/img.naturalHeight); // ganzes Bild sichtbar
+      const min=Math.min(W/img.naturalWidth,H/img.naturalHeight)*0.4; // V3.1.266: deutlich kleiner als „ganzes Bild“ möglich (Rand weiß)
       const fuell=Math.max(W/img.naturalWidth,H/img.naturalHeight); // Rahmen gefüllt
       let sc=fuell,x=0,y=0;
       const maxSc=fuell*4;
