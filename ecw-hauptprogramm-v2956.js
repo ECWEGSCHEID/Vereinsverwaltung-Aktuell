@@ -2900,6 +2900,33 @@ function teamSpielerVerschieben(i,j,d){
   [t.players[j],t.players[k]]=[t.players[k],t.players[j]];
   teamsPersist();renderTeamsAdmin();showToast('Reihenfolge geändert – bitte noch „Speichern“ klicken',4000);
 }
+// V3.1.269: Spielerfotos aus den ursprünglichen Mannschaftsfotos wiederherstellen (Dateiname „Nachname Vorname.jpg“)
+const TEAM_RUFNAMEN={hias:['mathias','matthias'],tom:['thomas'],hanse:['johannes','hans'],adi:['adolf'],jone:['jonas','jonathan'],kathi:['katharina'],heiner:['heinrich']};
+function teamNameTeile(s){return String(s||'').toLowerCase().replace(/\.(jpe?g|png|webp|bmp)$/,'').replace(/[^a-zäöüß ]+/g,' ').split(/\s+/).filter(Boolean);}
+function teamAehnlich(a,b){if(a===b)return true;if(Math.abs(a.length-b.length)>1)return false;let i=0,j=0,f=0;while(i<a.length&&j<b.length){if(a[i]===b[j]){i++;j++;}else{if(++f>1)return false;if(a.length>b.length)i++;else if(b.length>a.length)j++;else{i++;j++;}}}return f+(a.length-i)+(b.length-j)<=1;}
+function teamVornameGleich(a,b){if(a===b||a.startsWith(b)||b.startsWith(a))return true;const r=x=>[x,...(TEAM_RUFNAMEN[x]||[])];return r(a).some(x=>r(b).includes(x));}
+function teamFotoPasst(spieler,datei){
+  const s=teamNameTeile(spieler),d=teamNameTeile(datei);if(s.length<2||d.length<2)return false;
+  const vor=s[0],nach=s[s.length-1];
+  return d.some((x,k)=>teamAehnlich(x,nach)&&d.some((y,m)=>m!==k&&teamVornameGleich(y,vor)));
+}
+async function teamOriginalfotosUebernehmen(){
+  try{
+    showToast('Originalfotos werden gesucht …',3000);
+    const snap=await firestoreDb.collection(TEAMS_FB).where('type','==','photo').get();
+    const fotos=[];snap.forEach(d=>{const x=d.data()||{};if(x.data&&x.name)fotos.push({team:x.teamId,name:x.name,data:x.data});});
+    const plan=[],fehlt=[],erledigt=new Set();
+    (teamsData||[]).forEach(t=>(t.players||[]).forEach(n=>{const nm=teamSpielerName(n);if(erledigt.has(nm.toLowerCase()))return;
+      const f=fotos.find(p=>p.team===t.id&&teamFotoPasst(nm,p.name))||fotos.find(p=>teamFotoPasst(nm,p.name));
+      if(f){plan.push({nm,f});erledigt.add(nm.toLowerCase());}else if(!fehlt.includes(nm))fehlt.push(nm);}));
+    if(!plan.length)return alert('Keine passenden Originalfotos gefunden.');
+    if(!confirm('Für '+plan.length+' Spieler das ursprüngliche Mannschaftsfoto als Spielerfoto verwenden (ganzes Bild, nichts abgeschnitten)?\n\n'
+      +plan.map(p=>p.nm+'  ←  '+p.f.name).join('\n')+(fehlt.length?'\n\nOhne Originalfoto (bleiben unverändert): '+fehlt.join(', '):'')))return;
+    let ok=0;
+    for(const p of plan){try{const im=await cropLoadImage(p.f.data),c=document.createElement('canvas');c.width=im.naturalWidth;c.height=im.naturalHeight;c.getContext('2d').drawImage(im,0,0);await teamSpielerFotoSpeichern(p.nm,c);ok++;}catch(e){console.warn('Originalfoto',p.nm,e);}}
+    renderTeamsAdmin();showToast(ok+' Spielerfoto(s) aus den Originalfotos übernommen.',5000);
+  }catch(e){showToast('Originalfotos konnten nicht übernommen werden: '+(e?.message||e),6000);}
+}
 async function teamSpielerFotoLoeschen(i,j){
   const t=teamsData[i];if(!t)return;const nm=teamSpielerName(t.players[j]);
   if(!confirm('Spielerfoto von „'+nm+'“ aus der Mannschaftsanzeige löschen?'))return;
@@ -2912,7 +2939,7 @@ function renderTeamsAdmin(){
   teamsAdminEnsure();
   const a=document.getElementById('adminMain');
   let h='<h2>Mannschaften</h2><div class="card"><p class="small">Pro Mannschaft: Name, Liga, Spieler (ein Name pro Zeile) und Fotos. Nach dem Ändern auf „Speichern“ klicken. Mannschaften werden nur nach ausdrücklichem Löschen entfernt; vor jeder Firebase-Änderung wird der aktuelle Bestand gesichert.</p>'
-    +'<div class="row"><button class="primary" onclick="teamAdd()">+ Mannschaft hinzufügen</button><button class="primary" onclick="teamsSaveAll()">Speichern</button><button type="button" onclick="openHomepageEditor(\'Mannschaften\')">Für Website speichern …</button></div>'
+    +'<div class="row"><button class="primary" onclick="teamAdd()">+ Mannschaft hinzufügen</button><button type="button" onclick="teamOriginalfotosUebernehmen()" title="Ersetzt die Spielerfotos durch die ursprünglichen Mannschaftsfotos des jeweiligen Spielers (ganzes Bild, nichts abgeschnitten)">Originalfotos als Spielerfotos …</button><button class="primary" onclick="teamsSaveAll()">Speichern</button><button type="button" onclick="openHomepageEditor(\'Mannschaften\')">Für Website speichern …</button></div>'
     +'<div id="teamsInfo" class="small" style="margin-top:10px"></div></div>';
   teamsData.forEach((t,i)=>{
     h+='<div class="card" style="margin-top:12px"><div class="row" style="align-items:flex-end">'
