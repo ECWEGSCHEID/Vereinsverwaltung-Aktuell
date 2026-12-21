@@ -353,6 +353,7 @@ function renderM(){
  if(b==="10")a=a.filter(m=>(age(m.birthDate)||0)%10===0);
  if(b==="18")a=a.filter(m=>(age(m.birthDate)||0)>=18);
  if(b==="exempt")a=a.filter(m=>contributionExempt(m,new Date().getFullYear()));
+ a=a.filter(m=>m.exitType!=="departed"&&m.exitType!=="deceased");   // V3.1.256: Ausgetretene/Verstorbene im eigenen Fenster
  a.sort((x,y)=>(x.lastName||"").localeCompare(y.lastName||"","de"));
  const has=k=>a.some(m=>String((k==='countryCode'?m.country:m[k])??"").trim()!=="");
  const labels=memberDisplayLabels();
@@ -364,10 +365,11 @@ function renderM(){
  if(a.some(m=>!m.exitType&&contributionExemptUntil(m)))cols.push(["Beitragsbefreit bis","exemptUntil"]);
  const canEditMembers=canEditMemberData();
  if(canEditMembers)cols.push(["Bearbeiten","act"]);   // Bearbeiten-Knöpfe rechts
- $("memberTableArea").innerHTML=`<div style="display:grid;grid-template-columns:34px minmax(0,1fr);gap:7px;align-items:start"><div id="letters" style="position:sticky;top:90px;display:flex;flex-direction:column;gap:2px;margin-top:10px"></div><div class="tablewrap" style="margin-top:10px"><table class="table memberTableStrong"><thead id="mh"></thead><tbody id="mb"></tbody></table></div></div>`;   // Alphabetleiste links
+ $("memberTableArea").innerHTML=`<div style="display:grid;grid-template-columns:34px minmax(0,1fr);gap:7px;align-items:start"><div id="letters" style="position:sticky;top:90px;display:flex;flex-direction:column;gap:2px;margin-top:10px"></div><div class="tablewrap memberWrap" style="margin-top:10px"><table class="table memberTableStrong"><thead id="mh"></thead><tbody id="mb"></tbody></table></div></div>`;   // Alphabetleiste links
  $("mh").innerHTML="<tr>"+cols.map(x=>`<th>${x[0]}</th>`).join("")+"</tr>";
- $("mb").innerHTML=a.map(m=>"<tr>"+cols.map(x=>{
-   if(x[1]==="exitStatus")return `<td>${m.exitType==="deceased"?"Verstorben":m.exitType==="departed"?"Ausgetreten – auf eigenen Wunsch":"Aktiv"}${m.exitDate?`<br><span class="muted">${fd(m.exitDate)}</span>`:""}</td>`;
+ $("mb").innerHTML=a.map((m,i)=>`<tr data-ln="${esc(m.lastName||"")}">`+cols.map(x=>{
+   if(x[1]==="id")return `<td>${i+1}</td>`;
+   if(x[1]==="exitStatus")return `<td>${m.exitType==="deceased"?"Verstorben":m.exitType==="departed"?"Ausgetreten – auf eigenen Wunsch":"Aktiv"}${m.exitType&&m.exitDate?`<br><span class="muted">${fd(m.exitDate)}</span>`:""}</td>`;
    if(x[1]==="exemptUntil")return `<td>${m.exitType?"":esc(fd(contributionExemptUntil(m)))}</td>`;
    if(x[1]==="act")return `<td><button class="btn" onclick="editM(${esc(JSON.stringify(m.id))})">Bearbeiten</button></td>`;
    let cellValue=x[1]==="birthDate"?fd(m[x[1]]):m[x[1]]; if(x[1]==="countryCode")cellValue=memberCountryCode(m.country);if(["birthDate","exitDate","exemptUntil"].includes(x[1]))cellValue=fd(m[x[1]]); return `<td>${esc(cellValue)}</td>`;
@@ -375,13 +377,15 @@ function renderM(){
  let tools="";
  if(S.settings.showBankButton&&U?.bank)tools+='<button class="btn" onclick="toggleBank()">Bankdaten ein-/ausblenden</button> ';
  tools+='<button class="btn" onclick="printMembers()">Gesamtliste drucken</button> <button class="btn" onclick="printRound()">Runde Geburtstage drucken</button>';
+ {const ex=(S.members||[]).filter(m=>m.exitType==="departed"||m.exitType==="deceased").length;
+  if(ex)tools+=` <button class="btn" onclick="exitedOpen()">Ausgetretene / Verstorbene (${ex})</button>`;}
  $("memberTools").innerHTML=tools+` <span class="muted"> · ${a.length} Treffer</span>`;
  $("birthdayFilterBox").style.display=S.settings.showBirthdayFilters?"":"none";
  {const t=$("membersTitle"),nb=$("newMemberBtn");if(t)t.textContent=canEditMembers?"Mitglieder bearbeiten":"Mitglieder";if(nb)nb.style.display=canEditMembers?"":"none";}
  $("letters").style.display=S.settings.showAZ?"flex":"none";
  if(S.settings.showAZ)$("letters").innerHTML="ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("").map(l=>`<button class="btn" style="padding:2px 5px" onclick="jumpLetter('${l}')">${l}</button>`).join("");
 }
-function jumpLetter(l){let r=[...document.querySelectorAll("#mb tr")].find(x=>(x.children[1]?.textContent||"").trim().toUpperCase().startsWith(l));if(r)r.scrollIntoView({behavior:"smooth",block:"center"})}
+function jumpLetter(l){let r=[...document.querySelectorAll("#mb tr")].find(x=>(x.dataset.ln??x.children[1]?.textContent??"").trim().toUpperCase().startsWith(l));if(r)r.scrollIntoView({behavior:"smooth",block:"center"})}
 function renderMembersPasses(){
  // Defensive, read-only pass overview: render records even when a derived
  // group/date calculation fails. Never mutate S or write to Firebase.
@@ -478,7 +482,7 @@ function renderPasses(){
  }).join("")+"</tr>"}).join("")||'<tr><td colspan="7">Keine Spielerpässe gefunden.</td></tr>';
  $("passCount").textContent=" · "+a.length+" Pässe";
 }
-function jumpLetter(l){let r=[...document.querySelectorAll("#mb tr")].find(x=>(x.children[1]?.textContent||"").trim().toUpperCase().startsWith(l));if(r)r.scrollIntoView({behavior:"smooth",block:"center"})}
+function jumpLetter(l){let r=[...document.querySelectorAll("#mb tr")].find(x=>(x.dataset.ln??x.children[1]?.textContent??"").trim().toUpperCase().startsWith(l));if(r)r.scrollIntoView({behavior:"smooth",block:"center"})}
 function checkExpiredNonRenewalPasses(){
  const today=new Date(); today.setHours(0,0,0,0);
  const expired=(S.passes||[]).filter(p=>p&&p.passNotRenewed&&p.passportExpiry&&!p._expiryPrompted&&new Date(p.passportExpiry+"T00:00:00")<=today);
@@ -655,6 +659,7 @@ async function saveM(){
    // auf „Aktiv“ gesetzt und ein falsches Austrittsdatum gelöscht werden.
    m.exitType=exitTypeEl ? exitTypeEl.value : (old?.exitType ?? "");
    m.exitDate=exitDateEl ? exitDateEl.value : (old?.exitDate ?? "");
+   if(!m.exitType)m.exitDate="";   // V3.1.256: aktive Mitglieder ohne Austrittsdatum
    const idx=S.members.findIndex(x=>String(x.id)===String(eid));
    if(idx>=0)S.members[idx]=m;
  }
@@ -728,7 +733,9 @@ function admin(){
   <button class="btn" data-at="sponsors" onclick="adminSection('sponsors')">Sponsoren</button>
   <button class="btn" data-at="members" onclick="adminEmbed('members')">Mitglieder bearbeiten</button>
   <button class="btn" data-at="passes" onclick="adminEmbed('passes')">Spielerpässe bearbeiten</button>
+  <button class="btn" data-at="championships" onclick="adminSection('championships')">Mannschaften</button>
  </div>
+ <div id="adminSectionChampionships" class="adminSection" style="display:none"></div>
  <div id="adminSectionSettings" class="adminSection"></div>
  <div id="adminSectionImport" class="adminSection" style="display:none"></div>
  <div id="adminSectionDisplay" class="adminSection" style="display:none"></div>
@@ -794,7 +801,7 @@ function applyAdminEmbed(){
  document.querySelectorAll("[data-at]").forEach(x=>x.classList.toggle("primary",x.dataset.at===name));
  document.querySelectorAll("[data-p]").forEach(x=>x.classList.toggle("primary",x.dataset.p==="admin"));
 }
-function adminSection(name,preservePages=false){ if(!U?.admin||(name==="users"&&!canManageMemberUsers()))return; if(!preservePages){$("members")?.classList.remove("active"); $("passes")?.classList.remove("active");} document.querySelectorAll('.adminSection').forEach(x=>x.style.display='none'); document.querySelectorAll('[data-at]').forEach(x=>x.classList.toggle('primary',x.dataset.at===name)); const el=$("adminSection"+name.charAt(0).toUpperCase()+name.slice(1)); if(el)el.style.display='block'; if(name==='application')memberApplicationRefresh(); }
+function adminSection(name,preservePages=false){ if(!U?.admin||(name==="users"&&!canManageMemberUsers()))return; if(!preservePages){$("members")?.classList.remove("active"); $("passes")?.classList.remove("active");} document.querySelectorAll('.adminSection').forEach(x=>x.style.display='none'); document.querySelectorAll('[data-at]').forEach(x=>x.classList.toggle('primary',x.dataset.at===name)); const el=$("adminSection"+name.charAt(0).toUpperCase()+name.slice(1)); if(el)el.style.display='block'; if(name==='application')memberApplicationRefresh(); if(name==='championships')meisterRender(); }
 
 function moveDisplay(k,dir){let o=memberDisplayOrder(),i=o.indexOf(k),j=i+dir;if(i<0||j<0||j>=o.length)return;[o[i],o[j]]=[o[j],o[i]];S.settings.displayOrder=o;save();admin();}
 function saveSettings(){
@@ -818,7 +825,7 @@ function currentCalendar(){let y=new Date().getFullYear();$("cy").value=y;calend
 function importMemberFile(file){
  if(!file)return;
  let r=new FileReader();r.onload=()=>{
-  let lines=r.result.replace(/^\uFEFF/,"").split(/\r?\n/).filter(x=>x.trim());if(lines.length<2)return alert("Keine Daten gefunden.");
+  let lines=r.result.replace(/^\uFEFF/,"").split(/\r?\n/).filter(x=>x.trim());{const k=lines.findIndex(x=>/(^|[;,"])\s*nachname\s*("|[;,]|$)/i.test(x));if(k>0)lines.splice(0,k);}if(lines.length<2)return alert("Keine Daten gefunden.");
   let sep=lines[0].includes(";")?";":",";let h=lines[0].split(sep).map(x=>x.replace(/^"|"$/g,"").trim().toLowerCase());
   let val=(p,names)=>{for(let n of names){let i=h.indexOf(n);if(i>=0)return p[i]?.replace(/^"|"$/g,"").trim()||""}return""};
   let added=0,updated=0;
@@ -826,7 +833,7 @@ function importMemberFile(file){
    if(!last&&!first&&!nr) return;
    let m=S.members.find(x=>nr&&String(x.id)===String(nr)||(last&&first&&String(x.lastName||"").toLowerCase()===last.toLowerCase()&&String(x.firstName||"").toLowerCase()===first.toLowerCase()));
    if(!m){m={id:Math.max(0,...S.members.map(x=>+x.id))+1};S.members.push(m);added++}else updated++;
-   m.lastName=last||m.lastName||"";m.firstName=first||m.firstName||"";m.birthDate=val(p,["geburtsdatum","birthdate"])||m.birthDate||"";m.memberSince=val(p,["mitglied seit","mitgliedseit","membersince"])||m.memberSince||"";m.address=val(p,["adresse"])||m.address||"";m.country=val(p,["land"])||m.country||"";m.zip=val(p,["plz"])||m.zip||"";m.city=val(p,["ort","stadt"])||m.city||"";m.phoneMobile=val(p,["mobil","handy"])||m.phoneMobile||"";m.phoneFixed=val(p,["festnetz"])||m.phoneFixed||"";m.email=val(p,["email","e-mail"])||m.email||"";});
+   m.lastName=last||m.lastName||"";m.firstName=first||m.firstName||"";m.birthDate=mvIsoDatum(val(p,["geburtsdatum","birthdate"]))||m.birthDate||"";m.memberSince=val(p,["mitglied seit","mitgliedseit","membersince"])||m.memberSince||"";m.address=val(p,["adresse"])||m.address||"";m.country=val(p,["land"])||m.country||"";m.zip=val(p,["plz"])||m.zip||"";m.city=val(p,["ort","stadt"])||m.city||"";m.phoneMobile=val(p,["mobil","handy"])||m.phoneMobile||"";m.phoneFixed=val(p,["festnetz"])||m.phoneFixed||"";m.email=val(p,["email","e-mail"])||m.email||"";});
   S.members=S.members.filter(m=>m&&[m.lastName,m.firstName,m.birthDate,m.memberSince,m.address,m.zip,m.city,m.phoneMobile,m.phoneFixed,m.email,m.accountHolder,m.iban,m.bic,m.bank,m.notes].some(v=>String(v??"").trim()!==""));
   S.members.forEach(normalizePaymentMethod);
   save();renderM();dashboard();alert(`${added} neue Mitglieder, ${updated} vorhandene Mitglieder aktualisiert.`);
@@ -838,7 +845,7 @@ let memberCompareRows=[];
 function memberCompareFileLoad(file){
  if(!file||!ensureAdmin())return;
  const r=new FileReader();r.onload=()=>{
-  const lines=r.result.replace(/^﻿/,"").split(/\r?\n/).filter(x=>x.trim());if(lines.length<2)return alert("Keine Daten gefunden.");
+  const lines=r.result.replace(/^﻿/,"").split(/\r?\n/).filter(x=>x.trim());{const k=lines.findIndex(x=>/(^|[;,"])\s*nachname\s*("|[;,]|$)/i.test(x));if(k>0)lines.splice(0,k);}if(lines.length<2)return alert("Keine Daten gefunden.");
   const sep=lines[0].includes(";")?";":",";const h=lines[0].split(sep).map(x=>x.replace(/^"|"$/g,"").trim().toLowerCase());
   const val=(p,names)=>{for(const n of names){const i=h.indexOf(n);if(i>=0)return (p[i]||"").replace(/^"|"$/g,"").trim()}return""};
   const norm=v=>String(v||"").trim().toLowerCase().replace(/\s+/g," ");
@@ -846,7 +853,7 @@ function memberCompareFileLoad(file){
   memberCompareRows=lines.slice(1).map((line,idx)=>{
    const p=line.split(sep),nr=val(p,["id","nr","mitgliedsnummer"]),last=val(p,["nachname","name"]),first=val(p,["vorname"]);
    if(!last&&!first&&!nr)return null;
-   const data={lastName:last,firstName:first};MC_FIELDS.forEach(([k,,n])=>data[k]=val(p,n));
+   const data={lastName:last,firstName:first};MC_FIELDS.forEach(([k,,n])=>data[k]=val(p,n));data.birthDate=mvIsoDatum(data.birthDate);
    const key=norm(last)+"|"+norm(first);
    const byNr=nr?S.members.filter(x=>String(x.id)===String(nr)):[];
    const byName=S.members.filter(x=>norm(x.lastName)===norm(last)&&norm(x.firstName)===norm(first));
@@ -1110,7 +1117,7 @@ async function serialPrint(){
 }
 function printMembers(){
  let cols=[["Nr.","id"]];if(S.settings.showBirthDate)cols.push(["Geburtsdatum","birthDate"]);cols.push(["Nachname","lastName"],["Vorname","firstName"]);if(S.settings.showMemberSince)cols.push(["Mitglied seit","memberSince"]);if(S.settings.showAddress)cols.push(["Adresse","address"],["PLZ","zip"],["Ort","city"]);if(S.settings.showContact)cols.push(["Mobil","phoneMobile"],["E-Mail","email"]);
- let rows=S.members.slice().sort((a,b)=>a.lastName.localeCompare(b.lastName)).map(m=>"<tr>"+cols.map(x=>`<td>${esc(x[1]==="birthDate"?fd(m[x[1]]):m[x[1]])}</td>`).join("")+"</tr>").join("");
+ let rows=S.members.filter(m=>m.exitType!=="departed"&&m.exitType!=="deceased").sort((a,b)=>(a.lastName||"").localeCompare(b.lastName||"","de")).map((m,i)=>"<tr>"+cols.map(x=>`<td>${x[1]==="id"?i+1:esc(x[1]==="birthDate"?fd(m[x[1]]):m[x[1]])}</td>`).join("")+"</tr>").join("");
  let w=window.open("","_blank");w.document.write(`<html><head><title>Gesamtliste</title><style>body{font-family:Arial}table{width:100%;border-collapse:collapse;font-size:10px}th,td{border:1px solid #999;padding:4px;text-align:left}@media(max-width:1050px){.navTabs{gap:2px;margin-left:4px}.navTabs button{padding:5px 5px;font-size:11px}} @media(max-width:820px){.navTabs{flex-wrap:wrap;overflow:visible}.navTabs button{font-size:11px}} </style></head><body><h1>EC Wegscheid – Gesamtliste Mitglieder</h1><table><tr>${cols.map(x=>`<th>${x[0]}</th>`).join("")}</tr>${rows}</table><div id="mainMenuBox" style="position:fixed;right:18px;bottom:18px;z-index:25;display:flex;flex-direction:column;align-items:stretch;gap:8px"><button id="mainMenuBtn" class="btn primary" onclick="page('dashboard');window.scrollTo({top:0,behavior:'smooth'});" style="box-shadow:0 4px 14px #0008">Zurück</button><button id="startPageBtn" class="btn primary" onclick="try{window.opener.focus()}catch(e){}window.close()" style="box-shadow:0 4px 14px #0008">Zurück zum Startmenü</button></div>
 <script>window.addEventListener("load",()=>{const v=document.getElementById("versionLabel");if(v)v.textContent="2.5.2";setTimeout(()=>window.ecwFirebaseRefresh?.(),300);});<\/script></body></html>`);w.document.close();w.print();
 }
@@ -1224,11 +1231,22 @@ function exportContributionExempt(){
   ]);
   downloadCsv("EC_Wegscheid_Beitragsbefreite_Mitglieder.csv",headers,rows);
 }
+// V3.1.256: 28.11.1977 / 28/11/1977 → 1977-11-28 (Import der eigenen Exportdatei)
+function mvIsoDatum(v){const t=String(v||"").trim(),x=t.match(/^(\d{1,2})[./](\d{1,2})[./](\d{4})$/);return x?`${x[3]}-${x[2].padStart(2,"0")}-${x[1].padStart(2,"0")}`:t;}
 function csv(){
   if(!U.export)return alert("Keine Berechtigung für den Mitglieder-Export.");
-  let c=["id","lastName","firstName","birthDate","memberSince","address","country","zip","city","phoneMobile","phoneFixed","email","accountHolder","iban","bic","bank","notes","exitType","exitDate"];
+  // V3.1.256: deutsche Überschriften, gleiche Spalten, Reihenfolge und Datumsformat wie die Mitgliederliste.
+  // „Lfd. Nr.“ ist nur eine Zählung (wird beim Import nicht als Mitgliedsnummer gelesen).
+  const labels=memberDisplayLabels(),skip=new Set(['exitType','exitDate']);
+  const keys=memberDisplayOrder().filter(k=>labels[k]&&!skip.has(k)&&memberFieldVisible(k)&&(!memberSensitiveFields.has(k)||U?.bank));
+  const aktiv=(S.members||[]).filter(m=>m.exitType!=="departed"&&m.exitType!=="deceased")
+    .sort((x,y)=>(x.lastName||"").localeCompare(y.lastName||"","de")||(x.firstName||"").localeCompare(y.firstName||"","de"));
+  const wert=(m,k)=>k==="countryCode"?memberCountryCode(m.country):["birthDate"].includes(k)?fd(m[k]):(m[k]??"");
+  const withExempt=aktiv.some(m=>contributionExemptUntil(m));
+  const head=["Lfd. Nr.",...keys.map(k=>labels[k]),...(withExempt?["Beitragsbefreit bis"]:[])];
   let now=new Date(),year=now.getFullYear(),exportDate=fmtDate(now);
-  let rows=[[`Kalenderjahr ${year}`],[`Exportdatum: ${exportDate}`],[],c,...S.members.map(m=>c.map(k=>m[k]))];
+  let rows=[[`Kalenderjahr ${year}`],[`Exportdatum: ${exportDate}`],[`Aktive Mitglieder: ${aktiv.length}`],[],head,
+    ...aktiv.map((m,i)=>[i+1,...keys.map(k=>wert(m,k)),...(withExempt?[fd(contributionExemptUntil(m))]:[])])];
   let csvText="\ufeff"+rows.map(r=>r.map(csvCell).join(";")).join("\r\n");
   let a=document.createElement("a");
   a.href=URL.createObjectURL(new Blob([csvText],{type:"text/csv;charset=utf-8"}));
@@ -1330,3 +1348,161 @@ async function memberApplicationRefresh(){
 }
 async function memberApplicationOpen(){if(!memberApplicationPdfUrl||memberApplicationLastFee!==memberFeeEuro())await memberApplicationRefresh();if(!memberApplicationPdfUrl)return;window.open(memberApplicationPdfUrl,'_blank','noopener');}
 async function memberApplicationDownload(){if(!memberApplicationPdfUrl||memberApplicationLastFee!==memberFeeEuro())await memberApplicationRefresh();if(!memberApplicationPdfUrl)return;const a=document.createElement('a');a.href=memberApplicationPdfUrl;a.download='Mitgliedsantrag_EC_Wegscheid_Aktuell.pdf';document.body.appendChild(a);a.click();a.remove();}
+
+/* V3.1.256: Ausgetretene und verstorbene Mitglieder in eigenem Fenster, nach Jahren gruppiert */
+function exitedOpen(){
+ let d=document.getElementById("exitedModal");
+ if(!d){d=document.createElement("div");d.id="exitedModal";d.className="modal";d.style.zIndex="35";
+  d.innerHTML=`<div class="modalbox" style="max-width:1100px"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><h3 style="margin:0">Ausgetretene und verstorbene Mitglieder</h3><button class="btn" onclick="exitedClose()">Schließen</button></div>
+  <div style="display:flex;gap:10px;flex-wrap:wrap;margin:12px 0">
+   <div class="field"><label>Art</label><select id="exArt" onchange="exitedRender()"><option value="">Alle</option><option value="deceased">Verstorben</option><option value="departed">Ausgetreten</option></select></div>
+   <div class="field"><label>Jahr</label><select id="exJahr" onchange="exitedRender()"></select></div>
+   <div class="field"><label>Sortieren nach</label><select id="exSort" onchange="exitedRender()"><option value="date">Datum (neueste zuerst)</option><option value="dateAsc">Datum (älteste zuerst)</option><option value="name">Nachname</option><option value="since">Mitglied seit</option><option value="birth">Geburtsdatum</option><option value="age">Alter beim Austritt</option></select></div>
+   <div class="field"><label>Suche</label><input id="exQ" oninput="exitedRender()" placeholder="Name …"></div>
+  </div><div id="exList"></div></div>`;
+  d.addEventListener("click",e=>{if(e.target===d)exitedClose();});document.body.appendChild(d);}
+ const jahre=[...new Set(exitedMembers().map(m=>exitedYear(m)))].sort((a,b)=>b.localeCompare(a));
+ const js=$("exJahr"),alt=js.value;js.innerHTML='<option value="">Alle Jahre</option>'+jahre.map(j=>`<option value="${esc(j)}">${j==="0000"?"ohne Datum":esc(j)}</option>`).join("");js.value=jahre.includes(alt)?alt:"";
+ d.style.display="flex";exitedRender();
+}
+function exitedClose(){const d=document.getElementById("exitedModal");if(d)d.style.display="none";}
+function exitedMembers(){return (S.members||[]).filter(m=>m.exitType==="departed"||m.exitType==="deceased");}
+function exitedYear(m){return /^\d{4}/.test(m.exitDate||"")?m.exitDate.slice(0,4):"0000";}
+function exitedAge(m){if(!m.birthDate||!m.exitDate)return null;const b=new Date(m.birthDate+"T00:00:00"),e=new Date(m.exitDate+"T00:00:00");let a=e.getFullYear()-b.getFullYear();if(e.getMonth()<b.getMonth()||(e.getMonth()===b.getMonth()&&e.getDate()<b.getDate()))a--;return isNaN(a)?null:a;}
+function exitedRender(){
+ const art=$("exArt").value,jahr=$("exJahr").value,sort=$("exSort").value,q=($("exQ").value||"").toLowerCase();
+ let a=exitedMembers().filter(m=>(!art||m.exitType===art)&&(!jahr||exitedYear(m)===jahr)&&(!q||[m.lastName,m.firstName].join(" ").toLowerCase().includes(q)));
+ const nm=(x,y)=>(x.lastName||"").localeCompare(y.lastName||"","de")||(x.firstName||"").localeCompare(y.firstName||"","de");
+ const cmp={date:(x,y)=>(y.exitDate||"").localeCompare(x.exitDate||"")||nm(x,y),dateAsc:(x,y)=>(x.exitDate||"9999").localeCompare(y.exitDate||"9999")||nm(x,y),name:nm,
+  since:(x,y)=>(+x.memberSince||9999)-(+y.memberSince||9999)||nm(x,y),birth:(x,y)=>(x.birthDate||"9999").localeCompare(y.birthDate||"9999")||nm(x,y),age:(x,y)=>(exitedAge(y)??-1)-(exitedAge(x)??-1)||nm(x,y)}[sort]||nm;
+ a.sort(cmp);
+ const edit=canEditMemberData();
+ const groups={};a.forEach(m=>{const y=exitedYear(m);(groups[y]=groups[y]||[]).push(m);});
+ const order=Object.keys(groups).sort((x,y)=>sort==="dateAsc"?x.localeCompare(y):y.localeCompare(x));
+ const row=(m,i)=>`<tr><td>${i+1}</td><td>${m.exitType==="deceased"?"Verstorben":"Ausgetreten"}</td><td>${esc(fd(m.exitDate))}</td><td>${esc(m.lastName)}</td><td>${esc(m.firstName)}</td><td>${esc(fd(m.birthDate))}</td><td>${esc(m.memberSince||"")}</td><td>${exitedAge(m)??""}</td><td>${esc(m.city||"")}</td>${edit?`<td><button class="btn" onclick="exitedClose();editM(${esc(JSON.stringify(m.id))})">Bearbeiten</button></td>`:""}</tr>`;
+ const head=`<tr><th>Nr.</th><th>Status</th><th>Datum</th><th>Nachname</th><th>Vorname</th><th>Geburtsdatum</th><th>Mitglied seit</th><th>Alter</th><th>Ort</th>${edit?"<th></th>":""}</tr>`;
+ $("exList").innerHTML=a.length?order.map(y=>{const g=groups[y],t=g.filter(m=>m.exitType==="deceased").length;
+  return `<h3 style="margin:14px 0 6px">${y==="0000"?"Ohne Datum":y} <span class="muted" style="font-size:13px">· ${g.length} (${t} verstorben, ${g.length-t} ausgetreten)</span></h3><div class="tablewrap"><table class="table" style="min-width:0"><thead>${head}</thead><tbody>${g.map(row).join("")}</tbody></table></div>`;}).join(""):'<p class="muted">Keine Einträge.</p>';
+}
+window.exitedOpen=exitedOpen;window.exitedClose=exitedClose;window.exitedRender=exitedRender;
+
+/* V3.1.256: Mannschaften – Spieler aus den Spielerpässen mit Passgruppe und aktueller Mannschaft */
+function meisterRender(){
+ const box=$("adminSectionChampionships");if(!box)return;
+ const passes=(S.passes||[]).slice();
+ const teams=[...new Set(passes.map(p=>String(p.mannschaft||"").trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b,"de"));
+ const alt={g:$("msGruppe")?.value||"",t:$("msTeam")?.value||"",q:$("msQ")?.value||"",s:$("msSort")?.value||"name"};
+ box.innerHTML=`<div class="card"><h3>Mannschaften</h3><p class="smallnote">Spieler aus „Spielerpässe“. In der Spalte Mannschaft eintragen, in welcher Mannschaft der Spieler momentan spielt – wird beim Verlassen des Feldes gespeichert. Über „Foto“ ein Spielerfoto hinzufügen. Mit Filter „Mannschaft“ kann die Mannschaft samt Fotos in die Mannschaftsanzeige der Startseite übernommen werden.</p>
+ <div style="display:flex;gap:10px;flex-wrap:wrap;margin:10px 0">
+  <div class="field"><label>Passgruppe</label><select id="msGruppe" onchange="meisterListe()"><option value="">Alle</option>${PASS_GROUPS.map(g=>`<option>${esc(g)}</option>`).join("")}</select></div>
+  <div class="field"><label>Mannschaft</label><select id="msTeam" onchange="meisterListe()"><option value="">Alle</option><option value="-">ohne Mannschaft</option>${teams.map(t=>`<option>${esc(t)}</option>`).join("")}</select></div>
+  <div class="field"><label>Sortieren nach</label><select id="msSort" onchange="meisterListe()"><option value="name">Name</option><option value="team">Mannschaft</option><option value="group">Passgruppe</option></select></div>
+  <div class="field"><label>Suche</label><input id="msQ" oninput="meisterListe()" placeholder="Name …"></div>
+ </div><div id="msUebernahme"></div><div id="msSumme" class="smallnote"></div>
+ <datalist id="msTeams">${teams.map(t=>`<option value="${esc(t)}">`).join("")}</datalist>
+ <div class="tablewrap"><table class="table" style="min-width:0"><thead><tr><th>Nr.</th><th>Foto</th><th>Name</th><th>Passgruppe</th><th>Mannschaft</th></tr></thead><tbody id="msBody"></tbody></table></div><input type="file" id="msFotoDatei" accept="image/*" style="display:none" onchange="meisterFotoDatei(this)"></div>`;
+ $("msGruppe").value=alt.g;$("msTeam").value=teams.includes(alt.t)||alt.t==="-"?alt.t:"";$("msQ").value=alt.q;$("msSort").value=alt.s;
+ meisterListe();meisterFotosLaden();
+}
+function meisterListe(){
+ const g=$("msGruppe").value,t=$("msTeam").value,q=($("msQ").value||"").toLowerCase(),sort=$("msSort").value;
+ const name=p=>`${p.lastName||""} ${p.firstName||""}`.trim();
+ const nm=(a,b)=>name(a).localeCompare(name(b),"de");
+ let a=(S.passes||[]).filter(p=>(!g||passGroups(p).includes(g))&&(!t||(t==="-"?!String(p.mannschaft||"").trim():String(p.mannschaft||"").trim()===t))&&(!q||name(p).toLowerCase().includes(q)));
+ const cmp={name:nm,team:(x,y)=>{const a1=String(x.mannschaft||"").trim(),b1=String(y.mannschaft||"").trim();return (!a1)-(!b1)||a1.localeCompare(b1,"de")||nm(x,y)},group:(x,y)=>passGroups(x).join(",").localeCompare(passGroups(y).join(","),"de")||nm(x,y)}[sort]||nm;
+ a.sort(cmp);
+ $("msBody").innerHTML=a.map((p,i)=>`<tr><td>${i+1}</td><td style="white-space:nowrap">${meisterFotoZelle(p)}</td><td>${esc(name(p))}</td><td>${esc(passGroups(p).join(", "))}</td><td><input list="msTeams" value="${esc(p.mannschaft||"")}" placeholder="–" style="min-width:180px" onchange="meisterSetzen(${esc(JSON.stringify(String(p.id)))},this.value)"></td></tr>`).join("")||'<tr><td colspan="5">Keine Spieler</td></tr>';
+ meisterUebernahmeZeigen(t);
+ const proTeam={};a.forEach(p=>{const k=String(p.mannschaft||"").trim()||"ohne Mannschaft";proTeam[k]=(proTeam[k]||0)+1;});
+ $("msSumme").textContent=`${a.length} Spieler · `+Object.entries(proTeam).sort((x,y)=>x[0].localeCompare(y[0],"de")).map(([k,v])=>`${k}: ${v}`).join(" · ");
+}
+function meisterSetzen(id,wert){
+ if(!ensureAdmin())return;
+ const p=(S.passes||[]).find(x=>String(x.id)===String(id));if(!p)return;
+ const v=String(wert||"").trim().replace(/\s+/g," ").slice(0,60);
+ if((p.mannschaft||"")===v)return;
+ if(v)p.mannschaft=v;else delete p.mannschaft;
+ save();
+ // Auswahllisten (Mannschaften) aktualisieren, Eingabefokus bleibt erhalten
+ const neu=[...new Set((S.passes||[]).map(x=>String(x.mannschaft||"").trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b,"de"));
+ const dl=$("msTeams");if(dl)dl.innerHTML=neu.map(t=>`<option value="${esc(t)}">`).join("");
+ const ts=$("msTeam");if(ts){const alt=ts.value;ts.innerHTML='<option value="">Alle</option><option value="-">ohne Mannschaft</option>'+neu.map(t=>`<option>${esc(t)}</option>`).join("");ts.value=neu.includes(alt)||alt==="-"?alt:"";}
+}
+window.meisterRender=meisterRender;window.meisterListe=meisterListe;window.meisterSetzen=meisterSetzen;
+
+/* Spielerfotos: Firestore spielerFotos/{Pass-ID} (nur Mitgliederverwaltung). Übernahme in die
+   Mannschaftsanzeige: teams/team_<id>.players und öffentliche Dokumente teams/spielerfoto_<Kennung>. */
+let msFotos=null,msFotoZiel=null;
+const msDb=()=>window.parent?.firestoreDb;
+const msWert=v=>window.parent.JSON.parse(JSON.stringify(v));
+function meisterFotoZelle(p){
+ const d=msFotos&&msFotos[String(p.id)];
+ const id=esc(JSON.stringify(String(p.id)));
+ return (d?`<img src="${d}" alt="" style="width:36px;height:46px;object-fit:cover;border-radius:5px;vertical-align:middle;margin-right:6px">`:"")
+  +`<button class="btn" style="padding:3px 8px" onclick="meisterFotoWaehlen(${id})">${d?"Ändern":"Foto"}</button>`
+  +(d?` <button class="btn" style="padding:3px 8px" title="Foto löschen" onclick="meisterFotoLoeschen(${id})">✕</button>`:"");
+}
+async function meisterFotosLaden(){
+ if(msFotos)return;
+ try{const snap=await msDb().collection("spielerFotos").get();msFotos={};snap.forEach(d=>{const x=d.data()||{};if(x.data)msFotos[d.id]=x.data;});meisterListe();}
+ catch(e){msFotos=null;const z=$("msSumme");if(z)z.textContent="Spielerfotos konnten nicht geladen werden ("+(e.code||e.message)+"). Firebase-Regeln für spielerFotos veröffentlicht?";}
+}
+function meisterFotoWaehlen(id){if(!ensureAdmin())return;msFotoZiel=id;const f=$("msFotoDatei");f.value="";f.click();}
+function meisterBildVerkleinern(file){return new Promise((ok,err)=>{const img=new Image(),url=URL.createObjectURL(file);img.onload=()=>{
+ // Hochformat 3:4, mittig zugeschnitten, 360×480
+ const W=360,H=480,r=Math.max(W/img.width,H/img.height),w=img.width*r,h=img.height*r,c=document.createElement("canvas");c.width=W;c.height=H;
+ const g=c.getContext("2d");g.fillStyle="#fff";g.fillRect(0,0,W,H);g.drawImage(img,(W-w)/2,(H-h)/2,w,h);URL.revokeObjectURL(url);
+ let q=.85,d=c.toDataURL("image/jpeg",q);while(d.length>180000&&q>.4){q-=.1;d=c.toDataURL("image/jpeg",q);}ok(d);};
+ img.onerror=()=>{URL.revokeObjectURL(url);err(new Error("Bild konnte nicht gelesen werden."));};img.src=url;});}
+async function meisterFotoDatei(input){
+ const file=input.files&&input.files[0],id=msFotoZiel;if(!file||!id)return;
+ const p=(S.passes||[]).find(x=>String(x.id)===String(id));if(!p)return;
+ try{
+  const data=await meisterBildVerkleinern(file);
+  await msDb().collection("spielerFotos").doc(String(id)).set(msWert({data,name:`${p.lastName||""} ${p.firstName||""}`.trim(),geaendert:new Date().toISOString(),von:window.parent.firebaseAuthUser?.uid||""}));
+  msFotos=msFotos||{};msFotos[String(id)]=data;meisterListe();
+ }catch(e){alert("Foto konnte nicht gespeichert werden: "+(e.code==="permission-denied"?"keine Berechtigung (Firebase-Regeln für spielerFotos)":(e.message||e)));}
+}
+async function meisterFotoLoeschen(id){
+ if(!ensureAdmin()||!confirm("Spielerfoto löschen?"))return;
+ try{await msDb().collection("spielerFotos").doc(String(id)).delete();delete msFotos[String(id)];meisterListe();}
+ catch(e){alert("Foto konnte nicht gelöscht werden: "+(e.message||e));}
+}
+let msTeamsCache=null;
+async function meisterUebernahmeZeigen(team){
+ const box=$("msUebernahme");if(!box)return;
+ if(!team||team==="-"){box.innerHTML="";return;}
+ if(box.dataset.team===team&&box.innerHTML)return;
+ box.dataset.team=team;
+ box.innerHTML=`<div style="margin:6px 0 10px;padding:10px;border:1px solid #ffffff40;border-radius:8px">Mannschaftsanzeige: <select id="msZiel"><option value="">wird geladen …</option></select> <button class="btn primary" id="msUebernehmen" onclick="meisterUebernehmen()">„${esc(team)}“ mit Fotos übernehmen</button><div id="msUebStatus" class="smallnote"></div></div>`;
+ try{
+  if(!msTeamsCache){const snap=await msDb().collection("teams").where("type","==","team").get();msTeamsCache=[];snap.forEach(d=>{const x=d.data()||{};if(x.id)msTeamsCache.push({id:x.id,name:x.name||x.id,order:x.order||0});});msTeamsCache.sort((a,b)=>a.order-b.order);}
+  const sel=$("msZiel");if(!sel)return;
+  sel.innerHTML='<option value="">– Mannschaft der Startseite wählen –</option>'+msTeamsCache.map(t=>`<option value="${esc(t.id)}">${esc(t.name)}</option>`).join("");
+  const gleich=msTeamsCache.find(t=>t.name.trim().toLowerCase()===team.trim().toLowerCase());if(gleich)sel.value=gleich.id;
+ }catch(e){const st=$("msUebStatus");if(st)st.textContent="Mannschaften der Startseite konnten nicht geladen werden: "+(e.message||e);}
+}
+async function meisterSchluessel(name){const b=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(String(name).trim().replace(/\s+/g," ").toLowerCase()));return [...new Uint8Array(b)].slice(0,12).map(x=>x.toString(16).padStart(2,"0")).join("");}
+async function meisterUebernehmen(){
+ if(!ensureAdmin())return;
+ const team=$("msTeam").value,zielId=$("msZiel")?.value,st=$("msUebStatus");
+ const ziel=(msTeamsCache||[]).find(t=>t.id===zielId);if(!ziel)return alert("Bitte die Mannschaft der Startseite wählen.");
+ const spieler=(S.passes||[]).filter(p=>String(p.mannschaft||"").trim()===team).sort((x,y)=>`${x.lastName} ${x.firstName}`.localeCompare(`${y.lastName} ${y.firstName}`,"de"));
+ if(!spieler.length)return alert("Keine Spieler in dieser Mannschaft.");
+ const namen=spieler.map(p=>`${p.firstName||""} ${p.lastName||""}`.trim());
+ const mitFoto=spieler.filter(p=>msFotos&&msFotos[String(p.id)]);
+ if(!confirm(`In der Mannschaftsanzeige „${ziel.name}“ die Spielerliste ersetzen?\n\n${namen.join("\n")}\n\n${mitFoto.length} Spielerfoto(s) werden öffentlich angezeigt.`))return;
+ const btn=$("msUebernehmen");if(btn)btn.disabled=true;st.textContent="Wird übernommen …";
+ try{
+  const db=msDb();
+  await db.collection("teams").doc("team_"+ziel.id).update(msWert({players:namen,updatedAt:new Date().toISOString()}));
+  for(const p of mitFoto){
+   const n=`${p.firstName||""} ${p.lastName||""}`.trim();
+   await db.collection("teams").doc("spielerfoto_"+await meisterSchluessel(n)).set(msWert({type:"spielerfoto",name:n,data:msFotos[String(p.id)],updatedAt:new Date().toISOString()}));
+  }
+  st.textContent=`Übernommen: ${namen.length} Spieler, ${mitFoto.length} Foto(s) in „${ziel.name}“.`;
+ }catch(e){st.textContent="Übernahme fehlgeschlagen: "+(e.code==="permission-denied"?"keine Berechtigung für Mannschaften":(e.message||e));}
+ finally{if(btn)btn.disabled=false;}
+}
+Object.assign(window,{meisterFotoWaehlen,meisterFotoDatei,meisterFotoLoeschen,meisterUebernehmen});
+
