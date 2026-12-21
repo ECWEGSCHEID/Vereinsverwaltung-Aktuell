@@ -2797,13 +2797,48 @@ function renderTeamDetail(){
     ?(t.players||[]).map(n=>{const nm=String(n).replace(/\s*\((Mannschaftsführer|Stellvertreter)\)\s*$/,'').trim();return {data:ecwSpielerFoto(n)||'assets/spieler-platzhalter.jpg',name:nm,platzhalter:!ecwSpielerFoto(n)};})
     :(t.photos||[]).filter(p=>p&&p.data);
   ph.className='team-photos count-'+Math.min(6,visiblePhotos.length);
-  visiblePhotos.forEach(p=>{const im=document.createElement('img');im.src=p.data;im.alt=p.name||t.name;im.title=p.name||'';if(p.platzhalter)im.classList.add('team-foto-platzhalter');else im.onclick=()=>teamZoom(p.data);ph.appendChild(im)});
+  ph.classList.toggle('mit-namen',spielerMitFoto);
+  visiblePhotos.forEach(p=>{const im=document.createElement('img');im.src=p.data;im.alt=p.name||t.name;im.title=p.name||'';if(p.platzhalter)im.classList.add('team-foto-platzhalter');else im.onclick=()=>teamZoom(p.data);
+    // V3.1.262: bei Spielerfotos den Namen unter das Foto
+    if(spielerMitFoto){const fig=document.createElement('figure');fig.className='team-foto';const cap=document.createElement('figcaption');cap.textContent=p.name||'';fig.append(im,cap);ph.appendChild(fig);}
+    else ph.appendChild(im)});
 }
 function teamZoom(src){const z=document.getElementById('teamZoom');document.getElementById('teamZoomImg').src=src;z.classList.add('show')}
 document.addEventListener('keydown',e=>{if(e.key==='Escape')document.getElementById('teamZoom')?.classList.remove('show')});
 
 /* ---------- Mannschaften: Verwaltung (Admin) ---------- */
 function teamsAdminEnsure(){teamsLoadLocal()}
+// V3.1.262: Spielerfotos (aus Mitgliederverwaltung › Mannschaften) in der Verwaltung anzeigen und bearbeiten
+function teamSpielerName(n){return String(n||'').replace(/\s*\((Mannschaftsführer|Stellvertreter)\)\s*$/,'').trim();}
+function teamSpielerFotosAdmin(t,i){
+  const pl=t.players||[];if(!pl.length)return '';
+  return '<label>Spielerfotos (Reihenfolge wie die Spielerliste)</label><div class="thumb-grid team-spielerfotos-admin">'
+    +pl.map((n,j)=>{const f=ecwSpielerFoto(n),nm=teamSpielerName(n);
+      return '<div class="thumb" title="'+esc(nm)+'"><img src="'+esc(f||'assets/spieler-platzhalter.jpg')+'" alt=""'+(f?'':' style="opacity:.55"')+'>'
+        +(f?'<button title="Spielerfoto löschen" onclick="teamSpielerFotoLoeschen('+i+','+j+')">✕</button>':'')
+        +'<div class="team-sf-name">'+esc(nm)+'</div>'
+        +'<label class="team-sf-aendern">'+(f?'Ändern':'Foto')+'<input type="file" accept="image/*" style="display:none" onchange="teamSpielerFotoSetzen('+i+','+j+',this)"></label></div>';}).join('')
+    +'</div><div class="small" style="margin:4px 0 10px">Spielerfotos werden sofort gespeichert und sind öffentlich sichtbar.</div>';
+}
+async function teamSpielerFotoId(name){const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(String(name).trim().replace(/\s+/g,' ').toLowerCase()));return 'spielerfoto_'+[...new Uint8Array(b)].slice(0,12).map(x=>x.toString(16).padStart(2,'0')).join('');}
+function teamSpielerBild(file){return new Promise((ok,err)=>{const img=new Image(),url=URL.createObjectURL(file);img.onload=()=>{const W=360,H=480,r=Math.max(W/img.width,H/img.height),w=img.width*r,h=img.height*r,c=document.createElement('canvas');c.width=W;c.height=H;const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,W,H);g.drawImage(img,(W-w)/2,(H-h)/2,w,h);URL.revokeObjectURL(url);let q=.85,d=c.toDataURL('image/jpeg',q);while(d.length>180000&&q>.4){q-=.1;d=c.toDataURL('image/jpeg',q);}ok(d);};img.onerror=()=>{URL.revokeObjectURL(url);err(new Error('Bild konnte nicht gelesen werden.'));};img.src=url;});}
+async function teamSpielerFotoSetzen(i,j,input){
+  const t=teamsData[i],file=input.files&&input.files[0];if(!t||!file)return;
+  const nm=teamSpielerName(t.players[j]);
+  try{
+    const data=await teamSpielerBild(file);
+    await firestoreDb.collection(TEAMS_FB).doc(await teamSpielerFotoId(nm)).set({type:'spielerfoto',name:nm,data,updatedAt:new Date().toISOString()});
+    ecwSpielerFotoMerken({name:nm,data});renderTeamsAdmin();showToast('Spielerfoto für '+nm+' gespeichert.');
+  }catch(e){showToast('Spielerfoto konnte nicht gespeichert werden: '+(e?.message||e),6000);}
+}
+async function teamSpielerFotoLoeschen(i,j){
+  const t=teamsData[i];if(!t)return;const nm=teamSpielerName(t.players[j]);
+  if(!confirm('Spielerfoto von „'+nm+'“ aus der Mannschaftsanzeige löschen?'))return;
+  try{
+    await firestoreDb.collection(TEAMS_FB).doc(await teamSpielerFotoId(nm)).delete();
+    delete ecwSpielerFotos[nm.replace(/\s+/g,' ').toLowerCase()];renderTeamsAdmin();showToast('Spielerfoto gelöscht.');
+  }catch(e){showToast('Spielerfoto konnte nicht gelöscht werden: '+(e?.message||e),6000);}
+}
 function renderTeamsAdmin(){
   teamsAdminEnsure();
   const a=document.getElementById('adminMain');
@@ -2816,7 +2851,8 @@ function renderTeamsAdmin(){
       +'<div style="flex:2"><label>Liga</label><input type="text" value="'+esc(t.league)+'" placeholder="z. B. Kreisliga" oninput="teamEdit('+i+',\'league\',this.value)"></div>'
       +'<div style="flex:none;display:flex;gap:6px"><button title="Nach oben" onclick="teamMove('+i+',-1)">↑</button><button title="Nach unten" onclick="teamMove('+i+',1)">↓</button><button class="danger" title="Mannschaft löschen" onclick="teamDelete('+i+')">✕</button></div></div>'
       +'<label>Spieler (ein Name pro Zeile)</label><textarea rows="'+Math.max(3,Math.min(8,(t.players||[]).length+1))+'" oninput="teamEdit('+i+',\'players\',this.value)">'+esc((t.players||[]).join('\n'))+'</textarea>'
-      +'<label>Fotos</label><div class="thumb-grid">'
+      +teamSpielerFotosAdmin(t,i)
+      +'<label>'+((t.players||[]).some(n=>ecwSpielerFoto(n))?'Mannschaftsfotos (werden nicht angezeigt, solange Spielerfotos vorhanden sind)':'Fotos')+'</label><div class="thumb-grid">'
       +(t.photos||[]).map((p,j)=>'<div class="thumb team-photo-drag" data-team="'+i+'" data-photo="'+j+'">'+(p.data?'<img src="'+esc(p.data)+'" alt="">':'')+'<button title="Foto löschen" onclick="event.stopPropagation();teamPhotoDelete('+i+','+j+')">✕</button><button class="rot" title="Links drehen" onclick="event.stopPropagation();teamPhotoRotate('+i+','+j+',-1)">↺</button><button class="crop-btn" title="Zuschneiden" onclick="event.stopPropagation();cropOpenTeam('+i+','+j+')">✂</button><button class="rot3" title="Rechts drehen" onclick="event.stopPropagation();teamPhotoRotate('+i+','+j+',1)">↻</button><div class="drag-handle" title="Foto verschieben" onpointerdown="teamPhotoPointerDown(event,'+i+','+j+')">↔ Verschieben</div></div>').join('')
       +'</div><input type="file" multiple accept=".png,.bmp,.jpg,.jpeg,.webp" onchange="teamPhotosAdd('+i+',this)">'
       +'<div class="small" style="margin-top:6px">Link zur Startseite: <code>#mannschaft-'+esc(t.id)+'</code></div></div>';

@@ -1412,7 +1412,8 @@ function msInfoZeigen(team){
   <div class="field"><label>Stellvertreter</label><select onchange="msInfoSetzen(${t},'stellvertreter',this.value)"><option value="">– keiner –</option>${spieler.map(p=>`<option value="${esc(String(p.id))}"${String(info.stellvertreter||"")===String(p.id)?" selected":""}>${esc(name(p))}</option>`).join("")}</select></div>
   <div class="field"><label>Liga</label><input list="msLigen" value="${esc(info.liga||"")}" placeholder="z. B. Landesliga" style="min-width:200px" onchange="msInfoSetzen(${t},'liga',this.value)"><datalist id="msLigen">${ligen.map(l=>`<option value="${esc(l)}">`).join("")}</datalist></div></div>`;
 }
-function msTeamsVon(p){return [p.mannschaft,p.mannschaft2].map(x=>String(x||"").trim()).filter(Boolean);}
+// V3.1.262: „Reserve“ gilt als „ohne Mannschaft“ (Filter, Zählung, Übernahme)
+function msTeamsVon(p){return [p.mannschaft,p.mannschaft2].map(x=>String(x||"").trim()).filter(x=>x&&x.toLowerCase()!=="reserve");}
 /* V3.1.256: Mannschaften – Spieler aus den Spielerpässen mit Passgruppe und aktueller Mannschaft */
 function meisterRender(){
  const box=$("adminSectionChampionships");if(!box)return;
@@ -1422,11 +1423,11 @@ function meisterRender(){
  box.innerHTML=`<div class="card"><h3>Mannschaften</h3><p class="smallnote">Spieler aus „Spielerpässe“. In der Spalte Mannschaft eintragen, in welcher Mannschaft der Spieler momentan spielt – wird beim Verlassen des Feldes gespeichert. Über „Foto“ ein Spielerfoto hinzufügen. Mit Filter „Mannschaft“ kann die Mannschaft samt Fotos in die Mannschaftsanzeige der Startseite übernommen werden.</p>
  <div style="display:flex;gap:10px;flex-wrap:wrap;margin:10px 0">
   <div class="field"><label>Passgruppe</label><select id="msGruppe" onchange="meisterListe()"><option value="">Alle</option>${PASS_GROUPS.map(g=>`<option>${esc(g)}</option>`).join("")}</select></div>
-  <div class="field"><label>Mannschaft</label><select id="msTeam" onchange="meisterListe()"><option value="">Alle</option><option value="-">ohne Mannschaft</option>${teams.map(t=>`<option>${esc(t)}</option>`).join("")}</select></div>
+  <div class="field"><label>Mannschaft</label><select id="msTeam" onchange="meisterListe()"><option value="">Alle</option><option value="-">ohne Mannschaft / Reserve</option>${teams.map(t=>`<option>${esc(t)}</option>`).join("")}</select></div>
   <div class="field"><label>Sortieren nach</label><select id="msSort" onchange="meisterListe()"><option value="name">Name</option><option value="team">Mannschaft</option><option value="group">Passgruppe</option></select></div>
   <div class="field"><label>Suche</label><input id="msQ" oninput="meisterListe()" placeholder="Name …"></div>
  </div><div id="msInfo"></div><div id="msUebernahme"></div><div id="msSumme" class="smallnote"></div>
- <datalist id="msTeams">${teams.map(t=>`<option value="${esc(t)}">`).join("")}</datalist>
+ <datalist id="msTeams">${teams.map(t=>`<option value="${esc(t)}">`).join("")}<option value="Reserve"></datalist>
  <div class="tablewrap"><table class="table" style="min-width:0"><thead><tr><th>Nr.</th><th>Foto</th><th>Name</th><th>Passgruppe</th><th>Mannschaft</th><th>2. Mannschaft</th></tr></thead><tbody id="msBody"></tbody></table></div><input type="file" id="msFotoDatei" accept="image/*" style="display:none" onchange="meisterFotoDatei(this)"></div>`;
  $("msGruppe").value=alt.g;$("msTeam").value=teams.includes(alt.t)||alt.t==="-"?alt.t:"";$("msQ").value=alt.q;$("msSort").value=alt.s;
  meisterListe();meisterFotosLaden();
@@ -1442,7 +1443,7 @@ function meisterListe(){
  if(mf||sv)a.sort((x,y)=>msRang(tInfo,x)-msRang(tInfo,y));
  $("msBody").innerHTML=a.map((p,i)=>`<tr><td>${i+1}</td><td style="white-space:nowrap">${meisterFotoZelle(p)}</td><td>${esc(name(p))}${mf&&String(p.id)===mf?' <span class="muted">· Mannschaftsführer</span>':sv&&String(p.id)===sv?' <span class="muted">· Stellvertreter</span>':''}</td><td>${esc(passGroups(p).join(", "))}</td><td><input list="msTeams" value="${esc(p.mannschaft||"")}" placeholder="–" style="min-width:180px" onchange="meisterSetzen(${esc(JSON.stringify(String(p.id)))},this.value)"></td><td><input list="msTeams" value="${esc(p.mannschaft2||"")}" placeholder="–" style="min-width:150px" onchange="meisterSetzen(${esc(JSON.stringify(String(p.id)))},this.value,2)"></td></tr>`).join("")||'<tr><td colspan="6">Keine Spieler</td></tr>';
  msInfoZeigen(t);meisterUebernahmeZeigen(t);
- const proTeam={};a.forEach(p=>{const ts=msTeamsVon(p);(ts.length?ts:["ohne Mannschaft"]).forEach(k=>proTeam[k]=(proTeam[k]||0)+1);});
+ const proTeam={};a.forEach(p=>{const ts=msTeamsVon(p);(ts.length?ts:["ohne Mannschaft / Reserve"]).forEach(k=>proTeam[k]=(proTeam[k]||0)+1);});
  $("msSumme").textContent=`${a.length} Spieler · `+Object.entries(proTeam).sort((x,y)=>x[0].localeCompare(y[0],"de")).map(([k,v])=>`${k}: ${v}`).join(" · ");
 }
 function meisterSetzen(id,wert,nr){
@@ -1455,8 +1456,8 @@ function meisterSetzen(id,wert,nr){
  save();
  // Auswahllisten (Mannschaften) aktualisieren, Eingabefokus bleibt erhalten
  const neu=[...new Set((S.passes||[]).flatMap(msTeamsVon))].sort((a,b)=>a.localeCompare(b,"de"));
- const dl=$("msTeams");if(dl)dl.innerHTML=neu.map(t=>`<option value="${esc(t)}">`).join("");
- const ts=$("msTeam");if(ts){const alt=ts.value;ts.innerHTML='<option value="">Alle</option><option value="-">ohne Mannschaft</option>'+neu.map(t=>`<option>${esc(t)}</option>`).join("");ts.value=neu.includes(alt)||alt==="-"?alt:"";}
+ const dl=$("msTeams");if(dl)dl.innerHTML=neu.map(t=>`<option value="${esc(t)}">`).join("")+'<option value="Reserve">';
+ const ts=$("msTeam");if(ts){const alt=ts.value;ts.innerHTML='<option value="">Alle</option><option value="-">ohne Mannschaft / Reserve</option>'+neu.map(t=>`<option>${esc(t)}</option>`).join("");ts.value=neu.includes(alt)||alt==="-"?alt:"";}
 }
 window.meisterRender=meisterRender;window.meisterListe=meisterListe;window.meisterSetzen=meisterSetzen;
 
