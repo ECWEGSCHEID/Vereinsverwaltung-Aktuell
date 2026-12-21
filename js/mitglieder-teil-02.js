@@ -364,10 +364,11 @@ function renderM(){
  if(a.some(m=>!m.exitType&&contributionExemptUntil(m)))cols.push(["Beitragsbefreit bis","exemptUntil"]);
  const canEditMembers=canEditMemberData();
  if(canEditMembers)cols.push(["Bearbeiten","act"]);   // Bearbeiten-Knöpfe rechts
- $("memberTableArea").innerHTML=`<div style="display:grid;grid-template-columns:34px minmax(0,1fr);gap:7px;align-items:start"><div id="letters" style="position:sticky;top:90px;display:flex;flex-direction:column;gap:2px;margin-top:10px"></div><div class="tablewrap" style="margin-top:10px"><table class="table memberTableStrong"><thead id="mh"></thead><tbody id="mb"></tbody></table></div></div>`;   // Alphabetleiste links
+ $("memberTableArea").innerHTML=`<div style="display:grid;grid-template-columns:34px minmax(0,1fr);gap:7px;align-items:start"><div id="letters" style="position:sticky;top:90px;display:flex;flex-direction:column;gap:2px;margin-top:10px"></div><div class="tablewrap memberWrap" style="margin-top:10px"><table class="table memberTableStrong"><thead id="mh"></thead><tbody id="mb"></tbody></table></div></div>`;   // Alphabetleiste links
  $("mh").innerHTML="<tr>"+cols.map(x=>`<th>${x[0]}</th>`).join("")+"</tr>";
- $("mb").innerHTML=a.map(m=>"<tr>"+cols.map(x=>{
-   if(x[1]==="exitStatus")return `<td>${m.exitType==="deceased"?"Verstorben":m.exitType==="departed"?"Ausgetreten – auf eigenen Wunsch":"Aktiv"}${m.exitDate?`<br><span class="muted">${fd(m.exitDate)}</span>`:""}</td>`;
+ $("mb").innerHTML=a.map((m,i)=>`<tr data-ln="${esc(m.lastName||"")}">`+cols.map(x=>{
+   if(x[1]==="id")return `<td>${i+1}</td>`;
+   if(x[1]==="exitStatus")return `<td>${m.exitType==="deceased"?"Verstorben":m.exitType==="departed"?"Ausgetreten – auf eigenen Wunsch":"Aktiv"}${m.exitType&&m.exitDate?`<br><span class="muted">${fd(m.exitDate)}</span>`:""}</td>`;
    if(x[1]==="exemptUntil")return `<td>${m.exitType?"":esc(fd(contributionExemptUntil(m)))}</td>`;
    if(x[1]==="act")return `<td><button class="btn" onclick="editM(${esc(JSON.stringify(m.id))})">Bearbeiten</button></td>`;
    let cellValue=x[1]==="birthDate"?fd(m[x[1]]):m[x[1]]; if(x[1]==="countryCode")cellValue=memberCountryCode(m.country);if(["birthDate","exitDate","exemptUntil"].includes(x[1]))cellValue=fd(m[x[1]]); return `<td>${esc(cellValue)}</td>`;
@@ -381,7 +382,7 @@ function renderM(){
  $("letters").style.display=S.settings.showAZ?"flex":"none";
  if(S.settings.showAZ)$("letters").innerHTML="ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("").map(l=>`<button class="btn" style="padding:2px 5px" onclick="jumpLetter('${l}')">${l}</button>`).join("");
 }
-function jumpLetter(l){let r=[...document.querySelectorAll("#mb tr")].find(x=>(x.children[1]?.textContent||"").trim().toUpperCase().startsWith(l));if(r)r.scrollIntoView({behavior:"smooth",block:"center"})}
+function jumpLetter(l){let r=[...document.querySelectorAll("#mb tr")].find(x=>(x.dataset.ln??x.children[1]?.textContent??"").trim().toUpperCase().startsWith(l));if(r)r.scrollIntoView({behavior:"smooth",block:"center"})}
 function renderMembersPasses(){
  // Defensive, read-only pass overview: render records even when a derived
  // group/date calculation fails. Never mutate S or write to Firebase.
@@ -478,7 +479,7 @@ function renderPasses(){
  }).join("")+"</tr>"}).join("")||'<tr><td colspan="7">Keine Spielerpässe gefunden.</td></tr>';
  $("passCount").textContent=" · "+a.length+" Pässe";
 }
-function jumpLetter(l){let r=[...document.querySelectorAll("#mb tr")].find(x=>(x.children[1]?.textContent||"").trim().toUpperCase().startsWith(l));if(r)r.scrollIntoView({behavior:"smooth",block:"center"})}
+function jumpLetter(l){let r=[...document.querySelectorAll("#mb tr")].find(x=>(x.dataset.ln??x.children[1]?.textContent??"").trim().toUpperCase().startsWith(l));if(r)r.scrollIntoView({behavior:"smooth",block:"center"})}
 function checkExpiredNonRenewalPasses(){
  const today=new Date(); today.setHours(0,0,0,0);
  const expired=(S.passes||[]).filter(p=>p&&p.passNotRenewed&&p.passportExpiry&&!p._expiryPrompted&&new Date(p.passportExpiry+"T00:00:00")<=today);
@@ -655,6 +656,7 @@ async function saveM(){
    // auf „Aktiv“ gesetzt und ein falsches Austrittsdatum gelöscht werden.
    m.exitType=exitTypeEl ? exitTypeEl.value : (old?.exitType ?? "");
    m.exitDate=exitDateEl ? exitDateEl.value : (old?.exitDate ?? "");
+   if(!m.exitType)m.exitDate="";   // V3.1.256: aktive Mitglieder ohne Austrittsdatum
    const idx=S.members.findIndex(x=>String(x.id)===String(eid));
    if(idx>=0)S.members[idx]=m;
  }
@@ -1110,7 +1112,7 @@ async function serialPrint(){
 }
 function printMembers(){
  let cols=[["Nr.","id"]];if(S.settings.showBirthDate)cols.push(["Geburtsdatum","birthDate"]);cols.push(["Nachname","lastName"],["Vorname","firstName"]);if(S.settings.showMemberSince)cols.push(["Mitglied seit","memberSince"]);if(S.settings.showAddress)cols.push(["Adresse","address"],["PLZ","zip"],["Ort","city"]);if(S.settings.showContact)cols.push(["Mobil","phoneMobile"],["E-Mail","email"]);
- let rows=S.members.slice().sort((a,b)=>a.lastName.localeCompare(b.lastName)).map(m=>"<tr>"+cols.map(x=>`<td>${esc(x[1]==="birthDate"?fd(m[x[1]]):m[x[1]])}</td>`).join("")+"</tr>").join("");
+ let rows=S.members.slice().sort((a,b)=>(a.lastName||"").localeCompare(b.lastName||"","de")).map((m,i)=>"<tr>"+cols.map(x=>`<td>${x[1]==="id"?i+1:esc(x[1]==="birthDate"?fd(m[x[1]]):m[x[1]])}</td>`).join("")+"</tr>").join("");
  let w=window.open("","_blank");w.document.write(`<html><head><title>Gesamtliste</title><style>body{font-family:Arial}table{width:100%;border-collapse:collapse;font-size:10px}th,td{border:1px solid #999;padding:4px;text-align:left}@media(max-width:1050px){.navTabs{gap:2px;margin-left:4px}.navTabs button{padding:5px 5px;font-size:11px}} @media(max-width:820px){.navTabs{flex-wrap:wrap;overflow:visible}.navTabs button{font-size:11px}} </style></head><body><h1>EC Wegscheid – Gesamtliste Mitglieder</h1><table><tr>${cols.map(x=>`<th>${x[0]}</th>`).join("")}</tr>${rows}</table><div id="mainMenuBox" style="position:fixed;right:18px;bottom:18px;z-index:25;display:flex;flex-direction:column;align-items:stretch;gap:8px"><button id="mainMenuBtn" class="btn primary" onclick="page('dashboard');window.scrollTo({top:0,behavior:'smooth'});" style="box-shadow:0 4px 14px #0008">Zurück</button><button id="startPageBtn" class="btn primary" onclick="try{window.opener.focus()}catch(e){}window.close()" style="box-shadow:0 4px 14px #0008">Zurück zum Startmenü</button></div>
 <script>window.addEventListener("load",()=>{const v=document.getElementById("versionLabel");if(v)v.textContent="2.5.2";setTimeout(()=>window.ecwFirebaseRefresh?.(),300);});<\/script></body></html>`);w.document.close();w.print();
 }
