@@ -733,7 +733,7 @@ function admin(){
   <button class="btn" data-at="sponsors" onclick="adminSection('sponsors')">Sponsoren</button>
   <button class="btn" data-at="members" onclick="adminEmbed('members')">Mitglieder bearbeiten</button>
   <button class="btn" data-at="passes" onclick="adminEmbed('passes')">Spielerpässe bearbeiten</button>
-  <button class="btn" data-at="championships" onclick="adminSection('championships')">Mannschaften</button>
+  <!-- V3.1.271: Mannschaften werden in Verwaltung › Mannschaften bearbeitet -->
  </div>
  <div id="adminSectionChampionships" class="adminSection" style="display:none"></div>
  <div id="adminSectionSettings" class="adminSection"></div>
