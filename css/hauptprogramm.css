@@ -2452,3 +2452,4 @@ body.ecw-zl-unten #ecwZurueck{bottom:12px}
 .team-sf-bild{cursor:grab;touch-action:none}
 .team-sf-zieht{position:relative;z-index:50;opacity:.85;box-shadow:0 8px 24px rgba(0,0,0,.6);transition:none}
 .team-sf-ziel{outline:3px dashed #fff;outline-offset:2px}
+.team-alte-fotos{margin:8px 0}.team-alte-fotos>summary{cursor:pointer;color:rgba(255,255,255,.7);font-size:14px}
