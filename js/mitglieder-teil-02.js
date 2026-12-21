@@ -1387,6 +1387,28 @@ function exitedRender(){
 window.exitedOpen=exitedOpen;window.exitedClose=exitedClose;window.exitedRender=exitedRender;
 
 // V3.1.257: zweite Mannschaft (mannschaft2), z. B. Damen 1 und Mixed 3
+// V3.1.258: Mannschaftsführer und Liga je Mannschaft (S.settings.mannschaftInfo[Name] = {fuehrer: Pass-ID, liga})
+const MS_MF=" (Mannschaftsführer)";
+function msInfo(team){return (S.settings.mannschaftInfo||{})[team]||{};}
+function msInfoSetzen(team,feld,wert){
+ if(!ensureAdmin())return;
+ const alle=S.settings.mannschaftInfo=S.settings.mannschaftInfo||{};const i=alle[team]=alle[team]||{};
+ const v=String(wert||"").trim().slice(0,80);if(v)i[feld]=v;else delete i[feld];
+ if(!Object.keys(i).length)delete alle[team];
+ save();meisterListe();
+}
+function msInfoZeigen(team){
+ const box=$("msInfo");if(!box)return;
+ if(!team||team==="-"){box.innerHTML="";return;}
+ const info=msInfo(team),name=p=>`${p.lastName||""} ${p.firstName||""}`.trim();
+ const spieler=(S.passes||[]).filter(p=>msTeamsVon(p).includes(team)).sort((x,y)=>name(x).localeCompare(name(y),"de"));
+ const ligen=[...new Set([...Object.values(S.settings.mannschaftInfo||{}).map(x=>x.liga),...(msTeamsCache||[]).map(t=>t.league)].map(x=>String(x||"").trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b,"de"));
+ const t=JSON.stringify(team).replace(/"/g,"&quot;");
+ box.innerHTML=`<div style="margin:6px 0;padding:10px;border:1px solid #ffffff40;border-radius:8px;display:flex;gap:14px;flex-wrap:wrap;align-items:end">
+  <b style="align-self:center">${esc(team)}</b>
+  <div class="field"><label>Mannschaftsführer</label><select onchange="msInfoSetzen(${t},'fuehrer',this.value)"><option value="">– keiner –</option>${spieler.map(p=>`<option value="${esc(String(p.id))}"${String(info.fuehrer||"")===String(p.id)?" selected":""}>${esc(name(p))}</option>`).join("")}</select></div>
+  <div class="field"><label>Liga</label><input list="msLigen" value="${esc(info.liga||"")}" placeholder="z. B. Landesliga" style="min-width:200px" onchange="msInfoSetzen(${t},'liga',this.value)"><datalist id="msLigen">${ligen.map(l=>`<option value="${esc(l)}">`).join("")}</datalist></div></div>`;
+}
 function msTeamsVon(p){return [p.mannschaft,p.mannschaft2].map(x=>String(x||"").trim()).filter(Boolean);}
 /* V3.1.256: Mannschaften – Spieler aus den Spielerpässen mit Passgruppe und aktueller Mannschaft */
 function meisterRender(){
@@ -1400,7 +1422,7 @@ function meisterRender(){
   <div class="field"><label>Mannschaft</label><select id="msTeam" onchange="meisterListe()"><option value="">Alle</option><option value="-">ohne Mannschaft</option>${teams.map(t=>`<option>${esc(t)}</option>`).join("")}</select></div>
   <div class="field"><label>Sortieren nach</label><select id="msSort" onchange="meisterListe()"><option value="name">Name</option><option value="team">Mannschaft</option><option value="group">Passgruppe</option></select></div>
   <div class="field"><label>Suche</label><input id="msQ" oninput="meisterListe()" placeholder="Name …"></div>
- </div><div id="msUebernahme"></div><div id="msSumme" class="smallnote"></div>
+ </div><div id="msInfo"></div><div id="msUebernahme"></div><div id="msSumme" class="smallnote"></div>
  <datalist id="msTeams">${teams.map(t=>`<option value="${esc(t)}">`).join("")}</datalist>
  <div class="tablewrap"><table class="table" style="min-width:0"><thead><tr><th>Nr.</th><th>Foto</th><th>Name</th><th>Passgruppe</th><th>Mannschaft</th><th>2. Mannschaft</th></tr></thead><tbody id="msBody"></tbody></table></div><input type="file" id="msFotoDatei" accept="image/*" style="display:none" onchange="meisterFotoDatei(this)"></div>`;
  $("msGruppe").value=alt.g;$("msTeam").value=teams.includes(alt.t)||alt.t==="-"?alt.t:"";$("msQ").value=alt.q;$("msSort").value=alt.s;
@@ -1413,8 +1435,10 @@ function meisterListe(){
  let a=(S.passes||[]).filter(p=>(!g||passGroups(p).includes(g))&&(!t||(t==="-"?!msTeamsVon(p).length:msTeamsVon(p).includes(t)))&&(!q||name(p).toLowerCase().includes(q)));
  const cmp={name:nm,team:(x,y)=>{const a1=String(x.mannschaft||"").trim(),b1=String(y.mannschaft||"").trim();return (!a1)-(!b1)||a1.localeCompare(b1,"de")||nm(x,y)},group:(x,y)=>passGroups(x).join(",").localeCompare(passGroups(y).join(","),"de")||nm(x,y)}[sort]||nm;
  a.sort(cmp);
- $("msBody").innerHTML=a.map((p,i)=>`<tr><td>${i+1}</td><td style="white-space:nowrap">${meisterFotoZelle(p)}</td><td>${esc(name(p))}</td><td>${esc(passGroups(p).join(", "))}</td><td><input list="msTeams" value="${esc(p.mannschaft||"")}" placeholder="–" style="min-width:180px" onchange="meisterSetzen(${esc(JSON.stringify(String(p.id)))},this.value)"></td><td><input list="msTeams" value="${esc(p.mannschaft2||"")}" placeholder="–" style="min-width:150px" onchange="meisterSetzen(${esc(JSON.stringify(String(p.id)))},this.value,2)"></td></tr>`).join("")||'<tr><td colspan="6">Keine Spieler</td></tr>';
- meisterUebernahmeZeigen(t);
+ const mf=t&&t!=="-"?String(msInfo(t).fuehrer||""):"";
+ if(mf)a.sort((x,y)=>(String(y.id)===mf)-(String(x.id)===mf));
+ $("msBody").innerHTML=a.map((p,i)=>`<tr><td>${i+1}</td><td style="white-space:nowrap">${meisterFotoZelle(p)}</td><td>${esc(name(p))}${mf&&String(p.id)===mf?' <span class="muted" title="Mannschaftsführer">· Mannschaftsführer</span>':''}</td><td>${esc(passGroups(p).join(", "))}</td><td><input list="msTeams" value="${esc(p.mannschaft||"")}" placeholder="–" style="min-width:180px" onchange="meisterSetzen(${esc(JSON.stringify(String(p.id)))},this.value)"></td><td><input list="msTeams" value="${esc(p.mannschaft2||"")}" placeholder="–" style="min-width:150px" onchange="meisterSetzen(${esc(JSON.stringify(String(p.id)))},this.value,2)"></td></tr>`).join("")||'<tr><td colspan="6">Keine Spieler</td></tr>';
+ msInfoZeigen(t);meisterUebernahmeZeigen(t);
  const proTeam={};a.forEach(p=>{const ts=msTeamsVon(p);(ts.length?ts:["ohne Mannschaft"]).forEach(k=>proTeam[k]=(proTeam[k]||0)+1);});
  $("msSumme").textContent=`${a.length} Spieler · `+Object.entries(proTeam).sort((x,y)=>x[0].localeCompare(y[0],"de")).map(([k,v])=>`${k}: ${v}`).join(" · ");
 }
@@ -1479,7 +1503,7 @@ async function meisterUebernahmeZeigen(team){
  box.dataset.team=team;
  box.innerHTML=`<div style="margin:6px 0 10px;padding:10px;border:1px solid #ffffff40;border-radius:8px">Mannschaftsanzeige: <select id="msZiel"><option value="">wird geladen …</option></select> <button class="btn primary" id="msUebernehmen" onclick="meisterUebernehmen()">„${esc(team)}“ mit Fotos übernehmen</button><div id="msUebStatus" class="smallnote"></div></div>`;
  try{
-  if(!msTeamsCache){const snap=await msDb().collection("teams").where("type","==","team").get();msTeamsCache=[];snap.forEach(d=>{const x=d.data()||{};if(x.id)msTeamsCache.push({id:x.id,name:x.name||x.id,order:x.order||0});});msTeamsCache.sort((a,b)=>a.order-b.order);}
+  if(!msTeamsCache){const snap=await msDb().collection("teams").where("type","==","team").get();msTeamsCache=[];snap.forEach(d=>{const x=d.data()||{};if(x.id)msTeamsCache.push({id:x.id,name:x.name||x.id,league:x.league||"",order:x.order||0});});msTeamsCache.sort((a,b)=>a.order-b.order);}
   const sel=$("msZiel");if(!sel)return;
   sel.innerHTML='<option value="">– Mannschaft der Startseite wählen –</option>'+msTeamsCache.map(t=>`<option value="${esc(t.id)}">${esc(t.name)}</option>`).join("");
   const gleich=msTeamsCache.find(t=>t.name.trim().toLowerCase()===team.trim().toLowerCase());if(gleich)sel.value=gleich.id;
@@ -1492,13 +1516,15 @@ async function meisterUebernehmen(){
  const ziel=(msTeamsCache||[]).find(t=>t.id===zielId);if(!ziel)return alert("Bitte die Mannschaft der Startseite wählen.");
  const spieler=(S.passes||[]).filter(p=>msTeamsVon(p).includes(team)).sort((x,y)=>`${x.lastName} ${x.firstName}`.localeCompare(`${y.lastName} ${y.firstName}`,"de"));
  if(!spieler.length)return alert("Keine Spieler in dieser Mannschaft.");
- const namen=spieler.map(p=>`${p.firstName||""} ${p.lastName||""}`.trim());
+ const info=msInfo(team),mf=String(info.fuehrer||"");
+ if(mf)spieler.sort((x,y)=>(String(y.id)===mf)-(String(x.id)===mf));
+ const namen=spieler.map(p=>`${p.firstName||""} ${p.lastName||""}`.trim()+(String(p.id)===mf?MS_MF:""));
  const mitFoto=spieler.filter(p=>msFotos&&msFotos[String(p.id)]);
- if(!confirm(`In der Mannschaftsanzeige „${ziel.name}“ die Spielerliste ersetzen?\n\n${namen.join("\n")}\n\n${mitFoto.length} Spielerfoto(s) werden öffentlich angezeigt.`))return;
+ if(!confirm(`In der Mannschaftsanzeige „${ziel.name}“ die Spielerliste ersetzen?${info.liga?`\nLiga: ${info.liga}`:""}\n\n${namen.join("\n")}\n\n${mitFoto.length} Spielerfoto(s) werden öffentlich angezeigt.`))return;
  const btn=$("msUebernehmen");if(btn)btn.disabled=true;st.textContent="Wird übernommen …";
  try{
   const db=msDb();
-  await db.collection("teams").doc("team_"+ziel.id).update(msWert({players:namen,updatedAt:new Date().toISOString()}));
+  await db.collection("teams").doc("team_"+ziel.id).update(msWert({players:namen,...(info.liga?{league:info.liga}:{}),updatedAt:new Date().toISOString()}));
   for(const p of mitFoto){
    const n=`${p.firstName||""} ${p.lastName||""}`.trim();
    await db.collection("teams").doc("spielerfoto_"+await meisterSchluessel(n)).set(msWert({type:"spielerfoto",name:n,data:msFotos[String(p.id)],updatedAt:new Date().toISOString()}));
@@ -1507,5 +1533,5 @@ async function meisterUebernehmen(){
  }catch(e){st.textContent="Übernahme fehlgeschlagen: "+(e.code==="permission-denied"?"keine Berechtigung für Mannschaften":(e.message||e));}
  finally{if(btn)btn.disabled=false;}
 }
-Object.assign(window,{meisterFotoWaehlen,meisterFotoDatei,meisterFotoLoeschen,meisterUebernehmen});
+Object.assign(window,{msInfoSetzen,meisterFotoWaehlen,meisterFotoDatei,meisterFotoLoeschen,meisterUebernehmen});
 

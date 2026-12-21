@@ -788,7 +788,9 @@ function centralApplyTournamentPlanner(snap){
 
 const ecwSpielerFotos={};
 function ecwSpielerFotoMerken(x){ecwSpielerFotos[String(x.name).trim().replace(/\s+/g,' ').toLowerCase()]=x.data;}
-function ecwSpielerFoto(n){return ecwSpielerFotos[String(n||'').trim().replace(/\s+/g,' ').toLowerCase()]||'';}
+function ecwSpielerFoto(n){return ecwSpielerFotos[String(n||'').replace(/\s*\(Mannschaftsführer\)\s*$/,'').trim().replace(/\s+/g,' ').toLowerCase()]||'';}
+// V3.1.258: Mannschaftsführer (Kennzeichen aus Mitgliederverwaltung › Mannschaften)
+function ecwSpielerName(n){const m=String(n||'').match(/^(.*?)\s*\(Mannschaftsführer\)\s*$/);return m?esc(m[1])+' <span class="team-mf">Mannschaftsführer</span>':esc(n);}
 function centralTeamsFromSnapshot(snap){
   const teams=[],photos=[];
   snap.forEach(doc=>{
@@ -2789,8 +2791,8 @@ function renderTeamDetail(){
   const mitFoto=(t.players||[]).some(n=>ecwSpielerFoto(n));
   pl.classList.toggle('team-players-fotos',mitFoto);
   pl.innerHTML=(t.players&&t.players.length)?t.players.map(n=>{const f=ecwSpielerFoto(n);
-    return mitFoto?'<div class="team-player team-player-karte">'+(f?'<img src="'+f+'" alt="" onclick="teamZoom(this.src)">':'<span class="team-player-ohne">'+esc(String(n).trim().split(/\s+/).map(w=>w[0]||'').join('').slice(0,2).toUpperCase())+'</span>')+'<span>'+esc(n)+'</span></div>'
-      :'<div class="team-player">'+esc(n)+'</div>';}).join(''):'<div class="small">Noch keine Spieler eingetragen.</div>';
+    return mitFoto?'<div class="team-player team-player-karte">'+(f?'<img src="'+f+'" alt="" onclick="teamZoom(this.src)">':'<span class="team-player-ohne">'+esc(String(n).replace(/\s*\(Mannschaftsführer\)\s*$/,'').trim().split(/\s+/).map(w=>w[0]||'').join('').slice(0,2).toUpperCase())+'</span>')+'<span>'+ecwSpielerName(n)+'</span></div>'
+      :'<div class="team-player">'+ecwSpielerName(n)+'</div>';}).join(''):'<div class="small">Noch keine Spieler eingetragen.</div>';
   const ph=document.getElementById('tdPhotos');ph.innerHTML='';
   const visiblePhotos=(t.photos||[]).filter(p=>p&&p.data);
   ph.className='team-photos count-'+Math.min(6,visiblePhotos.length);
