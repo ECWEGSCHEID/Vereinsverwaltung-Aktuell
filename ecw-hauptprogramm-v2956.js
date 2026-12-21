@@ -3282,7 +3282,7 @@ function renderMemberAdmin(){
   a.classList.remove('mv-mode');
   a.innerHTML='<div class="ecw-embed"><iframe id="mvAdminFrame" title="Mitgliederverwaltung" style="background:#111"></iframe></div>';
   try{
-    document.getElementById('mvAdminFrame').src='mitgliederverwaltung.html?embed=admin';
+    document.getElementById('mvAdminFrame').src='mitgliederverwaltung.html?embed=admin&v='+encodeURIComponent(APP_RELEASE); // V3.1.272: keine veraltete Seite aus dem Zwischenspeicher
   }catch(e){
     console.error('Mitgliederverwaltung konnte nicht geladen werden:',e);
     document.getElementById('admin').classList.remove('member-wide');
@@ -3482,7 +3482,7 @@ function openMemberManagement(){
  const f=document.getElementById('mvFrame');
  if(!f||mvLoaded)return;
  try{
-   f.src='mitgliederverwaltung.html';
+   f.src='mitgliederverwaltung.html?v='+encodeURIComponent(APP_RELEASE);
    mvLoaded=true;
  }catch(e){
    console.error('Mitgliederverwaltung konnte nicht geladen werden:',e);
