@@ -2787,17 +2787,17 @@ function renderTeamDetail(){
   document.getElementById('tdTitle').textContent=t.name;
   document.getElementById('tdLeague').textContent=t.league||'';
   const pl=document.getElementById('tdPlayers');
-  // V3.1.256: Spielerfotos (aus Mitgliederverwaltung › Mannschaften übernommen)
-  // V3.1.260: immer Karten – Spieler ohne Foto bekommen das Symbolfoto
-  const mitFoto=(t.players||[]).length>0;
-  pl.classList.toggle('team-players-fotos',mitFoto);
-  pl.innerHTML=(t.players&&t.players.length)?t.players.map(n=>{const f=ecwSpielerFoto(n);
-    return mitFoto?'<div class="team-player team-player-karte">'+(f?'<img src="'+f+'" alt="" onclick="teamZoom(this.src)">':'<img class="team-player-platzhalter" src="assets/spieler-platzhalter.jpg" alt="">')+'<span>'+ecwSpielerName(n)+'</span></div>'
-      :'<div class="team-player">'+ecwSpielerName(n)+'</div>';}).join(''):'<div class="small">Noch keine Spieler eingetragen.</div>';
+  // V3.1.261: Spielernamen wieder als Liste; Spielerfotos (Mitgliederverwaltung › Mannschaften) ersetzen
+  // die bisherigen Mannschaftsfotos – gleiche Optik und Position, Reihenfolge wie die Spielerliste.
+  pl.classList.remove('team-players-fotos');
+  pl.innerHTML=(t.players&&t.players.length)?t.players.map(n=>'<div class="team-player">'+ecwSpielerName(n)+'</div>').join(''):'<div class="small">Noch keine Spieler eingetragen.</div>';
   const ph=document.getElementById('tdPhotos');ph.innerHTML='';
-  const visiblePhotos=(t.photos||[]).filter(p=>p&&p.data);
+  const spielerMitFoto=(t.players||[]).some(n=>ecwSpielerFoto(n));
+  const visiblePhotos=spielerMitFoto
+    ?(t.players||[]).map(n=>{const nm=String(n).replace(/\s*\((Mannschaftsführer|Stellvertreter)\)\s*$/,'').trim();return {data:ecwSpielerFoto(n)||'assets/spieler-platzhalter.jpg',name:nm,platzhalter:!ecwSpielerFoto(n)};})
+    :(t.photos||[]).filter(p=>p&&p.data);
   ph.className='team-photos count-'+Math.min(6,visiblePhotos.length);
-  visiblePhotos.forEach(p=>{const im=document.createElement('img');im.src=p.data;im.alt=p.name||t.name;im.onclick=()=>teamZoom(p.data);ph.appendChild(im)});
+  visiblePhotos.forEach(p=>{const im=document.createElement('img');im.src=p.data;im.alt=p.name||t.name;im.title=p.name||'';if(p.platzhalter)im.classList.add('team-foto-platzhalter');else im.onclick=()=>teamZoom(p.data);ph.appendChild(im)});
 }
 function teamZoom(src){const z=document.getElementById('teamZoom');document.getElementById('teamZoomImg').src=src;z.classList.add('show')}
 document.addEventListener('keydown',e=>{if(e.key==='Escape')document.getElementById('teamZoom')?.classList.remove('show')});
