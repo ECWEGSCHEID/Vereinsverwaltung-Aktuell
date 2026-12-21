@@ -733,7 +733,9 @@ function admin(){
   <button class="btn" data-at="sponsors" onclick="adminSection('sponsors')">Sponsoren</button>
   <button class="btn" data-at="members" onclick="adminEmbed('members')">Mitglieder bearbeiten</button>
   <button class="btn" data-at="passes" onclick="adminEmbed('passes')">Spielerpässe bearbeiten</button>
+  <button class="btn" data-at="championships" onclick="adminSection('championships')">Meisterschaften</button>
  </div>
+ <div id="adminSectionChampionships" class="adminSection" style="display:none"></div>
  <div id="adminSectionSettings" class="adminSection"></div>
  <div id="adminSectionImport" class="adminSection" style="display:none"></div>
  <div id="adminSectionDisplay" class="adminSection" style="display:none"></div>
@@ -799,7 +801,7 @@ function applyAdminEmbed(){
  document.querySelectorAll("[data-at]").forEach(x=>x.classList.toggle("primary",x.dataset.at===name));
  document.querySelectorAll("[data-p]").forEach(x=>x.classList.toggle("primary",x.dataset.p==="admin"));
 }
-function adminSection(name,preservePages=false){ if(!U?.admin||(name==="users"&&!canManageMemberUsers()))return; if(!preservePages){$("members")?.classList.remove("active"); $("passes")?.classList.remove("active");} document.querySelectorAll('.adminSection').forEach(x=>x.style.display='none'); document.querySelectorAll('[data-at]').forEach(x=>x.classList.toggle('primary',x.dataset.at===name)); const el=$("adminSection"+name.charAt(0).toUpperCase()+name.slice(1)); if(el)el.style.display='block'; if(name==='application')memberApplicationRefresh(); }
+function adminSection(name,preservePages=false){ if(!U?.admin||(name==="users"&&!canManageMemberUsers()))return; if(!preservePages){$("members")?.classList.remove("active"); $("passes")?.classList.remove("active");} document.querySelectorAll('.adminSection').forEach(x=>x.style.display='none'); document.querySelectorAll('[data-at]').forEach(x=>x.classList.toggle('primary',x.dataset.at===name)); const el=$("adminSection"+name.charAt(0).toUpperCase()+name.slice(1)); if(el)el.style.display='block'; if(name==='application')memberApplicationRefresh(); if(name==='championships')meisterRender(); }
 
 function moveDisplay(k,dir){let o=memberDisplayOrder(),i=o.indexOf(k),j=i+dir;if(i<0||j<0||j>=o.length)return;[o[i],o[j]]=[o[j],o[i]];S.settings.displayOrder=o;save();admin();}
 function saveSettings(){
@@ -1383,3 +1385,46 @@ function exitedRender(){
   return `<h3 style="margin:14px 0 6px">${y==="0000"?"Ohne Datum":y} <span class="muted" style="font-size:13px">· ${g.length} (${t} verstorben, ${g.length-t} ausgetreten)</span></h3><div class="tablewrap"><table class="table" style="min-width:0"><thead>${head}</thead><tbody>${g.map(row).join("")}</tbody></table></div>`;}).join(""):'<p class="muted">Keine Einträge.</p>';
 }
 window.exitedOpen=exitedOpen;window.exitedClose=exitedClose;window.exitedRender=exitedRender;
+
+/* V3.1.256: Meisterschaften – Spieler aus den Spielerpässen mit Passgruppe und aktueller Mannschaft */
+function meisterRender(){
+ const box=$("adminSectionChampionships");if(!box)return;
+ const passes=(S.passes||[]).slice();
+ const teams=[...new Set(passes.map(p=>String(p.mannschaft||"").trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b,"de"));
+ const alt={g:$("msGruppe")?.value||"",t:$("msTeam")?.value||"",q:$("msQ")?.value||"",s:$("msSort")?.value||"name"};
+ box.innerHTML=`<div class="card"><h3>Meisterschaften</h3><p class="smallnote">Spieler aus „Spielerpässe“. In der Spalte Mannschaft eintragen, in welcher Mannschaft der Spieler momentan spielt – wird beim Verlassen des Feldes gespeichert.</p>
+ <div style="display:flex;gap:10px;flex-wrap:wrap;margin:10px 0">
+  <div class="field"><label>Passgruppe</label><select id="msGruppe" onchange="meisterListe()"><option value="">Alle</option>${PASS_GROUPS.map(g=>`<option>${esc(g)}</option>`).join("")}</select></div>
+  <div class="field"><label>Mannschaft</label><select id="msTeam" onchange="meisterListe()"><option value="">Alle</option><option value="-">ohne Mannschaft</option>${teams.map(t=>`<option>${esc(t)}</option>`).join("")}</select></div>
+  <div class="field"><label>Sortieren nach</label><select id="msSort" onchange="meisterListe()"><option value="name">Name</option><option value="team">Mannschaft</option><option value="group">Passgruppe</option></select></div>
+  <div class="field"><label>Suche</label><input id="msQ" oninput="meisterListe()" placeholder="Name …"></div>
+ </div><div id="msSumme" class="smallnote"></div>
+ <datalist id="msTeams">${teams.map(t=>`<option value="${esc(t)}">`).join("")}</datalist>
+ <div class="tablewrap"><table class="table" style="min-width:0"><thead><tr><th>Nr.</th><th>Name</th><th>Passgruppe</th><th>Mannschaft</th></tr></thead><tbody id="msBody"></tbody></table></div></div>`;
+ $("msGruppe").value=alt.g;$("msTeam").value=teams.includes(alt.t)||alt.t==="-"?alt.t:"";$("msQ").value=alt.q;$("msSort").value=alt.s;
+ meisterListe();
+}
+function meisterListe(){
+ const g=$("msGruppe").value,t=$("msTeam").value,q=($("msQ").value||"").toLowerCase(),sort=$("msSort").value;
+ const name=p=>`${p.lastName||""} ${p.firstName||""}`.trim();
+ const nm=(a,b)=>name(a).localeCompare(name(b),"de");
+ let a=(S.passes||[]).filter(p=>(!g||passGroups(p).includes(g))&&(!t||(t==="-"?!String(p.mannschaft||"").trim():String(p.mannschaft||"").trim()===t))&&(!q||name(p).toLowerCase().includes(q)));
+ const cmp={name:nm,team:(x,y)=>{const a1=String(x.mannschaft||"").trim(),b1=String(y.mannschaft||"").trim();return (!a1)-(!b1)||a1.localeCompare(b1,"de")||nm(x,y)},group:(x,y)=>passGroups(x).join(",").localeCompare(passGroups(y).join(","),"de")||nm(x,y)}[sort]||nm;
+ a.sort(cmp);
+ $("msBody").innerHTML=a.map((p,i)=>`<tr><td>${i+1}</td><td>${esc(name(p))}</td><td>${esc(passGroups(p).join(", "))}</td><td><input list="msTeams" value="${esc(p.mannschaft||"")}" placeholder="–" style="min-width:180px" onchange="meisterSetzen(${esc(JSON.stringify(String(p.id)))},this.value)"></td></tr>`).join("")||'<tr><td colspan="4">Keine Spieler</td></tr>';
+ const proTeam={};a.forEach(p=>{const k=String(p.mannschaft||"").trim()||"ohne Mannschaft";proTeam[k]=(proTeam[k]||0)+1;});
+ $("msSumme").textContent=`${a.length} Spieler · `+Object.entries(proTeam).sort((x,y)=>x[0].localeCompare(y[0],"de")).map(([k,v])=>`${k}: ${v}`).join(" · ");
+}
+function meisterSetzen(id,wert){
+ if(!ensureAdmin())return;
+ const p=(S.passes||[]).find(x=>String(x.id)===String(id));if(!p)return;
+ const v=String(wert||"").trim().replace(/\s+/g," ").slice(0,60);
+ if((p.mannschaft||"")===v)return;
+ if(v)p.mannschaft=v;else delete p.mannschaft;
+ save();
+ // Auswahllisten (Mannschaften) aktualisieren, Eingabefokus bleibt erhalten
+ const neu=[...new Set((S.passes||[]).map(x=>String(x.mannschaft||"").trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b,"de"));
+ const dl=$("msTeams");if(dl)dl.innerHTML=neu.map(t=>`<option value="${esc(t)}">`).join("");
+ const ts=$("msTeam");if(ts){const alt=ts.value;ts.innerHTML='<option value="">Alle</option><option value="-">ohne Mannschaft</option>'+neu.map(t=>`<option>${esc(t)}</option>`).join("");ts.value=neu.includes(alt)||alt==="-"?alt:"";}
+}
+window.meisterRender=meisterRender;window.meisterListe=meisterListe;window.meisterSetzen=meisterSetzen;
