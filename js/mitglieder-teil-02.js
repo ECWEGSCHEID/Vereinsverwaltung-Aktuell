@@ -353,6 +353,7 @@ function renderM(){
  if(b==="10")a=a.filter(m=>(age(m.birthDate)||0)%10===0);
  if(b==="18")a=a.filter(m=>(age(m.birthDate)||0)>=18);
  if(b==="exempt")a=a.filter(m=>contributionExempt(m,new Date().getFullYear()));
+ a=a.filter(m=>m.exitType!=="departed"&&m.exitType!=="deceased");   // V3.1.256: Ausgetretene/Verstorbene im eigenen Fenster
  a.sort((x,y)=>(x.lastName||"").localeCompare(y.lastName||"","de"));
  const has=k=>a.some(m=>String((k==='countryCode'?m.country:m[k])??"").trim()!=="");
  const labels=memberDisplayLabels();
@@ -376,6 +377,8 @@ function renderM(){
  let tools="";
  if(S.settings.showBankButton&&U?.bank)tools+='<button class="btn" onclick="toggleBank()">Bankdaten ein-/ausblenden</button> ';
  tools+='<button class="btn" onclick="printMembers()">Gesamtliste drucken</button> <button class="btn" onclick="printRound()">Runde Geburtstage drucken</button>';
+ {const ex=(S.members||[]).filter(m=>m.exitType==="departed"||m.exitType==="deceased").length;
+  if(ex)tools+=` <button class="btn" onclick="exitedOpen()">Ausgetretene / Verstorbene (${ex})</button>`;}
  $("memberTools").innerHTML=tools+` <span class="muted"> · ${a.length} Treffer</span>`;
  $("birthdayFilterBox").style.display=S.settings.showBirthdayFilters?"":"none";
  {const t=$("membersTitle"),nb=$("newMemberBtn");if(t)t.textContent=canEditMembers?"Mitglieder bearbeiten":"Mitglieder";if(nb)nb.style.display=canEditMembers?"":"none";}
@@ -1112,7 +1115,7 @@ async function serialPrint(){
 }
 function printMembers(){
  let cols=[["Nr.","id"]];if(S.settings.showBirthDate)cols.push(["Geburtsdatum","birthDate"]);cols.push(["Nachname","lastName"],["Vorname","firstName"]);if(S.settings.showMemberSince)cols.push(["Mitglied seit","memberSince"]);if(S.settings.showAddress)cols.push(["Adresse","address"],["PLZ","zip"],["Ort","city"]);if(S.settings.showContact)cols.push(["Mobil","phoneMobile"],["E-Mail","email"]);
- let rows=S.members.slice().sort((a,b)=>(a.lastName||"").localeCompare(b.lastName||"","de")).map((m,i)=>"<tr>"+cols.map(x=>`<td>${x[1]==="id"?i+1:esc(x[1]==="birthDate"?fd(m[x[1]]):m[x[1]])}</td>`).join("")+"</tr>").join("");
+ let rows=S.members.filter(m=>m.exitType!=="departed"&&m.exitType!=="deceased").sort((a,b)=>(a.lastName||"").localeCompare(b.lastName||"","de")).map((m,i)=>"<tr>"+cols.map(x=>`<td>${x[1]==="id"?i+1:esc(x[1]==="birthDate"?fd(m[x[1]]):m[x[1]])}</td>`).join("")+"</tr>").join("");
  let w=window.open("","_blank");w.document.write(`<html><head><title>Gesamtliste</title><style>body{font-family:Arial}table{width:100%;border-collapse:collapse;font-size:10px}th,td{border:1px solid #999;padding:4px;text-align:left}@media(max-width:1050px){.navTabs{gap:2px;margin-left:4px}.navTabs button{padding:5px 5px;font-size:11px}} @media(max-width:820px){.navTabs{flex-wrap:wrap;overflow:visible}.navTabs button{font-size:11px}} </style></head><body><h1>EC Wegscheid – Gesamtliste Mitglieder</h1><table><tr>${cols.map(x=>`<th>${x[0]}</th>`).join("")}</tr>${rows}</table><div id="mainMenuBox" style="position:fixed;right:18px;bottom:18px;z-index:25;display:flex;flex-direction:column;align-items:stretch;gap:8px"><button id="mainMenuBtn" class="btn primary" onclick="page('dashboard');window.scrollTo({top:0,behavior:'smooth'});" style="box-shadow:0 4px 14px #0008">Zurück</button><button id="startPageBtn" class="btn primary" onclick="try{window.opener.focus()}catch(e){}window.close()" style="box-shadow:0 4px 14px #0008">Zurück zum Startmenü</button></div>
 <script>window.addEventListener("load",()=>{const v=document.getElementById("versionLabel");if(v)v.textContent="2.5.2";setTimeout(()=>window.ecwFirebaseRefresh?.(),300);});<\/script></body></html>`);w.document.close();w.print();
 }
@@ -1332,3 +1335,40 @@ async function memberApplicationRefresh(){
 }
 async function memberApplicationOpen(){if(!memberApplicationPdfUrl||memberApplicationLastFee!==memberFeeEuro())await memberApplicationRefresh();if(!memberApplicationPdfUrl)return;window.open(memberApplicationPdfUrl,'_blank','noopener');}
 async function memberApplicationDownload(){if(!memberApplicationPdfUrl||memberApplicationLastFee!==memberFeeEuro())await memberApplicationRefresh();if(!memberApplicationPdfUrl)return;const a=document.createElement('a');a.href=memberApplicationPdfUrl;a.download='Mitgliedsantrag_EC_Wegscheid_Aktuell.pdf';document.body.appendChild(a);a.click();a.remove();}
+
+/* V3.1.256: Ausgetretene und verstorbene Mitglieder in eigenem Fenster, nach Jahren gruppiert */
+function exitedOpen(){
+ let d=document.getElementById("exitedModal");
+ if(!d){d=document.createElement("div");d.id="exitedModal";d.className="modal";d.style.zIndex="35";
+  d.innerHTML=`<div class="modalbox" style="max-width:1100px"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><h3 style="margin:0">Ausgetretene und verstorbene Mitglieder</h3><button class="btn" onclick="exitedClose()">Schließen</button></div>
+  <div style="display:flex;gap:10px;flex-wrap:wrap;margin:12px 0">
+   <div class="field"><label>Art</label><select id="exArt" onchange="exitedRender()"><option value="">Alle</option><option value="deceased">Verstorben</option><option value="departed">Ausgetreten</option></select></div>
+   <div class="field"><label>Jahr</label><select id="exJahr" onchange="exitedRender()"></select></div>
+   <div class="field"><label>Sortieren nach</label><select id="exSort" onchange="exitedRender()"><option value="date">Datum (neueste zuerst)</option><option value="dateAsc">Datum (älteste zuerst)</option><option value="name">Nachname</option><option value="since">Mitglied seit</option><option value="birth">Geburtsdatum</option><option value="age">Alter beim Austritt</option></select></div>
+   <div class="field"><label>Suche</label><input id="exQ" oninput="exitedRender()" placeholder="Name …"></div>
+  </div><div id="exList"></div></div>`;
+  d.addEventListener("click",e=>{if(e.target===d)exitedClose();});document.body.appendChild(d);}
+ const jahre=[...new Set(exitedMembers().map(m=>exitedYear(m)))].sort((a,b)=>b.localeCompare(a));
+ const js=$("exJahr"),alt=js.value;js.innerHTML='<option value="">Alle Jahre</option>'+jahre.map(j=>`<option value="${esc(j)}">${j==="0000"?"ohne Datum":esc(j)}</option>`).join("");js.value=jahre.includes(alt)?alt:"";
+ d.style.display="flex";exitedRender();
+}
+function exitedClose(){const d=document.getElementById("exitedModal");if(d)d.style.display="none";}
+function exitedMembers(){return (S.members||[]).filter(m=>m.exitType==="departed"||m.exitType==="deceased");}
+function exitedYear(m){return /^\d{4}/.test(m.exitDate||"")?m.exitDate.slice(0,4):"0000";}
+function exitedAge(m){if(!m.birthDate||!m.exitDate)return null;const b=new Date(m.birthDate+"T00:00:00"),e=new Date(m.exitDate+"T00:00:00");let a=e.getFullYear()-b.getFullYear();if(e.getMonth()<b.getMonth()||(e.getMonth()===b.getMonth()&&e.getDate()<b.getDate()))a--;return isNaN(a)?null:a;}
+function exitedRender(){
+ const art=$("exArt").value,jahr=$("exJahr").value,sort=$("exSort").value,q=($("exQ").value||"").toLowerCase();
+ let a=exitedMembers().filter(m=>(!art||m.exitType===art)&&(!jahr||exitedYear(m)===jahr)&&(!q||[m.lastName,m.firstName].join(" ").toLowerCase().includes(q)));
+ const nm=(x,y)=>(x.lastName||"").localeCompare(y.lastName||"","de")||(x.firstName||"").localeCompare(y.firstName||"","de");
+ const cmp={date:(x,y)=>(y.exitDate||"").localeCompare(x.exitDate||"")||nm(x,y),dateAsc:(x,y)=>(x.exitDate||"9999").localeCompare(y.exitDate||"9999")||nm(x,y),name:nm,
+  since:(x,y)=>(+x.memberSince||9999)-(+y.memberSince||9999)||nm(x,y),birth:(x,y)=>(x.birthDate||"9999").localeCompare(y.birthDate||"9999")||nm(x,y),age:(x,y)=>(exitedAge(y)??-1)-(exitedAge(x)??-1)||nm(x,y)}[sort]||nm;
+ a.sort(cmp);
+ const edit=canEditMemberData();
+ const groups={};a.forEach(m=>{const y=exitedYear(m);(groups[y]=groups[y]||[]).push(m);});
+ const order=Object.keys(groups).sort((x,y)=>sort==="dateAsc"?x.localeCompare(y):y.localeCompare(x));
+ const row=(m,i)=>`<tr><td>${i+1}</td><td>${m.exitType==="deceased"?"Verstorben":"Ausgetreten"}</td><td>${esc(fd(m.exitDate))}</td><td>${esc(m.lastName)}</td><td>${esc(m.firstName)}</td><td>${esc(fd(m.birthDate))}</td><td>${esc(m.memberSince||"")}</td><td>${exitedAge(m)??""}</td><td>${esc(m.city||"")}</td>${edit?`<td><button class="btn" onclick="exitedClose();editM(${esc(JSON.stringify(m.id))})">Bearbeiten</button></td>`:""}</tr>`;
+ const head=`<tr><th>Nr.</th><th>Status</th><th>Datum</th><th>Nachname</th><th>Vorname</th><th>Geburtsdatum</th><th>Mitglied seit</th><th>Alter</th><th>Ort</th>${edit?"<th></th>":""}</tr>`;
+ $("exList").innerHTML=a.length?order.map(y=>{const g=groups[y],t=g.filter(m=>m.exitType==="deceased").length;
+  return `<h3 style="margin:14px 0 6px">${y==="0000"?"Ohne Datum":y} <span class="muted" style="font-size:13px">· ${g.length} (${t} verstorben, ${g.length-t} ausgetreten)</span></h3><div class="tablewrap"><table class="table" style="min-width:0"><thead>${head}</thead><tbody>${g.map(row).join("")}</tbody></table></div>`;}).join(""):'<p class="muted">Keine Einträge.</p>';
+}
+window.exitedOpen=exitedOpen;window.exitedClose=exitedClose;window.exitedRender=exitedRender;
