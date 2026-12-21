@@ -2411,3 +2411,7 @@ body.ecw-zl-aktiv .view.active>.bottom{right:300px!important}
 .ecw-zb-stapel .ecw-zb[hidden]{display:none!important}
 @media(max-width:760px){.ecw-zb-stapel{right:10px!important;bottom:10px!important;width:min(260px,calc(100vw - 20px))}}
 button.ecw-zb[hidden],.ecw-zb-stapel button.ecw-zb[hidden]{display:none!important}
+
+/* V3.1.256: unter den eigenen Zurück-Knöpfen der Mitgliederverwaltung */
+body.ecw-zl-unten #ecwZurueck{bottom:12px}
+@media(max-width:760px){body.ecw-zl-unten #ecwZurueck{bottom:4px}}

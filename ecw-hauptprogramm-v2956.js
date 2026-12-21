@@ -2264,6 +2264,8 @@ function ecwZurueckUpdate(){
   box.replaceChildren(...knoepfe.map(([t,f,cls])=>{const b=document.createElement('button');b.type='button';b.className='ecw-zb'+(cls?' '+cls:'');b.textContent=t;b.onclick=e=>{e.preventDefault();f();};return b;}));
   box.hidden=!knoepfe.length;
   document.body.classList.toggle('ecw-zl-aktiv',knoepfe.length>0&&v!=='startseite');
+  // V3.1.256: Die Mitgliederverwaltung hat eigene Zurück-Knöpfe an derselben Stelle – „Zurück zur Verwaltung“ darunter setzen.
+  document.body.classList.toggle('ecw-zl-unten',v==='mitglieder'&&knoepfe.length>0);
  }catch(e){console.warn('Zurück-Knöpfe',e);}
 }
 function ecwBackLabels(){ecwZurueckUpdate();}
