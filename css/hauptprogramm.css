@@ -2445,3 +2445,5 @@ body.ecw-zl-unten #ecwZurueck{bottom:12px}
 .team-spielerfotos-admin .thumb img{width:100%;height:auto;aspect-ratio:3/4;object-fit:cover;border-radius:6px;background:#fff}
 .team-sf-name{font-size:12px;text-align:center;margin-top:3px;line-height:1.15}
 .team-sf-aendern{display:block;text-align:center;font-size:12px;cursor:pointer;text-decoration:underline;margin-top:2px}
+.team-sf-schieben{display:flex;justify-content:center;gap:6px;margin-top:3px}.team-sf-schieben button{position:static;width:auto;height:auto;min-width:0;padding:2px 9px;border-radius:6px;font-size:12px}
+.team-sf-bild{position:relative}
