@@ -2948,9 +2948,10 @@ function renderTeamsAdmin(){
       +'<div style="flex:none;display:flex;gap:6px"><button title="Nach oben" onclick="teamMove('+i+',-1)">↑</button><button title="Nach unten" onclick="teamMove('+i+',1)">↓</button><button class="danger" title="Mannschaft löschen" onclick="teamDelete('+i+')">✕</button></div></div>'
       +'<label>Spieler (ein Name pro Zeile)</label><textarea rows="'+Math.max(3,Math.min(8,(t.players||[]).length+1))+'" oninput="teamEdit('+i+',\'players\',this.value)">'+esc((t.players||[]).join('\n'))+'</textarea>'
       +teamSpielerFotosAdmin(t,i)
-      +'<label>'+((t.players||[]).some(n=>ecwSpielerFoto(n))?'Mannschaftsfotos (werden nicht angezeigt, solange Spielerfotos vorhanden sind)':'Fotos')+'</label><div class="thumb-grid">'
+      // V3.1.270: alte Mannschaftsfotos eingeklappt, solange Spielerfotos vorhanden sind (werden dann nicht angezeigt)
+      +((t.players||[]).some(n=>ecwSpielerFoto(n))?'<details class="team-alte-fotos"><summary>Alte Mannschaftsfotos ('+(t.photos||[]).length+') – werden nicht mehr angezeigt</summary>':'<label>Fotos</label>')+'<div class="thumb-grid">'
       +(t.photos||[]).map((p,j)=>'<div class="thumb team-photo-drag" data-team="'+i+'" data-photo="'+j+'">'+(p.data?'<img src="'+esc(p.data)+'" alt="">':'')+'<button title="Foto löschen" onclick="event.stopPropagation();teamPhotoDelete('+i+','+j+')">✕</button><button class="rot" title="Links drehen" onclick="event.stopPropagation();teamPhotoRotate('+i+','+j+',-1)">↺</button><button class="crop-btn" title="Zuschneiden" onclick="event.stopPropagation();cropOpenTeam('+i+','+j+')">✂</button><button class="rot3" title="Rechts drehen" onclick="event.stopPropagation();teamPhotoRotate('+i+','+j+',1)">↻</button><div class="drag-handle" title="Foto verschieben" onpointerdown="teamPhotoPointerDown(event,'+i+','+j+')">↔ Verschieben</div></div>').join('')
-      +'</div><input type="file" multiple accept=".png,.bmp,.jpg,.jpeg,.webp" onchange="teamPhotosAdd('+i+',this)">'
+      +'</div><input type="file" multiple accept=".png,.bmp,.jpg,.jpeg,.webp" onchange="teamPhotosAdd('+i+',this)">'+((t.players||[]).some(n=>ecwSpielerFoto(n))?'</details>':'')
       +'<div class="small" style="margin-top:6px">Link zur Startseite: <code>#mannschaft-'+esc(t.id)+'</code></div></div>';
   });
   a.innerHTML=h;
