@@ -11,11 +11,11 @@
 <link rel="icon" type="image/png" sizes="512x512" href="icon-512.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <title>EC Wegscheid – Schussbewertung</title>
-<!-- Schussbewertung V0.5 TEST für Handy und Tablet (nicht Whiteboard).
+<!-- Schussbewertung V0.6 TEST für Handy und Tablet (nicht Whiteboard).
      Ebenen und Punkte laut Dokument „Schussbewertung – Punktevergabe“ (Maß, Wabbeln, Ansteller, Schuss).
      Mehrere Spiele (1–8) derselben Mannschaften, Kehrenergebnis 0–4 je Mannschaft, Gegner bewerten Ja/Nein.
      Speicherung: Firebase schussbewertung/spiel-JJJJMMTT-hhmmss-xxxx + Zwischenspeicher im Browser. -->
-<script src="ecw-site-base.js?v=3.1.277.221226"></script>
+<script src="ecw-site-base.js?v=3.1.278.221226"></script>
 <script src="https://www.gstatic.com/firebasejs/12.1.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/12.1.0/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/12.1.0/firebase-firestore-compat.js"></script>
@@ -55,6 +55,7 @@ label.f{display:grid;gap:4px;font-size:14px;color:var(--mut)}
 .step span{text-align:center;font-weight:700;white-space:nowrap;font-size:15px}
 .hint{font-size:14px;color:var(--mut);margin:6px 0 0}
 .err{color:var(--bad);font-weight:700;min-height:1em}
+.grow{display:flex;gap:8px;align-items:center}.grow>[data-g]{flex:1;min-width:0}.grow>[data-g]>span:last-child{flex:0 0 auto;font-size:13px}.list .grow .del{width:58px;flex:0 0 auto;padding:0 6px;justify-content:center;text-align:center;font-size:20px;line-height:1.15}.list .grow .del.ask{width:104px;font-size:14px;font-weight:700}.list .grow .del.ask{background:#b3131b;color:#fff;border-color:#b3131b}
 .list button{width:100%;text-align:left;margin:6px 0;display:flex;justify-content:space-between;gap:8px;align-items:center;min-height:60px}
 .list small{color:var(--mut);font-weight:400}
 .score{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:8px;text-align:center}
@@ -109,7 +110,7 @@ nav.bottom button.on{background:#ffffff14;border-color:#ff5555}
 <body>
 <header>
   <button type="button" id="back" aria-label="Zurück">←</button>
-  <h1>Schussbewertung<small id="sub">EC Wegscheid · V0.5 TEST</small></h1>
+  <h1>Schussbewertung<small id="sub">EC Wegscheid · V0.6 TEST</small></h1>
   <div id="cloud" role="status" aria-live="polite">Speicher wird geprüft …</div>
 </header>
 <main>
@@ -270,7 +271,7 @@ seg('oppRate',v=>{rateOpp=v==='ja';$('#oppPick').hidden=rateOpp;renderSetupTeams
 seg('oppTeam',v=>{oppTeam=+v;renderSetupTeams()});
 const stockTxt=n=>n===1?' Stock':' Stöcke';
 function renderSetupTeams(){
-  const keep=$$('#setupTeams .prow').map(r=>({t:r.dataset.t,i:r.dataset.i,sel:r.querySelector('select').value,man:r.querySelector('[data-man]').value,st:r.dataset.stocks}));
+  const keep=$$('#setupTeams .prow').map(r=>({t:r.dataset.t,i:r.dataset.i,sel:r.querySelector('select')?.value||'',man:r.querySelector('[data-man]')?.value||'',st:r.dataset.stocks}));
   const keepOpp=$('#oppStocks')?.dataset.stocks||'4';
   $('#oppTeam').querySelectorAll('button').forEach(b=>b.textContent=$('#t'+b.dataset.v).value.trim()||'Mannschaft '+(+b.dataset.v+1));
   $('#setupTeams').innerHTML=[0,1].map(t=>{
@@ -424,15 +425,38 @@ $('#printBtn').onclick=()=>{try{window.print()}catch(e){}};
 
 /* ---------- Spieleliste ---------- */
 function renderStart(){
-  $('#sub').textContent='EC Wegscheid · V0.5 TEST';
+  $('#sub').textContent='EC Wegscheid · V0.6 TEST';
   const map=new Map(allGames.map(s=>[s.id,s]));if(S)map.set(S.id,S);
   const list=[...map.values()].sort((a,b)=>String(b.date).localeCompare(String(a.date))||(b.createdAt||0)-(a.createdAt||0)).slice(0,30);
-  $('#games').innerHTML=list.length?list.map(s=>'<button type="button" data-g="'+esc(s.id)+'"><span><b>'+esc(s.teams[0].name)+' – '+esc(s.teams[1].name)+'</b><br><small>'+new Date(s.date).toLocaleDateString('de-DE')+' · '+s.throws.filter(w=>!w.opp).length+' Stöcke · '+(s.finished?'beendet':'Spiel '+s.cur.g+', Kehre '+s.cur.k)+'</small></span><span>'+(S&&S.id===s.id?'geöffnet':'öffnen ›')+'</span></button>').join(''):'<p class="hint">Noch keine Spiele.</p>';
+  $('#games').innerHTML=list.length?list.map(s=>'<div class="grow"><button type="button" data-g="'+esc(s.id)+'"><span><b>'+esc(s.teams[0].name)+' – '+esc(s.teams[1].name)+'</b><br><small>'+new Date(s.date).toLocaleDateString('de-DE')+' · '+s.throws.filter(w=>!w.opp).length+' Stöcke · '+(s.finished?'beendet':'Spiel '+s.cur.g+', Kehre '+s.cur.k)+'</small></span><span>'+(S&&S.id===s.id?'geöffnet':'öffnen ›')+'</span></button><button type="button" class="del" data-del-g="'+esc(s.id)+'" aria-label="Spiel löschen">🗑</button></div>').join(''):'<p class="hint">Noch keine Spiele.</p>';
   $$('#games [data-g]').forEach(b=>b.onclick=async()=>{let s=map.get(b.dataset.g);if(!s)return;
     if(S&&S.id!==s.id&&!nurAnsicht)freigeben();
     if(cloud.ready){try{const d=await cloud.db.collection('schussbewertung').doc(s.id).get({source:'server'});if(d.exists){const f=JSON.parse(d.data().data);if(valid(f))s=f}}catch(e){}}
     S=JSON.parse(JSON.stringify(s));nurAnsicht=fremdGesperrt(S);if(!nurAnsicht)saveLocal();
     if(nurAnsicht){show('stats');sperrHinweis()}else{if(!S.finished)save();show(S.finished?'stats':'play')}});
+  $$('#games [data-del-g]').forEach(b=>b.onclick=()=>{
+    if(b.dataset.ask!=='1'){b.dataset.ask='1';b.classList.add('ask');b.textContent='Wirklich löschen?';setTimeout(()=>{if(b.isConnected){b.dataset.ask='';b.classList.remove('ask');b.textContent='🗑'}},4000);return}
+    deleteGame(map.get(b.dataset.delG))});
+}
+/* Spiel löschen: aus der Liste und der Auswertung entfernen. Admins löschen in Firebase endgültig,
+   alle anderen markieren das Spiel als gelöscht (es bleibt für den Admin in Firebase wiederherstellbar). */
+const DEL_KEY='ecw-schussbewertung-geloescht';
+const delIds=(()=>{try{return new Set(JSON.parse(localStorage.getItem(DEL_KEY)||'[]'))}catch(e){return new Set()}})();
+const istGeloescht=s=>!s||s.deleted||delIds.has(s.id);
+function meldung(t){toast(t);$('#undoBtn').hidden=true;lastUndo=null}
+async function deleteGame(s){
+  if(!s)return;
+  if(fremdGesperrt(s)){meldung('Dieses Spiel wird gerade auf einem anderen Gerät bewertet und kann jetzt nicht gelöscht werden.');return}
+  delIds.add(s.id);try{localStorage.setItem(DEL_KEY,JSON.stringify([...delIds].slice(-300)))}catch(e){}
+  allGames=allGames.filter(x=>x.id!==s.id);
+  if(S&&S.id===s.id){S=null;nurAnsicht=false;try{localStorage.removeItem(LOCAL)}catch(e){}}
+  renderStart();meldung('Spiel gelöscht: '+s.teams[0].name+' – '+s.teams[1].name);
+  if(!cloud.ready)return;
+  const ref=cloud.db.collection('schussbewertung').doc(s.id);
+  try{await ref.delete()}catch(e){
+    try{const m=JSON.parse(JSON.stringify(s));m.deleted=true;m.geraet=null;m.updatedAt=Date.now();
+      await ref.set({data:JSON.stringify(m),revision:Math.max(1,m.throws.length),updatedAt:firebase.firestore.FieldValue.serverTimestamp(),updatedBy:cloud.user.uid})}
+    catch(x){console.error('Schussbewertung – Löschen',x);cloudState('Löschen in Firebase fehlgeschlagen · nur hier entfernt','err')}}
 }
 
 /* ---------- Speicherung ---------- */
@@ -469,7 +493,7 @@ async function loadRoster(){
     setRoster([...names.values()].sort((a,b)=>a.localeCompare(b,'de')),names.size?'ok':'none')}catch(e){setRoster([],'none')}
 }
 async function loadGames(){
-  try{const snap=await cloud.db.collection('schussbewertung').limit(500).get();const list=[];snap.forEach(d=>{try{const s=JSON.parse(d.data().data);if(valid(s))list.push(s)}catch(e){}});allGames=list;
+  try{const snap=await cloud.db.collection('schussbewertung').limit(500).get();const list=[];snap.forEach(d=>{try{const s=JSON.parse(d.data().data);if(valid(s)&&!istGeloescht(s))list.push(s)}catch(e){}});allGames=list;
     if(S&&!nurAnsicht){const r=allGames.find(x=>x.id===S.id);if(r&&fremdGesperrt(r)){S=r;nurAnsicht=true;if(view==='play')show('stats');sperrHinweis()}else if(!r||(S.updatedAt||0)>(r.updatedAt||0))save()}
     if(view==='start')renderStart();if(view==='stats')renderStats();
   }catch(e){cloud.ready=false;cloudState(e.code==='permission-denied'?'Kein Firebase-Zugriff · nur im Browser':'Firebase nicht erreichbar · nur im Browser','err')}
@@ -485,7 +509,7 @@ function startCloud(){
 }
 
 /* ---------- Start ---------- */
-try{const s=JSON.parse(localStorage.getItem(LOCAL)||'null');if(s&&valid(s.current))S=s.current}catch(e){}
+try{const s=JSON.parse(localStorage.getItem(LOCAL)||'null');if(s&&valid(s.current)&&!istGeloescht(s.current))S=s.current}catch(e){}
 renderSetupTeams();rosterInfo();
 show(S&&!S.finished?'play':'start');
 startCloud();
