@@ -2461,4 +2461,6 @@ body.ecw-zl-unten #ecwZurueck{bottom:12px}
 /* V3.1.276: Sponsorenfotos 10 % größer (weniger Rand, Bild leicht vergrößert) */
 #sponsorPhotos.active{padding:clamp(4px,.6vw,10px);gap:clamp(2px,.5dvh,6px)}
 #sponsorPhotoContent .photo-carousel-track{overflow:visible}
-#sponsorPhotoContent .photo-carousel-item.center img{transform:scale(1.1);transform-origin:center}
+#sponsorPhotoContent .photo-carousel-item.center img{transform:scale(1.04);transform-origin:center} /* V3.1.277: etwas kleiner */
+/* V3.1.277: Vereinsveranstaltungen ein kleines Stück nach links */
+#news .notice-box{transform:translateX(-2vw)}
