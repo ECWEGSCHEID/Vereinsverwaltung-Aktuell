@@ -2453,3 +2453,12 @@ body.ecw-zl-unten #ecwZurueck{bottom:12px}
 .team-sf-zieht{position:relative;z-index:50;opacity:.85;box-shadow:0 8px 24px rgba(0,0,0,.6);transition:none}
 .team-sf-ziel{outline:3px dashed #fff;outline-offset:2px}
 .team-alte-fotos{margin:8px 0}.team-alte-fotos>summary{cursor:pointer;color:rgba(255,255,255,.7);font-size:14px}
+/* V3.1.276: Vereinsveranstaltungen/-nachrichten 20 % größer */
+#news .notice-box{max-width:1320px;width:94%;min-height:264px;padding:42px}
+#news .notice-title{font-size:clamp(36px,4.8vw,67px)}
+#news .notice-text{font-size:clamp(26px,3.6vw,48px)}
+#news .notice-stack{gap:34px}
+/* V3.1.276: Sponsorenfotos 10 % größer (weniger Rand, Bild leicht vergrößert) */
+#sponsorPhotos.active{padding:clamp(4px,.6vw,10px);gap:clamp(2px,.5dvh,6px)}
+#sponsorPhotoContent .photo-carousel-track{overflow:visible}
+#sponsorPhotoContent .photo-carousel-item.center img{transform:scale(1.1);transform-origin:center}
