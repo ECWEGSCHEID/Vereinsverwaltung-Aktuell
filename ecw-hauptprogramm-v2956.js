@@ -3965,7 +3965,7 @@ function showView(id){
  document.querySelectorAll('.view').forEach(v=>v.classList.remove('active'));
  document.getElementById(id).classList.add('active');
  // V3.1.138: Unterseiten mit Hintergrund ohne Logo (Dokumente ab 3. Ebene: js/dokumente-drucken.js)
- document.body.classList.toggle('ecw-ohne-logo',['tournamentMonths','tournaments','tournamentPlanner','teamDetail','photos'].includes(id));
+ document.body.classList.toggle('ecw-ohne-logo',['tournamentMonths','tournaments','tournamentPlanner','teamDetail','photos','news','sponsorPhotos'].includes(id)); // V3.1.276: auch Vereinsnachrichten und Sponsoren
  try{
    if(id==='admin'&&firebaseAuthUser)sessionStorage.setItem('ecw_admin_view_url',ecwAdminViewUrl());
    else sessionStorage.removeItem('ecw_admin_view_url');
