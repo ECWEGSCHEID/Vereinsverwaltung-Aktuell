@@ -343,9 +343,9 @@
       const competitionControls = {};
       const competitionBox = document.createElement('fieldset');
       const competitionLegend = document.createElement('legend');
-      competitionLegend.textContent = 'Laufende Wettbewerbe (Mitglieder · Mein Überblick)';
+      competitionLegend.textContent = 'Laufende Wettbewerbe (Mitglieder · Mein Überblick und Tabellen)';
       const competitionHint = document.createElement('p');
-      competitionHint.textContent = 'Angehakte Wettbewerbe laufen gerade. Mitglieder sehen unter „Mein Überblick“, bei welchen sie dabei sind. Die Solo Pyramide entspricht dem Schalter aktiv / nicht aktiv der Pyramide.';
+      competitionHint.textContent = 'Angehakte Wettbewerbe laufen gerade. Mitglieder sehen unter „Mein Überblick“, bei welchen sie dabei sind, und unter „Tabellen“ nur die angehakten Wettbewerbe. Ist keiner angehakt, entfällt „Tabellen“ am Smartphone. Die Solo Pyramide entspricht dem Schalter aktiv / nicht aktiv der Pyramide.';
       competitionBox.append(competitionLegend, competitionHint);
       for (const [id, title] of Object.entries(competitionItems)) {
         const label = document.createElement('label');
