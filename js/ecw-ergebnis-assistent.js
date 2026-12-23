@@ -339,7 +339,7 @@ async function saveAll(od){
     // 1. Homepage-Ergebnisse
     if(st.toHomepage){
       if(st.folder==='/'&&!st.subfolder)throw Error('Für die Hauptebene bitte einen Namen für den neuen Ordner eingeben.');
-      const node=folderNode(st.folder.split('>').filter(Boolean),st.subfolder);
+      const node=folderNode((st.folder==='/'?[]:st.folder.split('>').filter(Boolean)),st.subfolder);
       const title=st.name+(st.date?' · '+deDate(st.date):'');
       const files=await outputFiles(rows,title);
       for(const [blob,name] of files){st.msg='Homepage: '+name+' wird hochgeladen …';render();const f=await storeResultFile(blob,name);

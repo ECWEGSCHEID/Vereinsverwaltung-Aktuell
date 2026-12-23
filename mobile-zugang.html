@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="de">
-<head><script src="ecw-site-base.js?v=3.1.278.221226"></script>
+<head><script src="ecw-site-base.js?v=3.1.279.231226"></script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#650000">
@@ -175,7 +175,7 @@ hr{border:0;border-top:1px solid var(--line);margin:18px 0}
         <button class="tile" id="tileSchuss" type="button"><span class="ico">🥌</span><span><h2>Schussbewertung</h2><p>Jeden Stock bewerten: Maß, Ansteller, Schuss – Quoten je Spieler.</p></span></button>
         <button class="tile" id="tileJm" type="button"><span class="ico">🎯</span><span><h2>Ziel Jahresmeisterschaft</h2><p>Ergebnis für Spieler und Wertungsblatt eingeben.</p></span></button>
         <button class="tile hidden" id="tileCups" type="button" disabled><span class="ico">🏆</span><span><h2>Interne Cups</h2><p>Cups aufrufen, Gruppen und Spiele ansehen, falsche Ergebnisse korrigieren.</p></span></button>
-        <button class="tile hidden" id="tileLinks" type="button" disabled><span class="ico">🔗</span><span><h2>Links versenden</h2><p>Startseite, Verwaltung und Mitglieder teilen.</p></span></button>
+        <button class="tile hidden" id="tileLinks" type="button" disabled><span class="ico">🔗</span><span><h2>Links versenden</h2><p>Persönlichen Link für ein Mitglied oder allgemeine Links teilen.</p></span></button>
       </div>
       <div id="homeStatus" class="status"></div>
     </div>
@@ -195,7 +195,9 @@ hr{border:0;border-top:1px solid var(--line);margin:18px 0}
   </dialog>
   <section id="linksView" class="panel hidden" aria-labelledby="linksHeading">
     <div class="section-head"><h2 id="linksHeading">🔗 Links versenden</h2><button class="secondary back" data-home type="button">Zurück zum Startmenü</button></div>
-    <p class="small">Link auswählen, Text bei Bedarf anpassen und teilen. Das Icon erscheint in der Vorschau beim Empfänger.</p>
+    <div id="linksPersonal" class="share-card"></div>
+    <h3>Allgemeine Links (ohne persönliche Aktivierung)</h3>
+    <p class="small">Für alle, die schon ein eigenes Kennwort haben. Link auswählen, Text bei Bedarf anpassen und teilen. Das Icon erscheint in der Vorschau beim Empfänger.</p>
     <div id="linksList"></div>
   </section>
   <section id="technikView" class="panel hidden" aria-labelledby="technikHeading">
@@ -2662,6 +2664,24 @@ const SHARE_LINKS=[
  {k:'verwaltung',file:'verwaltung.html',title:'Verwaltung',text:'Hier ist der Link zum Verwaltungsmenü des EC Wegscheid. Bitte mit deinem Benutzer anmelden:'},
  {k:'verwaltung-mobil',file:'mobile-zugang.html',title:'Mobilzugang',text:'Hier ist der Link zum Mobilzugang der Verwaltung des EC Wegscheid (Handy/Tablet). Bitte mit deinem Benutzer anmelden:'}
 ];
+// Persönlicher Link je Mitglied: dieselbe Funktion wie im Verwaltungsmenü und in der Spielerliste
+async function renderPersonalLink(){
+ const host=$('linksPersonal');host.replaceChildren();
+ const uid=currentUser?.uid,erlaubt=()=>can('admin')&&currentUser?.uid===uid&&host.contains(box)&&!$('linksView').classList.contains('hidden');
+ const head=document.createElement('h3'),hint=document.createElement('p'),label=document.createElement('label'),select=document.createElement('select'),box=document.createElement('div');
+ head.textContent='Persönlicher Link für ein Mitglied';
+ hint.className='small';hint.textContent='Damit legt das Mitglied sein eigenes Kennwort fest. Es ist derselbe Link wie im Verwaltungsmenü.';
+ select.append(new Option('– Mitglied wählen –',''));label.append('Mitglied',select);host.append(head,hint,label,box);
+ select.onchange=()=>{
+  box.replaceChildren();const name=select.value;if(!name||!erlaubt())return;
+  const teil=document.createElement('div');box.append(teil);
+  ecwActivationControls(teil,name,()=>erlaubt()&&box.contains(teil),async()=>(await firebase.app().functions('europe-west3').httpsCallable('ecwSmartphoneAktivierungslink')({name})).data.link,{get open(){return erlaubt()&&box.contains(teil)}});
+ };
+ try{
+  const players=(await db.doc('appSettings/playerList').get({source:'server'})).data()?.players||[];
+  players.filter(n=>typeof n==='string'&&n!=='X').sort((a,b)=>a.localeCompare(b,'de')).forEach(n=>select.append(new Option(n,n)));
+ }catch(e){hint.textContent='Spielerliste konnte nicht geladen werden: '+e.message}
+}
 function renderShareLinks(){
  const host=$('linksList');host.replaceChildren();
  for(const l of SHARE_LINKS){
@@ -3104,7 +3124,7 @@ document.addEventListener('DOMContentLoaded',()=>{
   $('tileJm').onclick=()=>{if(can('jm')){show('jmView');loadJm()}};
   $('tileCups').onclick=()=>{if(can('admin')){show('cupsView');loadCups()}};
   $('cupsBackList').onclick=()=>{$('cupsFrame').src='about:blank';$('cupsEditor').classList.add('hidden');$('cupsList').classList.remove('hidden');loadCups()};
-  $('tileLinks').onclick=()=>{if(can('admin')){renderShareLinks();show('linksView')}};
+  $('tileLinks').onclick=()=>{if(can('admin')){show('linksView');renderPersonalLink();renderShareLinks()}};
   $('saveNewsBtn').onclick=saveNews;
   $('tpType').onchange=resetPlannerClass;
   $('tpClass').onchange=()=>renderPlannerPlayers([]);
