@@ -470,7 +470,7 @@ function renderPasses(){
  let a=(S.passes||[]).slice(),q=($("pq")?.value||"").toLowerCase(),g=$("pg")?.value||"",s=$("ps")?.value||"";
  a=a.filter(p=>(!q||[p.firstName,p.lastName,p.passportNo,passGroups(p).join(" ")].join(" ").toLowerCase().includes(q))&&passGroupMatches(p,g));
  a=a.filter(p=>{let cl=passportClass(p);return !s||(s==="valid"&&cl==="passok")||(s==="warn"&&cl==="warn")||(s==="expired"&&cl==="expired")||(s==="missing"&&!p.passportExpiry)});
- const pat=$("passAdminTools"); if(pat)pat.style.display=U?.admin?"block":"none"; if(pat&&U?.admin)pat.innerHTML='<button class="btn primary" type="button" onclick="updatePassesNow()">Spielerpässe aktualisieren</button> <span class="smallnote">Passgruppen und Zuordnungen aktualisieren</span>';
+ const pat=$("passAdminTools"); if(pat)pat.style.display=U?.admin?"block":"none"; if(pat&&U?.admin)pat.innerHTML='<button class="btn primary" type="button" onclick="updatePassesNow()">Spielerpässe aktualisieren</button> <button class="btn" type="button" onclick="spielerpaesseImportieren()">Spielerpässe importieren</button> <span class="smallnote">Passgruppen und Zuordnungen aktualisieren</span>';
  let cols=[["Nr.","id"],["Name","name"],["Passgruppe","passportGroup"],["Pass-Nr.","passportNo"],["Gültig bis","passportExpiry"],["Status","status"],["","act"]];
  $("ph").innerHTML="<tr>"+cols.map(x=>`<th>${x[0]}</th>`).join("")+"</tr>";
  $("pb").innerHTML=a.map(p=>{let cl=passportClass(p),status=cl==="expired"?"Abgelaufen":cl==="warn"?"Läuft in 6 Monaten ab":cl==="passok"?"Gültig":"Kein Ablaufdatum";return "<tr>"+cols.map(x=>{
