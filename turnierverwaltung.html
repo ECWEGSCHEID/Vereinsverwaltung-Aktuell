@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="de">
-<head><script src="ecw-site-base.js?v=3.1.279.231226"></script>
+<head><script src="ecw-site-base.js?v=3.1.280.231226"></script>
 <script>if(window.self!==window.top)document.documentElement.classList.add("ecw-inside-frame");</script>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -1642,6 +1642,7 @@ setTimeout(() => {
       <div class="card">
         <label for="archivSuche">Archiv durchsuchen</label>
         <input id="archivSuche" type="search" placeholder="Turniername oder Ort" />
+        <div class="inline-actions" style="margin-top:14px"><button type="button" class="secondary" id="archivImportBtn">Vergangene Turniere importieren (Excel, CSV oder SKMR)</button></div>
         <details style="margin:14px 0"><summary>Älteres Turnier nachtragen</summary>
           <div class="form-grid"><label>Turniername <input id="archivAltName" placeholder="Turniername"></label>
           <label>Datum <input id="archivAltDatum" type="date"></label>
@@ -1795,7 +1796,7 @@ setTimeout(() => {
         <p class="meta" id="vereinFormStatus"></p>
       </div>
       <div class="card">
-        <div class="inline-actions" style="justify-content:space-between;align-items:center"><h3 style="margin:0">Vereinsliste</h3><button class="primary" id="vereinNewBtn" type="button">＋ Neuen Verein anlegen</button><button class="secondary" id="vereineExportBtn">Vereinsadressen als CSV exportieren</button></div>
+        <div class="inline-actions" style="justify-content:space-between;align-items:center"><h3 style="margin:0">Vereinsliste</h3><button class="primary" id="vereinNewBtn" type="button">＋ Neuen Verein anlegen</button><button class="secondary" id="vereineImportBtn" type="button">Vereinsliste importieren</button><button class="secondary" id="vereineExportBtn">Vereinsadressen als CSV exportieren</button></div>
         
         <label for="vKategorieFilter">Kategorie filtern</label><select id="vKategorieFilter"><option value="">Alle Kategorien</option><option value="1">1 – Benachbarte / befreundete Vereine</option><option value="2">2 – Benachbarte Kreise</option><option value="3">3 – Frühere Turnierteilnehmer</option><option value="4">4 – Noch nicht bei uns gewesen</option><option value="none">Ohne Kategorie</option></select>
         <label for="vereineSuche">Verein / Ort / E-Mail suchen</label><input id="vereineSuche" type="search" placeholder="Suchbegriff">
@@ -4621,6 +4622,7 @@ var qrcode = function() {
 }));
 </script>
 <script src="js/turnier-historie-core.js?v=history-20261103-1"></script>
+<script src="js/ecw-listen-import.js?v=3.1.280.231226"></script><script src="js/turnier-importe.js?v=3.1.280.231226"></script>
 <script src="js/ecw-onedrive-server.js?v=3.1.222"></script>
 <script src="js/ecw-homepage-test.js?v=28"></script>
 <script type="module">
@@ -5895,7 +5897,7 @@ function ecwArchiveRenderSkmr(data){
  if(!data){target.replaceChildren();return;}
  const escS=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  target.style.cssText='background:#fff;color:#111;padding:18px;border-radius:8px;overflow-x:auto;';
- target.innerHTML='<h3 style="color:#111">'+escS(data.title)+'</h3><p>ER G E B N I S – StockApp-Rangfolge</p><table style="width:100%;border-collapse:collapse"><thead><tr><th>Rang</th><th>Mannschaft</th><th>Punkte</th><th>Diff</th><th>StockPunkte</th></tr></thead><tbody>'+data.rows.map((x,i)=>'<tr style="background:'+(i%2?'#f2f2f2':'white')+'"><td>'+(i+1)+'</td><td>'+escS(x.name)+'</td><td style="color:#111;padding:8px">'+x.points+':'+x.minus+'</td><td style="color:#111;padding:8px">'+x.diff+'</td><td style="color:#111;padding:8px">'+x.for+':'+x.against+'</td></tr>').join('')+'</tbody></table>';
+ target.innerHTML='<h3 style="color:#111">'+escS(data.title)+'</h3><p>ER G E B N I S'+(data.filename==='Import'?'':' – StockApp-Rangfolge')+'</p><table style="width:100%;border-collapse:collapse"><thead><tr><th>Rang</th><th>Mannschaft</th><th>Punkte</th><th>Diff</th><th>StockPunkte</th></tr></thead><tbody>'+data.rows.map((x,i)=>'<tr style="background:'+(i%2?'#f2f2f2':'white')+'"><td>'+(x.platz||i+1)+'</td><td>'+escS(x.name)+'</td><td style="color:#111;padding:8px">'+(x.points==null?'':x.points+':'+x.minus)+'</td><td style="color:#111;padding:8px">'+(x.diff??'')+'</td><td style="color:#111;padding:8px">'+(x.for==null?'':x.for+':'+x.against)+'</td></tr>').join('')+'</tbody></table>';
 }
 document.getElementById('archivSkmrPreviewBtn')?.addEventListener('click',async()=>{
  const f=document.getElementById('archivSkmrFile')?.files?.[0],status=document.getElementById('archivSkmrStatus');
@@ -6504,6 +6506,11 @@ document.getElementById('vereinCloseBtn')?.addEventListener('click',clearVereinF
 document.getElementById('vereinSaveBtn')?.addEventListener('click',saveVereinAdresse);
 document.getElementById('vereinCancelBtn')?.addEventListener('click',clearVereinForm);
 document.getElementById('vereineExportBtn')?.addEventListener('click',exportVereinsadressenCSV);
+window.ECWTurnierImporte.einrichten({
+  bereit:()=>vereineGeladen,vereine:()=>vereineCache,turniere:()=>turniereCache,mails:clubEmails,kontakte:clubContacts,
+  kategorie:tournamentCategory,heute:localTodayIso,hinweis:text=>notify(text,true),
+  stapel:()=>writeBatch(db),ref:(sammlung,id)=>doc(db,sammlung,id),neueId:sammlung=>doc(collection(db,sammlung)).id,zeit:serverTimestamp
+});
 document.getElementById('vereineSuche')?.addEventListener('input',renderVereineAdmin);
 document.getElementById('vKategorieFilter')?.addEventListener('change',renderVereineAdmin);
 document.getElementById('vAktualisiert').value=clubTodayISO();
