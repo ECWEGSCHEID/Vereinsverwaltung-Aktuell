@@ -39,9 +39,40 @@ function perPage(){return currentGalleryLayout().perPage}
 function resizeGallery(){const d=document.getElementById('ecwResultsDialog');if(!d?.open||!d.classList.contains('er-gallery-mode')||!galleryEntries.length)return;const first=Number(d.querySelector('#erGallery').dataset.first)||0;galleryPage=Math.min(Math.floor(first/perPage()),Math.max(0,Math.ceil(galleryEntries.length/perPage())-1));galleryToken++;renderGallery()}
 
 
+// V3.1.282: Tablet quer, PC und Whiteboard – alle Ergebnis-Kacheln auf einer Seite.
+// Spaltenzahl und Größe werden so gewählt, dass nichts gescrollt werden muss und weder Logo noch Zurück-Knöpfe verdeckt sind.
+function layoutResultTiles(dialog){
+ const grid=dialog.querySelector('.er-public-grid');if(!grid)return;
+ const tiles=[...grid.children];
+ dialog.classList.remove('er-fit');grid.style.height='';grid.style.removeProperty('--submenu-hex-width');
+ tiles.forEach(t=>{t.style.left=t.style.top=t.style.width='';});
+ const W=window.innerWidth,H=window.innerHeight,n=tiles.length;
+ if(!n||W<768||H<500||W<=H)return;
+ dialog.classList.add('er-fit');dialog.scrollTop=0;
+ const box=grid.getBoundingClientRect(),GAP=6;
+ const left=W*(path.length?.27:.45),right=W*.98,top=Math.max(box.top,16),bottom=H-14;
+ const back=[...dialog.querySelectorAll('.er-bottom button')].map(b=>b.getBoundingClientRect()).filter(r=>r.width);
+ const place=(cols,w)=>{
+  const h=w*1.135,step=w*.84+GAP*.9,rows=Math.ceil(n/cols),breit=cols*(w+GAP)-GAP+(rows>1?(w+GAP)/2:0),hoch=(rows-1)*step+h;
+  if(breit>right-left||hoch>bottom-top)return null;
+  const x0=left+(right-left-breit)/2,mitte=top+(bottom-top-hoch)/2;
+  // erst mittig versuchen, sonst oben beginnen (Platz für die Zurück-Knöpfe)
+  for(const y0 of [mitte,top]){
+   const pos=tiles.map((_,i)=>{const r=Math.floor(i/cols);return [x0+(i%cols)*(w+GAP)+(r%2?(w+GAP)/2:0),y0+r*step];});
+   if(pos.every(([x,y])=>back.every(b=>x+w<b.left-6||y+h<b.top-6||x>b.right||y>b.bottom)))return pos;
+  }
+  return null;
+ };
+ let best=null;
+ for(let cols=Math.min(n,3);cols<=Math.min(n,7);cols++)for(let w=Math.min(230,W*.13);w>=78;w-=2){const pos=place(cols,w);if(pos){if(!best||w>best.w)best={w,pos};break;}}
+ if(!best){dialog.classList.remove('er-fit');return;} // sehr viele Einträge: wie bisher scrollen
+ grid.style.height=Math.max(0,bottom-box.top)+'px';grid.style.setProperty('--submenu-hex-width',best.w+'px');
+ tiles.forEach((t,i)=>{t.style.left=(best.pos[i][0]-box.left)+'px';t.style.top=(best.pos[i][1]-box.top)+'px';t.style.width=best.w+'px';});
+}
 function fitResultLabels(){
  const dialog=document.getElementById('ecwResultsDialog');
  if(!dialog?.open)return;
+ layoutResultTiles(dialog);
  const ctx=document.createElement('canvas').getContext('2d');
  if(!ctx)return;
  for(const label of dialog.querySelectorAll('.er-tile-label')){

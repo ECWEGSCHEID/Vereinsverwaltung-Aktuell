@@ -2518,6 +2518,7 @@ body.ecw-zl-unten #ecwZurueck{bottom:12px}
     inline-size:24vw;margin:0;padding:0;font-size:clamp(18px,2.9vw,36px);font-weight:500;transform:translate(-50%,-50%) rotate(-52deg);
   }
   #news>.ecw-diagonal-title-strip{inline-size:max-content;font-size:clamp(17px,2.4vw,32px)}
+  #ecwResultsDialog:not(.er-start) .ecw-results-menu-heading>.ecw-diagonal-title{inline-size:32vw;font-size:clamp(17px,2.6vw,34px)}
   .ecw-side-title-view.active:not(#tournaments){padding-inline-start:max(20vw,180px)}
   #links.ecw-side-title-view>.header{padding-inline-start:16px;min-height:0}
   #ecwResultsDialog.er-start .er-public-shell{padding-inline:calc(45vw + 6px) 2vw}
@@ -2533,3 +2534,8 @@ body.ecw-zl-unten #ecwZurueck{bottom:12px}
 @media (min-width:600px) and (max-width:1400px) and (min-height:500px){
   #startseite.active #shGrid.sh-centered-submenu-hex,#ecwUtilityDialog .utility-hex-grid{filter:none!important}
 }
+/* V3.1.282: Ergebnisse – alle Kacheln auf einer Seite (Plätze berechnet ecw-ergebnisse.js) */
+#ecwResultsDialog.er-fit{overflow:hidden}
+#ecwResultsDialog.er-fit .er-public-shell{padding-bottom:0}
+#ecwResultsDialog.er-fit .er-public-grid{display:block;position:relative;padding:0}
+#ecwResultsDialog.er-fit .er-public-grid>.er-tile.er-tile{position:absolute;margin:0;padding-inline:.35em}
