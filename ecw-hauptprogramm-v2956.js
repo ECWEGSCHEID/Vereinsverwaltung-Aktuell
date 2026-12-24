@@ -4559,7 +4559,7 @@ function wbLiveCardHtml(x){
 }
 // Schrift so weit verkleinern, dass alle Startlisten ohne Scrollen in den Bereich passen.
 function wbFitLivePanel(){
- const box=document.getElementById('ownLiveStartlistButtons');if(!box)return;
+ const box=document.getElementById('ownLiveStartlistButtons');if(!box||box.closest('.own-mobil'))return;
  if(box.parentElement?.classList.contains('own-live-hex-col')){wbLayoutLiveColumn(box);return;}
  if(box.classList.contains('own-live-hex-buttons')){box.style.fontSize='';const row=box.parentElement,n=box.querySelectorAll('.own-live-turnier-btn').length;if(row&&n){const t=row.querySelector('.own-live-hex-title');const cs=getComputedStyle(row);const inner=row.clientWidth-parseFloat(cs.paddingLeft)-parseFloat(cs.paddingRight)-(t?t.offsetWidth+24:0);const h=(row.clientHeight||170),w=Math.min(h/1.14,(inner-(n-1)*3)/n);box.style.setProperty('--live-hex',Math.max(70,Math.floor(w))+'px');}return;}
  let size=16;box.style.fontSize=size+'px';
@@ -4585,8 +4585,26 @@ function openWhiteboardLiveStartlist(id){
  const u=SH_B+'live-startlisten.html?v=2.5.2&turnier='+encodeURIComponent(id);
  openExternalPage(u,'Live Startliste');
 }
+// V3.1.282: Handy (hochkant): erst die Startlisten als gut lesbare Liste, darunter alle Einladungen zu zweit nebeneinander, scrollbar.
+const ownMobil=()=>window.innerWidth<=700;
+function renderOwnTournamentsMobil(){
+ const items=activeOwnItems(),c=document.getElementById('tContent');
+ const mEl=document.getElementById('tMonth');if(mEl)mEl.textContent='';
+ ['tFooter','prevMonthBtn','nextMonthBtn','tMonthsBtn','prevPageBtn','nextPageBtn'].forEach(id=>{const b=document.getElementById(id);if(b)b.style.display='none'});
+ // Handys melden beim Scrollen ständig eine neue Fenstergröße – dann nichts neu aufbauen, sonst springt die Seite nach oben.
+ const key=JSON.stringify(items.map(x=>[x.id,x.name,(x.data||'').length]));
+ if(c.firstElementChild?.dataset.key===key){wbRefreshLiveStartlistButtons();return;}
+ c.classList.remove('press-mosaic-host');c.style.cssText='display:block';
+ c.innerHTML='<div class="own-mobil"><h3>Startlisten</h3><div id="ownLiveStartlistButtons" class="own-mobil-listen"></div><h3>Einladungen</h3><div class="own-mobil-bilder"></div></div>';
+ c.firstElementChild.dataset.key=key;const g=c.querySelector('.own-mobil-bilder');
+ if(!items.length)g.innerHTML='<div class="empty">Derzeit keine eigenen Turniereinladungen.</div>';
+ items.forEach(x=>{const b=document.createElement('button'),img=document.createElement('img');b.type='button';img.alt=x.name||'Turniereinladung';img.src=x.data||'';b.appendChild(img);b.addEventListener('click',()=>openInvitationZoom(x));g.appendChild(b);});
+ wbLivePanelKey='';wbRefreshLiveStartlistButtons();
+ setTimeout(()=>{wbStartLiveStartlistenListener();wbRefreshLiveStartlistButtons();},900);
+}
 function renderOwnTournaments(){
  wbStartLiveStartlistenListener();
+ if(ownMobil())return renderOwnTournamentsMobil();
  // V3.1.141: höchstens 6 Einladungen je Seite (2 Reihen × 3), weitere auf Seite 2 usw.
  const allItems=activeOwnItems(),PER_PAGE=6,pages=Math.max(1,Math.ceil(allItems.length/PER_PAGE));
  currentPage=Math.min(Math.max(0,currentPage|0),pages-1);

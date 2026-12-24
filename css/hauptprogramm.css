@@ -2464,3 +2464,16 @@ body.ecw-zl-unten #ecwZurueck{bottom:12px}
 #sponsorPhotoContent .photo-carousel-item.center img{transform:scale(1.04);transform-origin:center} /* V3.1.277: etwas kleiner */
 /* V3.1.277: Vereinsveranstaltungen ein kleines Stück nach links */
 #news .notice-box{transform:translateX(-2vw)}
+/* V3.1.282: „Eigene Turniere“ am Handy (hochkant) */
+#tContent .own-mobil{height:100%;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:4px 4px 96px;box-sizing:border-box;color:#fff}
+#tContent .own-mobil h3{margin:10px 2px 8px;font:800 19px/1.2 Arial,sans-serif;text-shadow:0 2px 4px #3d0000}
+#tContent .own-mobil-listen{display:flex;flex-direction:column;gap:8px;overflow:visible;font-size:16px}
+#tContent .own-mobil-listen .own-live-turnier-btn{display:grid!important;grid-template-columns:1fr auto;align-items:center;gap:4px 10px;width:100%!important;min-height:58px!important;padding:10px 14px!important;border-radius:12px!important;text-align:left!important;font-size:17px!important;line-height:1.25!important;background:rgba(20,8,10,.72)!important;border:1px solid rgba(255,255,255,.35)!important;color:#fff}
+#tContent .own-mobil-listen .own-live-turnier-btn>span:first-child{grid-column:1/-1;font-weight:800}
+#tContent .own-mobil-listen .own-live-date{font-size:15px;font-weight:500;opacity:.95;margin:0}
+#tContent .own-mobil-listen .own-live-status{font-size:14px;font-weight:700;white-space:nowrap}
+#tContent .own-mobil-bilder{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+#tContent .own-mobil-bilder button{padding:0;border:0;background:none;min-width:0;min-height:0;width:100%;border-radius:8px;overflow:hidden;box-shadow:0 4px 12px rgba(0,0,0,.4)}
+#tContent .own-mobil-bilder img{display:block;width:100%;height:auto;aspect-ratio:210/297;object-fit:contain;background:#fff}
+#tContent .own-mobil-bilder .empty{grid-column:1/-1}
+@media(max-width:700px){#tournaments .tournament-header{grid-template-columns:1fr;padding:8px 12px;gap:0}#tournaments .tournament-header .tournament-version{display:none}#tournaments .tournament-header .tournament-title{font-size:21px}}
