@@ -243,6 +243,11 @@ async function waAufraeumen(ids){
 // Fotografierte Liste ohne Text: es genügt „Platz X von Y“, die Liste selbst wird als Bild gespeichert.
 const ohneZeilen=()=>!st.rows.some(r=>clean(r.team));
 function kurzErgebnis(){const p=parseInt(st.mPlatz,10),v=parseInt(st.mVon,10);return ohneZeilen()&&st.files.length&&!(st.internal&&st.toRanking)&&p>0&&v>=p?{platz:p,von:v}:null;}
+function punkteText(x){
+  const P=window.ECWSpielerpunkte;if(!P||!P.art(x))return '';
+  const p=P.punkte(x.ergebnis?.platz,x.ergebnis?.von),n=P.spieler(x);
+  return p===null?'':n.length?'\nPunkte: je '+p+' für '+n.join(', '):'\nPunkte: keine vergeben – im Termin sind keine Spieler eingetragen';
+}
 function kurzHtml(){
   return !ohneZeilen()?'':'<div class="ea-kurz"><b>Fotografierte Liste?</b> Dann genügt der eigene Platz: '
     +'<label>Platz <input id="eaMPlatz" type="number" min="1" inputmode="numeric" value="'+esc(st.mPlatz||'')+'"></label> <label>von <input id="eaMVon" type="number" min="1" inputmode="numeric" value="'+esc(st.mVon||'')+'"></label>'
@@ -374,7 +379,7 @@ async function saveManual(){
     x.updatedAt=new Date().toISOString();if(typeof save==='function')save();
     const ok=typeof tpSyncEventToFirebase==='function'?await tpSyncEventToFirebase(x):true;
     if(ok===false)throw Error('Termin konnte nicht in Firebase gespeichert werden.');
-    st.msg='Fertig ✓ Terminplaner: '+platz+'. von '+von+' eingetragen';toast('Ergebnis gespeichert ✓');
+    st.msg='Fertig ✓ Terminplaner: '+platz+'. von '+von+' eingetragen'+punkteText(x);toast('Ergebnis gespeichert ✓');
   }catch(e){st.msg='Abgebrochen: '+e.message;toast(e.message,8000);}
   finally{st.busy=false;render();}
 }
@@ -428,7 +433,7 @@ async function saveAll(od){
       const x=typeof tpFindEvent==='function'?tpFindEvent(st.eventId):null,platz=kurz?kurz.platz:Number(st.ownPlace),von=kurz?kurz.von:rows.length;
       if(x&&platz>0){x.ergebnis={...(x.ergebnis||{}),platz,von,notiz:x.ergebnis?.notiz||'',foto:!!x.ergebnis?.foto,eingetragenAm:new Date().toISOString(),eingetragenVon:(typeof firebaseAuthUser!=='undefined'&&firebaseAuthUser?.email)||''};
         x.updatedAt=new Date().toISOString();if(typeof save==='function')save();if(typeof tpSyncEventToFirebase==='function')await tpSyncEventToFirebase(x);
-        done.push('Terminplaner: '+platz+'. von '+von+' eingetragen');}
+        done.push('Terminplaner: '+platz+'. von '+von+' eingetragen'+punkteText(x));}
     }
     // 3. Vereinsrangliste
     if(st.internal&&st.toRanking){
@@ -530,18 +535,26 @@ function summary(){
     const st2=document.createElement('style');st2.textContent='.ea-sum{width:min(880px,94vw);max-height:90vh;overflow:auto;border:0;border-radius:14px;padding:18px 20px;background:#1b1719;color:#fff;box-shadow:0 20px 60px rgba(0,0,0,.6)}.ea-sum::backdrop{background:rgba(0,0,0,.6)}'
      +'.ea-sum-head{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}.ea-sum h2{margin:0}.ea-sum-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin:14px 0}'
      +'.ea-sum-card{border-radius:12px;padding:12px;text-align:center;background:#2b2427;border:1px solid #4a3d42}.ea-sum-card b{display:block;font-size:2rem}.ea-sum-card.p1{background:linear-gradient(160deg,#8a6a10,#4e3b05)}.ea-sum-card.p2{background:linear-gradient(160deg,#6d7278,#3a3d41)}.ea-sum-card.p3{background:linear-gradient(160deg,#7a4a24,#40260f)}'
-     +'.ea-sum h3{margin:16px 0 6px;font-size:1.05rem;border-bottom:1px solid #4a3d42;padding-bottom:4px}.ea-sum ul{margin:0;padding-left:1.2em;line-height:1.5}.ea-sum li span{opacity:.7;font-size:.9em}';
+     +'.ea-sum h3{margin:16px 0 6px;font-size:1.05rem;border-bottom:1px solid #4a3d42;padding-bottom:4px}.ea-sum ul{margin:0;padding-left:1.2em;line-height:1.5}.ea-sum li span{opacity:.7;font-size:.9em}.ea-sum-tabs{display:flex;gap:8px;margin:12px 0 0;flex-wrap:wrap}.ea-sum-tabs [aria-pressed=true]{background:#a31c28;border-color:#a31c28;color:#fff}'+(window.ECWSpielerpunkte?.CSS||'');
     document.head.appendChild(st2);}
+  const P=window.ECWSpielerpunkte,termine=(typeof data!=='undefined'&&data.tournamentPlanner)||[];
+  const tabs=akt=>P?'<div class="ea-sum-tabs"><button type="button" data-t="plaetze" aria-pressed="'+(akt==='plaetze')+'">Nach Plätzen</button><button type="button" data-t="punkte" aria-pressed="'+(akt==='punkte')+'">Punkte je Spieler</button></div>':'';
+  const schalten=()=>{dlg.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>b.dataset.t==='punkte'?drawPunkte():draw(seasons[0]||''));$('eaSumClose').onclick=()=>dlg.close();};
+  const drawPunkte=jahr=>{
+    const heuer=String(new Date().getFullYear()),jahre=[...new Set([heuer,...P.jahre(termine)])].sort().reverse();jahr=jahr||(P.jahre(termine).includes(heuer)?heuer:P.jahre(termine)[0]||heuer);
+    dlg.innerHTML='<div class="ea-sum-head"><h2>🏅 Punkte je Spieler '+esc(jahr)+'</h2><div style="display:flex;gap:8px;align-items:center"><select id="eaSumJahr" aria-label="Jahr">'+jahre.map(j=>'<option'+(j===jahr?' selected':'')+'>'+j+'</option>').join('')+'</select><button type="button" id="eaSumClose">Schließen</button></div></div>'+tabs('punkte')+P.html(termine,jahr);
+    $('eaSumJahr').onchange=e=>drawPunkte(e.target.value);schalten();
+  };
   const draw=season=>{
     const list=all.filter(x=>!season||seasonOf(x.date)===season).sort((a,b)=>Number(a.ergebnis.platz)-Number(b.ergebnis.platz)||b.date.localeCompare(a.date));
     const cnt=k=>list.filter(x=>Number(x.ergebnis.platz)===k).length;
     const places=[...new Set(list.map(x=>Number(x.ergebnis.platz)))].sort((a,b)=>a-b);
-    dlg.innerHTML='<div class="ea-sum-head"><h2>🏆 Gesammelte Ergebnisse</h2><div style="display:flex;gap:8px;align-items:center"><select id="eaSumSeason"><option value="">Alle Saisonen</option>'+seasons.map(x=>'<option'+(x===season?' selected':'')+'>'+esc(x)+'</option>').join('')+'</select><button type="button" id="eaSumClose">Schließen</button></div></div>'
+    dlg.innerHTML='<div class="ea-sum-head"><h2>🏆 Gesammelte Ergebnisse</h2><div style="display:flex;gap:8px;align-items:center"><select id="eaSumSeason"><option value="">Alle Saisonen</option>'+seasons.map(x=>'<option'+(x===season?' selected':'')+'>'+esc(x)+'</option>').join('')+'</select><button type="button" id="eaSumClose">Schließen</button></div></div>'+tabs('plaetze')
       +'<div class="ea-sum-cards"><div class="ea-sum-card p1">🥇<b>'+cnt(1)+'</b>1. Plätze</div><div class="ea-sum-card p2">🥈<b>'+cnt(2)+'</b>2. Plätze</div><div class="ea-sum-card p3">🥉<b>'+cnt(3)+'</b>3. Plätze</div><div class="ea-sum-card"><b>'+list.length+'</b>Turniere mit Ergebnis</div></div>'
       +(list.length?places.map(pl=>{const xs=list.filter(x=>Number(x.ergebnis.platz)===pl);return '<h3>'+(pl===1?'🥇 ':pl===2?'🥈 ':pl===3?'🥉 ':'')+pl+'. Platz ('+xs.length+')</h3><ul>'
         +xs.map(x=>'<li>'+esc(deDate(x.date))+' · <b>'+esc(x.name)+'</b>'+(x.ergebnis.von?' <span>(von '+esc(x.ergebnis.von)+')</span>':'')+(x.ergebnis.notiz?' <span>– '+esc(x.ergebnis.notiz)+'</span>':'')+'</li>').join('')+'</ul>';}).join('')
        :'<p class="small">Noch keine Ergebnisse eingetragen'+(season?' in der Saison '+esc(season):'')+'.</p>');
-    $('eaSumSeason').onchange=e=>draw(e.target.value);$('eaSumClose').onclick=()=>dlg.close();
+    $('eaSumSeason').onchange=e=>draw(e.target.value);schalten();
   };
   draw(seasons[0]||'');
   if(!dlg.open)dlg.showModal();
