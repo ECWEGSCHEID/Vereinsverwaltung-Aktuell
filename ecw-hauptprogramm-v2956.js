@@ -2751,6 +2751,8 @@ async function openTeam(id){
   showView('teamDetail');
 }
 function openTeamDirect(id){return openTeam(id)}
+let teamsMobilZuletzt=false;
+window.addEventListener('resize',()=>{if(ownMobil()!==teamsMobilZuletzt&&document.getElementById('teams')?.classList.contains('active'))renderTeamsOverview();});
 function renderTeamsOverview(){
   const g=document.getElementById('teamsGrid');if(!g)return;
   g.innerHTML='';
@@ -2766,9 +2768,12 @@ function renderTeamsOverview(){
   const other=teamsData.filter(t=>!used.has(t.id));
   if(other.length)groups.push({title:'Weitere Mannschaften',cls:'main',items:other});
 
-  const rows=groups.flatMap(group=>Array.from({length:Math.ceil(group.items.length/5)},(_,i)=>({
+  // V3.1.282: am Handy eine Gruppe je Art (große Schaltflächen zu zweit), sonst Wabenzeilen zu je 5
+  teamsMobilZuletzt=ownMobil();
+  const jeZeile=teamsMobilZuletzt?Infinity:5;
+  const rows=groups.filter(x=>x.items.length).flatMap(group=>Array.from({length:Math.max(1,Math.ceil(group.items.length/jeZeile))},(_,i)=>({
     ...group,
-    items:group.items.slice(i*5,i*5+5)
+    items:teamsMobilZuletzt?group.items:group.items.slice(i*5,i*5+5)
   })));
   rows.forEach(gr=>{
     const sec=document.createElement('div');sec.className='team-group';
@@ -4700,8 +4705,48 @@ function wbFitLiveTexts(btns,w,h){
  }
  btns.forEach(b=>b.style.setProperty('font-size',common+'px','important'));
 }
+// V3.1.282: Handy (hochkant) – alle Turniereinladungen auf einer Seite, nach Monaten untereinander.
+function mobilRahmen(key){
+ const c=document.getElementById('tContent');
+ ['tFooter','prevMonthBtn','nextMonthBtn','prevPageBtn','nextPageBtn'].forEach(id=>{const b=document.getElementById(id);if(b)b.style.display='none'});
+ if(c.firstElementChild?.dataset.key===key)return null;   // unverändert: nicht neu aufbauen, Scrollstellung bleibt
+ pressMosaicToken++;c.classList.remove('press-mosaic-host');c.style.cssText='display:block';
+ c.innerHTML='<div class="own-mobil"></div>';c.firstElementChild.dataset.key=key;return c.firstElementChild;
+}
+const mobilKey=l=>l.map(x=>[x.id||x.name,(x.data||'').length,(x.data2||'').length].join(':')).join('|');
+function renderInvitationsMobil(){
+ const mb=document.getElementById('tMonthsBtn');if(mb){mb.style.display='block';mb.textContent='Monatsübersicht';}
+ const mEl=document.getElementById('tMonth');if(mEl)mEl.textContent='';
+ const gruppen=presentationTournamentMonths().map(m=>({m,items:tournamentPresentationLayout(tStore()[m]||[]).filter(Boolean)})).filter(g=>g.items.length);
+ const box=mobilRahmen('einladungen|'+(currentMonth||'')+'|'+gruppen.map(g=>g.m+'='+mobilKey(g.items)).join(';'));if(!box)return;
+ if(!gruppen.length){box.innerHTML='<div class="empty">Noch keine Turniereinladungen vorhanden.</div>';return;}
+ let ziel=null;
+ gruppen.forEach((g,i)=>{
+   const h=document.createElement('h3'),grid=document.createElement('div');h.textContent=tGroupLabel(g.m);grid.className='own-mobil-bilder';
+   g.items.forEach(x=>{const b=document.createElement('button');b.type='button';
+     for(const [src,alt] of [[x.data,x.name],[x.data2,x.name2]]){if(!src)continue;const img=document.createElement('img');img.decoding='async';img.alt=alt||x.name||'Turniereinladung';img.src=src;b.appendChild(img);}
+     b.onclick=()=>openInvitationZoom(x);grid.appendChild(b);});
+   box.append(h,grid);if(i&&g.m===currentMonth)ziel=h;});
+ if(ziel)box.scrollTop=ziel.offsetTop-box.offsetTop-6;   // gewählter Monat aus der Monatsübersicht
+}
+// Zeitungsberichte: alle auf einer Seite, Hochformat zu zweit nebeneinander, Querformat und Doppelseiten in voller Breite.
+async function renderPressMobil(){
+ const mb=document.getElementById('tMonthsBtn');if(mb)mb.style.display='none';
+ const mEl=document.getElementById('tMonth');if(mEl)mEl.textContent='';
+ const items=(existingMonths().length?existingMonths():[PRESS_REPORTS_GROUP]).flatMap(m=>tStore()[m]||[]).filter(Boolean);
+ const box=mobilRahmen('berichte|'+mobilKey(items));if(!box)return;
+ if(!items.length){box.innerHTML='<div class="empty">Noch keine Zeitungsberichte vorhanden.</div>';return;}
+ const grid=document.createElement('div');grid.className='mobil-berichte';box.appendChild(grid);
+ const token=pressMosaicToken;
+ const all=await Promise.all(items.map(async x=>({x,b1:await pressCrop(x.data,(x.id||x.name)+'|1'),b2:x.data2?await pressCrop(x.data2,(x.id||x.name)+'|2'):null})));
+ if(token!==pressMosaicToken||!grid.isConnected)return;
+ all.forEach(t=>{const a=t.b1.a+(t.b2?t.b2.a:0),b=document.createElement('button');b.type='button';b.className='press-tile'+(t.b2?' pair':'')+(a>1.05?' breit':'');b.style.aspectRatio=String(a);
+   b.innerHTML=pressCropHtml(t.x.data,t.b1,t.x.name,t.b1.a/a)+(t.b2?pressCropHtml(t.x.data2,t.b2,t.x.name2,t.b2.a/a):'');
+   b.onclick=()=>openInvitationZoom(t.x);grid.appendChild(b);});
+}
 function renderTournaments(){
  if(tCollection==='ownTournaments')return renderOwnTournaments();
+ if(ownMobil())return tCollection==='pressReports'?renderPressMobil():renderInvitationsMobil();
  const fEl=document.getElementById('tFooter');if(fEl)fEl.style.display='none';
  const mbEl=document.getElementById('tMonthsBtn');
  if(mbEl){mbEl.style.display=tCollection==='pressReports'?'none':'block';mbEl.textContent='Monatsübersicht';}

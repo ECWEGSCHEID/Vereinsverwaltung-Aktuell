@@ -2477,3 +2477,19 @@ body.ecw-zl-unten #ecwZurueck{bottom:12px}
 #tContent .own-mobil-bilder img{display:block;width:100%;height:auto;aspect-ratio:210/297;object-fit:contain;background:#fff}
 #tContent .own-mobil-bilder .empty{grid-column:1/-1}
 @media(max-width:700px){#tournaments .tournament-header{grid-template-columns:1fr;padding:8px 12px;gap:0}#tournaments .tournament-header .tournament-version{display:none}#tournaments .tournament-header .tournament-title{font-size:21px}}
+/* V3.1.282: Zeitungsberichte und Mannschaften am Handy (hochkant) */
+#tContent .mobil-berichte{display:grid;grid-template-columns:1fr 1fr;grid-auto-flow:row dense;gap:10px;align-items:start}
+#tContent .mobil-berichte .press-tile{position:relative!important;left:auto;top:auto;width:100%;height:auto;min-width:0;min-height:0}
+#tContent .mobil-berichte .press-tile.breit{grid-column:1/-1}
+@media(max-width:700px){
+  #teams .ecw-diagonal-title{position:static!important;transform:none!important;width:auto!important;margin:40px 12px 0!important;text-align:left;font-size:24px!important}
+  #teams #teamsGrid{display:block!important;box-sizing:border-box;width:100%!important;max-width:none!important;margin:0!important;overflow-y:auto;padding:0 12px 100px!important}
+  #teams #teamsGrid .team-group,#teams #teamsGrid .team-group-grid{width:100%!important;max-width:none!important;box-sizing:border-box}
+  #teams #teamsGrid .team-group,#teams #teamsGrid .team-group+.team-group{margin:0!important}
+  #teams #teamsGrid .team-group-title{display:block;margin:16px 2px 8px;font:800 18px/1.2 Arial,sans-serif;color:#fff;text-shadow:0 2px 4px #3d0000}
+  #teams #teamsGrid .team-group .team-group-grid.team-group-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:0!important;filter:none}
+  #teams #teamsGrid .team-group-grid>.gbtn.gbtn{width:100%;min-height:64px;aspect-ratio:auto;clip-path:none;padding:10px 8px;border:1px solid rgba(255,255,255,.35);border-radius:14px;background:rgba(20,8,10,.72);box-shadow:0 3px 10px rgba(0,0,0,.35);font-size:19px;line-height:1.2;overflow-wrap:break-word}
+  #teams #teamsGrid .team-group-grid>.gbtn.gbtn::before{display:none}
+  #teamDetail .team-photos img,#teamDetail .team-photos[class*="count-"] img{height:auto!important;aspect-ratio:3/4;object-fit:cover;width:100%}
+  #teamDetail .team-player{font-size:21px}
+}
