@@ -2494,3 +2494,42 @@ body.ecw-zl-unten #ecwZurueck{bottom:12px}
   #teamDetail .team-photos img,#teamDetail .team-photos[class*="count-"] img{height:auto!important;aspect-ratio:3/4;object-fit:cover;width:100%}
   #teamDetail .team-player{font-size:21px}
 }
+
+/* V3.1.282: Tablet quer (4:3 bis unter 16:10). Bisher griffen hier die Handyregeln:
+   Titel falsch gedreht, Kacheln mittig über dem Logo. Hintergrund mit Logo ganz zeigen wie auf der Startseite. */
+@media (min-width:768px) and (min-height:500px) and (orientation:landscape) and (max-aspect-ratio:1599/1000),
+       (min-width:768px) and (max-width:999px) and (min-height:500px) and (orientation:landscape){
+  :is(#startseite,#ecwUtilityDialog){--submenu-area-left:45vw;--submenu-area-right:2vw}
+  :is(#ecwUtilityDialog,#ecwResultsDialog.er-start){
+    --tab-art-top:max(0px,calc((100dvh - 56.25vw - clamp(48px,5.8vh,65px)) / 2));
+    background-color:#120306;background-size:100vw 56.25vw;background-position:0 var(--tab-art-top);background-repeat:no-repeat;
+  }
+  #ecwUtilityDialog .utility-hex-shell>.ecw-diagonal-title,
+  #ecwResultsDialog .ecw-results-menu-heading>.ecw-diagonal-title{
+    position:fixed;left:11.3vw;top:calc(var(--tab-art-top) + 13vw);inline-size:20vw;
+    font-size:clamp(18px,2.9vw,36px);font-weight:500;transform:translate(-50%,-50%) rotate(-52deg);
+  }
+  /* Bild ohne Logo (3:2, bildschirmfüllend): Unterordner der Ergebnisse, Mannschaften, Vereinsnachrichten, Links */
+  #ecwResultsDialog:not(.er-start) .ecw-results-menu-heading>.ecw-diagonal-title,
+  .ecw-side-title-view>.ecw-diagonal-title-strip,
+  #links.ecw-side-title-view>.header .title{
+    --tab-w:max(100vw,150vh);--tab-h:max(66.667vw,100vh);
+    position:fixed;left:calc((100vw - var(--tab-w)) / 2 + var(--tab-w) * .132);top:calc((100vh - var(--tab-h)) / 2 + var(--tab-h) * .225);
+    inline-size:24vw;margin:0;padding:0;font-size:clamp(18px,2.9vw,36px);font-weight:500;transform:translate(-50%,-50%) rotate(-52deg);
+  }
+  #news>.ecw-diagonal-title-strip{inline-size:max-content;font-size:clamp(17px,2.4vw,32px)}
+  .ecw-side-title-view.active:not(#tournaments){padding-inline-start:max(20vw,180px)}
+  #links.ecw-side-title-view>.header{padding-inline-start:16px;min-height:0}
+  #ecwResultsDialog.er-start .er-public-shell{padding-inline:calc(45vw + 6px) 2vw}
+  #ecwResultsDialog.er-start .er-description{margin-inline:0}
+  #ecwResultsDialog.er-start .er-public-grid{margin-inline:0;width:100%;max-width:none}
+  #ecwResultsDialog.er-start .ecw-results-menu-heading{min-height:0;margin:0;padding:0}
+}
+/* Der Schatten der Kopfzeile darf den schrägen Titel nicht einfangen (sonst liegt er hinter den Schaltflächen). */
+@media (min-width:768px) and (orientation:landscape){
+  #links.ecw-side-title-view>.header{-webkit-backdrop-filter:none;backdrop-filter:none}
+}
+/* Tablet: kein Gruppenschatten im Untermenü – beim Wechsel vom Startmenü blieben sonst Umrisse alter Kacheln stehen. */
+@media (min-width:600px) and (max-width:1400px) and (min-height:500px){
+  #startseite.active #shGrid.sh-centered-submenu-hex,#ecwUtilityDialog .utility-hex-grid{filter:none!important}
+}

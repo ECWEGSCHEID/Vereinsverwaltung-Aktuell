@@ -118,6 +118,7 @@ function renderPublic(){
  const showTopHeading=gallery||path.length>=2;
  galleryToken++;
  d.classList.toggle('er-gallery-mode',gallery);
+ d.classList.toggle('er-start',!path.length); // Startbild mit Logo
 
  const headingClass=showTopHeading?'er-content-heading':'ecw-results-menu-heading';
  const titleClass=showTopHeading?'':' class="ecw-diagonal-title"';
