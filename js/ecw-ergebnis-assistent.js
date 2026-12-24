@@ -183,15 +183,75 @@ function kindOf(x){const t=String(x?.type||'').toLowerCase();
   if(x?.internal===true||/intern/.test(t))return 'intern';if(/ausrichter|veranstalter/.test(t))return 'veranstalter';
   if(/meisterschaft/.test(t)||(typeof tpIsChampionshipEvent==='function'&&tpIsChampionshipEvent(x)))return 'meisterschaft';return 'extern';}
 const manualAllowed=()=>st.kind2==='extern'||st.kind2==='veranstalter';
-function applyKind(){if(!manualAllowed())st.manual=false;st.internal=st.kind2==='intern';st.toRanking=st.internal;st.toPlanner=!!st.eventId&&st.kind2!=='intern';}
+function applyKind(){if(!manualAllowed())st.manual=false;st.internal=st.kind2==='intern';st.toRanking=st.internal&&!st.ohneRangliste;st.toPlanner=!!st.eventId&&st.kind2!=='intern';}
 function filesHtml(){
   const fl=st.files.map((f,i)=>'<div class="ea-filerow">'+(f.previewUrl?'<img src="'+f.previewUrl+'" alt="">':'<span class="ea-fileicon">'+(f.kind==='skmr'?'SKMR':'PDF')+'</span>')
     +'<div style="flex:1;min-width:0"><b>'+esc(f.name)+'</b>'+(i===st.rowsFrom?' <span class="small" style="color:#7fd17f">· Platzierungen daraus übernommen</span>':'')+'<div class="small">'+esc(f.note||'')+'</div></div><button type="button" data-ea-fdel="'+i+'" title="Entfernen">✕</button></div>').join('');
   const ph=st.photos.map((f,i)=>'<div class="ea-thumb"><img src="'+f.previewUrl+'" alt=""><button type="button" data-ea-pdel="'+i+'" title="Entfernen">✕</button></div>').join('');
   return '<div class="ea-row"><label class="ea-file">'+(st.files.length?'+ Weitere Ergebnisliste':'Ergebnisliste wählen (StockTV .skmr, PDF oder Bild)')+'<input id="eaFile" type="file" multiple accept=".skmr,.xml,application/pdf,image/*"></label>'
-    +'<label class="ea-file">📷 Fotos hinzufügen<input id="eaPhotos" type="file" multiple accept="image/*"></label></div>'
+    +'<label class="ea-file">📷 Fotos hinzufügen<input id="eaPhotos" type="file" multiple accept="image/*"></label>'
+    +(window.ECWWhatsAppEingang?'<button type="button" class="ea-file" data-ea-wa>📱 Aus WhatsApp'+(st.wa?.liste?' ('+st.wa.liste.length+')':'')+'</button>':'')+'</div>'+waHtml()
     +(fl?'<div style="margin-top:8px">'+fl+'</div>':'')+(ph?'<div class="small" style="margin-top:8px">Fotos ('+st.photos.length+')</div><div class="ea-thumbs">'+ph+'</div>':'')
     +(st.files.length>1?'<div class="small" style="margin-top:6px">Die Platzierungen (Schritt 3) kommen aus einer Liste. Andere Liste verwenden: <select id="eaRowsFrom">'+st.files.map((f,i)=>'<option value="'+i+'"'+(i===st.rowsFrom?' selected':'')+'>'+esc(f.name)+'</option>').join('')+'</select></div>':'');
+}
+/* ---------- WhatsApp-Eingang (Bilder, die Mitglieder ans Vereinshandy geschickt haben) ---------- */
+function waIds(){return new Set([...st.files.map(f=>f.file?.waId),...st.photos.map(p=>p.waId)].filter(Boolean));}
+function waHtml(){
+  const w=st.wa;if(!w?.offen)return '';
+  const benutzt=waIds();
+  return '<div class="ea-wa"><div class="small">Bilder vom Vereinshandy, neueste zuerst. Nach dem Speichern verschwinden übernommene Bilder aus dem Eingang. Die Originale bleiben in OneDrive.</div>'
+    +(w.fehler?'<div class="small" style="color:#ffb3b3">'+esc(w.fehler)+'</div>':'')
+    +(!w.liste?(w.fehler?'':'<div class="small">Wird geladen …</div>'):!w.liste.length?'<div class="small">Keine neuen Bilder.</div>'
+      :'<div class="ea-wa-liste">'+w.liste.map(x=>'<div class="ea-wa-bild'+(benutzt.has(x.id)?' benutzt':'')+'">'
+        +(x.url?'<a href="'+x.url+'" target="_blank" rel="noopener" title="Groß ansehen"><img src="'+x.url+'" alt="Bild vom '+esc(deDate(ECWWhatsAppEingang.datum(x)))+'"></a>':'<div class="ea-wa-leer">'+esc(x.fehler||'lädt …')+'</div>')
+        +'<div class="small">'+esc(deDate(ECWWhatsAppEingang.datum(x)))+(benutzt.has(x.id)?' · übernommen ✓':'')+'</div>'
+        +(benutzt.has(x.id)?'':'<button type="button" data-ea-wa-liste="'+x.id+'"'+(x.url?'':' disabled')+'>Ergebnisliste</button><button type="button" data-ea-wa-foto="'+x.id+'"'+(x.url?'':' disabled')+'>Foto</button><button type="button" data-ea-wa-weg="'+x.id+'">Entfernen</button>')
+        +'</div>').join('')+'</div>')+'</div>';
+}
+async function waLaden(){
+  const meins=st,w=st.wa=st.wa||{};w.fehler='';
+  try{
+    w.liste=await ECWWhatsAppEingang.liste();if(st!==meins)return;readForm();render();
+    if(!w.offen)return;
+    for(const x of w.liste){
+      try{x.url=(await ECWWhatsAppEingang.bild(x)).url;}catch(e){x.fehler='nicht lesbar';}
+      if(st!==meins)return;
+    }
+  }catch(e){w.fehler=e.code==='permission-denied'?'Kein Zugriff – sind die Firebase-Regeln für den WhatsApp-Eingang veröffentlicht?':'Eingang nicht lesbar: '+(e.message||e);}
+  if(st===meins){readForm();render();}
+}
+// Passenden Termin vorschlagen: der letzte Termin am Tag des Bildes oder bis zu 3 Tage davor – nur wenn eindeutig.
+function waTermin(tag){
+  if(st.eventId||st.name||!/^\d{4}-\d\d-\d\d$/.test(tag))return;
+  const ab=new Date(tag+'T12:00:00');ab.setDate(ab.getDate()-3);const von=ab.toISOString().slice(0,10);
+  const l=plannerEvents().filter(x=>x.date<=tag&&x.date>=von),t=l.filter(x=>x.date===l[0]?.date);
+  if(t.length===1){waehleTermin(t[0]);toast('Termin vorgeschlagen: '+t[0].name+' – bitte prüfen.');}else st.date=tag;
+}
+async function waNehmen(id,alsFoto){
+  const x=st.wa?.liste?.find(v=>v.id===id);if(!x)return;
+  readForm();const {file}=await ECWWhatsAppEingang.bild(x);waTermin(ECWWhatsAppEingang.datum(x));
+  if(!alsFoto){st.ohneRangliste=true;st.toRanking=false;}   // Listen aus WhatsApp zählen nicht automatisch für die Vereinsrangliste
+  return alsFoto?addPhotos([file]):addFiles([file]);
+}
+async function waWeg(id){
+  if(!confirm('Dieses Bild aus dem WhatsApp-Eingang entfernen? Das Original bleibt in OneDrive.'))return;
+  readForm();await ECWWhatsAppEingang.entfernen(id);st.wa.liste=st.wa.liste.filter(x=>x.id!==id);render();
+}
+async function waAufraeumen(ids){
+  for(const id of ids){try{await ECWWhatsAppEingang.entfernen(id);if(st.wa?.liste)st.wa.liste=st.wa.liste.filter(x=>x.id!==id);}catch(e){console.warn('WhatsApp-Eingang:',e);}}
+}
+// Fotografierte Liste ohne Text: es genügt „Platz X von Y“, die Liste selbst wird als Bild gespeichert.
+const ohneZeilen=()=>!st.rows.some(r=>clean(r.team));
+function kurzErgebnis(){const p=parseInt(st.mPlatz,10),v=parseInt(st.mVon,10);return ohneZeilen()&&st.files.length&&!(st.internal&&st.toRanking)&&p>0&&v>=p?{platz:p,von:v}:null;}
+function punkteText(x){
+  const P=window.ECWSpielerpunkte;if(!P||!P.art(x))return '';
+  const p=P.punkte(x.ergebnis?.platz,x.ergebnis?.von),n=P.spieler(x);
+  return p===null?'':n.length?'\nPunkte: je '+p+' für '+n.join(', '):'\nPunkte: keine vergeben – im Termin sind keine Spieler eingetragen';
+}
+function kurzHtml(){
+  return !ohneZeilen()?'':'<div class="ea-kurz"><b>Fotografierte Liste?</b> Dann genügt der eigene Platz: '
+    +'<label>Platz <input id="eaMPlatz" type="number" min="1" inputmode="numeric" value="'+esc(st.mPlatz||'')+'"></label> <label>von <input id="eaMVon" type="number" min="1" inputmode="numeric" value="'+esc(st.mVon||'')+'"></label>'
+    +'<div class="small">'+(st.internal&&st.toRanking?'Für die Vereinsrangliste müssen alle Plätze eingetragen werden – sonst unten das Häkchen bei „Vereinsrangliste“ entfernen.':'Oder unten alle Plätze einzeln eintragen.')+'</div></div>';
 }
 function manualHtml(){
   return '<div class="ea-grid"><label>Platz<input id="eaMPlatz" type="number" min="1" inputmode="numeric" value="'+esc(st.mPlatz||'')+'"></label><label>von (Teilnehmer)<input id="eaMVon" type="number" min="1" inputmode="numeric" value="'+esc(st.mVon||'')+'"></label><label>Notiz (optional)<input id="eaMNotiz" type="text" maxlength="200" value="'+esc(st.mNotiz||'')+'"></label></div>'
@@ -221,7 +281,7 @@ function renderMain(){
   const types={group:'Gruppe / Vorrunde (Mannschaft)',final:'Abschlussturnier / Endergebnis (Mannschaft)',round:'Vorrunde Einzel',soloFinal:'Finale / Endrunde Einzel',pyramid:'Solo Pyramide Endstand',jm:'Ziel-Jahresmeisterschaft',vm:'Vereinsmeisterschaft'};
   const own=st.rows.filter(r=>OWN.test(r.team));
   root.innerHTML=head
-    +step(3,'Platzierungen prüfen',st.rows.some(r=>clean(r.team))&&!nameIssues().some(x=>!st.nameMap?.[x.raw]),st.rows.length?st.rows.length+(st.rows.length===1?' Platz':' Plätze')+' erkannt – bitte prüfen, korrigieren oder ergänzen':'Kein Text erkannt (z. B. eingescanntes Bild) – bitte die Plätze eintragen')
+    +step(3,'Platzierungen prüfen',st.rows.some(r=>clean(r.team))&&!nameIssues().some(x=>!st.nameMap?.[x.raw]),st.rows.length?st.rows.length+(st.rows.length===1?' Platz':' Plätze')+' erkannt – bitte prüfen, korrigieren oder ergänzen':'Kein Text erkannt (z. B. eingescanntes Bild) – bitte die Plätze eintragen')+kurzHtml()
     +'<div style="overflow:auto"><table class="ea-table"><thead><tr><th>Platz</th><th>Mannschaft / Name</th>'+(st.internal?'<th>Spieler (Spielerliste)</th>':'')+'<th></th><th></th></tr></thead><tbody>'+rowsHtml+'</tbody></table></div>'
     +'<div class="ea-row" style="margin-top:6px"><button type="button" data-ea-addrow>+ Zeile</button></div>'
     +'<div id="eaNamesBox">'+namesHtml()+'</div></div></section>'
@@ -230,7 +290,7 @@ function renderMain(){
     +'<div class="ea-grid ea-target-body"><label>Ordner<select id="eaFolder"><option value="">– bitte wählen –</option><option value="/"'+(st.folder==='/'?' selected':'')+'>Ergebnisse (Hauptebene – neuen Ordner rechts eintragen)</option>'+fl.map(f=>'<option value="'+esc(f.path.join('>'))+'"'+(st.folder===f.path.join('>')?' selected':'')+'>'+esc(f.label)+'</option>').join('')+'</select></label>'
     +'<label>Neuer Unterordner (optional)<input id="eaSubfolder" type="text" value="'+esc(st.subfolder)+'" placeholder="z. B. '+esc(String(st.date||'').slice(0,4)||'2027')+'"></label></div></div>'
     +'<div class="ea-target'+(st.toOneDrive?' on':'')+'"><label class="ea-check"><input type="checkbox" id="eaToOneDrive"'+(st.toOneDrive?' checked':'')+(odReady()?'':' disabled')+'> <b>☁ OneDrive</b><span class="ea-hint">„'+esc(odRootName()+'/'+odPath())+'“ · '+(st.od?.local?(st.od.folder?'OneDrive-Ordner am PC':'beim ersten Speichern den Ordner „OneDrive\\ECWegscheid“ auswählen'):(st.od?.server?'über den Hallen-Server (Whiteboard/Handy)':st.od?.configured?'öffnet einen eigenen Tab mit Microsoft-Anmeldung':'nur am Computer mit Chrome oder Edge'))+'</span></label></div>'
-    +(st.eventId?'<div class="ea-target'+(st.toPlanner?' on':'')+'"><label class="ea-check"><input type="checkbox" id="eaToPlanner"'+(st.toPlanner?' checked':'')+'> <b>📅 Terminplaner</b><span class="ea-hint">Ergebnis beim Termin: Platz <input id="eaOwnPlace" type="number" min="1" value="'+esc(st.ownPlace)+'" style="width:64px;display:inline-block;margin:0 4px"> von '+st.rows.length+(own.length>1?' <span class="small">(mehrere EC-Wegscheid-Mannschaften: '+esc(own.map(r=>r.rank+'. '+r.team).join(', '))+')</span>':'')+'</span></label></div>':'')
+    +(st.eventId?'<div class="ea-target'+(st.toPlanner?' on':'')+'"><label class="ea-check"><input type="checkbox" id="eaToPlanner"'+(st.toPlanner?' checked':'')+'> <b>📅 Terminplaner</b><span class="ea-hint">Ergebnis beim Termin: Platz <input id="eaOwnPlace" type="number" min="1" value="'+esc(st.ownPlace)+'" style="width:64px;display:inline-block;margin:0 4px"> von '+(ohneZeilen()?'… (aus Schritt 3)':st.rows.length)+(own.length>1?' <span class="small">(mehrere EC-Wegscheid-Mannschaften: '+esc(own.map(r=>r.rank+'. '+r.team).join(', '))+')</span>':'')+'</span></label></div>':'')
     +(st.internal?'<div class="ea-target'+(st.toRanking?' on':'')+'"><label class="ea-check"><input type="checkbox" id="eaToRanking"'+(st.toRanking?' checked':'')+'> <b>🏆 Vereinsrangliste</b><span class="ea-hint">Punkte für die Rangliste Herren / Damen</span></label><div class="ea-grid ea-target-body"><label>Kategorie<select id="eaCat">'+cats.map(c=>'<option'+(st.category===c?' selected':'')+'>'+esc(c)+'</option>').join('')+'</select></label>'
       +'<label>Wertung<select id="eaType">'+Object.entries(types).map(([k,v])=>'<option value="'+k+'"'+(st.type===k?' selected':'')+'>'+esc(v)+'</option>').join('')+'</select></label><label>Saison<input id="eaSeason" type="text" value="'+esc(st.season)+'"></label></div></div>':'')
     +'</div></section>'
@@ -290,7 +350,7 @@ async function shrinkPhoto(file){
 }
 async function addPhotos(list){
   st.msg='Fotos werden vorbereitet …';render();
-  for(const file of list){try{const blob=await shrinkPhoto(file);st.photos.push({name:file.name,blob,previewUrl:URL.createObjectURL(blob)});}catch(e){toast(file.name+': kein lesbares Bild.');}}
+  for(const file of list){try{const blob=await shrinkPhoto(file);st.photos.push({name:file.name,waId:file.waId,blob,previewUrl:URL.createObjectURL(blob)});}catch(e){toast(file.name+': kein lesbares Bild.');}}
   st._out=null;st.msg='';render();
 }
 // PDF + PNG für alle Eingaben (PDF: Original + Seitenbilder; Bild/StockTV: Bild + PDF daraus)
@@ -319,7 +379,7 @@ async function saveManual(){
     x.updatedAt=new Date().toISOString();if(typeof save==='function')save();
     const ok=typeof tpSyncEventToFirebase==='function'?await tpSyncEventToFirebase(x):true;
     if(ok===false)throw Error('Termin konnte nicht in Firebase gespeichert werden.');
-    st.msg='Fertig ✓ Terminplaner: '+platz+'. von '+von+' eingetragen';toast('Ergebnis gespeichert ✓');
+    st.msg='Fertig ✓ Terminplaner: '+platz+'. von '+von+' eingetragen'+punkteText(x);toast('Ergebnis gespeichert ✓');
   }catch(e){st.msg='Abgebrochen: '+e.message;toast(e.message,8000);}
   finally{st.busy=false;render();}
 }
@@ -328,7 +388,8 @@ async function saveAll(od){
   readForm();
   const rows=st.rows.filter(r=>clean(r.team)).map(r=>({rank:Number(r.rank)||0,team:clean(r.team),players:(r.players||[]).map(clean).filter(Boolean),info:r.info||''})).sort((a,b)=>a.rank-b.rank);
   const stop=m=>{if(tab&&!tab.closed)tab.close();toast(m);};
-  if(!rows.length)return stop('Keine Platzierungen eingetragen.');
+  const kurz=kurzErgebnis();
+  if(!rows.length&&!kurz)return stop('Keine Platzierungen eingetragen.');
   if(!st.name)return stop('Bitte eine Bezeichnung eingeben.');
   if(st.toHomepage&&!st.folder)return stop('Bitte einen Ergebnis-Ordner der Homepage wählen.');
   if(st.toOneDrive&&!st.folder)return stop('Bitte einen Ordner wählen (wird auch für OneDrive verwendet).');
@@ -344,7 +405,7 @@ async function saveAll(od){
       const files=await outputFiles(rows,title);
       for(const [blob,name] of files){st.msg='Homepage: '+name+' wird hochgeladen …';render();const f=await storeResultFile(blob,name);
         node.links.push({t:name.replace(/\.(png|pdf|jpg)$/,''),u:'',kind:f.mime.startsWith('image/')?'image':'link',file:f});}
-      node.body=(node.body?node.body.trim()+'\n\n':'')+title+'\n'+listText(rows);
+      node.body=(node.body?node.body.trim()+'\n\n':'')+title+'\n'+(kurz?'EC Wegscheid: Platz '+kurz.platz+' von '+kurz.von:listText(rows));
       if(typeof shSave==='function')shSave();
       const ok=typeof shSaveToFirebase==='function'?await shSaveToFirebase():false;
       if(!ok)throw Error('Homepage-Ergebnisse konnten nicht in Firebase gespeichert werden.');
@@ -369,10 +430,10 @@ async function saveAll(od){
     }
     // 2. Terminplaner
     if(st.eventId&&st.toPlanner){
-      const x=typeof tpFindEvent==='function'?tpFindEvent(st.eventId):null,platz=Number(st.ownPlace);
-      if(x&&platz>0){x.ergebnis={...(x.ergebnis||{}),platz,von:rows.length,notiz:x.ergebnis?.notiz||'',foto:!!x.ergebnis?.foto,eingetragenAm:new Date().toISOString(),eingetragenVon:(typeof firebaseAuthUser!=='undefined'&&firebaseAuthUser?.email)||''};
+      const x=typeof tpFindEvent==='function'?tpFindEvent(st.eventId):null,platz=kurz?kurz.platz:Number(st.ownPlace),von=kurz?kurz.von:rows.length;
+      if(x&&platz>0){x.ergebnis={...(x.ergebnis||{}),platz,von,notiz:x.ergebnis?.notiz||'',foto:!!x.ergebnis?.foto,eingetragenAm:new Date().toISOString(),eingetragenVon:(typeof firebaseAuthUser!=='undefined'&&firebaseAuthUser?.email)||''};
         x.updatedAt=new Date().toISOString();if(typeof save==='function')save();if(typeof tpSyncEventToFirebase==='function')await tpSyncEventToFirebase(x);
-        done.push('Terminplaner: '+platz+'. von '+rows.length+' eingetragen');}
+        done.push('Terminplaner: '+platz+'. von '+von+' eingetragen'+punkteText(x));}
     }
     // 3. Vereinsrangliste
     if(st.internal&&st.toRanking){
@@ -380,6 +441,7 @@ async function saveAll(od){
       const res=await ECWRangliste.addEvent({category:st.category,type:st.type,season:st.season,label:st.name,date:st.date,rows:rows.map(r=>({rank:r.rank,team:r.team,players:rowPlayers(r).map(clean).filter(Boolean).map(n=>st.nameMap?.[n]||ECWRangliste.matchName?.(n)?.name||n)}))});
       done.push('Vereinsrangliste: eingetragen und neu berechnet'+(res?.replaced?' (Saison '+res.replaced+' dieser Kategorie zählt nicht mehr)':''));
     }
+    if(st.toHomepage||st.toOneDrive)await waAufraeumen(waIds());   // nur wenn die Bilder wirklich gespeichert wurden
     st.msg='Fertig ✓\n'+done.join('\n');toast('Ergebnis gespeichert ✓');
   }catch(e){st.msg='Abgebrochen: '+(e.message||e)+(done.length?'\nBereits erledigt:\n'+done.join('\n'):'');toast(e.message||String(e),8000);}
   finally{if(tab&&!tab.closed)tab.close();st.busy=false;render();}
@@ -402,6 +464,8 @@ function css(){
    +'.ea-file{display:inline-flex!important;align-items:center;padding:10px 14px;border:1px dashed rgba(255,255,255,.5);border-radius:8px;cursor:pointer;margin:0}.ea-file input{display:none}'
    +'.ea-table{width:100%;border-collapse:collapse}.ea-table td,.ea-table th{padding:3px 6px;border-bottom:1px solid rgba(255,255,255,.1);text-align:left}.ea-table input{margin:0!important;width:100%}'
    +'.ea-filerow{display:flex;gap:10px;align-items:center;padding:6px;border:1px solid rgba(255,255,255,.15);border-radius:8px;margin-top:6px}.ea-filerow img,.ea-fileicon{width:64px;height:64px;object-fit:contain;background:#fff;border-radius:4px;flex:none}.ea-fileicon{display:flex;align-items:center;justify-content:center;color:#333;font-weight:700;font-size:12px}.ea-filerow button{flex:none;width:auto}'
+   +'.ea-wa{margin-top:10px;padding:10px;border:1px solid rgba(255,255,255,.2);border-radius:10px}.ea-wa-liste{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-top:8px}.ea-wa-bild{display:flex;flex-direction:column;gap:4px}.ea-wa-bild.benutzt{opacity:.5}.ea-wa-bild img,.ea-wa-leer{width:100%;height:120px;object-fit:cover;border-radius:6px;display:block;background:rgba(255,255,255,.08)}.ea-wa-leer{display:flex;align-items:center;justify-content:center;font-size:.8rem}'
+   +'.ea-kurz{margin:0 0 10px;padding:10px 12px;border-radius:10px;background:rgba(255,255,255,.07)}.ea-kurz label{display:inline-flex!important;align-items:center;gap:4px;margin:0 6px 0 0!important}.ea-kurz input{width:72px!important;margin:0!important}'
    +'.ea-thumbs{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}.ea-thumb{position:relative}.ea-thumb img{width:96px;height:72px;object-fit:cover;border-radius:4px;display:block}.ea-thumb button{position:absolute;top:2px;right:2px;padding:0 6px;min-height:0;width:auto;line-height:1.4}'
    +'.ea-check{display:flex!important;gap:8px;align-items:center;flex-wrap:wrap;margin:8px 0!important}.ea-check>input[type=checkbox]{width:auto!important;margin:0!important}.ea-row{display:flex;gap:8px;flex-wrap:wrap}';
   document.head.appendChild(s);
@@ -412,6 +476,7 @@ function onInput(e){
   else if('eaTeam' in d)st.rows[+d.eaTeam].team=t.value;
   else if('eaPlayers' in d)st.rows[+d.eaPlayers].players=t.value.split('/').map(clean).filter(Boolean);
 }
+function waehleTermin(x){st.eventId=x.id;st.name=x.name;st.date=x.date;st.kind2=kindOf(x);applyKind();st.category='';st.season='';st.folder='';applyGuesses();}
 function onChange(e){
   const t=e.target;if(!st)return;
   if(t.name==='eaMode'){readForm();st.manual=t.value==='manual';st.msg='';render();return;}
@@ -419,7 +484,7 @@ function onChange(e){
   if(t.id==='eaPhotos'){readForm();const l=[...(t.files||[])];t.value='';if(l.length)addPhotos(l);return;}
   if(t.id==='eaRowsFrom'){readForm();useRowsFrom(+t.value);render();return;}
   if(t.id==='eaEvent'){readForm();st.eventId=t.value;const x=plannerEvents().find(v=>v.id===t.value);
-    if(x){st.name=x.name;st.date=x.date;st.kind2=kindOf(x);applyKind();st.category='';st.season='';st.folder='';applyGuesses();}else{applyKind();}render();return;}
+    if(x)waehleTermin(x);else applyKind();render();return;}
   // nur die Namensprüfung neu aufbauen – die Tabelle bleibt (Eingabefokus geht nicht verloren)
   if(t.dataset&&('eaPlayers' in t.dataset||'eaTeam' in t.dataset)){const box=$('eaNamesBox');if(box)box.innerHTML=namesHtml();return;}
   if(t.dataset&&'eaNamefix' in t.dataset){st.nameMap=st.nameMap||{};st.nameMap[t.dataset.eaNamefix]=t.value;const box=$('eaNamesBox');if(box)box.innerHTML=namesHtml();return;}
@@ -429,6 +494,11 @@ function onChange(e){
 }
 function onClick(e){
   const b=e.target.closest('button');if(!b||!st)return;const d=b.dataset;
+  const waFehler=err=>toast(err.message||String(err),8000);
+  if('eaWa' in d){readForm();st.wa=st.wa||{};st.wa.offen=!st.wa.offen;render();if(st.wa.offen)waLaden();return;}
+  if('eaWaListe' in d){waNehmen(d.eaWaListe,false).catch(waFehler);return;}
+  if('eaWaFoto' in d){waNehmen(d.eaWaFoto,true).catch(waFehler);return;}
+  if('eaWaWeg' in d){waWeg(d.eaWaWeg).catch(waFehler);return;}
   if('eaFdel' in d){readForm();const i=+d.eaFdel,f=st.files[i];if(f?.previewUrl)URL.revokeObjectURL(f.previewUrl);st.files.splice(i,1);st._out=null;
     if(i===st.rowsFrom){st.rowsFrom=-1;st.rows=[];const j=st.files.findIndex(x=>x.rows.length);if(st.files.length)useRowsFrom(j<0?0:j);}else if(i<st.rowsFrom)st.rowsFrom--;render();return;}
   if('eaPdel' in d){readForm();const i=+d.eaPdel;URL.revokeObjectURL(st.photos[i].previewUrl);st.photos.splice(i,1);st._out=null;render();return;}
@@ -454,7 +524,7 @@ function open(){
     +'<div class="small" style="margin-bottom:10px">Wettkampf wählen, Ergebnisliste einfügen, prüfen – dann wird alles in einem Schritt gespeichert: Ergebnisse (Homepage), OneDrive, Terminplaner und Vereinsrangliste.</div><div id="eaRoot"></div>';
   const root=$('eaRoot');root.addEventListener('input',onInput);root.addEventListener('change',onChange);root.addEventListener('click',onClick);
 
-  render();refreshOd();
+  render();refreshOd();if(window.ECWWhatsAppEingang)waLaden();
 }
 /* ---------- Vorschau (👁 im Verwaltungsmenü): gesammelte Ergebnisse aus dem Terminplaner ---------- */
 function summary(){
@@ -465,21 +535,29 @@ function summary(){
     const st2=document.createElement('style');st2.textContent='.ea-sum{width:min(880px,94vw);max-height:90vh;overflow:auto;border:0;border-radius:14px;padding:18px 20px;background:#1b1719;color:#fff;box-shadow:0 20px 60px rgba(0,0,0,.6)}.ea-sum::backdrop{background:rgba(0,0,0,.6)}'
      +'.ea-sum-head{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}.ea-sum h2{margin:0}.ea-sum-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin:14px 0}'
      +'.ea-sum-card{border-radius:12px;padding:12px;text-align:center;background:#2b2427;border:1px solid #4a3d42}.ea-sum-card b{display:block;font-size:2rem}.ea-sum-card.p1{background:linear-gradient(160deg,#8a6a10,#4e3b05)}.ea-sum-card.p2{background:linear-gradient(160deg,#6d7278,#3a3d41)}.ea-sum-card.p3{background:linear-gradient(160deg,#7a4a24,#40260f)}'
-     +'.ea-sum h3{margin:16px 0 6px;font-size:1.05rem;border-bottom:1px solid #4a3d42;padding-bottom:4px}.ea-sum ul{margin:0;padding-left:1.2em;line-height:1.5}.ea-sum li span{opacity:.7;font-size:.9em}';
+     +'.ea-sum h3{margin:16px 0 6px;font-size:1.05rem;border-bottom:1px solid #4a3d42;padding-bottom:4px}.ea-sum ul{margin:0;padding-left:1.2em;line-height:1.5}.ea-sum li span{opacity:.7;font-size:.9em}.ea-sum-tabs{display:flex;gap:8px;margin:12px 0 0;flex-wrap:wrap}.ea-sum-tabs [aria-pressed=true]{background:#a31c28;border-color:#a31c28;color:#fff}'+(window.ECWSpielerpunkte?.CSS||'');
     document.head.appendChild(st2);}
+  const P=window.ECWSpielerpunkte,termine=(typeof data!=='undefined'&&data.tournamentPlanner)||[];
+  const tabs=akt=>P?'<div class="ea-sum-tabs"><button type="button" data-t="plaetze" aria-pressed="'+(akt==='plaetze')+'">Nach Plätzen</button><button type="button" data-t="punkte" aria-pressed="'+(akt==='punkte')+'">Punkte je Spieler</button></div>':'';
+  const schalten=()=>{dlg.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>b.dataset.t==='punkte'?drawPunkte():draw(seasons[0]||''));$('eaSumClose').onclick=()=>dlg.close();};
+  const drawPunkte=jahr=>{
+    const heuer=String(new Date().getFullYear()),jahre=[...new Set([heuer,...P.jahre(termine)])].sort().reverse();jahr=jahr||(P.jahre(termine).includes(heuer)?heuer:P.jahre(termine)[0]||heuer);
+    dlg.innerHTML='<div class="ea-sum-head"><h2>🏅 Punkte je Spieler '+esc(jahr)+'</h2><div style="display:flex;gap:8px;align-items:center"><select id="eaSumJahr" aria-label="Jahr">'+jahre.map(j=>'<option'+(j===jahr?' selected':'')+'>'+j+'</option>').join('')+'</select><button type="button" id="eaSumClose">Schließen</button></div></div>'+tabs('punkte')+P.html(termine,jahr);
+    $('eaSumJahr').onchange=e=>drawPunkte(e.target.value);schalten();
+  };
   const draw=season=>{
     const list=all.filter(x=>!season||seasonOf(x.date)===season).sort((a,b)=>Number(a.ergebnis.platz)-Number(b.ergebnis.platz)||b.date.localeCompare(a.date));
     const cnt=k=>list.filter(x=>Number(x.ergebnis.platz)===k).length;
     const places=[...new Set(list.map(x=>Number(x.ergebnis.platz)))].sort((a,b)=>a-b);
-    dlg.innerHTML='<div class="ea-sum-head"><h2>🏆 Gesammelte Ergebnisse</h2><div style="display:flex;gap:8px;align-items:center"><select id="eaSumSeason"><option value="">Alle Saisonen</option>'+seasons.map(x=>'<option'+(x===season?' selected':'')+'>'+esc(x)+'</option>').join('')+'</select><button type="button" id="eaSumClose">Schließen</button></div></div>'
+    dlg.innerHTML='<div class="ea-sum-head"><h2>🏆 Gesammelte Ergebnisse</h2><div style="display:flex;gap:8px;align-items:center"><select id="eaSumSeason"><option value="">Alle Saisonen</option>'+seasons.map(x=>'<option'+(x===season?' selected':'')+'>'+esc(x)+'</option>').join('')+'</select><button type="button" id="eaSumClose">Schließen</button></div></div>'+tabs('plaetze')
       +'<div class="ea-sum-cards"><div class="ea-sum-card p1">🥇<b>'+cnt(1)+'</b>1. Plätze</div><div class="ea-sum-card p2">🥈<b>'+cnt(2)+'</b>2. Plätze</div><div class="ea-sum-card p3">🥉<b>'+cnt(3)+'</b>3. Plätze</div><div class="ea-sum-card"><b>'+list.length+'</b>Turniere mit Ergebnis</div></div>'
       +(list.length?places.map(pl=>{const xs=list.filter(x=>Number(x.ergebnis.platz)===pl);return '<h3>'+(pl===1?'🥇 ':pl===2?'🥈 ':pl===3?'🥉 ':'')+pl+'. Platz ('+xs.length+')</h3><ul>'
         +xs.map(x=>'<li>'+esc(deDate(x.date))+' · <b>'+esc(x.name)+'</b>'+(x.ergebnis.von?' <span>(von '+esc(x.ergebnis.von)+')</span>':'')+(x.ergebnis.notiz?' <span>– '+esc(x.ergebnis.notiz)+'</span>':'')+'</li>').join('')+'</ul>';}).join('')
        :'<p class="small">Noch keine Ergebnisse eingetragen'+(season?' in der Saison '+esc(season):'')+'.</p>');
-    $('eaSumSeason').onchange=e=>draw(e.target.value);$('eaSumClose').onclick=()=>dlg.close();
+    $('eaSumSeason').onchange=e=>draw(e.target.value);schalten();
   };
   draw(seasons[0]||'');
   if(!dlg.open)dlg.showModal();
 }
-window.ECWErgebnisAssistent={open,preview:summary,_test:{parseLines,parseSkmrFile,guessCategory,guessType,seasonOf,imageToPdf}};
+window.ECWErgebnisAssistent={open,preview:summary,_test:{state:()=>st,parseLines,parseSkmrFile,guessCategory,guessType,seasonOf,imageToPdf}};
 })();

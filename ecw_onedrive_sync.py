@@ -11,6 +11,11 @@ Werbung (V3.1.221): onedriveAnfragen/<id> mit art='liste' (Inhalt eines Unterord
 oder art='link' (Freigabe-Link „Jeder mit dem Link“ für ein Video + abspielbare Adresse). Sichtbar ist
 ausschließlich WERBE_ORDNER und seine Unterordner – sonst nichts aus OneDrive.
 
+WhatsApp-Eingang (V3.1.282): Bilder, die Mitglieder ans Vereinshandy schicken, legt die OneDrive-App des Handys
+in WHATSAPP_ORDNER ab. Neue Bilder (höchstens 14 Tage alt) kopiert dieses Programm alle 2 Minuten nach Firebase
+(whatsappEingang/<id> + blocks/<n>), wo Administratoren sie unter „Ergebnisse eingeben“ übernehmen.
+In OneDrive wird dabei nichts verändert oder gelöscht.
+
 Voraussetzung (einmalig, siehe ANLEITUNG_ONEDRIVE_HALLENSERVER.txt):
   sudo apt install rclone      →   rclone config  (Remote „onedrive“, Typ OneDrive, Anmeldung mit dem Vereinskonto)
 Firebase-Zugang wie ecw_druckserver.py (gleiche Token-Datei, gleiche UID).
@@ -21,6 +26,7 @@ Aufruf:
 """
 import argparse
 import base64
+import hashlib
 import json
 import os
 import re
@@ -29,8 +35,10 @@ import sys
 import socket
 import tempfile
 import time
+import urllib.error
 import urllib.parse
 import urllib.request
+from datetime import datetime
 
 from ecw_druckserver import auth_token, rest, field, fb
 
@@ -39,6 +47,14 @@ HAUPTORDNER = 'EC Wegscheid'        # Hauptordner in OneDrive (bestehender Verei
 # Erlaubte Hauptordner unter HAUPTORDNER (gleiche Liste in js/ecw-onedrive-server.js und den Firebase-Regeln)
 ORDNER = {'02.Auslosungen', 'StockTV', 'Montags Solo', 'Turniere', 'Ergebnisse', 'Rechnungen', 'Spendenbestaetigungen', 'Belege'}
 WERBE_ORDNER = 'EC Wegscheid/Diverses/Sponsoren'   # einziger Ordner, den die Werbe-Steuerung sieht (ab OneDrive-Stamm)
+WHATSAPP_ORDNER = ('Bilder/WhatsApp Business Images', 'Pictures/WhatsApp Business Images')  # ab OneDrive-Stamm, erster Treffer gilt
+WHATSAPP_ZUSTAND = os.path.expanduser('~/.ecw_whatsapp_zustand.json')
+WHATSAPP_ALLE_S = 120
+WHATSAPP_MAX_TAGE = 14
+WHATSAPP_MAX_BYTES = 5 * 1024 * 1024
+WHATSAPP_JE_LAUF = 5
+WHATSAPP_BLOCK = 900000             # Base64-Zeichen je Firebase-Dokument
+BILD = {'.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png', '.webp': 'image/webp'}
 VIDEO = re.compile(r'\.(mp4|m4v|webm|mov)$', re.I)
 # V3.1.251: Werbevideos im Hallennetz bereitstellen (OneDrive-Freigabelinks lassen sich bei privaten Konten
 # nicht mehr direkt abspielen). Der Pi kopiert das Video in den Ordner des lokalen Webservers (ecw-web.service,
@@ -232,6 +248,88 @@ def verarbeiten(token, d):
         os.unlink(pfad)
 
 
+# ---------- WhatsApp-Eingang ----------
+def whatsapp_liste():
+    for ordner in WHATSAPP_ORDNER:
+        r = rclone('lsjson', f'{REMOTE}:{ordner}', '--files-only', '--max-depth', '1', timeout=60)
+        if r.returncode == 0:
+            return ordner, json.loads(r.stdout or '[]')
+        if 'not found' not in (r.stderr or '').lower():
+            raise RuntimeError((r.stderr or 'rclone-Fehler').strip()[-200:])
+    raise RuntimeError(f'Ordner „{WHATSAPP_ORDNER[0]}“ nicht gefunden')
+
+
+def whatsapp_id(x):
+    return 'wa' + hashlib.sha256(f"{x['Name']}|{x.get('Size')}".encode('utf-8')).hexdigest()[:18]
+
+
+def whatsapp_neue(eintraege, erledigt, jetzt):
+    neu = []
+    for x in eintraege:
+        endung = os.path.splitext(x.get('Name', ''))[1].lower()
+        zeit = datetime.fromisoformat(re.sub(r'\.\d+', '', x['ModTime']).replace('Z', '+00:00')).timestamp()
+        if endung in BILD and 0 < int(x.get('Size') or 0) <= WHATSAPP_MAX_BYTES \
+                and jetzt - zeit <= WHATSAPP_MAX_TAGE * 86400 and whatsapp_id(x) not in erledigt:
+            neu.append((zeit, x))
+    return sorted(neu, key=lambda e: e[0])
+
+
+def whatsapp_hochladen(token, ordner, zeit, x):
+    wid = whatsapp_id(x)
+    with tempfile.TemporaryDirectory() as tmp:
+        ziel = os.path.join(tmp, 'bild')
+        r = rclone('copyto', f"{REMOTE}:{ordner}/{x['Name']}", ziel, timeout=180)
+        if r.returncode != 0:
+            raise RuntimeError((r.stderr or 'rclone-Fehler').strip()[-200:])
+        with open(ziel, 'rb') as f:
+            inhalt = base64.b64encode(f.read()).decode('ascii')
+    teile = [inhalt[i:i + WHATSAPP_BLOCK] for i in range(0, len(inhalt), WHATSAPP_BLOCK)]
+    basis = PREFIX + 'whatsappEingang/' + wid
+    felder = {'name': {'stringValue': x['Name'][:150]},
+              'mime': {'stringValue': BILD[os.path.splitext(x['Name'])[1].lower()]},
+              'groesse': {'integerValue': str(int(x['Size']))}, 'teile': {'integerValue': str(len(teile))},
+              'aufgenommen': {'stringValue': time.strftime('%Y-%m-%dT%H:%M:%S', time.localtime(zeit))}}
+    # alles in einem Schritt: nie ein Bild mit fehlenden Teilen
+    writes = [{'update': {'name': f'{basis}/blocks/{i}', 'fields': {'data': {'stringValue': t}}},
+               'currentDocument': {'exists': False}} for i, t in enumerate(teile)]
+    writes.append({'update': {'name': basis, 'fields': felder}, 'currentDocument': {'exists': False},
+                   'updateTransforms': [{'fieldPath': 'eingang', 'setToServerValue': 'REQUEST_TIME'}]})
+    try:
+        rest('POST', ':commit', token, {'writes': writes})
+    except urllib.error.HTTPError as exc:
+        if exc.code != 409:              # 409: schon vorhanden
+            raise
+
+
+def whatsapp_eingang(token, jetzt=None):
+    jetzt = jetzt or time.time()
+    try:
+        with open(WHATSAPP_ZUSTAND, encoding='utf-8') as f:
+            z = json.load(f)
+    except (OSError, ValueError):
+        z = {}
+    if jetzt - z.get('lauf', 0) < WHATSAPP_ALLE_S:
+        return
+    erledigt = z.setdefault('erledigt', {})
+    z['lauf'] = jetzt
+
+    def sichern():
+        with open(WHATSAPP_ZUSTAND + '.tmp', 'w', encoding='utf-8') as f:
+            json.dump(z, f)
+        os.replace(WHATSAPP_ZUSTAND + '.tmp', WHATSAPP_ZUSTAND)
+
+    sichern()                            # auch bei Fehlern erst in 2 Minuten erneut
+    ordner, eintraege = whatsapp_liste()
+    for zeit, x in whatsapp_neue(eintraege, erledigt, jetzt)[:WHATSAPP_JE_LAUF]:
+        whatsapp_hochladen(token, ordner, zeit, x)
+        erledigt[whatsapp_id(x)] = zeit
+        sichern()
+        print('WhatsApp-Eingang:', x['Name'])
+    grenze = jetzt - (WHATSAPP_MAX_TAGE + 7) * 86400
+    z['erledigt'] = {k: v for k, v in erledigt.items() if v >= grenze}
+    sichern()
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     m = ap.add_mutually_exclusive_group(required=True)
@@ -252,6 +350,11 @@ def main():
             print(f'Werbe-Ordner „{WERBE_ORDNER}“:', len(l['eintraege']), 'Einträge')
         except Exception as exc:
             print(f'Werbe-Ordner „{WERBE_ORDNER}“ nicht lesbar:', exc)
+        try:
+            o, e = whatsapp_liste()
+            print(f'WhatsApp-Ordner „{o}“:', len(whatsapp_neue(e, {}, time.time())), 'Bilder aus den letzten', WHATSAPP_MAX_TAGE, 'Tagen')
+        except Exception as exc:
+            print('WhatsApp-Ordner nicht lesbar:', exc)
         print('Lokale Werbe-Adresse:', LOKAL_URL, '| Videos auf dem Pi:',
               len(os.listdir(VIDEO_DIR)) if os.path.isdir(VIDEO_DIR) else 0)
         print('Test: nichts gespeichert, kein Status gemeldet')
@@ -271,6 +374,10 @@ def main():
             print('Anfrage beantwortet:', d['name'].rsplit('/', 1)[-1])
         except Exception as exc:
             print('Anfrage fehlgeschlagen:', exc, file=sys.stderr)
+    try:
+        whatsapp_eingang(token)
+    except Exception as exc:         # darf die übrigen Aufgaben nie stören
+        print('WhatsApp-Eingang fehlgeschlagen:', exc, file=sys.stderr)
 
 
 if __name__ == '__main__':

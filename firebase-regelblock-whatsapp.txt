@@ -1,0 +1,27 @@
+// WhatsApp-Eingang (js/ecw-whatsapp-eingang.js, ecw_onedrive_sync.py) – Stand V3.1.282
+// In die vorhandenen Firestore-Regeln unter match /databases/{database}/documents einfügen,
+// vor dem letzten Block  match /{document=**}.  isAdmin() und ecwPrintServer() sind schon vorhanden.
+// Bilder vom Vereinshandy: Anlegen nur der ECWDRUCKSERVER, ansehen und entfernen nur Administratoren.
+
+    match /whatsappEingang/{id} {
+      allow read, delete: if isAdmin();
+      allow create: if ecwPrintServer()
+        && id.matches('^wa[0-9a-f]{18}$')
+        && request.resource.data.keys().hasOnly(['name', 'mime', 'groesse', 'teile', 'aufgenommen', 'eingang'])
+        && request.resource.data.name is string && request.resource.data.name.size() <= 150
+        && request.resource.data.mime in ['image/jpeg', 'image/png', 'image/webp']
+        && request.resource.data.groesse is int && request.resource.data.groesse <= 5242880
+        && request.resource.data.teile is int && request.resource.data.teile >= 1 && request.resource.data.teile <= 8
+        && request.resource.data.aufgenommen is string && request.resource.data.aufgenommen.size() <= 25
+        && request.resource.data.eingang == request.time;
+      allow update: if false;
+
+      match /blocks/{teil} {
+        allow read, delete: if isAdmin();
+        allow create: if ecwPrintServer()
+          && teil.matches('^[0-7]$')
+          && request.resource.data.keys().hasOnly(['data'])
+          && request.resource.data.data is string && request.resource.data.data.size() <= 900000;
+        allow update: if false;
+      }
+    }
