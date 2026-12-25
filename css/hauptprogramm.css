@@ -1435,7 +1435,7 @@ body.tv-preview-open{overflow:hidden!important}
   text-shadow: 0 2px 4px #000;
 }
 #ecwUtilityDialog .utility-hex-grid {
-  --utility-hex-width: min(186px, calc((var(--submenu-area-width) - 36px) / (var(--utility-columns) + .5) - var(--hex-gap)), calc((100dvh - 2 * var(--utility-edge) - 2 * var(--hex-diagonal-row-gap)) / (3 * var(--hex-row-height-factor) + var(--hex-row-overhang-factor))));
+  --utility-hex-width: min(186px, calc((var(--submenu-area-width) - 36px) / (var(--utility-columns) + .5) - var(--hex-gap)), calc((100dvh - 2 * var(--utility-edge) - (var(--utility-rows, 3) - 1) * var(--hex-diagonal-row-gap)) / (var(--utility-rows, 3) * var(--hex-row-height-factor) + var(--hex-row-overhang-factor))));
   grid-area: 2 / 1;
   padding-bottom: calc(var(--utility-hex-width) * var(--hex-row-overhang-factor) - var(--hex-diagonal-row-gap));
   display: grid;
@@ -2539,3 +2539,22 @@ body.ecw-zl-unten #ecwZurueck{bottom:12px}
 #ecwResultsDialog.er-fit .er-public-shell{padding-bottom:0}
 #ecwResultsDialog.er-fit .er-public-grid{display:block;position:relative;padding:0}
 #ecwResultsDialog.er-fit .er-public-grid>.er-tile.er-tile{position:absolute;margin:0;padding-inline:.35em}
+
+/* V3.1.285: Partner des Vereins unter „Links“ */
+.ecw-partner {
+  display: block;
+  box-sizing: border-box;
+  max-width: 100%;
+  margin-top: .45em;
+  padding: .28em .55em;
+  border-radius: .4em;
+  background: #ffd76a;
+  color: #2b1600;
+  font-size: .72em;
+  font-weight: 700;
+  line-height: 1.15;
+  text-align: center;
+  text-shadow: none;
+}
+.linkbtn.ist-partner, #ecwUtilityDialog .utility-hex-tile.ist-partner { flex-direction: column; }
+#ecwUtilityDialog .utility-hex-grid.scrollbar { min-height: 0; max-height: 100%; overflow: hidden auto; place-content: start center; filter: none; outline: none; }

@@ -40,7 +40,7 @@ const APP_VERSION_URL='version.json';
         return;
       }
       u.searchParams.set('v',latest);
-      location.replace(u.href);
+      window.ecwSeiteWechsel?.();location.replace(u.href);
     }).catch(()=>{});
 })();
 
@@ -1193,7 +1193,7 @@ async function restoreAppLocalBackup(){
   const validated=media.map(item=>{if(typeof item.id!=='string'||typeof item.dataUrl!=='string'||!item.dataUrl.startsWith('data:'))throw Error('Ungültige Mediendatei.');return {id:item.id,blob:dataUrlToBlob(item.dataUrl)};});
   for(const item of validated)await mediaPut(item.id,item.blob);
   for(const key of [DBKEY,OLD_DBKEY,SH_KEY,TEAMS_KEY,'verein_base_url','verein_startseite_url','verein_admin_email'])if(Object.prototype.hasOwnProperty.call(settings.storage,key)){const value=settings.storage[key];if(value===null)localStorage.removeItem(key);else if(typeof value==='string')localStorage.setItem(key,value);else throw Error('Ungültiger lokaler Wert: '+key);}
-  location.reload();
+  window.ecwSeiteWechsel?.();location.reload();
  }catch(e){status.textContent='Lokale Wiederherstellung nicht vollständig abgeschlossen: '+e.message;}
  finally{appBackupBusy=false;}
 }
@@ -1454,7 +1454,7 @@ async function switchUserLogin(){
      u.searchParams.set('login','1');
      u.searchParams.set('v',APP_RELEASE);
      u.hash='';
-     location.href=u.href;
+     window.ecwSeiteWechsel?.();location.href=u.href;
      return;
    }catch(e){}
  }
@@ -1553,6 +1553,7 @@ function shRenderExternalLinks(){
    if(!title||!shValidExternalLink(url))return;
    const a=document.createElement('a');a.className='linkbtn';a.textContent=title;
    a.href=url;a.target='_blank';a.rel='noopener noreferrer';
+   if(item.partner)window.ecwUtility?.markPartner(a);
    grid.appendChild(a);
  });
  if(!grid.children.length){
@@ -1687,7 +1688,7 @@ function shUpdateSpielMenu(d){
  return d;
 }
 function shSane(j){const d=JSON.parse(JSON.stringify(SH_DEF));j=j||{};
- if(Array.isArray(j.links))d.links=j.links.filter(x=>x&&typeof x.t==='string'&&typeof x.u==='string').slice(0,100).map(x=>{const y={t:x.t.slice(0,150),u:x.u.slice(0,2048)};if(Number.isInteger(x.cell)&&x.cell>=0&&x.cell<200)y.cell=x.cell;return y;});
+ if(Array.isArray(j.links))d.links=j.links.filter(x=>x&&typeof x.t==='string'&&typeof x.u==='string').slice(0,100).map(x=>{const y={t:x.t.slice(0,150),u:x.u.slice(0,2048)};if(x.partner===true)y.partner=true;if(Number.isInteger(x.cell)&&x.cell>=0&&x.cell<200)y.cell=x.cell;return y;});
  for(const k of ['linksRows','utilityRows'])if(Number.isInteger(+j[k])&&+j[k]>=1&&+j[k]<=24)d[k]=+j[k];
  if(typeof j.title==='string')d.title=j.title;
  if([2,3,4].includes(+j.cols))d.cols=+j.cols;
@@ -1892,7 +1893,7 @@ function ecwStockTvOeffnen(u,titel){
  const back=new URL(location.href);back.hash='';
  const z=new URL(ECW_STOCKTV_SEITE);
  z.searchParams.set('url',u);z.searchParams.set('titel',String(titel||'Stock TV').replace(/\n/g,' '));z.searchParams.set('zurueck',back.href);
- location.href=z.href;
+ window.ecwSeiteWechsel?.();location.href=z.href;
 }
 function shMakeBtn(b,idx){
  try{
@@ -2282,6 +2283,7 @@ function shExternalLinksAdminHtml(){
  const rows=(SH.links||[]).map((item,i)=>
    '<div class="sh-row"><div class="in"><label>Bezeichnung</label><input type="text" maxlength="150" value="'+esc(item.t)+'" oninput="shExternalLinkSet('+i+',\'t\',this.value)">'
    +'<label>Internetadresse (https:// oder http://)</label><input type="url" maxlength="2048" value="'+esc(item.u)+'" oninput="shExternalLinkSet('+i+',\'u\',this.value)">'
+   +'<label style="display:flex;align-items:center;gap:8px;margin-top:8px"><input type="checkbox" style="width:auto"'+(item.partner?' checked':'')+' onchange="shExternalLinkPartner('+i+',this.checked)"> Partner des EC Wegscheid</label>'
    +'</div><div class="acts"><button type="button" onclick="shExternalLinkMove('+i+',-1)" title="Nach oben">↑</button>'
    +'<button type="button" onclick="shExternalLinkMove('+i+',1)" title="Nach unten">↓</button>'
    +'<button type="button" class="danger" onclick="shExternalLinkDel('+i+')" title="Link entfernen">✕</button></div></div>'
@@ -2296,6 +2298,11 @@ function shExternalLinksAdminHtml(){
 function shExternalLinkSet(i,k,value){
  if(!hasAppPermission('sh')||!SH.links?.[i]||!['t','u'].includes(k))return;
  SH.links[i][k]=String(value).slice(0,k==='t'?150:2048);
+ shSave();shRender();
+}
+function shExternalLinkPartner(i,an){
+ if(!hasAppPermission('sh')||!SH.links?.[i])return;
+ if(an)SH.links[i].partner=true;else delete SH.links[i].partner;
  shSave();shRender();
 }
 function shExternalLinkAdd(){
@@ -2497,7 +2504,7 @@ function shSubLayoutHtml(){
   +'<label style="display:flex;align-items:center;gap:8px;margin:0"><b>Untermenü:</b><select id="shSubSel" onchange="shSubSelect(this.value)" style="width:auto">'+opts+'</select></label>'
   +'<span><b>Reihen:</b> <button type="button" style="width:auto" onclick="shSetSubTargetRows(-1)" title="Reihe entfernen">−</button> <b id="shSubRowsVal"></b> <button type="button" style="width:auto" onclick="shSetSubTargetRows(1)" title="Reihe mit 4 freien Plätzen hinzufügen">+</button> <span class="small" id="shSubFreeVal"></span></span></div>'
   +'<div class="sh-screen-wrap" id="shSubScreenWrap"><iframe id="shSubScreen" title="Vorschau Untermenü" tabindex="-1"></iframe></div>'
-  +'<p class="small" style="margin:6px 0 0">Kachel auf einen <b>freien Platz</b> ziehen = verschieben, auf eine <b>andere Kachel</b> = tauschen. Am Whiteboard: erst Kachel antippen, dann Ziel antippen. Bei Nützliches und Links sind je 3 Reihen eine Seite. Danach „Startseite speichern“.</p>';
+  +'<p class="small" style="margin:6px 0 0">Kachel auf einen <b>freien Platz</b> ziehen = verschieben, auf eine <b>andere Kachel</b> = tauschen. Am Whiteboard: erst Kachel antippen, dann Ziel antippen. Bei Nützliches sind je 3 Reihen eine Seite, Links stehen alle auf einer Seite. Danach „Startseite speichern“.</p>';
 }
 function shSubScreenInit(){
  const sel=document.getElementById('shSubSel');if(!sel)return;
@@ -2516,7 +2523,7 @@ function shSubFill(){
  g.className='sh-whiteboard-hex sh-centered-submenu-hex';
  g.style.setProperty('--centered-submenu-rows',rows);
  const used=new Set(l.map(b=>b.cell)),tiles=[],perPageRows=SH_UTIL_PER_PAGE/SH_SUB_PER_ROW;
- const pageNote=c=>paged&&rows>perPageRows?' · S.'+(Math.floor(c/SH_UTIL_PER_PAGE)+1):'';
+ const pageNote=c=>shSubTarget==='useful'&&rows>perPageRows?' · S.'+(Math.floor(c/SH_UTIL_PER_PAGE)+1):'';
  l.forEach((b,i)=>{const x=doc.createElement('a');x.className='shbtn';
   let text=b.t;try{text=window.ecwTileLabel?.(b.t,shSubTarget==='useful'?'useful':'results')??b.t}catch(e){}
   x.textContent=text;x.draggable=true;x.dataset.shI=i;x.title=String(b.t).replace(/\n/g,' ')+pageNote(b.cell);
@@ -2526,7 +2533,7 @@ function shSubFill(){
  g.replaceChildren(...tiles);
  shBindFrameDrag(g,()=>shSubList(),()=>{shSubFill();window.ecwUtility?.refreshOpen?.();});
  const rv=document.getElementById('shSubRowsVal');if(rv)rv.textContent=rows;
- const fv=document.getElementById('shSubFreeVal');if(fv)fv.textContent='('+(rows*SH_SUB_PER_ROW-l.length)+' frei'+(paged?' · '+Math.ceil(rows/perPageRows)+' Seite(n)':'')+')';
+ const fv=document.getElementById('shSubFreeVal');if(fv)fv.textContent='('+(rows*SH_SUB_PER_ROW-l.length)+' frei'+(shSubTarget==='useful'?' · '+Math.ceil(rows/perPageRows)+' Seite(n)':'')+')';
 }
 function shSetRows(d){if(!hasAppPermission('sh'))return;const n=shRows()+d;
  if(n<shUsedRows()){showToast('Die letzte Reihe ist belegt – zuerst die Kacheln daraus verschieben.',6000);return;}
@@ -2568,7 +2575,7 @@ async function shCopy(btn){const i=document.getElementById('shLinkField');try{aw
 function goToStartseite(){
  if(isWhiteboardUser()||isPublicWhiteboardMode()){window.__adminPreviewMode=false;showView('startseite');return;}
   let c='';try{c=(localStorage.getItem('verein_startseite_url')||'').trim()}catch(e){}
-  if(c&&!/^startseite\.html$/i.test(c))location.href=c;else{window.__adminPreviewMode=false;showView('startseite')}
+  if(c&&!/^startseite\.html$/i.test(c)){window.ecwSeiteWechsel?.();location.href=c;}else{window.__adminPreviewMode=false;showView('startseite')}
 }
 function getBaseUrl(){
   try{
@@ -3522,12 +3529,26 @@ document.addEventListener('click',event=>{
 },{capture:true});
 
 let externalLinkPreferences={};
+// V3.1.285: PDF-Dateien (z. B. Regelbuch) lassen sich nur einbetten, wenn der Browser sie selbst anzeigen kann.
+// iPhone und iPad zeigen eingebettet nur die erste Seite, dort weiter im neuen Tab.
+function ecwIstPdf(value){try{return /\.pdf$/i.test(new URL(value,location.href).pathname);}catch(e){return false;}}
+function ecwPdfAnzeigeMoeglich(){
+ if(/iPhone|iPad|iPod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1))return false;
+ return typeof navigator.pdfViewerEnabled==='boolean'?navigator.pdfViewerEnabled:!!navigator.mimeTypes?.['application/pdf'];
+}
 function shouldEmbedExternal(value,title){
  const url=externalWebUrl(value);if(!url)return false;
  if(isEcwTournamentAppUrl(url)||isSoloPyramideUrl(url))return true;
+ // V3.1.285: PDF-Dateien am Whiteboard immer im Programm zeigen, sonst nach Einstellung
+ const pdf=ecwIstPdf(url);
+ if(pdf&&!ecwPdfAnzeigeMoeglich())return false;
+ if(pdf&&isWhiteboardUser())return true;
+ // V3.1.285: Anbieter, die das Einbetten verbieten, immer im neuen Tab
+ if(window.ecwUtility?.blocksEmbedding(url))return false;
  if(typeof externalLinkPreferences[url]==='boolean')return externalLinkPreferences[url];
  const parsed=new URL(url);
  if(/(^|\.)google\.[a-z.]+$/i.test(parsed.hostname)||/(^|\.)kreis102\.de$/i.test(parsed.hostname))return false;
+ if(pdf)return true;
  if(/belegungsplan.*eishalle|eishalle.*belegungsplan/i.test(String(title||''))||/belegungsplan/i.test(parsed.pathname))return false;
  return true;
 }
@@ -3879,6 +3900,8 @@ async function openExternalPage(value,title){
  showView('externalPage');
  const frame=document.getElementById('externalFrame');
  frame.setAttribute('sandbox',isEcwInternalApp?'allow-scripts allow-forms allow-same-origin allow-popups allow-popups-to-escape-sandbox allow-downloads allow-modals':(isWhiteboardUser()?'allow-scripts allow-forms allow-same-origin allow-modals':'allow-scripts allow-forms allow-same-origin allow-popups allow-popups-to-escape-sandbox allow-downloads allow-modals'));
+ // V3.1.285: Browser zeigen PDF-Dateien in einem abgeschotteten Rahmen nicht an (leeres Fenster)
+ if(!isEcwInternalApp&&ecwIstPdf(frameUrl))frame.removeAttribute('sandbox');
  updateWhiteboardScreenControls();frame.title=String(title||'Externe Webseite');frame.src=frameUrl;
 }
 function setExternalReturnButton(){

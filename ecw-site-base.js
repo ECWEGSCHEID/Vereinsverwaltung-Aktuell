@@ -5,7 +5,7 @@ window.ecwLocalUrl=function(value){try{const u=new URL(value,location.href);if(u
 })();
 
 /* Gemeinsamer Versionsstand der aktiven Vereinsverwaltung. version.json führt denselben Stand für den Update-Check. */
-window.ECW_APP_VERSION = '3.1.284.251226';
+window.ECW_APP_VERSION = '3.1.285.251226';
 (function () {
   const page = location.pathname.split('/').pop();
   if (/^START_VEREINSVERWALTUNG_|^ecw-versammlungen-v295[56]\.html$/.test(page)) return;
@@ -84,7 +84,7 @@ window.ecwTileLabel = function (title, menu) {
       const target = new URL(openedUrl);
       if (target.searchParams.get('v') === latest) return;
       target.searchParams.set('v', latest);
-      location.replace(target.href);
+      window.ecwSeiteWechsel?.();location.replace(target.href);
     } catch {}
   }
 
@@ -125,7 +125,7 @@ window.ecwTileLabel = function (title, menu) {
         // V3.1.243: wie ein Neustart laden – ohne #startseite o. Ä., sonst läuft der langsame Direktaufruf-Start
         const target = new URL(location.pathname + location.search, location.href);
         target.searchParams.set('v', latest);
-        location.replace(target.href);
+        window.ecwSeiteWechsel?.();location.replace(target.href);
       });
       bar.append(text, button);
       document.body.appendChild(bar);

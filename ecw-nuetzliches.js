@@ -2,6 +2,43 @@
 (function(){'use strict';
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const norm=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/\s+/g,' ').trim();
+// V3.1.285: Hersteller und Händler unter „Links“
+const DEALERS=[
+ {t:'Stocksport Obermüller',u:'https://www.stock-sport.at/',partner:true},
+ {t:'Stocksport Gottfried',u:'https://eisstock-gottfried.at/',partner:true},
+ {t:'Stocksport Spöckner',u:'https://www.stocksport-spoeckner.de/',partner:true},
+ {t:'Ladler Perlesreut',u:'https://www.ladler-eisstock.de/'},
+ {t:'BaLu Eisstöcke',u:'https://www.balu-eisstoecke.de/'},
+ {t:'EBRA Eisstöcke',u:'https://www.ebra-eisstoecke.de/'},
+ {t:'Stocksport Seiwald',u:'https://www.seiwald-stocksport.at/'},
+ {t:'HLS Stocksport',u:'https://www.stocksport.net/'}
+];
+// Direkt die PDF-Datei: Links auf der IFI-Seite öffnen am Whiteboard nicht. Jedes Jahr im Oktober erscheint eine neue Liste
+// (https://www.icestock.sport/ifi/regeln/), die Adresse dann in „Startseite verwalten“ austauschen.
+const GERAETELISTE={t:'IFI Sportgeräteliste 2026',u:'https://www.icestock.sport/wp-content/uploads/2026/10/IFI-SpGLi_01.10.2026-A-Z.pdf'};
+const host=u=>{try{return new URL(String(u||'')).hostname.toLowerCase().replace(/^www\./,'')}catch(e){return ''}};
+// Diese Anbieter verbieten das Einbetten (X-Frame-Options / frame-ancestors, geprüft 25.12.2026) – sie öffnen im neuen Tab
+const NICHT_EINBETTBAR=new Set(['stock-sport.at','balu-eisstoecke.de','stocksport.net']);
+function blocksEmbedding(u){return NICHT_EINBETTBAR.has(host(u))}
+function markPartner(tile){
+ const s=document.createElement('span');s.className='ecw-partner';s.textContent='★ Partner des EC\u00a0Wegscheid';
+ tile.classList.add('ist-partner');tile.append(s);
+}
+// Einmalig anlegen, zusammen ab einer neuen Reihe. Danach frei verschiebbar, änderbar und löschbar.
+function addDealers(d){
+ const cells=d.links.map(x=>x.cell).filter(Number.isInteger);
+ if(!cells.length)d.links.forEach((x,i)=>{x.cell=i;cells.push(i)});
+ if(d.links.length<100&&!d.links.some(x=>x.u===GERAETELISTE.u||/sportger(ä|ae)te/i.test(x.t))){
+  let frei=0;while(cells.includes(frei))frei++;
+  d.links.push({...GERAETELISTE,cell:frei});cells.push(frei);
+ }
+ let cell=Math.ceil((Math.max(-1,...cells)+1)/4)*4;
+ for(const x of DEALERS){
+  const old=d.links.find(y=>host(y.u)===host(x.u));
+  if(old){if(x.partner)old.partner=true;}
+  else if(d.links.length<100)d.links.push({...x,cell:cell++});
+ }
+}
 function normalize(d,j){
  const item=x=>{const y={t:x.t.slice(0,250),u:String(x.u||'').slice(0,2048)};if(Number.isInteger(x.cell)&&x.cell>=0&&x.cell<200)y.cell=x.cell;return y;};
  d.utilityItems=Array.isArray(j.utilityItems)?j.utilityItems.filter(x=>x&&typeof x.t==='string').slice(0,100).map(x=>{const y=item(x);
@@ -47,6 +84,8 @@ function normalize(d,j){
  // V3.1.283: Bedienungsanleitung (einmalig anlegen, danach frei verschiebbar/löschbar)
  if(j.anleitungItemAdded!==true&&!d.utilityItems.some(x=>x.u==='#ecw-anleitung'))d.utilityItems.push({t:'Bedienungsanleitung',u:'#ecw-anleitung'});
  d.anleitungItemAdded=true;
+ if(j.dealerLinksAdded!==true)addDealers(d);
+ d.dealerLinksAdded=true;
  d.utilityMenuInitialized=true;return d;
 }
 function dialog(){let d=document.getElementById('ecwUtilityDialog');if(!d){d=document.createElement('dialog');d.id='ecwUtilityDialog';d.className='ecw-results-dialog';d.setAttribute('aria-label','Nützliches und Links');d.addEventListener('cancel',()=>document.body.classList.remove('ecw-utility-open'));document.body.append(d)}return d}
@@ -76,13 +115,18 @@ function renderPage(){
  if(typeof shEnsureSubCells==='function')shEnsureSubCells(items,12);
  const cellMode=columns===4&&items.every(x=>Number.isInteger(x.cell));
  const sorted=[...items].sort((a,b)=>(a.cell??0)-(b.cell??0));
- const pageSize=cellMode?12:columns*3;
+ // V3.1.285: Links stehen immer alle auf einer Seite, die Kacheln werden dafür kleiner
+ const einSeitig=activeMenu==='links'&&!folder;
+ const reihen=einSeitig?Math.max(3,Math.ceil((cellMode?Math.max(-1,...items.map(x=>x.cell))+1:items.length)/columns)):3;
+ const pageSize=cellMode?reihen*4:columns*reihen;
  const rowsSetting=folder?(+folder.subRows||3):+(activeMenu==='links'?SH.linksRows:SH.utilityRows)||3;
  const lastCell=cellMode?Math.max(-1,...items.map(x=>x.cell)):items.length-1;
- const pageCount=Math.max(1,Math.ceil((lastCell+1)/pageSize),cellMode?Math.ceil(rowsSetting/3):1);
+ const pageCount=Math.max(1,Math.ceil((lastCell+1)/pageSize),cellMode&&!einSeitig?Math.ceil(rowsSetting/3):1);
  page=Math.min(page,pageCount-1);
  const holder=d.querySelector('.utility-hex-grid');
  holder.style.setProperty('--utility-columns',columns);
+ holder.style.setProperty('--utility-rows',cellMode?(reihen>3?reihen+.4:3):3);
+ holder.classList.toggle('scrollbar',!cellMode&&reihen>3);   // Handy: Kacheln bleiben groß, dafür scrollen
  holder.replaceChildren();
  const visible=cellMode?sorted.filter(x=>Math.floor(x.cell/pageSize)===page):sorted.slice(page*pageSize,(page+1)*pageSize);
  visible.forEach((item,i)=>{
@@ -90,6 +134,7 @@ function renderPage(){
   const isFolder=!folder&&Array.isArray(item.sub);
   const b=(isFolder||item.u==='#ecw-info-halle'||item.u==='#ecw-werbung'||item.u==='#ecw-begruessung'||item.u==='#ecw-anleitung')?shMakeBtn({t:item.t,u:''},-1):shMakeBtn(item,-1);
   if(activeMenu==='useful')b.textContent=stockTvLabel(window.ecwTileLabel?.(item.t,'useful')??item.t);
+  if(activeMenu==='links'&&item.partner)markPartner(b);
   b.classList.add('utility-hex-tile');
   b.style.gridArea=row+' / '+column+' / span 1 / span 2';
   if(isFolder){b.classList.remove('nolink');b.classList.add('hassub');b.href='#';b.onclick=e=>{e.preventDefault();folder=item;page=0;renderPage()};}
@@ -162,7 +207,7 @@ function wlan(){
  st.textContent='.ecw-wlan-dialog{border:2px solid #a51d29;border-radius:16px;background:#141416;color:#fff;padding:22px 26px;text-align:center;max-width:min(92vw,520px);font-family:inherit}.ecw-wlan-dialog::backdrop{background:rgba(0,0,0,.7)}.ecw-wlan-dialog h2{margin:0 0 8px;font-size:28px}.ecw-wlan-dialog .wlan-ssid{margin:0 0 10px;opacity:.85}.ecw-wlan-dialog .wlan-pass{font-size:clamp(30px,8vw,52px);font-weight:800;letter-spacing:.08em;font-variant-numeric:tabular-nums;background:#fff;color:#111;border-radius:10px;padding:8px 14px;margin:6px 0 14px;word-break:break-all}.ecw-wlan-dialog .wlan-qr{background:#fff;border-radius:10px;padding:10px;width:min(70vw,300px);margin:0 auto}.ecw-wlan-dialog .wlan-qr svg{display:block;width:100%;height:auto}.ecw-wlan-dialog .wlan-hint{font-size:13px;opacity:.8}.ecw-wlan-dialog button{margin-top:10px;padding:8px 22px;border-radius:8px;border:0;background:#a51d29;color:#fff;font-weight:700;font-size:16px;cursor:pointer}';
  document.head.append(st)})();
 const subOf=i=>Array.isArray(SH.utilityItems?.[i]?.sub)?SH.utilityItems[i].sub:null;
-window.ecwUtility={normalize,open,close,home,changePage,folderBack,adminHtml,wlan,werbung,
+window.ecwUtility={normalize,blocksEmbedding,markPartner,open,close,home,changePage,folderBack,adminHtml,wlan,werbung,
  openFolder(i){const f=(SH.utilityItems||[])[i];if(f&&Array.isArray(f.sub)){folder=f;page=0;renderPage();}},
  setSub(i,j,k,v){const s=subOf(i);if(!allowed()||!s||!s[j]||!['t','u'].includes(k))return;s[j][k]=String(v).slice(0,k==='t'?250:2048);shSave()},
  addSub(i){const s=subOf(i);if(!allowed()||!s)return;s.push({t:'Neuer Eintrag',u:''});refresh()},
