@@ -6,6 +6,7 @@ Die Anleitung steht im Verwaltungsmenü unter „Bedienungsanleitung“ (`anleit
 |---|---|
 | `anleitung/inhalt.js` | alle Texte |
 | `anleitung/bilder/` | alle Bildschirmfotos, automatisch erzeugt |
+| `anleitung/masse.js` | Größe der Bilder, automatisch erzeugt (damit die Seite beim Scrollen nicht springt) |
 | `tools/anleitung/motive.py` | welche Ansicht fotografiert wird und wo die gelben Nummern sitzen |
 | `tools/anleitung/beispieldaten.py` | erfundene Namen, Termine und Messwerte für die Bilder |
 
