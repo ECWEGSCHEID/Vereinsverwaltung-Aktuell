@@ -43,7 +43,7 @@ def resneu(s):
     f.evaluate("(()=>{const c=[...document.querySelectorAll('[onclick]')].find(e=>/2026-12-26/.test(e.getAttribute('onclick'))&&/Bahn 1/.test(e.getAttribute('onclick'))&&/18:00/.test(e.getAttribute('onclick')));if(!c)throw Error('kein Feld '+[...document.querySelectorAll('td[onclick],div[onclick]')].slice(0,3).map(e=>e.getAttribute('onclick')).join('|'));c.click()})()"); pg.wait_for_timeout(1200); return pg
 einfach('reservierung-neu', resneu, [('css:#whiteboard-booker-name', 0, .5), ('css:#modalTimeFrom', 0, .5), ('css:#modalTimeTo', 0, .5), ('css:#modalTemplateSelect', 0, .5), ('Verbindlich buchen', 0, 0)])
 einfach('mannschaft', lambda s: info(s, 'Mannschaften', js="setTimeout(()=>openTeam('m0'),500)"), [('css:#tdPlayers', 0, .1), ('css:#tdPhotos img', 0, 0), E, Z])
-einfach('nachrichten', lambda s: info(s, 'Vereins Veranstaltungen'), [('Neujahrsturnier', 0, .5), Z])
+einfach('nachrichten', lambda s: info(s, 'Vereins-Events'), [('Neujahrsturnier', 0, .5), Z])
 einfach('ergebnisse', lambda s: info(s, js="ecwResults.open(false)"), [('Pokalturniere', .1, -.6), Z])
 einfach('cup', lambda s: info(s, 'Ergebnisse Cups', 'Duo Cup', warte=5000), [('Ergebnis eingeben', .1, 0), ('Tabelle', .1, 0), ('Viertelfinale', 0, 0), E])
 def cuptab(s):
@@ -53,8 +53,8 @@ einfach('jahresmeisterschaft', lambda s: info(s, 'Ergebnisse Cups', 'Jahresmeist
 einfach('auslosung', lambda s: info(s, 'Ergebnisse Cups', 'Turnierauslosung', warte=5000), [('Art des Turniers:', 0, .5), ('Freier Turniername (für Auslosung):', 0, .5), ('Spielerliste aus Firebase laden', 0, .5), ('Eintragen', 1, .5)])
 einfach('solopyramide', lambda s: info(s, 'Ergebnisse Cups', 'Solo Pyramide Herren', warte=5000), [('Muster Max', -.1, .5), ('vs. Probe Karl', -.1, .5), ('FREI', -.1, .5), ('Historie', 1, .5), ('Info', 1, .5), ('Statistik', 1, .5)])
 einfach('montagssolo', lambda s: extern(s, 'montags-solo.html', 4000, 'Montags Solo'), [('Vorrunde 1…', -.1, .5), ('Startliste', 1, .5), ('Finale…', 0, 0)])
-einfach('doppelko', lambda s: info(s, 'Neue Spielmöglichkeiten', 'Doppel KO', warte=5000), [('css:select', 0, .5), ('Turnier öffnen', 0, 0), ('+ Neues Turnier', 0, 0), ('Jetzt speichern', 0, 0), ('Abschließen / Archiv', 0, 0), ('Aktuelle Spielerliste', 0, .5)])
-einfach('wechsel', lambda s: info(s, 'Neue Spielmöglichkeiten', 'Wechsel', warte=4500), [('DUO WECHSELSYSTEM', -.1, 0), ('TRIO WECHSELSYSTEM', -.1, 0), ('ca. 2 Std. 18 Min.', -.1, .5), ('⛶ Vollbild', 0, 0)])
+einfach('doppelko', lambda s: info(s, 'Neue Spielarten', 'Doppel KO', warte=5000), [('css:select', 0, .5), ('Turnier öffnen', 0, 0), ('+ Neues Turnier', 0, 0), ('Jetzt speichern', 0, 0), ('Abschließen / Archiv', 0, 0), ('Aktuelle Spielerliste', 0, .5)])
+einfach('wechsel', lambda s: info(s, 'Neue Spielarten', 'Wechsel', warte=4500), [('DUO WECHSELSYSTEM', -.1, 0), ('TRIO WECHSELSYSTEM', -.1, 0), ('ca. 2 Std. 18 Min.', -.1, .5), ('⛶ Vollbild', 0, 0)])
 einfach('eigene', lambda s: info(s, 'Eigene Turniere', warte=3000), [('css:#tContent img', .08, .06), ('css:.own-live-turnier-btn', .2, .15), ('css:.own-live-status', -.05, .5), Z])
 einfach('startliste', lambda s: info(s, js="openWhiteboardLiveStartlist('l0')", warte=4500), [('LIVE', 1.6, .5), ('SV Beispieldorf', -.15, .5), ('Freier Startplatz', -.3, .5), Z])
 einfach('fotos', lambda s: info(s, 'Fotos Verein', js="pCollection='photos'", warte=4000), [('css:#photoContent img', .05, .05), Z])
