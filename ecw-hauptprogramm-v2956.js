@@ -1553,6 +1553,7 @@ function shRenderExternalLinks(){
    if(!title||!shValidExternalLink(url))return;
    const a=document.createElement('a');a.className='linkbtn';a.textContent=title;
    a.href=url;a.target='_blank';a.rel='noopener noreferrer';
+   if(item.partner)window.ecwUtility?.markPartner(a);
    grid.appendChild(a);
  });
  if(!grid.children.length){
@@ -1687,7 +1688,7 @@ function shUpdateSpielMenu(d){
  return d;
 }
 function shSane(j){const d=JSON.parse(JSON.stringify(SH_DEF));j=j||{};
- if(Array.isArray(j.links))d.links=j.links.filter(x=>x&&typeof x.t==='string'&&typeof x.u==='string').slice(0,100).map(x=>{const y={t:x.t.slice(0,150),u:x.u.slice(0,2048)};if(Number.isInteger(x.cell)&&x.cell>=0&&x.cell<200)y.cell=x.cell;return y;});
+ if(Array.isArray(j.links))d.links=j.links.filter(x=>x&&typeof x.t==='string'&&typeof x.u==='string').slice(0,100).map(x=>{const y={t:x.t.slice(0,150),u:x.u.slice(0,2048)};if(x.partner===true)y.partner=true;if(Number.isInteger(x.cell)&&x.cell>=0&&x.cell<200)y.cell=x.cell;return y;});
  for(const k of ['linksRows','utilityRows'])if(Number.isInteger(+j[k])&&+j[k]>=1&&+j[k]<=24)d[k]=+j[k];
  if(typeof j.title==='string')d.title=j.title;
  if([2,3,4].includes(+j.cols))d.cols=+j.cols;
@@ -2282,6 +2283,7 @@ function shExternalLinksAdminHtml(){
  const rows=(SH.links||[]).map((item,i)=>
    '<div class="sh-row"><div class="in"><label>Bezeichnung</label><input type="text" maxlength="150" value="'+esc(item.t)+'" oninput="shExternalLinkSet('+i+',\'t\',this.value)">'
    +'<label>Internetadresse (https:// oder http://)</label><input type="url" maxlength="2048" value="'+esc(item.u)+'" oninput="shExternalLinkSet('+i+',\'u\',this.value)">'
+   +'<label style="display:flex;align-items:center;gap:8px;margin-top:8px"><input type="checkbox" style="width:auto"'+(item.partner?' checked':'')+' onchange="shExternalLinkPartner('+i+',this.checked)"> Partner des EC Wegscheid</label>'
    +'</div><div class="acts"><button type="button" onclick="shExternalLinkMove('+i+',-1)" title="Nach oben">↑</button>'
    +'<button type="button" onclick="shExternalLinkMove('+i+',1)" title="Nach unten">↓</button>'
    +'<button type="button" class="danger" onclick="shExternalLinkDel('+i+')" title="Link entfernen">✕</button></div></div>'
@@ -2296,6 +2298,11 @@ function shExternalLinksAdminHtml(){
 function shExternalLinkSet(i,k,value){
  if(!hasAppPermission('sh')||!SH.links?.[i]||!['t','u'].includes(k))return;
  SH.links[i][k]=String(value).slice(0,k==='t'?150:2048);
+ shSave();shRender();
+}
+function shExternalLinkPartner(i,an){
+ if(!hasAppPermission('sh')||!SH.links?.[i])return;
+ if(an)SH.links[i].partner=true;else delete SH.links[i].partner;
  shSave();shRender();
 }
 function shExternalLinkAdd(){
@@ -3528,6 +3535,8 @@ function shouldEmbedExternal(value,title){
  if(typeof externalLinkPreferences[url]==='boolean')return externalLinkPreferences[url];
  const parsed=new URL(url);
  if(/(^|\.)google\.[a-z.]+$/i.test(parsed.hostname)||/(^|\.)kreis102\.de$/i.test(parsed.hostname))return false;
+ // V3.1.285: Hersteller und Händler im neuen Tab, weil Online-Shops eingebettet oft nicht funktionieren
+ if(window.ecwUtility?.isDealer(url))return false;
  if(/belegungsplan.*eishalle|eishalle.*belegungsplan/i.test(String(title||''))||/belegungsplan/i.test(parsed.pathname))return false;
  return true;
 }
