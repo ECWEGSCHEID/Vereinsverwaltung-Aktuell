@@ -1435,7 +1435,7 @@ body.tv-preview-open{overflow:hidden!important}
   text-shadow: 0 2px 4px #000;
 }
 #ecwUtilityDialog .utility-hex-grid {
-  --utility-hex-width: min(186px, calc((var(--submenu-area-width) - 36px) / (var(--utility-columns) + .5) - var(--hex-gap)), calc((100dvh - 2 * var(--utility-edge) - 2 * var(--hex-diagonal-row-gap)) / (3 * var(--hex-row-height-factor) + var(--hex-row-overhang-factor))));
+  --utility-hex-width: min(186px, calc((var(--submenu-area-width) - 36px) / (var(--utility-columns) + .5) - var(--hex-gap)), calc((100dvh - 2 * var(--utility-edge) - (var(--utility-rows, 3) - 1) * var(--hex-diagonal-row-gap)) / (var(--utility-rows, 3) * var(--hex-row-height-factor) + var(--hex-row-overhang-factor))));
   grid-area: 2 / 1;
   padding-bottom: calc(var(--utility-hex-width) * var(--hex-row-overhang-factor) - var(--hex-diagonal-row-gap));
   display: grid;
@@ -2557,3 +2557,4 @@ body.ecw-zl-unten #ecwZurueck{bottom:12px}
   text-shadow: none;
 }
 .linkbtn.ist-partner, #ecwUtilityDialog .utility-hex-tile.ist-partner { flex-direction: column; }
+#ecwUtilityDialog .utility-hex-grid.scrollbar { min-height: 0; max-height: 100%; overflow: hidden auto; place-content: start center; filter: none; outline: none; }

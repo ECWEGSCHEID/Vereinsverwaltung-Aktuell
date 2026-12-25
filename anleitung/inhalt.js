@@ -74,8 +74,7 @@ S('dokumente','Dokumente Drucken','Hier liegen Formulare und Unterlagen als PDF.
  schritte:['**Dokumente Drucken** und dann den Bereich antippen.','Beim Dokument **Vorschau** antippen und prüfen.','**Drucken** oder **Über Hallendrucker drucken** antippen.'],
  tipps:['Bitte immer nur 1 Exemplar auswählen.','Ein grauer Druckknopf ist an diesem Gerät nicht verfügbar.']}),
 S('links','Links, Homepage und Google','Diese Kacheln öffnen Internetseiten.',{
- teile:[B('links','Untermenü Links',[['Link','Öffnet die Seite des Verbands, das Regelwerk, die IFI Sportgeräteliste oder Videos.'],ZURUECK]),
- B('links-haendler','Hersteller und Händler auf der nächsten Seite',[['Partner des EC Wegscheid','Das gelbe Schild kennzeichnet Partner des Vereins.'],['Hersteller oder Händler','Öffnet die Seite des Anbieters in einem neuen Tab.'],['Blättern','Wechselt zwischen den Seiten.']],{titel:'Hersteller und Händler'})],
+ teile:[B('links','Untermenü Links',[['Link','Öffnet die Seite des Verbands, das Regelwerk, die IFI Sportgeräteliste oder Videos.'],['Partner des EC Wegscheid','Das gelbe Schild kennzeichnet Partner des Vereins.'],['Hersteller oder Händler','Öffnet die Seite des Anbieters.'],ZURUECK])],
  tipps:['Manche Seiten öffnen sich im Programm, andere in einem neuen Tab. Das stellt der Administrator je Link ein.']}),
 S('nuetzliches','Nützliches','Unter „Nützliches“ liegen Hilfen für den Betrieb in der Halle.',{
  teile:[B('nuetzliches','Untermenü Nützliches',[['W-Lan Passwort','Zugang zum WLAN für Gäste.'],['INFO Halle','Zustand der Halle auf einen Blick.'],['Werbung','Werbung auf den StockTV-Fernsehern.'],['Begrüßungstext','Begrüßung für Gäste im Vollbild.'],['Bedienungsanleitung','Öffnet diese Anleitung.']]),

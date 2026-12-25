@@ -2504,7 +2504,7 @@ function shSubLayoutHtml(){
   +'<label style="display:flex;align-items:center;gap:8px;margin:0"><b>Untermenü:</b><select id="shSubSel" onchange="shSubSelect(this.value)" style="width:auto">'+opts+'</select></label>'
   +'<span><b>Reihen:</b> <button type="button" style="width:auto" onclick="shSetSubTargetRows(-1)" title="Reihe entfernen">−</button> <b id="shSubRowsVal"></b> <button type="button" style="width:auto" onclick="shSetSubTargetRows(1)" title="Reihe mit 4 freien Plätzen hinzufügen">+</button> <span class="small" id="shSubFreeVal"></span></span></div>'
   +'<div class="sh-screen-wrap" id="shSubScreenWrap"><iframe id="shSubScreen" title="Vorschau Untermenü" tabindex="-1"></iframe></div>'
-  +'<p class="small" style="margin:6px 0 0">Kachel auf einen <b>freien Platz</b> ziehen = verschieben, auf eine <b>andere Kachel</b> = tauschen. Am Whiteboard: erst Kachel antippen, dann Ziel antippen. Bei Nützliches und Links sind je 3 Reihen eine Seite. Danach „Startseite speichern“.</p>';
+  +'<p class="small" style="margin:6px 0 0">Kachel auf einen <b>freien Platz</b> ziehen = verschieben, auf eine <b>andere Kachel</b> = tauschen. Am Whiteboard: erst Kachel antippen, dann Ziel antippen. Bei Nützliches sind je 3 Reihen eine Seite, Links stehen alle auf einer Seite. Danach „Startseite speichern“.</p>';
 }
 function shSubScreenInit(){
  const sel=document.getElementById('shSubSel');if(!sel)return;
@@ -2523,7 +2523,7 @@ function shSubFill(){
  g.className='sh-whiteboard-hex sh-centered-submenu-hex';
  g.style.setProperty('--centered-submenu-rows',rows);
  const used=new Set(l.map(b=>b.cell)),tiles=[],perPageRows=SH_UTIL_PER_PAGE/SH_SUB_PER_ROW;
- const pageNote=c=>paged&&rows>perPageRows?' · S.'+(Math.floor(c/SH_UTIL_PER_PAGE)+1):'';
+ const pageNote=c=>shSubTarget==='useful'&&rows>perPageRows?' · S.'+(Math.floor(c/SH_UTIL_PER_PAGE)+1):'';
  l.forEach((b,i)=>{const x=doc.createElement('a');x.className='shbtn';
   let text=b.t;try{text=window.ecwTileLabel?.(b.t,shSubTarget==='useful'?'useful':'results')??b.t}catch(e){}
   x.textContent=text;x.draggable=true;x.dataset.shI=i;x.title=String(b.t).replace(/\n/g,' ')+pageNote(b.cell);
@@ -2533,7 +2533,7 @@ function shSubFill(){
  g.replaceChildren(...tiles);
  shBindFrameDrag(g,()=>shSubList(),()=>{shSubFill();window.ecwUtility?.refreshOpen?.();});
  const rv=document.getElementById('shSubRowsVal');if(rv)rv.textContent=rows;
- const fv=document.getElementById('shSubFreeVal');if(fv)fv.textContent='('+(rows*SH_SUB_PER_ROW-l.length)+' frei'+(paged?' · '+Math.ceil(rows/perPageRows)+' Seite(n)':'')+')';
+ const fv=document.getElementById('shSubFreeVal');if(fv)fv.textContent='('+(rows*SH_SUB_PER_ROW-l.length)+' frei'+(shSubTarget==='useful'?' · '+Math.ceil(rows/perPageRows)+' Seite(n)':'')+')';
 }
 function shSetRows(d){if(!hasAppPermission('sh'))return;const n=shRows()+d;
  if(n<shUsedRows()){showToast('Die letzte Reihe ist belegt – zuerst die Kacheln daraus verschieben.',6000);return;}
@@ -3532,11 +3532,11 @@ let externalLinkPreferences={};
 function shouldEmbedExternal(value,title){
  const url=externalWebUrl(value);if(!url)return false;
  if(isEcwTournamentAppUrl(url)||isSoloPyramideUrl(url))return true;
+ // V3.1.285: Anbieter, die das Einbetten verbieten, immer im neuen Tab
+ if(window.ecwUtility?.blocksEmbedding(url))return false;
  if(typeof externalLinkPreferences[url]==='boolean')return externalLinkPreferences[url];
  const parsed=new URL(url);
  if(/(^|\.)google\.[a-z.]+$/i.test(parsed.hostname)||/(^|\.)kreis102\.de$/i.test(parsed.hostname))return false;
- // V3.1.285: Hersteller und Händler im neuen Tab, weil Online-Shops eingebettet oft nicht funktionieren
- if(window.ecwUtility?.isDealer(url))return false;
  if(/belegungsplan.*eishalle|eishalle.*belegungsplan/i.test(String(title||''))||/belegungsplan/i.test(parsed.pathname))return false;
  return true;
 }
