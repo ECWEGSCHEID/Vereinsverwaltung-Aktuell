@@ -84,7 +84,7 @@ window.ecwTileLabel = function (title, menu) {
       const target = new URL(openedUrl);
       if (target.searchParams.get('v') === latest) return;
       target.searchParams.set('v', latest);
-      location.replace(target.href);
+      window.ecwSeiteWechsel?.();location.replace(target.href);
     } catch {}
   }
 
@@ -125,7 +125,7 @@ window.ecwTileLabel = function (title, menu) {
         // V3.1.243: wie ein Neustart laden – ohne #startseite o. Ä., sonst läuft der langsame Direktaufruf-Start
         const target = new URL(location.pathname + location.search, location.href);
         target.searchParams.set('v', latest);
-        location.replace(target.href);
+        window.ecwSeiteWechsel?.();location.replace(target.href);
       });
       bar.append(text, button);
       document.body.appendChild(bar);

@@ -13,8 +13,9 @@ const DEALERS=[
  {t:'Stocksport Seiwald',u:'https://www.seiwald-stocksport.at/'},
  {t:'HLS Stocksport',u:'https://www.stocksport.net/'}
 ];
-// Übersichtsseite der IFI statt einer PDF-Datei, weil jedes Jahr eine neue Liste erscheint
-const GERAETELISTE={t:'IFI Sportgeräteliste',u:'https://www.icestock.sport/ifi/regeln/'};
+// Direkt die PDF-Datei: Links auf der IFI-Seite öffnen am Whiteboard nicht. Jedes Jahr im Oktober erscheint eine neue Liste
+// (https://www.icestock.sport/ifi/regeln/), die Adresse dann in „Startseite verwalten“ austauschen.
+const GERAETELISTE={t:'IFI Sportgeräteliste 2026',u:'https://www.icestock.sport/wp-content/uploads/2026/10/IFI-SpGLi_01.10.2026-A-Z.pdf'};
 const host=u=>{try{return new URL(String(u||'')).hostname.toLowerCase().replace(/^www\./,'')}catch(e){return ''}};
 // Diese Anbieter verbieten das Einbetten (X-Frame-Options / frame-ancestors, geprüft 25.12.2026) – sie öffnen im neuen Tab
 const NICHT_EINBETTBAR=new Set(['stock-sport.at','balu-eisstoecke.de','stocksport.net']);

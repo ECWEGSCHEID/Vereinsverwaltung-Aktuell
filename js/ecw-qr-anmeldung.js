@@ -77,7 +77,7 @@ async function anmelden(r){
     speichern({rueckkehr:a.rueckkehr,pc:amPc,oeffentlich:warPublic||!a.rueckkehr,seit:Date.now()});
     aufraeumen();
     const u=new URL('index.html',basis());u.searchParams.set('ziel','verwaltung');u.searchParams.set('login','1');
-    location.href=u.href;
+    window.ecwSeiteWechsel?.();location.href=u.href;
   }catch(e){abholen=false;meldung('Anmeldung fehlgeschlagen: '+(e.message||e.code)+' – neuer QR-Code folgt.');setTimeout(start,4000);}
 }
 function aktiv(){return !!laden();}
@@ -88,14 +88,14 @@ async function zurueck(grund){
     if(s.rueckkehr){
       const z=await call({aktion:'zurueck',id:s.rueckkehr.id,geheim:s.rueckkehr.geheim});
       await window.firebaseAuth.signInWithCustomToken(z.token);
-      const u=new URL('index.html',basis());u.searchParams.set('login','1');location.href=u.href;
+      const u=new URL('index.html',basis());u.searchParams.set('login','1');window.ecwSeiteWechsel?.();location.href=u.href;
       return true;
     }
   }catch(e){toast('Rückkehr zum Whiteboard-Konto nicht möglich: '+(e.message||e.code)+'. Bitte das Whiteboard-Konto neu anmelden.',9000);}
   try{await window.firebaseAuth.signOut();}catch(_){}
   const u=new URL('index.html',basis());
   u.searchParams.set('login','1');
-  location.href=u.href;
+  window.ecwSeiteWechsel?.();location.href=u.href;
   return true;
 }
 // Nach 15 Minuten ohne Bedienung automatisch zurück zum Whiteboard.

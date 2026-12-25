@@ -40,7 +40,7 @@ const APP_VERSION_URL='version.json';
         return;
       }
       u.searchParams.set('v',latest);
-      location.replace(u.href);
+      window.ecwSeiteWechsel?.();location.replace(u.href);
     }).catch(()=>{});
 })();
 
@@ -1193,7 +1193,7 @@ async function restoreAppLocalBackup(){
   const validated=media.map(item=>{if(typeof item.id!=='string'||typeof item.dataUrl!=='string'||!item.dataUrl.startsWith('data:'))throw Error('Ungültige Mediendatei.');return {id:item.id,blob:dataUrlToBlob(item.dataUrl)};});
   for(const item of validated)await mediaPut(item.id,item.blob);
   for(const key of [DBKEY,OLD_DBKEY,SH_KEY,TEAMS_KEY,'verein_base_url','verein_startseite_url','verein_admin_email'])if(Object.prototype.hasOwnProperty.call(settings.storage,key)){const value=settings.storage[key];if(value===null)localStorage.removeItem(key);else if(typeof value==='string')localStorage.setItem(key,value);else throw Error('Ungültiger lokaler Wert: '+key);}
-  location.reload();
+  window.ecwSeiteWechsel?.();location.reload();
  }catch(e){status.textContent='Lokale Wiederherstellung nicht vollständig abgeschlossen: '+e.message;}
  finally{appBackupBusy=false;}
 }
@@ -1454,7 +1454,7 @@ async function switchUserLogin(){
      u.searchParams.set('login','1');
      u.searchParams.set('v',APP_RELEASE);
      u.hash='';
-     location.href=u.href;
+     window.ecwSeiteWechsel?.();location.href=u.href;
      return;
    }catch(e){}
  }
@@ -1893,7 +1893,7 @@ function ecwStockTvOeffnen(u,titel){
  const back=new URL(location.href);back.hash='';
  const z=new URL(ECW_STOCKTV_SEITE);
  z.searchParams.set('url',u);z.searchParams.set('titel',String(titel||'Stock TV').replace(/\n/g,' '));z.searchParams.set('zurueck',back.href);
- location.href=z.href;
+ window.ecwSeiteWechsel?.();location.href=z.href;
 }
 function shMakeBtn(b,idx){
  try{
@@ -2575,7 +2575,7 @@ async function shCopy(btn){const i=document.getElementById('shLinkField');try{aw
 function goToStartseite(){
  if(isWhiteboardUser()||isPublicWhiteboardMode()){window.__adminPreviewMode=false;showView('startseite');return;}
   let c='';try{c=(localStorage.getItem('verein_startseite_url')||'').trim()}catch(e){}
-  if(c&&!/^startseite\.html$/i.test(c))location.href=c;else{window.__adminPreviewMode=false;showView('startseite')}
+  if(c&&!/^startseite\.html$/i.test(c)){window.ecwSeiteWechsel?.();location.href=c;}else{window.__adminPreviewMode=false;showView('startseite')}
 }
 function getBaseUrl(){
   try{
@@ -3529,14 +3529,26 @@ document.addEventListener('click',event=>{
 },{capture:true});
 
 let externalLinkPreferences={};
+// V3.1.285: PDF-Dateien (z. B. Regelbuch) lassen sich nur einbetten, wenn der Browser sie selbst anzeigen kann.
+// iPhone und iPad zeigen eingebettet nur die erste Seite, dort weiter im neuen Tab.
+function ecwIstPdf(value){try{return /\.pdf$/i.test(new URL(value,location.href).pathname);}catch(e){return false;}}
+function ecwPdfAnzeigeMoeglich(){
+ if(/iPhone|iPad|iPod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1))return false;
+ return typeof navigator.pdfViewerEnabled==='boolean'?navigator.pdfViewerEnabled:!!navigator.mimeTypes?.['application/pdf'];
+}
 function shouldEmbedExternal(value,title){
  const url=externalWebUrl(value);if(!url)return false;
  if(isEcwTournamentAppUrl(url)||isSoloPyramideUrl(url))return true;
+ // V3.1.285: PDF-Dateien am Whiteboard immer im Programm zeigen, sonst nach Einstellung
+ const pdf=ecwIstPdf(url);
+ if(pdf&&!ecwPdfAnzeigeMoeglich())return false;
+ if(pdf&&isWhiteboardUser())return true;
  // V3.1.285: Anbieter, die das Einbetten verbieten, immer im neuen Tab
  if(window.ecwUtility?.blocksEmbedding(url))return false;
  if(typeof externalLinkPreferences[url]==='boolean')return externalLinkPreferences[url];
  const parsed=new URL(url);
  if(/(^|\.)google\.[a-z.]+$/i.test(parsed.hostname)||/(^|\.)kreis102\.de$/i.test(parsed.hostname))return false;
+ if(pdf)return true;
  if(/belegungsplan.*eishalle|eishalle.*belegungsplan/i.test(String(title||''))||/belegungsplan/i.test(parsed.pathname))return false;
  return true;
 }
@@ -3888,6 +3900,8 @@ async function openExternalPage(value,title){
  showView('externalPage');
  const frame=document.getElementById('externalFrame');
  frame.setAttribute('sandbox',isEcwInternalApp?'allow-scripts allow-forms allow-same-origin allow-popups allow-popups-to-escape-sandbox allow-downloads allow-modals':(isWhiteboardUser()?'allow-scripts allow-forms allow-same-origin allow-modals':'allow-scripts allow-forms allow-same-origin allow-popups allow-popups-to-escape-sandbox allow-downloads allow-modals'));
+ // V3.1.285: Browser zeigen PDF-Dateien in einem abgeschotteten Rahmen nicht an (leeres Fenster)
+ if(!isEcwInternalApp&&ecwIstPdf(frameUrl))frame.removeAttribute('sandbox');
  updateWhiteboardScreenControls();frame.title=String(title||'Externe Webseite');frame.src=frameUrl;
 }
 function setExternalReturnButton(){
