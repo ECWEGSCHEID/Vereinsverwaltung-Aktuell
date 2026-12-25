@@ -5,7 +5,7 @@ window.ecwLocalUrl=function(value){try{const u=new URL(value,location.href);if(u
 })();
 
 /* Gemeinsamer Versionsstand der aktiven Vereinsverwaltung. version.json führt denselben Stand für den Update-Check. */
-window.ECW_APP_VERSION = '3.1.286.251226';
+window.ECW_APP_VERSION = '3.1.287.261226';
 (function () {
   const page = location.pathname.split('/').pop();
   if (/^START_VEREINSVERWALTUNG_|^ecw-versammlungen-v295[56]\.html$/.test(page)) return;
@@ -62,6 +62,10 @@ window.ecwTileLabel = function (title, menu) {
   if (/^stockdart[\s-]*auswertung$/i.test(label)) return 'Stockdart-\nauswertung';
   if (/^neue\s+spielmöglichkeiten$/i.test(label)) return 'Neue\nSpielarten';
   if (/^vereins[\s-]*veranstaltungen$/i.test(label)) return 'Vereins-\nEvents';
+  if (/^fotos\s+(und|&)\s+zeitungs[\s-]*berichte$/i.test(label)) return 'Fotos und\nZeitungs-\nberichte';
+  if (/^zeitungs[\s-]*berichte$/i.test(label)) return 'Zeitungs-\nberichte';
+  if (/^bedienungs[\s-]*anleitung$/i.test(label)) return 'Bedienungs-\nanleitung';
+  if (/^diashow\s+vereinsfotos$/i.test(label)) return 'Diashow\nVereinsfotos';
   if (/^belegungsplan\s+eishalle\s+waldkirchen$/i.test(label)) return 'Belegung\nEishalle\nWaldkirchen';
   if (/^stocksport[\s-]*videos$/i.test(label)) return 'Stocksport-\nVideos';
   if (/^stocksport\s+seiwald$/i.test(label)) return 'Seiwald\nEisstöcke';
