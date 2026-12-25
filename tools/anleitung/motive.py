@@ -1,0 +1,188 @@
+"""Motive der Bedienungsanleitung: welche Ansicht, welche gelben Nummern (Reihenfolge wie in anleitung/inhalt.js)."""
+from bilder import bild, ZURUECK, KACHEL, KLICK, Z, E
+
+def info(st, *kacheln, js='', warte=2500, h=900):
+    pg = st.start('info', h=h); pg.evaluate(ZURUECK); pg.wait_for_timeout(500)
+    for k in kacheln: pg.evaluate(KACHEL, k); pg.wait_for_timeout(400)
+    if js: pg.evaluate(js)
+    pg.wait_for_timeout(warte); return pg
+def extern(st, seite, warte=5000, titel='Bahn Reservierung'): return info(st, js="openExternalPage(new URL('%s',location.href).href,'%s')" % (seite, titel), warte=warte)
+def nutz(st, name, warte=4500):
+    pg = info(st, js='ecwUtility.open()', warte=600)
+    pg.evaluate("t=>[...document.querySelectorAll('.utility-hex-tile')].find(e=>e.textContent.replace(/\\s+/g,' ').includes(t)).click()", name); pg.wait_for_timeout(warte); return pg
+def verw(st, bereich=None, *klicks, warte=2000, js='', h=900, oben=None):
+    pg = st.start('verw', h=h); pg.evaluate("document.querySelectorAll('dialog[open]').forEach(d=>d.close())")
+    if bereich: pg.evaluate("s=>{showView('admin');adminSection(s)}", bereich); pg.wait_for_timeout(warte)
+    if js: pg.evaluate(js); pg.wait_for_timeout(warte)
+    for k in klicks: pg.evaluate(KLICK, k); pg.wait_for_timeout(900)
+    return pg
+def app(st, punkt=None, warte=4500):
+    pg = st.start('app'); pg.evaluate("(()=>{const m=document.getElementById('module'),d=document.getElementById('detail');if(!m.hidden)document.getElementById('module-back').click();else if(!d.hidden)document.getElementById('back').click()})()"); pg.wait_for_timeout(500)
+    if punkt: pg.click(f'[data-mobile-feature={punkt}]'); pg.wait_for_timeout(warte)
+    return pg
+def einfach(name, pg_fn, nr):
+    @bild(name)
+    def f(st): st.speichern(name, st.foto(pg_fn(st), name, nr))
+
+# ---------------- Kapitel 1 ----------------
+@bild('anmelden')
+def _(st):
+    pg = st.seite('none'); pg.goto('https://ecwegscheid.github.io/Vereinsverwaltung-Aktuell/index.html?ziel=startseite'); pg.wait_for_timeout(4000)
+    st.speichern('anmelden', st.foto(pg, 'anmelden', [('css:#firebaseLoginEmail', 0, .5), ('css:#firebaseLoginPassword', 0, .5), ('Anmelden', 0, .5), ('Abbrechen…', 1, .5), ('Kennwort vergessen?', 0, .5)]))
+einfach('startseite', lambda s: info(s, warte=1500), [('css:#shGrid .shbtn', .5, .12), ('css:#shGrid .hassub', .5, .12), ('css:.ecw-ribbon-news', .03, .5), ('css:.ecw-temp-cell', .08, -.35), ('css:#ecwRibbonClock', .12, -.35), ('css:#shUserLogin', .1, -.35), ('css:#appVersion', 1.05, .6)])
+einfach('untermenue', lambda s: info(s, 'Ergebnisse Cups', warte=800), [('css:#shGrid .shbtn', .5, .12), Z])
+einfach('einladungen-monate', lambda s: info(s, js="openTournamentMonthsOverview()", warte=1200), [('css:.month-tile.has-items', .08, .15), ('css:.month-tile:not(.has-items)', .08, .15), Z])
+einfach('einladungen-monat', lambda s: info(s, js="openTournamentMonthsOverview();openTournamentMonth('2027-01')", warte=1500), [('css:#tContent img', .1, .06), ('css:#nextMonthBtn', 0, .5), ('css:#tMonthsBtn', 0, .5), E, ('Zurück zum Startmenü', 1, .5)])
+einfach('termine', lambda s: info(s, 'Termin Kalender'), [('css:#tpStats', 0, .5), ('css:#tpPeriodFilter', .1, 0), ('css:#tpTypeFilter', .1, 0), ('Aktueller Termin', 0, 0), ('Turnierliste aktualisieren', 0, 0), ('Historie', 0, 0), ('Jahresauswertung', 0, 0), ('Besuchte Turniere', 0, 0), ('css:[data-tp-field=reportedBy]', 0, .5), ('css:[data-tp-field=players]', 0, .5)])
+def res(s):
+    pg = extern(s, 'reservierung.html'); f = [x for x in pg.frames if 'reservierung.html' in x.url][0]
+    f.evaluate("(()=>{const e=[...document.querySelectorAll('td,div')].find(x=>x.children.length===0&&x.textContent.trim()==='13:30');e&&e.scrollIntoView({block:'start'})})()"); pg.wait_for_timeout(500); return pg
+einfach('reservierung', res, [('Aktualisieren', 0, 0), ('css:input[type=date]', .5, 0), ('Heute', 0, 0), ('Tag', 0, 0), ('Woche', 1, 0), ('Bahn 1', .5, 1), ('✓', .5, .5), ('+', .5, .5), Z])
+def resneu(s):
+    pg = res(s); f = [x for x in pg.frames if 'reservierung.html' in x.url][0]
+    f.evaluate("(()=>{const c=[...document.querySelectorAll('[onclick]')].find(e=>/2026-12-26/.test(e.getAttribute('onclick'))&&/Bahn 1/.test(e.getAttribute('onclick'))&&/18:00/.test(e.getAttribute('onclick')));if(!c)throw Error('kein Feld '+[...document.querySelectorAll('td[onclick],div[onclick]')].slice(0,3).map(e=>e.getAttribute('onclick')).join('|'));c.click()})()"); pg.wait_for_timeout(1200); return pg
+einfach('reservierung-neu', resneu, [('css:#whiteboard-booker-name', 0, .5), ('css:#modalTimeFrom', 0, .5), ('css:#modalTimeTo', 0, .5), ('css:#modalTemplateSelect', 0, .5), ('Verbindlich buchen', 0, 0)])
+einfach('mannschaft', lambda s: info(s, 'Mannschaften', js="setTimeout(()=>openTeam('m0'),500)"), [('css:#tdPlayers', 0, .1), ('css:#tdPhotos img', 0, 0), E, Z])
+einfach('nachrichten', lambda s: info(s, 'Vereins Veranstaltungen'), [('Neujahrsturnier', 0, .5), Z])
+einfach('ergebnisse', lambda s: info(s, js="ecwResults.open(false)"), [('Pokalturniere', .1, -.6), Z])
+einfach('cup', lambda s: info(s, 'Ergebnisse Cups', 'Duo Cup', warte=5000), [('Ergebnis eingeben', .1, 0), ('Tabelle', .1, 0), ('Viertelfinale', 0, 0), E])
+def cuptab(s):
+    pg = info(s, 'Ergebnisse Cups', 'Duo Cup', warte=5000); pg.evaluate(KLICK, 'Tabelle'); pg.wait_for_timeout(1200); return pg
+einfach('cup-tabelle', cuptab, [('Team', -.1, .5), ('Quote', .5, 0), E])
+einfach('jahresmeisterschaft', lambda s: info(s, 'Ergebnisse Cups', 'Jahresmeister', warte=6000), [('Rangliste', 0, 0), ('Bestleistungen', 0, 0), ('Regeln', 0, 0), ('Endergebnis', .5, -.4)])
+einfach('auslosung', lambda s: info(s, 'Ergebnisse Cups', 'Turnierauslosung', warte=5000), [('Art des Turniers:', 0, .5), ('Freier Turniername (für Auslosung):', 0, .5), ('Spielerliste aus Firebase laden', 0, .5), ('Eintragen', 1, .5)])
+einfach('solopyramide', lambda s: info(s, 'Ergebnisse Cups', 'Solo Pyramide Herren', warte=5000), [('Muster Max', -.1, .5), ('vs. Probe Karl', -.1, .5), ('FREI', -.1, .5), ('Historie', 1, .5), ('Info', 1, .5), ('Statistik', 1, .5)])
+einfach('montagssolo', lambda s: extern(s, 'montags-solo.html', 4000, 'Montags Solo'), [('Vorrunde 1…', -.1, .5), ('Startliste', 1, .5), ('Finale…', 0, 0)])
+einfach('doppelko', lambda s: info(s, 'Neue Spielmöglichkeiten', 'Doppel KO', warte=5000), [('css:select', 0, .5), ('Turnier öffnen', 0, 0), ('+ Neues Turnier', 0, 0), ('Jetzt speichern', 0, 0), ('Abschließen / Archiv', 0, 0), ('Aktuelle Spielerliste', 0, .5)])
+einfach('wechsel', lambda s: info(s, 'Neue Spielmöglichkeiten', 'Wechsel', warte=4500), [('DUO WECHSELSYSTEM', -.1, 0), ('TRIO WECHSELSYSTEM', -.1, 0), ('ca. 2 Std. 18 Min.', -.1, .5), ('⛶ Vollbild', 0, 0)])
+einfach('eigene', lambda s: info(s, 'Eigene Turniere', warte=3000), [('css:#tContent img', .08, .06), ('css:.own-live-turnier-btn', .2, .15), ('css:.own-live-status', -.05, .5), Z])
+einfach('startliste', lambda s: info(s, js="openWhiteboardLiveStartlist('l0')", warte=4500), [('LIVE', 1.6, .5), ('SV Beispieldorf', -.15, .5), ('Freier Startplatz', -.3, .5), Z])
+einfach('fotos', lambda s: info(s, 'Fotos Verein', js="pCollection='photos'", warte=4000), [('css:#photoContent img', .05, .05), Z])
+einfach('mitgliederliste', lambda s: info(s, 'Mitgliederliste', warte=6000), [('Übersicht', 0, 0), ('Mitglieder', 0, 0), ('Mitglieder mit Spielerpässen', 0, 0), ('Geburtstagskalender', 0, 0), ('Bevorstehende Geburtstage', -.03, .5), ('Runde Geburtstage dieses Jahr', -.03, .5)])
+einfach('dokumente', lambda s: info(s, js="ecwDocsOpen('formulare')", warte=3000), [('← Alle Bereiche', 0, 0), ('Vorschau', 0, 0), ('Drucken', 0, 0), ('Über Hallendrucker drucken', 0, 0), Z])
+einfach('links', lambda s: info(s, js="ecwUtility.open('links')", warte=900), [('css:.utility-hex-tile', .5, .1), Z])
+einfach('nuetzliches', lambda s: info(s, js="ecwUtility.open()", warte=900), [(f'css:.utility-hex-tile:nth-of-type({i})', .5, .1) for i in (1, 2, 3, 4, 5)])
+einfach('wlan', lambda s: nutz(s, 'W-Lan', 1500), [('css:dialog[open] svg,dialog[open] img,dialog[open] canvas', 0, 0), ('Gast-WLAN', -.1, .5), ('Beispiel1234', -.1, .5), ('Schließen', 0, 0)])
+einfach('infohalle', lambda s: nutz(s, 'INFO'), [('● HALLE GEÖFFNET', 0, .5), ('Bahn 1', .1, .5), ('Außen', .3, .5), ('Öffnungstage 2027', .2, .5), ('Heizleistung', .2, .5)])
+FREI = "(()=>{for(const p in __fsStore.docs)if(/^(licht|werbung|anmelde)Freigaben\\//.test(p)){Object.assign(__fsStore.docs[p],{status:'freigegeben',name:'Max Mustermann',freigegebenAm:__fs.TS.now()})}__fsStore.subs.forEach(f=>f())})()"
+def werb(s):
+    pg = nutz(s, 'Werbung', 5000); pg.evaluate(FREI); pg.wait_for_timeout(2500); return pg
+einfach('werbung', werb, [('🔒 Sperren', 1, .5), ('Werbung ist EIN…', -.1, .5), ('Bahn 1…', 0, 0), ('Alle Bahnen', 0, 0), ('Keine Bahn', 1, 0), ('Jede Bahn einzeln', -.05, .5), ('Durchlauf über die Bahnen', -.05, .5)])
+einfach('begruessung', lambda s: nutz(s, 'Begrüßung'), [('– neue Begrüßung –', 0, .5), ('css:input', 0, .5), ('Begrüßung EIN', 0, 0), ('Begrüßung AUS', 1, 0), ('Als Vorlage speichern', 0, 0)])
+def licht(s):
+    pg = extern(s, 'ecw-lichtsteuerung.html', 6000, 'Lichtsteuerung'); pg.evaluate(FREI); pg.wait_for_timeout(2500)
+    pg.evaluate("(()=>{for(const p in __fsStore.docs){const m=p.match(/^lichtWhiteboardAuftraege\\/(.+)/);if(m)__fsStore.docs['lichtWhiteboardAntworten/'+m[1]]={status:'ausgefuehrt',detail:'',erledigt:__fs.TS.now()}}__fsStore.subs.forEach(f=>f())})()"); pg.wait_for_timeout(2500); return pg
+einfach('licht', licht, [('B1-4', -.1, -.1), ('Ganze Halle…', 0, 0), ('Alles aus…', 0, 0), ('Helligkeit', -.1, .5), ('Alle Leuchten', 0, 0), ('Siegerehrung', 0, 0), ('Steuerung sperren', 0, 0)])
+
+# ---------------- Kapitel 2 ----------------
+@bild('app-anmelden')
+def _(st):
+    pg = st.seite('none', 390, 844, True); pg.goto('https://ecwegscheid.github.io/Vereinsverwaltung-Aktuell/smartphone-mitglieder.html'); pg.wait_for_timeout(5000)
+    a = st.foto(pg, 'app-anmelden', [('css:#install-hint', .9, .92), ('css:#member-name', 0, .5), ('css:#password', 0, .5), ('css:#form button', .1, .5)])
+    pg2 = app(st); st.speichern('app-anmelden', a, st.foto(pg2, 'app-anmelden'))
+@bild('app-menue')
+def _(st):
+    pg = app(st); st.speichern('app-menue', st.foto(pg, 'app-menue', [(f'css:[data-mobile-feature={f}]', .8, .5) for f in 'overview reservation invitations planner hall games tables myresults solo soloFrauen'.split()] + [('css:#exit-member', 0, 1), ('css:#logout', 1, 1)]))
+@bild('app-ueberblick')
+def _(st):
+    pg = app(st, 'overview', 6000); a = st.foto(pg, 'app-ueberblick', [('Termine in privaten Kalender übertragen', .04, .5), ('LAUFENDE WETTBEWERBE…', 1, .5), ('MEINE RESERVIERUNGEN…', 1, .5), ('MEINE TURNIERE…', 1, .5)])
+    pg = app(st, 'myresults', 5000); st.speichern('app-ueberblick', a, st.foto(pg, 'app-ueberblick'))
+@bild('app-reservierung')
+def _(st):
+    pg = app(st, 'reservation', 6000); f = [x for x in pg.frames if 'reservierung' in x.url][0]
+    a = st.foto(pg, 'app-reservierung', [('css:input[type=date]', .5, 0), ('Tag', 0, 0), ('Woche', 1, 0)])
+    pg = app(st, 'games', 5000); st.speichern('app-reservierung', a, st.foto(pg, 'app-reservierung'))
+@bild('app-einladungen')
+def _(st):
+    pg = app(st, 'invitations', 2500); a = st.foto(pg, 'app-einladungen', [('Januar 2027 · 2 Einladungen', .92, .5)])
+    pg = app(st, 'planner', 2500); st.speichern('app-einladungen', a, st.foto(pg, 'app-einladungen'))
+einfach('app-halle', lambda s: app(s, 'hall', 3500), [('css:.hall-status', .06, .5), ('css:.hall-lanes', 0, .5), ('css:.readings', 0, .5), ('css:#ecwMemberTemperatureDetailsButton', .05, .5), ('css:#hall-open-title', .95, .5), ('css:#back', .06, .5)])
+@bild('app-tabellen')
+def _(st):
+    pg = app(st, 'tables', 3000); a = st.foto(pg, 'app-tabellen', [('Duo Cup', .9, .5), ('Letzte Ergebnisse▾', .8, .5)])
+    pg.evaluate("document.querySelector('[data-cup=duo]').click()"); pg.wait_for_timeout(7000); st.speichern('app-tabellen', a, st.foto(pg, 'app-tabellen'))
+@bild('app-solo')
+def _(st):
+    pg = app(st, 'solo', 9000); st.speichern('app-solo', st.foto(pg, 'app-solo', [('vs. Probe Karl', -.1, .5), ('Historie', 1, .5), ('Info', 1, .5), ('Statistik', 1, .5)]))
+# ---------------- Kapitel 3 ----------------
+@bild('mobil')
+def _(st):
+    pg = st.start('mobil'); a = st.foto(pg, 'mobil', [(f'css:#{i}', .92, .3) for i in ('tileTv', 'tilePlanner', 'tileTechnik', 'tileSchuss')])
+    pg.evaluate("window.scrollTo(0,99999)"); pg.wait_for_timeout(500)
+    b = st.foto(pg, 'mobil'); pg.evaluate("window.scrollTo(0,0)"); st.speichern('mobil', a, b)
+def mob(st, kachel, name, nr, warte=3500):
+    pg = st.start('mobil'); pg.evaluate("[...document.querySelectorAll('[data-home]')].find(e=>e.offsetParent)?.click()"); pg.wait_for_timeout(900); pg.evaluate("i=>document.getElementById(i).click()", kachel); pg.wait_for_timeout(warte); pg.evaluate("document.activeElement?.blur()")
+    b = st.foto(pg, name, nr)
+    if 'mobile-zugang' not in pg.url: st.offen.pop(('mobil', 1600, 900))
+    return b
+def paar(name, a, na, b, nb):
+    @bild(name)
+    def f(st):
+        x = mob(st, a, name, na); st.speichern(name, x, mob(st, b, name, [None] * len(na) + nb))
+paar('mobil-turniere', 'tileTv', [('Turnier verwalten', 1, 0), ('css:input[type=search],input[placeholder^=Turniername]', .9, .5), ('Neujahrsturnier', 1, .5)], 'tilePlanner', [('Vorhandenen Termin öffnen', 1, .5), ('Datum und Uhrzeit…', .9, .5)])
+paar('mobil-technik', 'tileTechnik', [('Messwerte im Detail anzeigen', .03, .5), ('Außen', 1, .5), ('StockTV', 1, .5), ('Druckaufträge', 1, .5)], 'tileSchuss', [('Neues Spiel', 1, .5), ('Spiele', 0, 0), ('Erfassen', 0, 0), ('Auswertung', 0, 0)])
+paar('mobil-nachricht', 'tileNews', [('Nachricht *', 1, .4), ('Darstellung', 1, .4), ('Anzeigen ab', 1, .4)], 'tileJm', [('Spieler *', 1, .4), ('Wertungsblatt *', 1, .4), ('Durchgang 1', 1, .4)])
+paar('mobil-cups', 'tileCups', [('Frauencup 2026/27', 1, .5)], 'tileLinks', [('Persönlicher Link für ein Mitglied', .94, -.1), ('Allgemeine Links…', 1, .5)])
+@bild('freigabe')
+def _(st):
+    pg = info(st, js='switchUserLogin()', warte=2500); a = st.foto(pg, 'freigabe', [('css:#ecwQrBox', 0, 0), ('css:#ecwQrNeu', 0, 0), ('css:#ecwQrAbbr', 1, 0)]); pg.evaluate("document.getElementById('ecwQrAbbr').click()")
+    st.speichern('freigabe', a)
+
+# ---------------- Kapitel 4 ----------------
+einfach('verwaltung', lambda s: verw(s, 't'), [('Startseite verwalten', -.05, .5), ('👁', 1.05, .5), ('css:.admin-main', .6, .02), ('css:#ecwWideOn', .05, -.12), ('Zur Startseite', .05, 0), ('Abmelden', .05, -.12)])
+einfach('startseite-verwalten', lambda s: verw(s, 'sh', h=1100, js="document.getElementById('adminMain').scrollTop=0"), [('css:#adminMain input[type=text]', 0, .5), ('🖼 Hintergrundbild ändern', 0, 0), ('Reihen:', -.2, .5), ('Kachelgröße:', -.1, .5), ('💾 Startseite speichern', 0, 0)])
+def shd(s):
+    pg = verw(s, 'sh', h=1100); pg.evaluate("document.querySelectorAll('#adminMain details').forEach(d=>d.open=false)"); pg.wait_for_timeout(500); return pg
+einfach('startseite-bereiche', shd, [('css:#adminMain details summary', .98, .5)] + [(f'css:#{i} summary', .98, .5) for i in ( 'shdSubLayout', 'shdButtons', 'shdAuto', 'shdUtility', 'shdExternal', 'shdLinks', 'shdExtOpen', 'shdMore')])
+def tpneu(s):
+    pg = verw(s, 'tp'); pg.evaluate("tpAdminSubSection('plan');tpCancelEdit&&tpCancelEdit()"); pg.fill('#tpName', 'Winterturnier SV Beispieldorf'); pg.evaluate("tpWizNext(1)"); pg.fill('#tpDate', '2027-01-16'); pg.select_option('#tpTime', '09:00'); pg.evaluate("tpWizNext(2)")
+    pg.select_option('#tpType', 'Turnier'); pg.wait_for_timeout(300); pg.select_option('#tpContestClass', 'Herren'); pg.wait_for_timeout(500); return pg
+einfach('termin-neu', tpneu, [('css:#tpSubBtn-plan', 0, 0), ('css:#tpSubBtn-events', 0, 0), ('css:.tp-save-top', 0, 0), ('css:#tpSubBtn-cal', .05, -.45), ('Veranstaltungsorte…', 0, 0), ('css:[data-tp-step="1"]', .95, .5), ('css:[data-tp-step="3"]', .95, .2)])
+einfach('termin-liste', lambda s: verw(s, 'tp', js="[...document.querySelectorAll('button')].find(b=>b.textContent.trim()==='Nicht speichern')?.click();setTimeout(()=>{adminSection('tp');tpAdminSubSection('events')},900)", warte=2500), [('css:#tpSub-events select', 1.12, .5), ('Bearbeiten', -.15, .5), ('Löschen', 1.05, .5)])
+einfach('ergebnis-eingeben', lambda s: verw(s, 'ea'), [('– frei eingeben –', 0, .5), ('css:#adminMain input[type=date]', 0, .5), ('Interner Wettbewerb…', 0, .5), ('Ergebnisliste wählen…', 0, 0), ('📷 Fotos hinzufügen', 0, 0), ('📱 Aus WhatsApp (1)', 1, 0)])
+def teinl(s):
+    pg = verw(s, 't'); pg.evaluate("document.querySelectorAll('#adminMain details').forEach((d,i)=>d.open=i===0)"); pg.wait_for_timeout(1200); return pg
+einfach('einladungen-verwalten', teinl, [('css:#tm', 0, .5), ('css:#tfiles', 0, .5), ('Präsentationsseite…', 0, .5), ('💾 Speichern', 0, 0)])
+einfach('eigene-verwalten', lambda s: verw(s, 'o'), [('css:#ofiles', 0, .5), ('Speichern', 0, 0), ('css:#adminMain input[type=date]', 0, .5), ('Löschen', 0, 0)])
+TVT = ['Turnier anlegen', 'Turnier verwalten', 'Einladungen / Startlisten erstellen', 'Live Startliste', 'Einladungen senden', 'Vereine organisieren', 'Archiv', 'Historie']
+einfach('tv-reiter', lambda s: verw(s, 'tv', '01', warte=7000), [(f'0{i+1}{t}' if 0 else f'css:nav button:nth-of-type({i+1})', .1, .1) for i, t in enumerate(TVT)])
+def tvm(s):
+    pg = verw(s, 'tv', '02', 'Neujahrsturnier', warte=7000); pg.wait_for_timeout(1500); return pg
+einfach('tv-meldungen', tvm, [('Turnier bearbeiten', 0, 0), ('Turnierlink kopieren', 0, 0), ('Smartphone-Link / QR-Code', 0, 0), ('StockApp-Datei speichern (.skmr)', 0, 0), ('☁ StockApp-Datei in OneDrive', 0, 0), ('Veröffentlichung auf der Homepage', -.1, .5), ('Mannschaft hinzufügen', -.1, .5)])
+einfach('interne-cups', lambda s: verw(s, 'ic', warte=3000), [('➕ Neuen Cup hinzufügen', 0, 0), ('🏆 Duo Cup 2026/27', 0, 0), ('Weitere Bereiche', -.05, .5), ('Auf der Startseite anzeigen…', -.02, .5)])
+einfach('homepage', lambda s: verw(s, 'homepage'), [('css:#adminMain button:nth-of-type(1)', 0, .5), ('✎Homepage bearbeiten', 0, .5), ('Einstellungen', -.1, .5), ('Links, Kontakt und Gästebuch', -.1, .5), ('Optik', -.1, .5)])
+einfach('ergebnisse-verwalten', lambda s: verw(s, 'ergebnisse'), [('💾 Speichern und veröffentlichen', 0, 0), ('👁 Vorschau', 0, 0), ('🌐 Ordner auf der Homepage öffnen', 0, 0), ('+ Unterordner', 0, 0), ('Pokalturniere', 0, 0), ('↑', 0, .5), ('✕', 1, .5)])
+einfach('nachrichten-verwalten', lambda s: verw(s, 'n'), [('css:#adminMain input[type=text]', 0, .5), ('Überschrift oben anzeigen', 1, .5), ('css:#adminMain textarea', 0, .2), ('Feststehend', 0, 0), ('Startdatum', 1, .5), ('💾 Speichern', 0, 0), ('Ausblenden', 0, 0)])
+einfach('fotos-verwalten', lambda s: verw(s, 'p', js="setTimeout(()=>adminSection('p'),9000)", warte=11000), [('📷 Fotos hinzufügen', 0, 0), ('Diashow – Karussell', 0, .5), ('css:#adminMain input[type=number]', 1, .5), ('✕', 1, 0), ('Speichern', 0, 0)])
+einfach('zeitung-verwalten', lambda s: verw(s, 'zr', warte=4000), [('💾 Speichern', 0, 0), ('📰 Berichte hinzufügen', 0, 0), ('Doppelte suchen', 0, 0), ('⋯', 0, 1)])
+einfach('mitglieder', lambda s: verw(s, 'mv', 'Admin', 'Mitglieder bearbeiten', warte=6000), [('+ Mitglied', 0, 0), ('Suche', -.3, .5), ('Mitglied seit von', -.1, .5), ('Gesamtliste drucken', 0, 0), ('Bearbeiten', 0, .5)])
+einfach('mitglieder-admin', lambda s: verw(s, 'mv', 'Admin', 'Altersgrenzen & Beitrag', warte=6000), [('Altersgrenzen & Beitrag', 0, 0), ('Import & Export', 0, 0), ('Anzeige', 0, 0), ('Aufnahmeantrag', 0, 0), ('Serienbrief', 0, 0), ('Sponsoren', 0, 0), ('Mitglieder bearbeiten', 0, 0), ('Spielerpässe bearbeiten', 0, 0)])
+einfach('sponsoren', lambda s: verw(s, 'mv', 'Admin', 'Sponsoren', warte=6000), [('+ Sponsor anlegen', 0, 0), ('⬆ Sponsorenliste importieren', 0, 0), ('Bearbeiten', 0, 0), ('Rechnung', 0, 0), ('Spendenbestätigung', 0, 0), ('E-Mail', 0, 0)])
+einfach('mannschaften', lambda s: verw(s, 'm', warte=3000), [('+ Mannschaft hinzufügen', 0, 0), ('Speichern', 0, 0), ('css:#adminMain .card input[type=text],#adminMain .card input:not([type])', 0, .5), ('↑', 0, 0), ('– keiner –', 0, .5), ('css:#adminMain textarea', 0, .15), ('Spielerfotos…', -.02, .5)])
+einfach('spielerliste', lambda s: verw(s, 'players', warte=2500), [('Hinzufügen', 0, 0), ('Nicht zugeordnet', 0, .5), ('Ändern', 0, 0), ('Alias hinzufügen', 0, 0), ('Entfernen', 0, 0), ('Smartphone-Freigaben', 0, 0), ('Deaktivieren', 0, 0)])
+einfach('dokumente-verwalten', lambda s: verw(s, 'docs', warte=3000, h=1100), [('+ Unterbutton hinzufügen', 0, 0), ('Entfernen', 0, 0), ('Titel (optional)', -.1, .5), ('PDF hinzufügen und speichern', 0, 0), ('Vorschau', 0, 0)])
+def halle(*k, h=900):
+    def f(s):
+        pg = verw(s, None, js='openECWHallActivity()', warte=5000, h=h)
+        for x in k: pg.evaluate(KLICK, x); pg.wait_for_timeout(900)
+        return pg
+    return f
+einfach('halle', halle(), [('● HALLE GEÖFFNET', 0, .5), ('Datenstand:…', 0, .5), ('Bahn 1', .1, .5), ('Außen', .2, .5), ('Öffnungstage 2027', .1, .5), ('Heizleistung', .2, .5)])
+einfach('halle-heizung', halle('Infrarotheizungen', h=1200), [('Übersicht', 0, 0), ('Heizleistung jetzt', -.1, .5), ('Kosten Monat', -.1, .5), ('Infrarotheizung Bahn 1…', -.1, .5), ('Schalten', .5, 0)])
+einfach('versammlungen', lambda s: verw(s, 'vs', '📋 Vorstandssitzung', warte=7000), [('🏛 Generalversammlung', 0, 0), ('📋 Vorstandssitzung', 0, 0), ('👥 Mannschaftssitzung', 0, 0), ('🛠 Arbeitseinsatz', 0, 0), ('💶 Projektkosten', 0, 0), ('🧾 Abrechnung EC Wegscheid', 0, 0), ('➕ Themensammlung', 0, 0), ('🔒 Protokoll freigeben', 1, 0)])
+einfach('wirtschaft', lambda s: verw(s, 'tw', warte=6000), [('+ Jahr', 0, 0), ('+ Turnier', 0, 0), ('Turnierübersicht', 0, 0), ('Helfer', 0, 0), ('Sponsoring', 0, 0), ('Jahresauswertung', 0, 0), ('CSV exportieren', 0, 0)])
+einfach('finanzen', lambda s: verw(s, 'fi', 'Übersicht', warte=6000), [('Übersicht', 0, 0), ('Kassabuch', 0, 0), ('Abschläge', 0, 0), ('Bank & Abgleich', 0, 0), ('Mitgliedsbeiträge', 0, 0), ('Jahresbudget', 0, 0), ('Jahresbericht', 0, 0), ('Kassenprüfung', 0, 0), ('Kontostände', -.1, .5)])
+einfach('kassabuch', lambda s: verw(s, 'fi', 'Kassabuch', warte=6000, h=1200), [('Beleg per Foto erfassen', -.1, .5), ('Einnahme', 0, 0), ('Ausgabe', 0, 0), ('Umbuchung', 0, 0), ('Datum', -.1, .5), ('Kategorie…', .5, 0)])
+einfach('kassenpruefung', lambda s: verw(s, 'fi', 'Kassenprüfung', warte=6000, h=1200), [('Prüfung laden', 0, 0), ('Prüfvermerke speichern', 0, 0), ('Prüfbericht / PDF', 0, 0), ('Prüfer', -.1, .5)])
+einfach('reservierung-admin', lambda s: verw(s, 'reservadmin', warte=6000), [('Neu laden', 0, 0), ('Als Informationssystem anmelden', 0, 0), ('📅 Serie anlegen', 0, 0)])
+einfach('benutzer', lambda s: verw(s, 'u', warte=3000), [('Benutzerkennwort ändern', 0, 0), ('Datensicherung öffnen', 0, 0), ('+ Neuen Benutzer hinzufügen', 0, 0), ('Speichern', 1, 0), ('Berechtigungen für diesen Benutzer', -.1, .5)])
+einfach('sicherung', lambda s: verw(s, 'backup', warte=2000), [('App-Daten als ZIP sichern', 0, 0), ('Mitglieder als JSON sichern', 1, 0), ('Ordner auswählen oder anlegen', 0, 0), ('Lokale Browserdaten wiederherstellen', -.1, .5)])
+einfach('handyzugaenge', lambda s: verw(s, None, js='ECWSmartphoneNavigation.open()', warte=3000, h=1200), [('Mitglieder', 0, .5), ('Verwaltung', 0, .5), ('Laufende Wettbewerbe…', 0, .3), ('+ Menüpunkt hinzufügen', 0, 0), ('QR-Codes zur Anmeldung', -.02, .5)])
+einfach('todo', lambda s: verw(s, 'checklists', warte=2500), [('css:#adminMain input[type=file]', 0, .5), ('Punkt hinzufügen', -.2, .5), ('Offen', -.1, .5), ('Nachprüfung', -.1, .5), ('Fertig', -.1, .5)])
+einfach('system', lambda s: verw(s, 'sysconfig', warte=2500), [('1 · Farbe und Hintergrund', -.1, .5), ('Blau Silber – mit Logo', 0, .5)])
+
+# ---------------- Deckblatt (ohne Nummern) ----------------
+@bild('titel-startseite')
+def _(st): st.speichern('titel-startseite', st.foto(info(st), 'titel-startseite'))
+@bild('titel-handy')
+def _(st): st.speichern('titel-handy', st.foto(app(st), 'titel-handy'))
