@@ -145,6 +145,7 @@ def main():
             try: f(st)
             except Exception as e: st.fehler.append(f'{n}: {str(e)[:220]}'); st.offen.clear()
         st.b.close()
+    if ZIEL == os.path.join(R, 'anleitung', 'bilder'): __import__('pruefen').masse_schreiben()
     print('\n'.join(['', f'{len(st.fehler)} Hinweise'] + st.fehler))
 if __name__ == '__main__':
     main()

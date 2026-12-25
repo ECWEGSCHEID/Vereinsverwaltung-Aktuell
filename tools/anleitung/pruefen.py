@@ -48,6 +48,7 @@ def abschnitte():
 
 def pruefen():
     f = []; a = abschnitte(); zahl = json.loads(rd('tools', 'anleitung', 'nummern.json')); da = {n[:-5] for n in os.listdir(os.path.join(R, 'anleitung', 'bilder')) if n.endswith('.webp')}; benutzt = {'titel-startseite', 'titel-handy'}
+    if not os.path.exists(os.path.join(R, 'anleitung', 'masse.js')) or rd('anleitung', 'masse.js') != masse(): f.append('anleitung/masse.js passt nicht zu den Bildern: python3 tools/anleitung/pruefen.py --masse')
     for i, b in a.items():
         for name, n in b:
             benutzt.add(name)
@@ -77,6 +78,18 @@ def betroffen(basis):
             for i in ids: aus.setdefault(i, []).append(x)
     return aus
 
+def masse():
+    """Größe aller Bilder (aus dem WebP-Kopf), damit die Anleitung beim Scrollen nicht springt."""
+    ordner = os.path.join(R, 'anleitung', 'bilder'); aus = {}
+    for n in sorted(os.listdir(ordner)):
+        if not n.endswith('.webp'): continue
+        with open(os.path.join(ordner, n), 'rb') as f: k = f.read(30)
+        aus[n[:-5]] = [int.from_bytes(k[24:27], 'little') + 1, int.from_bytes(k[27:30], 'little') + 1] if k[12:16] == b'VP8X' else [int.from_bytes(k[26:28], 'little') & 0x3fff, int.from_bytes(k[28:30], 'little') & 0x3fff]
+    return '/* Größe der Bilder, automatisch erzeugt von tools/anleitung/bilder.py */\nwindow.ECW_ANLEITUNG_MASSE=' + json.dumps(aus, separators=(',', ':')) + ';\n'
+
+def masse_schreiben():
+    with open(os.path.join(R, 'anleitung', 'masse.js'), 'w', encoding='utf-8') as f: f.write(masse())
+
 def pflicht(basis):
     """Für Pull Requests: Die Anleitung muss mitgeändert werden. Ausnahme: „Anleitung: unverändert“ in einer Commit-Nachricht."""
     aus = betroffen(basis)
@@ -93,7 +106,8 @@ def geaendert(basis):
     for i, x in sorted(aus.items()): print(f'  {i}  ({", ".join(x[:3])})')
 
 if __name__ == '__main__':
-    if len(sys.argv) > 2 and sys.argv[1] == '--geaendert': geaendert(sys.argv[2])
+    if sys.argv[1:] == ['--masse']: masse_schreiben()
+    elif len(sys.argv) > 2 and sys.argv[1] == '--geaendert': geaendert(sys.argv[2])
     elif len(sys.argv) > 2 and sys.argv[1] == '--pflicht': sys.exit(pflicht(sys.argv[2]))
     else:
         e = pruefen(); print('\n'.join(e) or 'Bedienungsanleitung: alles stimmig.'); sys.exit(bool(e))

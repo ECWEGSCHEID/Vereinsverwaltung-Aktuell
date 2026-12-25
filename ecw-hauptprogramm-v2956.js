@@ -1899,7 +1899,7 @@ function shMakeBtn(b,idx){
  try{
   b=b||{};
   const a=document.createElement('a'),u=ecwRebaseLocalTournamentUrl(shSafeUrl(b.u));
-  a.className='shbtn';a.textContent=String(b.t||'');
+  a.className='shbtn';a.textContent=String(window.ecwTileLabel?.(b.t)??b.t??'');
   const routePerm=(shInternalHash(u)||String(b.u||'')).replace(/^.*#/,'').split('?')[0];
   const routeMap={'turnierliste':'tp','turniere-monatsuebersicht':'t','eigene-turniere':'o','nachrichten':'n','fotos':'p','fotos-sponsoren':'sp','mitglieder':'mv','mannschaften':'m','links':'lk','ecw-utility-links':'lk'};
   const pk=routeMap[routePerm];
