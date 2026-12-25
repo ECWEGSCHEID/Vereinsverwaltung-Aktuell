@@ -61,9 +61,13 @@ window.ecwTileLabel = function (title, menu) {
   if (/^turnier[\s-]*auslosung$/i.test(label)) return 'Turnier-\nauslosung';
   if (/^stockdart[\s-]*auswertung$/i.test(label)) return 'Stockdart-\nauswertung';
   if (/^neue\s+spielmöglichkeiten$/i.test(label)) return 'Neue\nSpiel-\nmöglichkeiten';
-  if (/^vereins[\s-]*veranstaltungen$/i.test(label)) return 'Vereins-\nveranstaltungen';
+  if (/^vereins[\s-]*veranstaltungen$/i.test(label)) return 'Vereins-\nveran-\nstaltungen';
   if (/^belegungsplan\s+eishalle\s+waldkirchen$/i.test(label)) return 'Belegung\nEishalle\nWaldkirchen';
-  if (/^stocksport[\s-]*videos$/i.test(label)) return 'Stocksport-\nvideos';
+  if (/^stocksport[\s-]*videos$/i.test(label)) return 'Stocksport-\nVideos';
+  if (/^stocksport\s+seiwald$/i.test(label)) return 'Seiwald\nEisstöcke';
+  if (/^ladler\s+perlesreut$/i.test(label)) return 'Ladler\nEisstöcke';
+  if (/^(balu|ebra)\s+eisstöcke$/i.test(label)) return label.replace(/\s+/, '\n');
+  if (/^hls\s+stocksport$/i.test(label)) return 'HLS\nStocksport';
   return title;
 };
 
