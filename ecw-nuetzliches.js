@@ -13,9 +13,11 @@ const DEALERS=[
  {t:'Stocksport Seiwald',u:'https://www.stocksport-seiwald.de/'},
  {t:'HLS Stocksport',u:'https://www.stocksport.net/'}
 ];
+// Übersichtsseite der IFI statt einer PDF-Datei, weil jedes Jahr eine neue Liste erscheint
+const GERAETELISTE={t:'IFI Sportgeräteliste',u:'https://www.icestock.sport/ifi/regeln/'};
 const host=u=>{try{return new URL(String(u||'')).hostname.toLowerCase().replace(/^www\./,'')}catch(e){return ''}};
 const DEALER_HOSTS=new Set(DEALERS.map(x=>host(x.u)));
-function isDealer(u){return DEALER_HOSTS.has(host(u))}
+function isDealer(u){return DEALER_HOSTS.has(host(u))||u===GERAETELISTE.u}
 function markPartner(tile){
  const s=document.createElement('span');s.className='ecw-partner';s.textContent='★ Partner des EC\u00a0Wegscheid';
  tile.classList.add('ist-partner');tile.append(s);
@@ -24,6 +26,10 @@ function markPartner(tile){
 function addDealers(d){
  const cells=d.links.map(x=>x.cell).filter(Number.isInteger);
  if(!cells.length)d.links.forEach((x,i)=>{x.cell=i;cells.push(i)});
+ if(d.links.length<100&&!d.links.some(x=>x.u===GERAETELISTE.u||/sportger(ä|ae)te/i.test(x.t))){
+  let frei=0;while(cells.includes(frei))frei++;
+  d.links.push({...GERAETELISTE,cell:frei});cells.push(frei);
+ }
  let cell=Math.ceil((Math.max(-1,...cells)+1)/12)*12;
  for(const x of DEALERS){
   const old=d.links.find(y=>host(y.u)===host(x.u));
