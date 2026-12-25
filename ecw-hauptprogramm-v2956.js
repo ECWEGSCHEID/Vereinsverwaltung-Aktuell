@@ -8251,6 +8251,13 @@ function renderHomepageAdmin(){
 function adminSection(s){
  if(isWhiteboardUser()){showToast('Bearbeitungsverwaltung für Whiteboard gesperrt.');return;}
  if(s==='password'){openUserPassword();return;}
+ // V3.1.283: Bedienungsanleitung neben dem Menü, für alle Benutzer der Verwaltung ohne eigenes Recht
+ if(s==='anleitung'){
+  window.__adminBack=null;try{unloadMvAdmin()}catch(e){}
+  const am=document.getElementById('adminMain');if(!am)return;am.classList.remove('mv-mode');
+  am.innerHTML='<div class="tv-admin-embed"><iframe title="Bedienungsanleitung" src="anleitung.html?v='+esc(APP_RELEASE)+'"></iframe></div>';
+  return;
+ }
  const permKey=(s==='zr'?'t':s==='docs'||s==='ergebnisse'||s==='homepage'||s==='autostart'?'sh':s==='players'?'tp':s);
  const adminOnly=['u','backup','wb','solo','ic','sysconfig','reservadmin','checklists','ea'];
  if((adminOnly.includes(s) && appPermissions.admin!==true) || (!adminOnly.includes(s) && !hasAppPermission(permKey))){showToast('Dieser Bereich ist für Sie nicht freigegeben.',4000);return;}

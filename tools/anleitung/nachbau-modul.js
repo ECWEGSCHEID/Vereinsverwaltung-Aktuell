@@ -1,0 +1,12 @@
+const F=window.__fs;const reg=window.__esmApps||(window.__esmApps={});
+export const initializeApp=(c,n='[DEFAULT]')=>reg[n]||(reg[n]={name:n,options:c||{}});export const getApp=(n='[DEFAULT]')=>reg[n];export const getApps=()=>Object.values(reg);export const deleteApp=async()=>{};
+const au=a=>{a=a||reg['[DEFAULT]']||{};return a._au||(a._au=F.mkauth())};export const getAuth=au;export const initializeAuth=au;
+export const indexedDBLocalPersistence={},browserLocalPersistence={},browserSessionPersistence={},inMemoryPersistence={};
+export const setPersistence=async()=>{},updateCurrentUser=async()=>{},signOut=a=>a.signOut(),onAuthStateChanged=(a,f)=>a.onAuthStateChanged(f),signInWithEmailAndPassword=a=>a.signInWithEmailAndPassword(),createUserWithEmailAndPassword=async()=>{},sendPasswordResetEmail=async()=>{},verifyPasswordResetCode=async()=>'',confirmPasswordReset=async()=>{},signInAnonymously=async a=>({user:a.currentUser}),signInWithCustomToken=async a=>({user:a.currentUser}),updatePassword=async()=>{},reauthenticateWithCredential=async()=>{},EmailAuthProvider={credential:()=>({})};
+const db=F.mkdb(true);export const getFirestore=()=>db,initializeFirestore=()=>db,persistentLocalCache=()=>({}),persistentMultipleTabManager=()=>({}),enableIndexedDbPersistence=async()=>{};
+const P=(b,a)=>[b.path,...a].filter(Boolean).join('/');
+export const doc=(b,...a)=>b instanceof F.Q&&!a.length?b.doc():new F.D(P(b,a),true);export const collection=(b,...a)=>new F.Q(P(b,a),[],true);
+export const getDoc=r=>r.get(),getDocFromServer=r=>r.get(),getDocFromCache=r=>r.get(),getDocs=r=>r.get(),getDocsFromServer=r=>r.get(),setDoc=(r,d,o)=>r.set(d,o),updateDoc=(r,d)=>r.update(d),deleteDoc=r=>r.delete(),addDoc=(c,d)=>c.add(d),onSnapshot=(r,...a)=>r.onSnapshot(...a),writeBatch=()=>new F.Batch(),runTransaction=(d,f)=>d.runTransaction(f);
+export const where=(f,o,v)=>({t:'w',f,o,v}),orderBy=(f,d)=>({t:'o',f,d}),limit=n=>({t:'l',n}),documentId=()=>'__name__',query=(q,...c)=>c.reduce((x,y)=>x._add(y),q);
+export const serverTimestamp=F.FV.serverTimestamp,deleteField=F.FV.delete,arrayUnion=F.FV.arrayUnion,increment=F.FV.increment,Timestamp=F.TS;
+export const getFunctions=()=>({}),httpsCallable=(f,n)=>F.callable(n);export const getStorage=()=>({}),ref=()=>({}),uploadBytes=async()=>({}),getDownloadURL=async()=>'',uploadBytesResumable=()=>({}),deleteObject=async()=>{},getBlob=async()=>new Blob([]),getBytes=async()=>new ArrayBuffer(0),listAll=async()=>({items:[],prefixes:[]}),getMetadata=async()=>({});

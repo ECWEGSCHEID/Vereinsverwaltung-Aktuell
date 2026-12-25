@@ -11,6 +11,7 @@ Prüft das Repository auf
     - JavaScript-Dateien und Skripte in HTML-Seiten mit Syntaxfehlern (wenn node vorhanden ist)
     - ecw-site-base.js ohne Versionsparameter ?v=…
     - ungültige JSON-Dateien
+    - Bedienungsanleitung: fehlende Bilder, falsche Nummern, Menüpunkte ohne Beschreibung
   HINWEIS (Prüfung läuft weiter):
     - Dateien mit identischem Inhalt
     - große eingebettete Bilder (data:image über 100 KB)
@@ -243,6 +244,12 @@ def main():
                           '(tools/version-erhoehen.py verwenden)')
     except FileNotFoundError:
         pass
+
+    # Bedienungsanleitung: Bilder, Nummern und Menüpunkte müssen zusammenpassen
+    if os.path.exists(os.path.join(ROOT, 'tools', 'anleitung', 'pruefen.py')):
+        sys.path.insert(0, os.path.join(ROOT, 'tools', 'anleitung'))
+        import pruefen
+        fehler.extend(pruefen.pruefen())
 
     for gruppe in hashes.values():
         if len(gruppe) > 1:
