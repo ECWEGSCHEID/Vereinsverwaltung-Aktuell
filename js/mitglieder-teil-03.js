@@ -62,28 +62,6 @@ function ensureState(){
   return window.S;
 }
 
-function ensureHoggerMembersAndPasses(){
-  if(!Array.isArray(S.members)) S.members=[];
-  if(!Array.isArray(S.passes)) S.passes=[];
-  if(!S.settings || typeof S.settings!=="object") S.settings={};
-  if(S.settings.hoggerMigration20260913) return false;
-  let changed=false;
-  const targets=[
-    {firstName:"Madeleine",lastName:"Hogger",birthDate:"2013-06-01",passportNo:"02/81474 107",passportExpiry:"2035-02-14",groups:["U14"]},
-    {firstName:"Luca",lastName:"Hogger",birthDate:"2014-06-24",passportNo:"02/80716 107",passportExpiry:"2034-04-18",groups:["U14","U16","U19","U23"]}
-  ];
-  for(const t of targets){
-    let m=S.members.find(x=>normName(x.lastName)===normName(t.lastName)&&normName(x.firstName)===normName(t.firstName));
-    if(!m){m={id:Math.max(0,...S.members.map(x=>+x.id||0))+1,lastName:t.lastName,firstName:t.firstName,birthDate:t.birthDate,memberSince:"",address:"",country:"",zip:"",city:"",phoneMobile:"",phoneFixed:"",email:"",accountHolder:"",iban:"",bic:"",bank:"",notes:"",exitType:"",exitDate:""};S.members.push(m);changed=true;}
-    else if(!m.birthDate){m.birthDate=t.birthDate;changed=true;}
-    let p=S.passes.find(x=>String(x.passportNo||"").trim()===t.passportNo || (normName(x.lastName)===normName(t.lastName)&&normName(x.firstName)===normName(t.firstName)));
-    if(!p){p={id:Math.max(0,...S.passes.map(x=>+x.id||0))+1,memberId:m.id,lastName:t.lastName,firstName:t.firstName,birthDate:t.birthDate,passportNo:t.passportNo,passportExpiry:t.passportExpiry,passportGroup:t.groups.join(", "),passNotRenewed:false};S.passes.push(p);changed=true;}
-    else {if(String(p.memberId??"")!==String(m.id)){p.memberId=m.id;changed=true;} if(p.lastName!==t.lastName){p.lastName=t.lastName;changed=true;} if(p.firstName!==t.firstName){p.firstName=t.firstName;changed=true;} if(!p.birthDate){p.birthDate=t.birthDate;changed=true;} if(!p.passportNo){p.passportNo=t.passportNo;changed=true;} if(!p.passportExpiry){p.passportExpiry=t.passportExpiry;changed=true;} if(!p.passportGroup){p.passportGroup=t.groups.join(", ");changed=true;}}
-  }
-  S.settings.hoggerMigration20260913=true;
-  return changed;
-}
-
 function applyRemote(r){
   if(!r || typeof r!=="object" || Array.isArray(r)){
     throw new Error("Firebase-Dokument ecw/state enthält keine gültigen Daten.");
