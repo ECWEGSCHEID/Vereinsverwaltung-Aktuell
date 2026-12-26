@@ -29,7 +29,7 @@ def einfach(name, pg_fn, nr):
 def _(st):
     pg = st.seite('none'); pg.goto('https://ecwegscheid.github.io/Vereinsverwaltung-Aktuell/index.html?ziel=startseite'); pg.wait_for_timeout(4000)
     st.speichern('anmelden', st.foto(pg, 'anmelden', [('css:#firebaseLoginEmail', 0, .5), ('css:#firebaseLoginPassword', 0, .5), ('Anmelden', 0, .5), ('Abbrechen…', 1, .5), ('Kennwort vergessen?', 0, .5)]))
-einfach('startseite', lambda s: info(s, warte=1500), [('css:#shGrid .shbtn', .5, .12), ('css:#shGrid .hassub', .5, .12), ('css:.ecw-ribbon-news', .03, .5), ('css:.ecw-temp-cell', .08, -.35), ('css:#ecwRibbonClock', .12, -.35), ('css:#shUserLogin', .1, -.35), ('css:#appVersion', 1.05, .6)])
+einfach('startseite', lambda s: info(s, warte=1500), [('css:#shGrid .shbtn', .5, .12), ('css:#shGrid .hassub', .5, .12), ('css:.ecw-ribbon-news', .03, .5), ('css:.ecw-temp-cell', .08, -.35), ('css:#ecwRibbonClock', .12, -.35), ('css:#shUserLogin', .1, -.35), ('css:#appVersion', 1.05, .6), ('css:#ecwHomeLogin', 1.05, .6), ('css:#ecwBegruessungMenu>button', 1.05, .5)])
 einfach('untermenue', lambda s: info(s, 'Ergebnisse Cups', warte=800), [('css:#shGrid .shbtn', .5, .12), Z])
 einfach('einladungen-monate', lambda s: info(s, js="openTournamentMonthsOverview()", warte=1200), [('css:.month-tile.has-items', .08, .15), ('css:.month-tile:not(.has-items)', .08, .15), Z])
 einfach('einladungen-monat', lambda s: info(s, js="openTournamentMonthsOverview();openTournamentMonth('2027-01')", warte=1500), [('css:#tContent img', .1, .06), ('css:#nextMonthBtn', 0, .5), ('css:#tMonthsBtn', 0, .5), E, ('Zurück zum Startmenü', 1, .5)])
