@@ -2558,3 +2558,5 @@ body.ecw-zl-unten #ecwZurueck{bottom:12px}
 }
 .linkbtn.ist-partner, #ecwUtilityDialog .utility-hex-tile.ist-partner { flex-direction: column; }
 #ecwUtilityDialog .utility-hex-grid.scrollbar { min-height: 0; max-height: 100%; overflow: hidden auto; place-content: start center; filter: none; outline: none; }
+/* V3.1.289: Anmeldung unter der Versionsnummer anzeigen (als wer dieses Gerät angemeldet ist) */
+.app-login{position:fixed;left:0;top:38px;z-index:3000;font-size:12px;font-weight:700;background:rgba(0,0,0,.55);padding:4px 9px;border-radius:7px;pointer-events:none;color:#fff;max-width:60vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

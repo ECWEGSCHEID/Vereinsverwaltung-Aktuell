@@ -97,7 +97,7 @@
       '<label data-zeit>Wieder nach <input type="number" min="1" max="60" step="1" data-minuten> Min. ohne Bedienung</label>' +
       '<div data-meldung></div></div>';
     const st = document.createElement('style');
-    st.textContent = '#ecwBegruessungMenu{position:fixed;left:12px;bottom:12px;z-index:9000;font:600 16px system-ui,sans-serif;color:#fff}' +
+    st.textContent = '#ecwBegruessungMenu{position:fixed;left:12px;bottom:70px;z-index:9000;font:600 16px system-ui,sans-serif;color:#fff}' +
       '#ecwBegruessungMenu>button{font:inherit;padding:8px 12px;border-radius:999px;border:1px solid rgba(255,255,255,.45);background:rgba(0,0,0,.55);color:#fff;cursor:pointer}' +
       '#ecwBegruessungMenu [data-panel]{position:absolute;left:0;bottom:46px;min-width:300px;background:rgba(20,21,25,.96);border:1px solid #666;border-radius:12px;padding:12px 14px;box-shadow:0 6px 24px #000a}' +
       '#ecwBegruessungMenu label{display:flex;gap:8px;align-items:center;margin:6px 0;cursor:pointer}' +

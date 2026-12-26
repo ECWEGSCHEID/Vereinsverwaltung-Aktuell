@@ -106,6 +106,17 @@ function leerlaufStart(){
   reset();
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',leerlaufStart);else leerlaufStart();
+// V3.1.290: Die Startseite läuft immer mit dem Geräte-Konto (Informationssystem). Wer nach einer Anmeldung
+// per QR-Code bzw. Kennwort wieder auf der Startseite landet (egal über welchen Zurück-Knopf), wird nach
+// 2 Sekunden automatisch zum gespeicherten Konto zurückgeschaltet.
+let startSeit=0,startLaeuft=false;
+setInterval(()=>{
+  const s=laden();
+  const start=document.getElementById('startseite')?.classList.contains('active');
+  if(!s||!s.rueckkehr||!start||$('ecwQrLogin')||startLaeuft||Date.now()-(s.seit||0)<8000){startSeit=0;return;}
+  if(!startSeit){startSeit=Date.now();return;}
+  if(Date.now()-startSeit>=2000){startLaeuft=true;zurueck('startseite');}
+},500);
 // V3.1.209: vor einer Kennwort-Anmeldung das bisherige Konto merken (Rückkehr-Schlüssel vom Server)
 async function merken(){
   try{const r=await call({aktion:'merken'});if(!r?.rueckkehr)return false;speichern({rueckkehr:r.rueckkehr,pc:true,oeffentlich:false,seit:Date.now()});return true;}
