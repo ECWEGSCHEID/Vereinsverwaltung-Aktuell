@@ -30,6 +30,9 @@ button:disabled{opacity:.45;cursor:default}
 .status{margin-top:12px;font-size:20px;font-weight:700}
 .status.an{color:#65db98}.status.aus{color:#ffb4b4}
 .meldung{min-height:24px;margin-top:8px;color:var(--muted)}
+.haken{display:flex;gap:10px;align-items:center;font-weight:600;margin:12px 0 0}
+.haken input[type=checkbox]{width:26px;height:26px}
+.haken input[type=number]{width:80px;padding:6px 8px}
 </style>
 </head>
 <body>
@@ -54,7 +57,9 @@ button:disabled{opacity:.45;cursor:default}
       <div class="reihe"><button type="button" class="ein" id="ein">Begrüßung EIN</button><button type="button" class="aus" id="aus">Begrüßung AUS</button></div>
       <div class="status" id="status">Status wird geladen …</div>
       <div class="meldung" id="meldung"></div>
-      <p style="color:var(--muted);margin:8px 0 0">Bei „EIN“ zeigt der Bildschirm des Informationssystems die Begrüßung im Vollbild, bis sie hier oder am Bildschirm (antippen → „Begrüßung beenden“) ausgeschaltet wird.</p>
+      <label class="haken"><input type="checkbox" id="pauseAn"> Bei Berührung Startseite zeigen</label>
+      <label class="haken" id="pauseZeit">Begrüßung wieder nach <input type="number" id="pauseMin" min="1" max="60" step="1" value="3"> Minuten ohne Bedienung</label>
+      <p style="color:var(--muted);margin:8px 0 0">Bei „EIN“ zeigt der Bildschirm des Informationssystems die Begrüßung im Vollbild. Mit „Bei Berührung Startseite zeigen“ genügt ein Antippen irgendwo am Bildschirm, und die Startseite ist normal bedienbar; nach der eingestellten Zeit ohne Bedienung kommt die Begrüßung wieder. Ohne Haken: antippen → „Begrüßung beenden“. Auf der Startseite gibt es dafür unten links auch das kleine Menü „👋 Begrüßung“.</p>
     </div>
   </section>
 </main>
@@ -67,8 +72,12 @@ const ref=db?db.collection('begruessung').doc('state'):null;
 let stand={aktiv:false,aktuell:null,vorlagen:[]};
 const FELDER=['oben','titel','text','unten','lauf'];
 
-function formular(){const d={};FELDER.forEach(k=>d[k]=$(k).value.trim());d.modus=document.querySelector('input[name=modus]:checked')?.value||'einblenden';return d;}
-function fuellen(d){d=d||{};FELDER.forEach(k=>$(k).value=d[k]||'');const m=d.modus==='statisch'?'statisch':'einblenden';document.querySelector('input[name=modus][value='+m+']').checked=true;vorschau();}
+function pauseWert(){return {an:$('pauseAn').checked,minuten:Math.max(1,Math.min(60,Math.round(Number($('pauseMin').value)||3)))};}
+function formular(){const d={};FELDER.forEach(k=>d[k]=$(k).value.trim());d.modus=document.querySelector('input[name=modus]:checked')?.value||'einblenden';d.pause=pauseWert();return d;}
+function fuellen(d){d=d||{};FELDER.forEach(k=>$(k).value=d[k]||'');if(d.pause){$('pauseAn').checked=d.pause.an===true;$('pauseMin').value=d.pause.minuten||3;}pauseOptik();const m=d.modus==='statisch'?'statisch':'einblenden';document.querySelector('input[name=modus][value='+m+']').checked=true;vorschau();}
+function pauseOptik(){$('pauseZeit').style.opacity=$('pauseAn').checked?'1':'.5';}
+/* Haken und Minuten gelten sofort, auch wenn die Begrüßung schon läuft */
+async function pauseSpeichern(){pauseOptik();if(!stand.aktuell)return;const a={...stand.aktuell,pause:pauseWert()};if(await schreiben({...stand,aktuell:a}))meldung('Einstellung gespeichert.');}
 let vt=null;
 function vorschau(){clearTimeout(vt);vt=setTimeout(()=>{const q=new URLSearchParams(formular());$('vorschau').src='begruessung.html?'+q.toString();},350);}
 function skalieren(){const b=$('vorschauBox').clientWidth;$('vorschau').style.transform='scale('+(b/1920)+')';}
@@ -91,12 +100,13 @@ $('ein').onclick=async()=>{const d=formular();if(!d.titel&&!d.text){meldung('Bit
 $('aus').onclick=async()=>{meldung('Wird ausgeschaltet …');if(await schreiben({...stand,aktiv:false}))meldung('Begrüßung ist aus.');};
 $('vorlageSpeichern').onclick=async()=>{const d=formular();if(!d.titel&&!d.text){meldung('Bitte zuerst Texte eingeben.');return;}
   const name=prompt('Name der Vorlage:',d.titel||'Begrüßung');if(!name)return;
-  const v=[...(stand.vorlagen||[])],i=v.findIndex(x=>x.name===name),neu={name:name.slice(0,60),...d};
+  delete d.pause;const v=[...(stand.vorlagen||[])],i=v.findIndex(x=>x.name===name),neu={name:name.slice(0,60),...d};
   if(i>=0)v[i]=neu;else v.push(neu);
   if(await schreiben({...stand,vorlagen:v}))meldung('Vorlage „'+name+'“ gespeichert.');};
 $('vorlageLoeschen').onclick=async()=>{const i=$('vorlage').value;if(i==='')return;const v=[...(stand.vorlagen||[])];const n=v[i]?.name;if(!confirm('Vorlage „'+n+'“ löschen?'))return;v.splice(Number(i),1);if(await schreiben({...stand,vorlagen:v})){$('vorlage').value='';meldung('Vorlage gelöscht.');}};
-$('vorlage').onchange=()=>{const i=$('vorlage').value;if(i!=='')fuellen(stand.vorlagen[i]);};
-document.querySelectorAll('input,textarea').forEach(el=>el.addEventListener('input',vorschau));
+$('vorlage').onchange=()=>{const i=$('vorlage').value;if(i!=='')fuellen({...stand.vorlagen[i],pause:pauseWert()});};
+document.querySelectorAll('input,textarea').forEach(el=>{if(el.id!=='pauseAn'&&el.id!=='pauseMin')el.addEventListener('input',vorschau);});
+$('pauseAn').addEventListener('change',pauseSpeichern);$('pauseMin').addEventListener('change',pauseSpeichern);
 
 let erstesLaden=true;
 if(ref){ref.onSnapshot(s=>{const d=s.data()||{};stand={aktiv:d.aktiv===true,aktuell:d.aktuell||null,vorlagen:Array.isArray(d.vorlagen)?d.vorlagen:[]};vorlagenListe();statusAnzeigen();

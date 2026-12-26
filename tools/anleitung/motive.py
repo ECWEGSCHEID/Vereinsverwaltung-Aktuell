@@ -68,7 +68,7 @@ FREI = "(()=>{for(const p in __fsStore.docs)if(/^(licht|werbung|anmelde)Freigabe
 def werb(s):
     pg = nutz(s, 'Werbung', 5000); pg.evaluate(FREI); pg.wait_for_timeout(2500); return pg
 einfach('werbung', werb, [('🔒 Sperren', 1, .5), ('Werbung ist EIN…', -.1, .5), ('Bahn 1…', 0, 0), ('Alle Bahnen', 0, 0), ('Keine Bahn', 1, 0), ('Jede Bahn einzeln', -.05, .5), ('Durchlauf über die Bahnen', -.05, .5)])
-einfach('begruessung', lambda s: nutz(s, 'Begrüßung'), [('– neue Begrüßung –', 0, .5), ('css:input', 0, .5), ('Begrüßung EIN', 0, 0), ('Begrüßung AUS', 1, 0), ('Als Vorlage speichern', 0, 0)])
+einfach('begruessung', lambda s: nutz(s, 'Begrüßung'), [('– neue Begrüßung –', 0, .5), ('css:input', 0, .5), ('Begrüßung EIN', 0, 0), ('Begrüßung AUS', 1, 0), ('Als Vorlage speichern', 0, 0), ('Bei Berührung Startseite zeigen', 0, 0), ('css:#pauseMin', 0, .5)])
 def licht(s):
     pg = extern(s, 'ecw-lichtsteuerung.html', 6000, 'Lichtsteuerung'); pg.evaluate(FREI); pg.wait_for_timeout(2500)
     pg.evaluate("(()=>{for(const p in __fsStore.docs){const m=p.match(/^lichtWhiteboardAuftraege\\/(.+)/);if(m)__fsStore.docs['lichtWhiteboardAntworten/'+m[1]]={status:'ausgefuehrt',detail:'',erledigt:__fs.TS.now()}}__fsStore.subs.forEach(f=>f())})()"); pg.wait_for_timeout(2500); return pg
