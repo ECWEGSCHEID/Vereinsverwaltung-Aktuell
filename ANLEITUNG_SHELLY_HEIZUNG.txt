@@ -99,3 +99,16 @@ eintragen (Schlüssel frei wählbar, z. B. kuehl1, kuehl2, gefrier1). Anzeige: A
 4 Stunden keinen Strom zieht („Ohne Strom“) oder 3 Stunden ohne Pause läuft („Läuft durch“). Kompressor läuft = ab 25 W (Digitalanzeige/Elektronik ziehen weniger).
 Ihr Verbrauch zählt NICHT zu den Heizkosten und nicht zur Öffnungsstatistik.
 In der Shelly-App: „Power On Default Mode“ = On und Taste sperren (falls möglich).
+
+WEITERE MESS-PLUGS EINTRAGEN – ab Version 3.1.294
+-------------------------------------------------
+Kühlschrank Küche, Kühlschrank Vorrat, Lüftung Anbau, Lüftung Theke. Am ECWDRUCKSERVER:
+  python3 ecw_shelly.py --scan
+  python3 ecw_shelly.py --eintragen kuehlkueche=IP kuehlvorrat=IP lueftanbau=IP lueftheke=IP
+  python3 ecw_shelly.py --dry-run
+Einzeln oder gemeinsam möglich. Der Befehl warnt, wenn ein Plug ausgeschaltet ist oder nach einem
+Stromausfall nicht von selbst einschaltet. Lüftung: "art": "lueftung" – zählt zu den zusätzlichen
+Verbrauchern, aber ohne Warnung „Ohne Strom“/„Läuft durch“. Geschaltet wird sie später über eigene
+Einbau-Shellys, nie über diese Plugs.
+
+WhatsApp-Meldungen (Kühlgerät ohne Strom, Monatsbericht): ecw_meldungen.py, ecw-meldungen.timer.

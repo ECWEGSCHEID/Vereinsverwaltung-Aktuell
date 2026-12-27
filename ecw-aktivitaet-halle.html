@@ -326,13 +326,14 @@ function oeffnungTab(){
   '<div class="card scroll"><h2>Letzte Tage</h2><table><thead><tr><th>Tag</th><th>Geöffnet</th><th class="num">Dauer</th><th>Genutzt</th></tr></thead><tbody>'+(letzte.length?letzte.map(([t,v])=>'<tr><td>'+esc(fmtTag(t))+'</td><td>'+(v?.von?esc(v.von+'–'+v.bis):'<span class="muted">geschlossen</span>')+'</td><td class="num">'+statDauer(Number(v?.m)||0)+'</td><td>'+quellen(v)+'</td></tr>').join(''):'<tr><td colspan="4" class="muted">Noch keine Aufzeichnung.</td></tr>')+'</tbody></table>'+
   '<p class="muted">Halle geöffnet = Bahnlicht an, StockTV an oder Infrarotheizung heizt (ab 100 W). Ein Tag zählt ab '+ab+' Minuten als Öffnungstag. Heizkosten = Verbrauch der Infrarotheizungen × aktueller Strompreis ('+centProKwh()+' ct/kWh). 💡 Licht · 📺 StockTV · 🔥 Heizung. Aufzeichnung jede Minute durch den ECWDRUCKSERVER · '+esc(y===new Date().getFullYear()?statNote():'Jahr '+y)+'</p></div>');
 }
-// ---------- Zusätzliche Verbraucher (Kühl-/Gefrierschränke, Shelly Plug M Gen3, nur Messung – nie schalten) ----------
+// ---------- Zusätzliche Verbraucher (Kühl-/Gefrierschränke, Lüftung mit art:'lueftung', Shelly Plug M Gen3, nur Messung – nie schalten) ----------
 // Aus technik/shellyStatus: geraete.{…, typ:'verbraucher', ohneStromMin, dauerlaufMin}, verbraucher:{leistung,heuteKwh,monatKwh,jahrKwh,online,gesamt}
 const VB_STROM_W=25,VB_OHNE_STROM_MIN=240,VB_DAUERLAUF_MIN=180;
 function vbKeys(){const g=shReport?.geraete||{};return Object.keys(g).filter(k=>g[k]?.typ==='verbraucher').sort((a,b)=>String(g[a].name).localeCompare(String(g[b].name),'de'));}
 function vbState(g){
  if(!g||!shFresh())return {state:'unknown',text:'● UNBEKANNT',warn:''};
  if(!g.online)return {state:'partial',text:'⚠ NICHT ERREICHBAR',warn:'Plug nicht erreichbar – Stecker gezogen, Plug aus oder WLAN-Problem'};
+ if(g.art==='lueftung')return (g.leistung||0)>=5?{state:'on',text:'● LÄUFT',warn:''}:{state:'unknown',text:'○ AUS',warn:''};
  if((g.ohneStromMin||0)>=VB_OHNE_STROM_MIN&&(g.leistung||0)<2)return {state:'partial',text:'⚠ OHNE STROM',warn:'Zieht seit '+shDauer(g.ohneStromMin)+' keinen Strom – Gerät aus, Stecker lose oder defekt?'};
  if((g.dauerlaufMin||0)>=VB_DAUERLAUF_MIN&&(g.leistung||0)>=VB_STROM_W)return {state:'partial',text:'⚠ LÄUFT DURCH',warn:'Läuft seit '+shDauer(g.dauerlaufMin)+' ununterbrochen – Tür offen oder Gerät defekt?'};
  if((g.leistung||0)>=VB_STROM_W)return {state:'on',text:'● KÜHLT',warn:''};
@@ -343,10 +344,10 @@ function verbraucherTab(){
  const v=shReport?.verbraucher||{},keys=vbKeys();
  const rows=keys.map(k=>{const g=shReport.geraete[k],e=vbState(g);return '<tr><td><b>'+esc(g.name)+'</b>'+(e.warn?'<br><span class="sh-problem">⚠ '+esc(e.warn)+'</span>':'')+'</td><td><span class="pill '+e.state+'">'+e.text+'</span></td><td class="num">'+(g.online?shWatt(g.leistung):'—')+'</td><td class="num">'+shKwh(g.heuteKwh)+'<br><small class="muted">'+shEuro(g.heuteKwh)+'</small></td><td class="num">'+shKwh(g.monatKwh)+'<br><small class="muted">'+shEuro(g.monatKwh)+'</small></td><td class="num">'+shKwh(g.jahrKwh)+'<br><small class="muted">'+shEuro(g.jahrKwh)+'</small></td></tr>';}).join('');
  const sum=keys.length?'<tr class="sum"><td>Summe</td><td>'+(v.online??0)+'/'+(v.gesamt??keys.length)+' erreichbar</td><td class="num">'+(shFresh()?shWatt(v.leistung):'—')+'</td><td class="num">'+shKwh(v.heuteKwh)+'<br><small class="muted">'+shEuro(v.heuteKwh)+'</small></td><td class="num">'+shKwh(v.monatKwh)+'<br><small class="muted">'+shEuro(v.monatKwh)+'</small></td><td class="num">'+shKwh(v.jahrKwh)+'<br><small class="muted">'+shEuro(v.jahrKwh)+'</small></td></tr>':'';
- return '<div class="section-head"><h2>Zusätzliche Verbraucher</h2><span class="muted">Kühl- und Gefrierschränke · Shelly · nur Messung</span></div>'+
+ return '<div class="section-head"><h2>Zusätzliche Verbraucher</h2><span class="muted">Kühl- und Gefrierschränke, Lüftung · Shelly · nur Messung</span></div>'+
   kpis([['Leistung jetzt',shFresh()?shWatt(v.leistung):'— W'],['Verbrauch heute',shKwh(v.heuteKwh)+'<small class="muted"> · '+shEuro(v.heuteKwh)+'</small>'],['Kosten Monat',shEuro(v.monatKwh)]])+
   '<div class="card scroll"><table><thead><tr><th>Gerät</th><th>Status</th><th class="num">Leistung</th><th class="num">Heute</th><th class="num">Monat</th><th class="num">Jahr '+new Date().getFullYear()+'</th></tr></thead><tbody>'+(rows||'<tr><td colspan="6" class="muted">Noch keine Verbraucher am ECWDRUCKSERVER eingetragen.</td></tr>')+sum+'</tbody></table>'+
-  '<p class="muted">„Kühlt“: Kompressor läuft · „Pause“: Kompressor steht (normal, Kühlgeräte schalten immer wieder ab) · Warnung „Ohne Strom“ nach '+VB_OHNE_STROM_MIN/60+' Stunden ohne Strom, „Läuft durch“ nach '+VB_DAUERLAUF_MIN/60+' Stunden ohne Pause. Diese Plugs werden nie geschaltet. Kosten mit dem Strompreis aus „Infrarotheizungen“ · '+esc(shNote())+'</p></div>';
+  '<p class="muted">„Kühlt“: Kompressor läuft · „Pause“: Kompressor steht (normal, Kühlgeräte schalten immer wieder ab) · Warnung „Ohne Strom“ nach '+VB_OHNE_STROM_MIN/60+' Stunden ohne Strom, „Läuft durch“ nach '+VB_DAUERLAUF_MIN/60+' Stunden ohne Pause. Die Lüftung zeigt nur „Läuft“ oder „Aus“, ohne Warnung. Diese Plugs werden nie geschaltet. Kosten mit dem Strompreis aus „Infrarotheizungen“ · '+esc(shNote())+'</p></div>';
 }
 function shSend(geraet,an){
  const p=parentWin(),db=p?.firestoreDb,user=p?.firebaseAuthUser;
