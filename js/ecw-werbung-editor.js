@@ -19,7 +19,7 @@ const css=`
 .we-vor{position:relative;background:#0b0b0c;border-radius:10px;padding:8px;box-shadow:0 10px 24px rgba(0,0,0,.5)}
 .we-vor canvas{display:block;width:100%;aspect-ratio:16/9;border-radius:4px;touch-action:none;cursor:grab;background:#222}
 .we-vor canvas.zieht{cursor:grabbing}
-.we-leer{position:absolute;inset:8px;display:flex;flex-direction:column;gap:10px;align-items:center;justify-content:center;text-align:center;border:3px dashed rgba(255,255,255,.5);border-radius:6px;font-size:18px;padding:20px}
+.we-leer{position:absolute;inset:8px;display:flex;flex-direction:column;gap:10px;align-items:center;justify-content:center;text-align:center;background:rgba(40,2,7,.82);border:3px dashed rgba(255,255,255,.5);border-radius:6px;font-size:18px;padding:20px}
 .we-leer[hidden]{display:none}
 .we-tipp{font-size:13px;color:#ffd2d6;margin-top:8px}
 .we-st{display:flex;flex-direction:column;gap:12px}

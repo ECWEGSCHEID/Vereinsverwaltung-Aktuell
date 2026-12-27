@@ -194,3 +194,6 @@ einfach('system', lambda s: verw(s, 'sysconfig', warte=2500), [('1 · Farbe und 
 def _(st): st.speichern('titel-startseite', st.foto(info(st), 'titel-startseite'))
 @bild('titel-handy')
 def _(st): st.speichern('titel-handy', st.foto(app(st), 'titel-handy'))
+
+einfach('werbung-verwalten', lambda s: verw(s, 'werbung', warte=4000), [('Bearbeiten', 0, 0), ('▼', 0, 0), ('+ Werbung einfügen', 0, 0), ('+ Video aus OneDrive', 0, 0), ('css:#fussStd', 0, .5)])
+einfach('werbung-editor', lambda s: verw(s, 'werbung', '+ Werbung einfügen', warte=4000, h=1300), [('Bild auswählen', 0, 0), ('Weiß', 0, 0), ('Fußleiste', 0, 0), ('css:[data-r=name]', 0, .5), ('Speichern', 1, 0)])

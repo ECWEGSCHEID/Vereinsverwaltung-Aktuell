@@ -8314,6 +8314,10 @@ function adminSection(s){
   const src=document.getElementById('turnierverwaltungFrame')?.dataset.src||('turnierverwaltung.html?v='+APP_RELEASE);
   am.innerHTML='<div class="tv-admin-embed"><iframe id="tvAdminFrame" title="Turnierverwaltung" src="'+esc(src)+'"></iframe></div>';
   return}
+ if(s==='werbung'){ // V3.1.300: Bilder und Videos vorbereiten, ohne Umweg über die Startseite (die schaltet auf „Informationssystem“ zurück)
+  const am=document.getElementById('adminMain');if(!am)return;
+  am.innerHTML='<div class="tv-admin-embed"><iframe title="Werbung auf StockTV" src="ecw-werbung.html?verwaltung=1&amp;v='+esc(APP_RELEASE)+'"></iframe></div>';
+  return}
  if(s==='m'){renderTeamsAdmin();return}
  if(s==='lk'){renderLinksAdmin();return}
   if(s==='sh'){renderStartseiteAdmin();return}

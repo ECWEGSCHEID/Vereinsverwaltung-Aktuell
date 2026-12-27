@@ -94,17 +94,17 @@ button.b,label.b{min-height:52px;touch-action:manipulation}
 </style>
 </head>
 <body>
-<div id="fehlt" class="card">Bitte die Werbung über die Vereinsverwaltung öffnen (Nützliches › Werbung).</div>
+<div id="fehlt" class="card">Bitte die Werbung über die Vereinsverwaltung öffnen (Verwaltung › Werbung StockTV oder Nützliches › Werbung).</div>
 <div class="app" id="app">
   <header>
-    <div><small>EC Wegscheid · Nützliches</small><h1>Werbung auf StockTV</h1></div>
+    <div><small id="woher">EC Wegscheid · Nützliches</small><h1>Werbung auf StockTV</h1></div>
   </header>
 
   <section class="card" id="sperre" hidden>
     <h2>Freigabe per Handy</h2>
     <div class="sperre"><div id="qrBox">…</div>
       <div><p style="font-size:20px;font-weight:700;margin:0 0 8px">Die Werbe-Steuerung ist am Whiteboard gesperrt.</p>
-        <p class="hinweis" style="font-size:17px;margin:0 0 14px">QR-Code mit dem Handy scannen und mit Fingerabdruck freigeben. Freigeben dürfen Administratoren und Personen mit dem Recht „Werbung“. Nach 2 Minuten ohne Bedienung wird wieder gesperrt.</p>
+        <p class="hinweis" style="font-size:17px;margin:0 0 14px">QR-Code mit dem Handy scannen und mit Fingerabdruck freigeben. Freigeben dürfen Administratoren und Personen mit dem Recht „Werbung“. Nach 2 Minuten ohne Bedienung wird wieder gesperrt. Bilder und Videos lassen sich auch in Ruhe am PC vorbereiten: Verwaltung › Werbung StockTV.</p>
         <p id="qrMsg" style="font-weight:700;color:var(--gold);min-height:1.4em"></p>
         <button class="b" type="button" id="qrNeu">Neuer QR-Code</button></div></div>
   </section>
@@ -166,7 +166,7 @@ button.b,label.b{min-height:52px;touch-action:manipulation}
 <script src="js/ecw-qr-code.js?v=1"></script>
 <script src="js/ecw-onedrive-server.js?v=3.1.222"></script>
 <script src="js/ecw-werbung-plan.js?v=3.1.214"></script>
-<script src="js/ecw-werbung-editor.js?v=3.1.214"></script>
+<script src="js/ecw-werbung-editor.js?v=3.1.300"></script>
 <script>
 'use strict';
 const P=window.ecwWerbungPlan;
@@ -181,6 +181,11 @@ if(!app){$('app').style.display='none';$('fehlt').style.display='block';}
 else start();
 
 function start(){
+// V3.1.300: im Verwaltungsmenü zuerst „Bilder & Videos“; Bedienung hier zählt auch für die automatische Abmeldung der Verwaltung
+if(new URLSearchParams(location.search).get('verwaltung')==='1'){
+  $('woher').textContent='EC Wegscheid · Verwaltung';$('freiKarte').after($('medienKarte'));
+  ['pointerdown','keydown'].forEach(ev=>document.addEventListener(ev,()=>{try{app.document.dispatchEvent(new app.Event(ev));}catch(_){}},true));
+}
 const db=app.firestoreDb, FV=app.firebase.firestore.FieldValue;
 const uid=()=>app.firebaseAuthUser&&app.firebaseAuthUser.uid;
 const admin=()=>app.appPermissions&&app.appPermissions.admin===true;
