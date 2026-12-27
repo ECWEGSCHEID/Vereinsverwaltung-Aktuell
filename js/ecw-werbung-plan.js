@@ -20,11 +20,21 @@
     const s = Math.round(Number(status && status.wechselSek) || 15);
     return Math.min(600, Math.max(5, s)) * 1000;
   }
-  /* Bahnen, die gerade Werbung zeigen: ausgewählt + frisches Lebenszeichen (eigene Bahn zählt immer). */
+  /* Minuten ohne Eingabe, bis nach einer Tasten-Pause wieder Werbung kommt (V3.1.291). */
+  function pauseMin(status) {
+    const m = Math.round(Number(status && status.pauseMin) || 3);
+    return Math.min(30, Math.max(1, m));
+  }
+  /* Bahnen, die gerade Werbung zeigen: ausgewählt + frisches Lebenszeichen (eigene Bahn zählt immer).
+     Eine Bahn, an der StockTV gerade bedient wird (pause: true vom Raspberry), wird übersprungen. */
   function laufendeBahnen(status, anzeigen, jetzt, eigene) {
     const gew = ((status && status.bahnen) || []).map(Number);
-    return [1, 2, 3, 4].filter(n => gew.includes(n) && (n === eigene
-      || (anzeigen && anzeigen['bahn' + n] && jetzt - ms(anzeigen['bahn' + n].zuletzt) < FRISCH_MS)));
+    return [1, 2, 3, 4].filter(n => {
+      if (!gew.includes(n)) return false;
+      if (n === eigene) return true;
+      const a = anzeigen && anzeigen['bahn' + n];
+      return !!a && a.pause !== true && jetzt - ms(a.zuletzt) < FRISCH_MS;
+    });
   }
   /* Liefert {bahnNr: medium} für den Durchlauf. */
   function durchlauf(medien, bahnen, takt) {
@@ -40,5 +50,5 @@
   function takt(status, jetzt) { return Math.floor(jetzt / wechselMs(status)); }
   function restMs(status, jetzt) { const w = wechselMs(status); return w - (jetzt % w); }
 
-  g.ecwWerbungPlan = { aktiveMedien, wechselMs, laufendeBahnen, durchlauf, takt, restMs, FRISCH_MS, ms };
+  g.ecwWerbungPlan = { aktiveMedien, wechselMs, pauseMin, laufendeBahnen, durchlauf, takt, restMs, FRISCH_MS, ms };
 })(window);

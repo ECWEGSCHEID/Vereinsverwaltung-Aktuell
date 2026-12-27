@@ -21,7 +21,15 @@ Informationssystem → Nützliches → „Werbung“:
         * Alle Raspberrys rechnen den Plan selbst aus (js/ecw-werbung-plan.js) und wechseln
           gleichzeitig nach Serverzeit; die Steuerung zeigt je Bahn eine kleine Vorschau.
         * Videos laufen im Durchlauf in Schleife, bis gewechselt wird.
-Firebase: werbung/status (aktiv, bahnen, modus, wechselSek), werbung_medien (Bilder/Videos), werbung_anzeigen (Lebenszeichen).
+  - Pause bei Tastendruck (ab V3.1.291, Schalter „Pause bei Tastendruck am Ziffernblock“):
+      Drückt jemand an einer Bahn eine Taste, schließt das Werbefenster sofort und StockTV ist bedienbar.
+      Der erste Tastendruck weckt nur auf (zählt nicht in StockTV). Nach der eingestellten Zeit ohne
+      Eingabe (1–30 Minuten, Standard 3) kommt die Werbung wieder. Jede weitere Taste startet die Zeit neu.
+      Solange meldet der Raspberry „pause“ – die Steuerung zeigt „pausiert – StockTV in Benutzung“,
+      im Durchlauf wird die Bahn übersprungen.
+      Voraussetzung am Raspberry: Benutzer in der Gruppe „input“ (sudo usermod -aG input <benutzer>,
+      danach neu starten). Test: python3 ~/ecw_werbung_anzeige.py --tasten (zeigt jeden Tastendruck).
+Firebase: werbung/status (aktiv, bahnen, modus, wechselSek, tastePause, pauseMin), werbung_medien (Bilder/Videos), werbung_anzeigen (Lebenszeichen).
 
 Auf jedem StockTV-Raspberry läuft zusätzlich ecw_werbung_anzeige.py. StockTV selbst wird NICHT
 verändert. Das Programm fragt alle 15 Sekunden werbung/status ab. Ist die Werbung für diese Bahn
