@@ -391,10 +391,16 @@ const infoOnly=new URLSearchParams(location.search).get('info')==='1';
 function tempLive(k){const t=stockTime(tempReport?.updatedAt);return Number.isFinite(t)&&Date.now()-t<=420000&&Date.now()-t>=-60000&&!tempCached&&!tempError?numberLabel(tempReport?.[k],'°C'):'—';}
 function pill(e){return '<span class="pill '+e.state+'">'+status(e)+'</span>'}
 function kpis(items){return '<div class="summary">'+items.map(([a,b])=>'<div class="kpi"><span>'+a+'</span><b>'+b+'</b></div>').join('')+'</div>'}
+// V3.1.301: solange offen „seit 14:44“, danach die Öffnungsdauer mit Beginn und Ende
+function heuteGeoeffnet(heute){
+ if(!heute?.von)return '<span class="muted">—</span>';
+ if(hallenOffen().offen===true)return 'seit '+esc(heute.von);
+ return statDauer(Number(heute.m)||0)+(heute.bis?'<small class="muted" style="white-space:nowrap"> · '+esc(heute.von)+'–'+esc(heute.bis)+'</small>':'');
+}
 function oeffnungKurz(){
  const y=statAnzeigeJahr(),jetzt=new Date().getFullYear(),d=y>jetzt?{tage:{}}:statDocs[y],heute=statDocs[jetzt]?.tage?.[statHeuteKey()],tj=(y%4===0&&(y%100!==0||y%400===0))?366:365;
  const tage=d?.tage||{},ab=Number(d?.offenAbMinuten)||15,offen=Object.values(tage).filter(v=>(v?.m||0)>=ab).length,minSum=Object.values(tage).reduce((a,v)=>a+(Number(v?.m)||0),0);
- const items=[['Öffnungstage '+y,d?offen+' <small class="muted">von '+tj+'</small>':(statErr?'—':'…')],['Stunden geöffnet '+y,d?statDauer(minSum):'—'],['Heute geöffnet',heute?.von?'seit '+esc(heute.von):'<span class="muted">—</span>'],['Kosten Infrarotheizung '+y,shEuro(heizKwhJahr(y))]];
+ const items=[['Öffnungstage '+y,d?offen+' <small class="muted">von '+tj+'</small>':(statErr?'—':'…')],['Stunden geöffnet '+y,d?statDauer(minSum):'—'],['Heute geöffnet',heuteGeoeffnet(heute)],['Kosten Infrarotheizung '+y,shEuro(heizKwhJahr(y))]];
  return '<div class="summary" style="grid-template-columns:repeat(4,minmax(0,1fr))">'+items.map(([a,b])=>'<div class="kpi"><span>'+a+'</span><b>'+b+'</b></div>').join('')+'</div>';
 }
 function live(){
@@ -497,7 +503,7 @@ function uebersicht(){
   (w.length?'<div class="warnbox">'+w.map(([c,t,ziel])=>'<div class="'+c+'">⚠ '+esc(t)+(ziel?' <button data-tab="'+ziel+'">Ansehen</button>':'')+'</div>').join('')+'</div>':'')+
   '<div class="bahnen">'+[1,2,3,4].map(bahnKachel).join('')+'</div>'+
   '<div class="card klima"><span>🌡 Halle <b>'+tempLive('halle')+'</b></span><span>Außen <b>'+tempLive('aussen')+'</b></span><span>Vereinsheim <b>'+tempLive('vereinsheim')+'</b></span>'+(f.length?'<span>🪟 Fenster <b class="'+(fo?'partial':'on')+'">'+(fo?fo+' von '+f.length+' offen':'alle zu')+'</b></span>':'')+'</div>'+
-  kpis([['Heute geöffnet',heute?.m?statDauer(Number(heute.m)):'—'],['Strom heute',kwhHeute===null?'— kWh':shKwh(kwhHeute)+'<small class="muted"> · '+shEuro(kwhHeute)+'</small>'],['Leistung jetzt',shFresh()&&ss?shWatt(ss.leistung):'— W']]);
+  kpis([['Heute geöffnet',heuteGeoeffnet(heute)],['Strom heute',kwhHeute===null?'— kWh':shKwh(kwhHeute)+'<small class="muted"> · '+shEuro(kwhHeute)+'</small>'],['Leistung jetzt',shFresh()&&ss?shWatt(ss.leistung):'— W']]);
 }
 function vbAnsicht(){
  const g=shReport?.geraete||{},frisch=shFresh(),kw=x=>typeof x==='number'&&Number.isFinite(x)?kwhFmt.format(x):'—';
