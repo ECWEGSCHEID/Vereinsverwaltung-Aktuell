@@ -12,6 +12,9 @@ als Bluetooth-Gateway zugeordnet sind. Es muss nichts eingetragen werden: alle
 Plugs werden nach angelernten BLU-Sensoren gefragt (Feld „fenster“ in
 technik/shellyStatus: zu / gekippt / offen, Kippwinkel, Batterie).
   --fenster            nur die Fenster-/Türsensoren anzeigen (keine Änderung)
+  --fenster-anlernen 60:d1:d8:c0:d7:a6 "Fenster Vereinslokal 2" --gateway "Kühlschrank 1"
+                       Sensor direkt auf einem Plug als Gateway eintragen, falls die
+                       Shelly-App das nicht erledigt (MAC: App › Sensor › Geräteinformationen)
 
   --scan               Shellys im Hallennetz suchen und anzeigen (keine Änderung)
   --einrichten         Shellys suchen und nach ihrem Namen in der Shelly-App
@@ -192,6 +195,38 @@ def bthome_komponenten(ip):
         if not teil or offset >= int(antwort.get('total') or 0):
             break
     return alle
+
+
+def rpc_post(ip, methode, params, timeout=30):
+    """RPC als POST (für Aufrufe mit verschachtelten Einstellungen wie BTHome.AddDevice)."""
+    req = urllib.request.Request(f'http://{ip}/rpc', data=json.dumps({'id': 1, 'method': methode, 'params': params}).encode(),
+                                 headers={'Content-Type': 'application/json'})
+    with urllib.request.urlopen(req, timeout=timeout) as antwort:
+        r = json.load(antwort)
+    if 'error' in r:
+        raise RuntimeError(r['error'].get('message') or str(r['error']))
+    return r.get('result')
+
+
+def fenster_anlernen(mac, name, gateway):
+    mac = mac.strip().lower()
+    if not re.fullmatch(r'([0-9a-f]{2}:){5}[0-9a-f]{2}', mac):
+        raise SystemExit('MAC-Adresse bitte so angeben: 60:d1:d8:c0:d7:a6')
+    konfig = konfig_laden()
+    treffer = [e for k, e in konfig.items() if gateway in (k, e.get('name'))]
+    if not treffer or not treffer[0].get('ip'):
+        raise SystemExit('Gateway nicht gefunden. Möglich: ' + ', '.join(f"{k} ({e.get('name')})" for k, e in konfig.items()))
+    ip = treffer[0]['ip']
+    vorhanden = [c for c in bthome_komponenten(ip) if str((c.get('config') or {}).get('addr') or '').lower() == mac]
+    if not any(str(c.get('key')).startswith('bthomedevice:') for c in vorhanden):
+        print('Gerät:', rpc_post(ip, 'BTHome.AddDevice', {'config': {'addr': mac, 'name': name}}))
+    else:
+        print('Gerät ist auf diesem Plug schon eingetragen')
+    da = {(c.get('config') or {}).get('obj_id') for c in vorhanden if str(c.get('key')).startswith('bthomesensor:')}
+    for obj, zusatz in ((BTHOME_FENSTER, ''), (BTHOME_DREHUNG, ' Winkel'), (BTHOME_BATTERIE, ' Batterie')):
+        if obj not in da:
+            print('Sensor', obj, ':', rpc_post(ip, 'BTHome.AddSensor', {'config': {'addr': mac, 'obj_id': obj, 'idx': 0, 'name': name + zusatz}}))
+    print('Fertig. Magnet einmal wegnehmen und wieder anlegen, dann  python3 ecw_shelly.py --fenster')
 
 
 def fenster_schluessel(addr):
@@ -669,6 +704,8 @@ def main():
     mode.add_argument('--dry-run', action='store_true')
     mode.add_argument('--publish', action='store_true')
     mode.add_argument('--fenster', action='store_true', help='nur Fenster-/Türsensoren anzeigen')
+    mode.add_argument('--fenster-anlernen', nargs=2, metavar=('MAC', 'NAME'))
+    ap.add_argument('--gateway', default='', help='Plug für --fenster-anlernen (Schlüssel oder Name)')
     ap.add_argument('--befehle', action='store_true', help='offene Schaltbefehle ausführen (nur mit --publish)')
     ap.add_argument('--netz', help='Netz für --scan/--einrichten, z. B. 192.168.178.0/24 (Standard: eigenes Netz)')
     args = ap.parse_args()
@@ -686,6 +723,9 @@ def main():
         return
     if args.publish:
         lauf_publish(args)
+        return
+    if args.fenster_anlernen:
+        fenster_anlernen(args.fenster_anlernen[0], args.fenster_anlernen[1], args.gateway)
         return
     if args.fenster:
         konfig = konfig_laden()
