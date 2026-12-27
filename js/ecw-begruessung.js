@@ -164,5 +164,5 @@
 
   setInterval(pruefen, 5000);
   setTimeout(pruefen, 1500);
-  window.ECWBegruessung = {pruefen, beenden: () => speichern({aktiv: false})};
+  window.ECWBegruessung = {pruefen, beenden: () => speichern({aktiv: false}), aktiv: () => !!stand?.aktiv};
 })();

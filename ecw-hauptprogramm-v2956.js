@@ -2337,6 +2337,7 @@ function renderStartseiteAdmin(){if(!hasAppPermission('sh')){showToast('Startsei
  +shDetails('shdSubLayout','Untermenüs – Anordnung der Kacheln',shSubLayoutHtml(),'Nützliches, Links und alle Untermenüs')
  +shDetails('shdButtons','Buttons ('+SH.buttons.length+')',SH.buttons.map(shAdminRow).join('')+'<div class="row" style="margin:10px 0 0"><button class="primary" onclick="shAdd()">+ Button hinzufügen</button></div>','Namen, Links und Unterbuttons')
  +shDetails('shdAuto','Automatisch zur Startseite','<div id="shAutoStartBox"></div>','Zeit ohne Bedienung je Kachel und Untermenü, eigener Speichern-Knopf')
+ +shDetails('shdRuhe','Ruhebildschirm','<div id="shRuheBox"></div>','Vollbild am Informationssystem, wenn niemand bedient – eigener Speichern-Knopf')
  +shDetails('shdUtility','Nützliches verwalten',window.ecwUtility?window.ecwUtility.adminHtml():'')
  +shDetails('shdExternal','Verbände, Regelwerk und Sonstiges',shExternalLinksAdminHtml())
  +shDetails('shdLinks','Links für die Startseite','<div id="shLinksEmbedded"></div>','Adressen der Bereiche')
@@ -2353,6 +2354,7 @@ function renderStartseiteAdmin(){if(!hasAppPermission('sh')){showToast('Startsei
  // Innere Überschriften, die jetzt im Aufklappkopf stehen, entfernen
  ['#utilityItemsAdmin > h3','#shExternalLinksAdmin > h3'].forEach(q=>a.querySelector(q)?.remove());
  try{const ab=document.getElementById('shAutoStartBox');if(ab&&window.ECWAutoStartseite)ECWAutoStartseite.admin(ab);}catch(e){}
+ try{const rb=document.getElementById('shRuheBox');if(rb&&window.ECWRuhebildschirm)ECWRuhebildschirm.admin(rb);}catch(e){}
  shScreenInit();shSubScreenInit();
 }
 // Vorschau: der ganze Startbildschirm (Hintergrund, Logos, Laufschrift) mit allen Plätzen.
