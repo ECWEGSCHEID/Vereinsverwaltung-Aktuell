@@ -4429,7 +4429,8 @@ async function saveOwnTournamentFiles(){
      try{
        if(file.type==='application/pdf'||/\.pdf$/i.test(file.name)) await addTournamentPdfFile(file,month);
        else if(/\.(png|bmp|jpe?g)$/i.test(file.name)||/^image\/(png|bmp|jpeg)$/i.test(file.type)) await addTournamentImageFile(file,month);
-       else throw new Error('Nur PDF, PNG, JPG oder BMP sind erlaubt');
+       else if(window.ecwWordImport?.istWord(file)) await addTournamentWordFile(file,month);
+       else throw new Error('Nur PDF, Word (.docx), PNG, JPG oder BMP sind erlaubt');
        added++;
      }catch(e){failed++;if(!firstError)firstError=file.name+': '+(e?.message||e);console.error('Datei:',file.name,e)}
    }
@@ -8323,7 +8324,7 @@ function adminSection(s){
   // V3.1.207: Monate ohne angezeigte Einladung kennzeichnen; „Echte Ansicht“ zeigt nur Monate mit angezeigten Einladungen.
   const tVisibleMonths=presentationTournamentMonths(),tMonthLbl=m=>monthLabel(m)+(tVisibleMonths.includes(m)?'':' – nur abgelaufene');
   const tRealMonths=tVisibleMonths.length?tVisibleMonths:[monthKey()],tRealSel=tRealMonths.includes(selectedAdminMonth)?selectedAdminMonth:tRealMonths[0];
-  a.innerHTML='<div class="n-admin-head"><h2>'+tCfg().label+'</h2><button class="primary" onclick="saveTournamentFiles()">💾 Speichern</button></div><div class="card"><label>Monat</label><select id="tm">'+tournamentMonthOptions().map(m=>'<option value="'+m+'" '+(m===selectedAdminMonth?'selected':'')+'>'+monthLabel(m)+'</option>').join('')+'</select><label style="margin-top:10px">Einladungen hinzufügen (PDF, PNG, JPG oder BMP)</label><input id="tfiles" type="file" multiple accept="application/pdf,.pdf,.png,.bmp,.jpg,.jpeg,image/png,image/bmp,image/jpeg"><div id="firebaseTournamentInfo" class="small" style="margin-top:10px"></div><p class="small" style="margin-top:10px">Die ausgewählten Dateien werden automatisch im Programm und in Firebase gespeichert. PDF-Dateien werden automatisch seitenweise übernommen.</p></div>'
+  a.innerHTML='<div class="n-admin-head"><h2>'+tCfg().label+'</h2><button class="primary" onclick="saveTournamentFiles()">💾 Speichern</button></div><div class="card"><label>Monat</label><select id="tm">'+tournamentMonthOptions().map(m=>'<option value="'+m+'" '+(m===selectedAdminMonth?'selected':'')+'>'+monthLabel(m)+'</option>').join('')+'</select><label style="margin-top:10px">Einladungen hinzufügen (PDF, Word, PNG, JPG oder BMP)</label><input id="tfiles" type="file" multiple accept="application/pdf,.pdf,.docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document,.png,.bmp,.jpg,.jpeg,image/png,image/bmp,image/jpeg"><div id="firebaseTournamentInfo" class="small" style="margin-top:10px"></div><p class="small" style="margin-top:10px">Die ausgewählten Dateien werden automatisch im Programm und in Firebase gespeichert. PDF- und Word-Dateien werden automatisch seitenweise übernommen.</p></div>'
    +shDetails('tdPresent','Präsentationsseite – alle gespeicherten Einladungen','<label>Monat auswählen</label><select id="tadminmonth">'+(tmonths.length?tmonths.map(m=>'<option value="'+m+'" '+(m===selectedAdminMonth?'selected':'')+'>'+tMonthLbl(m)+'</option>').join(''):'<option value="'+monthKey()+'">'+monthLabel(monthKey())+'</option>')+'</select><div id="tAdminPreview" class="admin-preview"></div><div id="tAdminList" style="margin-top:10px"></div>','auch abgelaufene, zum Sortieren und Bearbeiten')
    +shDetails('tdReal','Echte Ansicht – so erscheint es auf der Startseite','<label>Monat auswählen</label><select id="tRealMonth" data-no-dirty onchange="renderTournamentRealView()">'+tRealMonths.map(m=>'<option value="'+m+'" '+(m===tRealSel?'selected':'')+'>'+monthLabel(m)+'</option>').join('')+'</select><div id="tRealView" style="margin-top:8px"></div>','nur die wirklich angezeigten Einladungen')
    +'<div class="card" style="margin-top:16px"><button class="primary" style="width:100%" onclick="saveTournamentFiles()">Speichern</button></div>';
@@ -8347,7 +8348,7 @@ function adminSection(s){
   renderTournamentAdminList();renderTournamentAdminPreview();
  }else if(s==='o'){
   tCollection='ownTournaments';
-  a.innerHTML='<h2>Eigene Turniereinladungen</h2><div class="card"><label>Einladungen hinzufügen (PDF, PNG, JPG oder BMP)</label><input id="ofiles" type="file" multiple accept="application/pdf,.pdf,.png,.bmp,.jpg,.jpeg,image/png,image/bmp,image/jpeg"><button class="primary" style="width:100%;margin-top:10px" onclick="saveOwnTournamentFiles()">Speichern</button><div id="firebaseOwnTournamentInfo" class="small" style="margin-top:10px"></div><p class="small" style="margin-top:10px">Es werden maximal 6 Einladungen gleichzeitig angezeigt – zuerst die mit dem nächsten Enddatum. PDF-Dateien werden automatisch seitenweise übernommen.</p></div><h3>Vorhandene Einladungen</h3><div id="oAdminList"></div>';
+  a.innerHTML='<h2>Eigene Turniereinladungen</h2><div class="card"><label>Einladungen hinzufügen (PDF, Word, PNG, JPG oder BMP)</label><input id="ofiles" type="file" multiple accept="application/pdf,.pdf,.docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document,.png,.bmp,.jpg,.jpeg,image/png,image/bmp,image/jpeg"><button class="primary" style="width:100%;margin-top:10px" onclick="saveOwnTournamentFiles()">Speichern</button><div id="firebaseOwnTournamentInfo" class="small" style="margin-top:10px"></div><p class="small" style="margin-top:10px">Es werden maximal 6 Einladungen gleichzeitig angezeigt – zuerst die mit dem nächsten Enddatum. PDF- und Word-Dateien werden automatisch seitenweise übernommen.</p></div><h3>Vorhandene Einladungen</h3><div id="oAdminList"></div>';
   renderOwnTournamentAdminList();
  }else if(s==='tp'){
   a.innerHTML='<h2>Termin- und Turnierplaner</h2>'
@@ -8572,6 +8573,17 @@ async function addTournamentImageFile(file,month){
  const st=tStore();const arr=st[month]||(st[month]=[]);let slot=arr.findIndex(v=>!v);if(slot<0)slot=arr.length;arr[slot]={id,name:file.name,mediaId:stored.id,data:stored.url};
  return {item:arr[slot],index:slot};
 }
+// V3.1.299: Word-Datei (.docx) seitenweise als Bilder übernehmen (js/ecw-word-import.js)
+async function addTournamentWordFile(file,month){
+ if(!window.ecwWordImport)throw new Error('Word-Import nicht geladen – Seite neu laden');
+ const seiten=await window.ecwWordImport.seiten(file,2);
+ seiten.forEach((c,i)=>{c._n=i+1;});
+ for(const can of seiten){
+   const dataUrl=can.toDataURL('image/jpeg',.8);
+   const id=Date.now()+'_'+Math.random();const stored=await storeMedia(tCfg().prefix,id,dataUrl);
+   const st=tStore();const arr=st[month]||(st[month]=[]);let slot=arr.findIndex(v=>!v);if(slot<0)slot=arr.length;arr[slot]={id,name:file.name+(seiten.length>1?' – Seite '+can._n:''),mediaId:stored.id,data:stored.url};
+ }
+}
 async function addTournamentPdfFile(file,month){
  if(!(await loadPdfJs()))throw new Error('PDF.js konnte nicht geladen werden');
  const pdf=await window.pdfjsLib.getDocument({data:await file.arrayBuffer()}).promise;
@@ -8732,7 +8744,8 @@ async function saveTournamentFiles(){
      try{
        if(file.type==='application/pdf'||/\.pdf$/i.test(file.name)) await addTournamentPdfFile(file,month);
        else if(/\.(png|bmp|jpe?g)$/i.test(file.name)||/^image\/(png|bmp|jpeg)$/i.test(file.type)) await addTournamentImageFile(file,month);
-       else throw new Error('Nur PDF, PNG, JPG oder BMP sind erlaubt');
+       else if(window.ecwWordImport?.istWord(file)) await addTournamentWordFile(file,month);
+       else throw new Error('Nur PDF, Word (.docx), PNG, JPG oder BMP sind erlaubt');
        added++;
      }catch(e){failed++;if(!firstError)firstError=file.name+': '+(e?.message||e);console.error('Datei:',file.name,e)}
    }
