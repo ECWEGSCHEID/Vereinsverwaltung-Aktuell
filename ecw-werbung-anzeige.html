@@ -38,17 +38,22 @@ const leer=document.getElementById('leer');
 const jetzt=()=>Date.now()+offset;          // Serverzeit (Abgleich über das eigene Lebenszeichen)
 
 /* ---------- Anzeige eines Mediums mit Überblendung ---------- */
+/* V3.1.295: Ein Video gibt den Videodecoder des Raspberry erst frei, wenn seine Quelle entfernt wird.
+   Bleibt das alte Video im Speicher, hängt das nächste (Standbild) oder bleibt schwarz. */
+function freigeben(x){if(x.tagName==='VIDEO'){try{x.pause();x.removeAttribute('src');x.load();}catch(e){}}x.remove();}
 function zeigen(m,loop){
   aktuellId=m?m.id:null;
   leer.style.display=m?'none':'flex';
-  if(!m){document.querySelectorAll('.m').forEach(x=>x.remove());return null;}
+  if(!m){document.querySelectorAll('.m').forEach(freigeben);return null;}
+  // Neues Video: alte Videos sofort freigeben (der Raspberry kann nicht zwei Videos gleichzeitig dekodieren)
+  if(m.typ==='video')document.querySelectorAll('video.m').forEach(freigeben);
   const el=document.createElement(m.typ==='video'?'video':'img');
   el.className='m';el.src=m.src;
   if(m.typ==='video'){el.muted=true;el.autoplay=true;el.playsInline=true;el.loop=!!loop;el.addEventListener('loadeddata',()=>el.classList.add('an'),{once:true});}
   else el.addEventListener('load',()=>el.classList.add('an'),{once:true});
   document.body.append(el);
   const alt=[...document.querySelectorAll('.m')].filter(x=>x!==el);
-  setTimeout(()=>alt.forEach(x=>{if(x.pause)x.pause();x.remove();}),900);
+  setTimeout(()=>alt.forEach(x=>{if(x.isConnected)freigeben(x);}),900);
   return el;
 }
 
@@ -59,6 +64,10 @@ function naechstes(){
   const l=P.aktiveMedien(medien);
   if(!l.length){zeigen(null);weiter(5000);return;}
   index=(index+1)%l.length;
+  // Nur ein einziges Video aktiv: dasselbe Element von vorn abspielen statt neu zu laden
+  const alt=document.querySelector('video.m');
+  if(l.length===1&&l[0].typ==='video'&&alt&&aktuellId===l[0].id){try{alt.currentTime=0;alt.play().catch(()=>{});}catch(e){}
+   alt.onended=()=>weiter(0);weiter(Math.max(10,Number(l[0].maxDauer)||300)*1000);return;}
   const m=l[index],el=zeigen(m,false);
   if(m.typ==='video'){el.onended=()=>weiter(0);weiter(Math.max(10,Number(m.maxDauer)||300)*1000);
    // V3.1.295: Startet das Video nicht innerhalb von 12 s (z. B. nach dem Wiederöffnen), erneut versuchen, dann weiter

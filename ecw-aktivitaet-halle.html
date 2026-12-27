@@ -330,10 +330,12 @@ function oeffnungTab(){
 // Aus technik/shellyStatus: geraete.{…, typ:'verbraucher', ohneStromMin, dauerlaufMin}, verbraucher:{leistung,heuteKwh,monatKwh,jahrKwh,online,gesamt}
 const VB_STROM_W=25,VB_OHNE_STROM_MIN=240,VB_DAUERLAUF_MIN=180;
 function vbKeys(){const g=shReport?.geraete||{};return Object.keys(g).filter(k=>g[k]?.typ==='verbraucher').sort((a,b)=>String(g[a].name).localeCompare(String(g[b].name),'de'));}
+// V3.1.295: Lüftungsstufe aus der Leistung (gemessen 27.12.2026: Anbau 16/34/68 W, Theke 12/25/54 W für Stufe 1/2/3)
+function lueftStufe(name,w){const g=/theke/i.test(name||'')?[18,40]:[25,50];return w>=g[1]?3:w>=g[0]?2:1;}
 function vbState(g){
  if(!g||!shFresh())return {state:'unknown',text:'● UNBEKANNT',warn:''};
  if(!g.online)return {state:'partial',text:'⚠ NICHT ERREICHBAR',warn:'Plug nicht erreichbar – Stecker gezogen, Plug aus oder WLAN-Problem'};
- if(g.art==='lueftung')return (g.leistung||0)>=10?{state:'on',text:'● LÄUFT',warn:''}:{state:'unknown',text:'○ AUS',warn:''};
+ if(g.art==='lueftung'){const w=g.leistung||0;if(w<10)return {state:'unknown',text:'○ AUS',warn:''};const st=lueftStufe(g.name,w);return {state:'on',text:'● LÄUFT'+(st?' · STUFE '+st:''),warn:''};}
  if((g.ohneStromMin||0)>=VB_OHNE_STROM_MIN&&(g.leistung||0)<2)return {state:'partial',text:'⚠ OHNE STROM',warn:'Zieht seit '+shDauer(g.ohneStromMin)+' keinen Strom – Gerät aus, Stecker lose oder defekt?'};
  if((g.dauerlaufMin||0)>=VB_DAUERLAUF_MIN&&(g.leistung||0)>=VB_STROM_W)return {state:'partial',text:'⚠ LÄUFT DURCH',warn:'Läuft seit '+shDauer(g.dauerlaufMin)+' ununterbrochen – Tür offen oder Gerät defekt?'};
  if((g.leistung||0)>=VB_STROM_W)return {state:'on',text:'● KÜHLT',warn:''};
@@ -360,7 +362,7 @@ function verbraucherTab(){
  return '<div class="section-head"><h2>Zusätzliche Verbraucher</h2><span class="muted">Kühl- und Gefrierschränke, Lüftung · Shelly · nur Messung</span></div>'+
   kpis([['Leistung jetzt',shFresh()?shWatt(v.leistung):'— W'],['Verbrauch heute',shKwh(v.heuteKwh)+'<small class="muted"> · '+shEuro(v.heuteKwh)+'</small>'],['Kosten Monat',shEuro(v.monatKwh)]])+
   '<div class="card scroll"><table><thead><tr><th>Gerät</th><th>Status</th><th class="num">Leistung</th><th class="num">Heute</th><th class="num">Monat</th><th class="num">Jahr '+new Date().getFullYear()+'</th></tr></thead><tbody>'+(rows||'<tr><td colspan="6" class="muted">Noch keine Verbraucher am ECWDRUCKSERVER eingetragen.</td></tr>')+sum+'</tbody></table>'+
-  '<p class="muted">„Kühlt“: Kompressor läuft · „Pause“: Kompressor steht (normal, Kühlgeräte schalten immer wieder ab) · Warnung „Ohne Strom“ nach '+VB_OHNE_STROM_MIN/60+' Stunden ohne Strom, „Läuft durch“ nach '+VB_DAUERLAUF_MIN/60+' Stunden ohne Pause. Die Lüftung zeigt nur „Läuft“ oder „Aus“, ohne Warnung. Diese Plugs werden nie geschaltet. Kosten mit dem Strompreis aus „Infrarotheizungen“ · '+esc(shNote())+'</p></div>';
+  '<p class="muted">„Kühlt“: Kompressor läuft · „Pause“: Kompressor steht (normal, Kühlgeräte schalten immer wieder ab) · Warnung „Ohne Strom“ nach '+VB_OHNE_STROM_MIN/60+' Stunden ohne Strom, „Läuft durch“ nach '+VB_DAUERLAUF_MIN/60+' Stunden ohne Pause. Die Lüftung zeigt „Aus“ oder „Läuft“ mit Stufe 1–3 (aus der Leistung), ohne Warnung. Diese Plugs werden nie geschaltet. Kosten mit dem Strompreis aus „Infrarotheizungen“ · '+esc(shNote())+'</p></div>';
 }
 function shSend(geraet,an){
  const p=parentWin(),db=p?.firestoreDb,user=p?.firebaseAuthUser;
