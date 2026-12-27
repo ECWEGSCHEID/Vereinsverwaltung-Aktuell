@@ -127,6 +127,9 @@ button.b,label.b{min-height:52px;touch-action:manipulation}
       <button type="button" class="modus" data-modus="durchlauf"><b>Durchlauf über die Bahnen</b><span>Bild 1 auf Bahn 1, Bild 2 auf Bahn 2 … nach der Wechselzeit wandert jedes Bild eine Bahn weiter. Weitere Bilder reihen sich ein, ausgeschaltete Bahnen werden übersprungen.</span></button>
     </div>
     <div class="takt" id="taktZeile">Wechselzeit im Durchlauf <input type="number" id="wechsel" min="5" max="600" step="1"> Sekunden <span id="naechster" style="font-weight:600;color:var(--muted)"></span></div>
+    <div class="takt" id="pauseZeile"><label style="display:flex;align-items:center;gap:10px;cursor:pointer"><input type="checkbox" id="tastePause" style="width:26px;height:26px;accent-color:var(--gold)"> Pause bei Tastendruck am Ziffernblock</label>
+      <span id="pauseMinBox">· Werbung wieder nach <input type="number" id="pauseMin" min="1" max="30" step="1"> Minuten ohne Eingabe</span></div>
+    <div class="hinweis" id="pauseHinweis">Wird an einer Bahn eine Taste gedrückt, verschwindet dort die Werbung und StockTV ist bedienbar. Der erste Tastendruck weckt nur auf und zählt nicht als Eingabe. Im Durchlauf wird diese Bahn übersprungen, bis die eingestellte Zeit ohne Eingabe vergangen ist.</div>
     <div class="hinweis">Die Werbung erscheint im Vollbild über StockTV, solange sie eingeschaltet ist (Umschalten dauert bis ca. 30 Sekunden). Beim Ausschalten ist StockTV sofort wieder da – das laufende Spiel geht nicht verloren.</div>
   </section>
 
@@ -200,7 +203,7 @@ let status={},medien=[],anzeigen={},stock=null;
 /* ---------- Ein/Aus und Bahnen ---------- */
 function setStatus(p){
   if(!darfSchalten())return meldung('Keine Berechtigung zum Schalten der Werbung.');
-  const neu=mit({aktiv:status.aktiv===true,bahnen:(status.bahnen||[]).map(Number),modus:status.modus==='durchlauf'?'durchlauf':'einzeln',wechselSek:P.wechselMs(status)/1000,fussText:fussStandard(),...p,geaendertVon:uid(),geaendert:FV.serverTimestamp()});
+  const neu=mit({aktiv:status.aktiv===true,bahnen:(status.bahnen||[]).map(Number),modus:status.modus==='durchlauf'?'durchlauf':'einzeln',wechselSek:P.wechselMs(status)/1000,fussText:fussStandard(),tastePause:status.tastePause===true,pauseMin:P.pauseMin(status),...p,geaendertVon:uid(),geaendert:FV.serverTimestamp()});
   return db.collection('werbung').doc('status').set(neu).catch(fehler);
 }
 $('schalter').onclick=()=>{
@@ -212,6 +215,8 @@ $('alle').onclick=()=>setStatus({bahnen:[1,2,3,4]});
 document.querySelectorAll('.modus').forEach(b=>b.onclick=()=>setStatus({modus:b.dataset.modus}));
 $('wechsel').onchange=e=>{const s=Math.min(600,Math.max(5,Math.round(+e.target.value)||15));e.target.value=s;setStatus({wechselSek:s});};
 $('keine').onclick=()=>setStatus({bahnen:[]});
+$('tastePause').onchange=e=>setStatus({tastePause:e.target.checked});
+$('pauseMin').onchange=e=>{const m=Math.min(30,Math.max(1,Math.round(+e.target.value)||3));e.target.value=m;setStatus({pauseMin:m});};
 function bahnKlick(n){const s=new Set((status.bahnen||[]).map(Number));s.has(n)?s.delete(n):s.add(n);setStatus({bahnen:[...s].sort()});}
 
 const ms=v=>v&&typeof v.toMillis==='function'?v.toMillis():0;
@@ -228,13 +233,16 @@ function zeichneKopf(){
   document.querySelectorAll('.modus').forEach(x=>{x.classList.toggle('gew',x.dataset.modus===(durch?'durchlauf':'einzeln'));x.disabled=!schalten;});
   if(document.activeElement!==$('wechsel'))$('wechsel').value=P.wechselMs(status)/1000;
   $('wechsel').disabled=!schalten;$('taktZeile').style.display=durch?'':'none';
+  $('tastePause').checked=status.tastePause===true;$('tastePause').disabled=!schalten;
+  if(document.activeElement!==$('pauseMin'))$('pauseMin').value=P.pauseMin(status);
+  $('pauseMin').disabled=!schalten||status.tastePause!==true;$('pauseMinBox').style.opacity=status.tastePause===true?'1':'.5';
   const t=Date.now(),laufend=P.laufendeBahnen(status,anzeigen,t,0),plan=durch&&an?P.durchlauf(medien,laufend,P.takt(status,t)):{};
   $('naechster').textContent=durch&&an&&laufend.length?'· nächster Wechsel in '+Math.ceil(P.restMs(status,t)/1000)+' s · im Durchlauf: '+(laufend.length?'Bahn '+laufend.join(', '):'–'):'';
   $('bahnen').innerHTML=[1,2,3,4].map(n=>{
     const on=stockFrisch&&stock.anzeigen?stock.anzeigen[String(n)]:undefined;
-    const w=anzeigen['bahn'+n],zeigt=w&&Date.now()-ms(w.zuletzt)<150000;
+    const w=anzeigen['bahn'+n],frisch=w&&Date.now()-ms(w.zuletzt)<150000,pause=frisch&&w.pause===true,zeigt=frisch&&!pause;
     let st=on===true?'<span class="p ok"></span>Raspberry an':on===false?'<span class="p aus"></span>Raspberry aus':'<span class="p"></span>Status unbekannt';
-    st+='<br>'+(zeigt?'<span class="p wb"></span>zeigt Werbung':(on===true?'zeigt StockTV':'&nbsp;'));
+    st+='<br>'+(pause?'<span class="p ok"></span>pausiert – StockTV in Benutzung':zeigt?'<span class="p wb"></span>zeigt Werbung':(on===true?'zeigt StockTV':'&nbsp;'));
     const m=plan[n],mini=durch&&an&&b.includes(n)?'<div class="mini">'+(m?(m.typ==='video'?'🎬':'<img src="'+esc(m.src)+'" alt="">'):'wartet auf Raspberry')+'</div><div class="mn2">'+(m?esc(m.name||''):'&nbsp;')+'</div>':'';
     return '<button type="button" class="bahn'+(b.includes(n)?' gew':'')+'" data-n="'+n+'"'+(schalten?'':' disabled')+'><div class="nr">Bahn '+n+'</div><div class="wahl">'+(b.includes(n)?'✔ ausgewählt':'&nbsp;')+'</div><div class="st">'+st+'</div>'+mini+'</button>';
   }).join('');

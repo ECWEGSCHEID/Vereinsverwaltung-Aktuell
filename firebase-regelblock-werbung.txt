@@ -1,4 +1,4 @@
-// Werbung auf StockTV (ecw-werbung.html, ecw-werbung-anzeige.html, ecw_werbung_anzeige.py) – Stand V3.1.214
+// Werbung auf StockTV (ecw-werbung.html, ecw-werbung-anzeige.html, ecw_werbung_anzeige.py) – Stand V3.1.291
 // In die vorhandenen Firestore-Regeln unter match /databases/{database}/documents einfügen
 // (den älteren Werbung-Block vollständig ersetzen).
 // isAdmin(), canEdit(), isInformationssystem(), profileExists() und profile() stammen aus den bestehenden Projektregeln.
@@ -30,7 +30,7 @@ function ecwWerbungDarfLoeschen() {
 match /werbung/status {
   allow read: if true;
   allow create, update: if ecwWerbungDarf()
-    && request.resource.data.keys().hasOnly(['aktiv', 'bahnen', 'modus', 'wechselSek', 'fussText', 'freigabe', 'geaendertVon', 'geaendert'])
+    && request.resource.data.keys().hasOnly(['aktiv', 'bahnen', 'modus', 'wechselSek', 'fussText', 'tastePause', 'pauseMin', 'freigabe', 'geaendertVon', 'geaendert'])
     && request.resource.data.aktiv is bool
     && request.resource.data.bahnen is list && request.resource.data.bahnen.size() <= 4
     && request.resource.data.bahnen.toSet().difference([1, 2, 3, 4].toSet()).size() == 0
@@ -38,6 +38,9 @@ match /werbung/status {
     && request.resource.data.wechselSek is int
     && request.resource.data.wechselSek >= 5 && request.resource.data.wechselSek <= 600
     && request.resource.data.get('fussText', '') is string && request.resource.data.get('fussText', '').size() <= 60
+    && request.resource.data.get('tastePause', false) is bool
+    && request.resource.data.get('pauseMin', 3) is int
+    && request.resource.data.get('pauseMin', 3) >= 1 && request.resource.data.get('pauseMin', 3) <= 30
     && request.resource.data.geaendertVon == request.auth.uid
     && request.resource.data.geaendert == request.time;
   allow delete: if false;
@@ -101,13 +104,14 @@ match /werbungFreigaben/{id} {
 }
 
 // Lebenszeichen der Werbeseite auf den Raspberrys („zeigt Werbung“ in der Steuerung).
-// Ohne Anmeldung, aber nur genau diese zwei Felder mit Serverzeit.
+// Ohne Anmeldung, nur diese Felder mit Serverzeit. pause: true meldet der Raspberry, solange StockTV bedient wird (V3.1.291).
 // Lesen ohne Anmeldung: im Durchlauf muss jeder Raspberry wissen, welche Bahnen gerade laufen.
 match /werbung_anzeigen/{id} {
   allow read: if true;
   allow create, update: if id in ['bahn1', 'bahn2', 'bahn3', 'bahn4']
-    && request.resource.data.keys().hasOnly(['bahn', 'zuletzt'])
+    && request.resource.data.keys().hasOnly(['bahn', 'zuletzt', 'pause'])
     && request.resource.data.bahn is int
+    && request.resource.data.get('pause', false) is bool
     && request.resource.data.zuletzt == request.time;
   allow delete: if false;
 }

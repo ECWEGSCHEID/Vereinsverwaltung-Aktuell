@@ -24,6 +24,11 @@
    "title": "Werbung: erste Bilder und Videos anlegen",
    "description": "Sponsorenbilder hochladen; Videos (MP4 720p) in GitHub-Ordner werbung/ legen und eintragen.",
    "status": 0
+  },
+  {
+   "title": "Werbung: Tasten-Pause am Raspberry einrichten",
+   "description": "Auf jedem StockTV-Raspberry ecw_werbung_anzeige.py (V3.1.291) ersetzen, Benutzer in Gruppe „input“ aufnehmen (sudo usermod -aG input <benutzer>), neu starten. Test: --tasten zeigt die Ziffernblock-Tasten. Firestore-Regeln (Werbe-Block V3.1.291) veröffentlichen.",
+   "status": 0
   }
  ],
  "tests": [
@@ -115,6 +120,11 @@
   {
    "title": "Werbung: Video aus OneDrive",
    "description": "„+ Video aus OneDrive“ → Microsoft-Anmeldung → Video in ECWegscheid/Werbung antippen → erscheint in der Liste und in der Vorschau. Am Raspberry prüfen, dass das Video ohne Anmeldung läuft.",
+   "status": 0
+  },
+  {
+   "title": "Werbung: Pause bei Tastendruck",
+   "description": "Schalter „Pause bei Tastendruck“ EIN, 3 Minuten. Werbung läuft auf Bahn 2 → Taste am Ziffernblock → Werbung weg, StockTV bedienbar, Steuerung zeigt „pausiert“. Im Durchlauf: Bilder wandern nur über die anderen Bahnen. 3 Minuten keine Taste → Werbung kommt wieder. Schalter AUS → Taste hat keine Wirkung.",
    "status": 0
   }
  ]

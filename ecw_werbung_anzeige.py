@@ -11,10 +11,20 @@ geschlossen und StockTV ist wieder zu sehen.
 Sicherheitsnetz: Ist Firebase länger als AUSFALL_S nicht erreichbar, wird die
 Werbung geschlossen (StockTV hat Vorrang).
 
+Pause bei Tastendruck (V3.1.291, in der Werbe-Steuerung ein-/ausschaltbar):
+Wird am Ziffernblock (oder einer anderen Tastatur) eine Taste gedrückt, schließt
+das Werbefenster sofort und StockTV ist bedienbar. Der erste Tastendruck geht an
+das Werbefenster und zählt daher nicht in StockTV. Erst wenn die eingestellte Zeit
+(Standard 3 Minuten) keine Taste mehr gedrückt wurde, kommt die Werbung wieder.
+Solange meldet der Raspberry werbung_anzeigen/bahnN mit pause: true – im Durchlauf
+wird die Bahn dann übersprungen. Die Tasten werden nur mitgelesen (nicht abgefangen);
+dafür muss der Benutzer in der Gruppe „input“ sein: sudo usermod -aG input $USER
+
 Aufruf:
   python3 ecw_werbung_anzeige.py --test            # nur Status anzeigen, nichts öffnen
   python3 ecw_werbung_anzeige.py                   # Dauerbetrieb (Autostart)
   python3 ecw_werbung_anzeige.py --bahn 2          # Bahn fest vorgeben
+  python3 ecw_werbung_anzeige.py --tasten          # Tastatur-Test: zeigt jeden Tastendruck
 Ohne --bahn wird die Bahn aus dem Gerätenamen gelesen (stocktv1 … stocktv4).
 """
 import argparse
@@ -23,7 +33,10 @@ import os
 import re
 import shutil
 import signal
+import select
 import socket
+import struct
+import threading
 import subprocess
 import sys
 import time
@@ -39,6 +52,11 @@ LOKAL_ANZEIGE_URL = 'http://192.168.178.125:8090/ecw-werbung-anzeige.html'   # f
 ABFRAGE_S = 15          # wie oft Firebase gefragt wird (Sekunden)
 AUSFALL_S = 120         # ohne Verbindung so lange -> Werbung schließen
 PROFIL = os.path.expanduser('~/.cache/ecw-werbung-chromium')
+DOC_BASIS = f'projects/{PROJECT}/databases/(default)/documents'
+COMMIT_URL = f'https://firestore.googleapis.com/v1/{DOC_BASIS}:commit'
+EVENT_FMT = 'llHHi'                       # struct input_event (Zeit, Typ, Code, Wert)
+EVENT_LEN = struct.calcsize(EVENT_FMT)
+EV_KEY = 1
 
 
 def log(*a):
@@ -51,14 +69,14 @@ def bahn_aus_name():
 
 
 def status_lesen():
-    """Liefert (aktiv, bahnen) oder wirft eine Ausnahme."""
+    """Liefert (aktiv, bahnen, tastePause, pauseMin) oder wirft eine Ausnahme."""
     req = urllib.request.Request(STATUS_URL, headers={'Accept': 'application/json'})
     try:
         with urllib.request.urlopen(req, timeout=8) as r:
             doc = json.load(r)
     except urllib.error.HTTPError as e:
         if e.code == 404:          # noch nie eingeschaltet
-            return False, []
+            return False, [], False, 3
         raise
     f = doc.get('fields', {})
     aktiv = f.get('aktiv', {}).get('booleanValue', False) is True
@@ -69,7 +87,95 @@ def status_lesen():
             bahnen.append(int(v.get('integerValue', v.get('doubleValue', 0))))
         except (TypeError, ValueError):
             pass
-    return aktiv, bahnen
+    taste = f.get('tastePause', {}).get('booleanValue', False) is True
+    try:
+        pmin = int(f.get('pauseMin', {}).get('integerValue', 3))
+    except (TypeError, ValueError):
+        pmin = 3
+    return aktiv, bahnen, taste, min(30, max(1, pmin))
+
+
+def pause_melden(bahn, pause):
+    """Schreibt werbung_anzeigen/bahnN mit pause und Serverzeit (ohne Anmeldung erlaubt)."""
+    body = {'writes': [{
+        'update': {'name': f'{DOC_BASIS}/werbung_anzeigen/bahn{bahn}',
+                   'fields': {'bahn': {'integerValue': str(bahn)},
+                              'pause': {'booleanValue': bool(pause)}}},
+        'updateTransforms': [{'fieldPath': 'zuletzt', 'setToServerValue': 'REQUEST_TIME'}]}]}
+    req = urllib.request.Request(COMMIT_URL, data=json.dumps(body).encode(), method='POST',
+                                 headers={'Content-Type': 'application/json'})
+    try:
+        with urllib.request.urlopen(req, timeout=8):
+            pass
+    except Exception as exc:
+        log('Pause melden fehlgeschlagen:', exc)
+
+
+def tastaturen():
+    """Alle Eingabegeräte mit Tastatur-Handler (eventN aus /proc/bus/input/devices)."""
+    geraete = []
+    try:
+        bloecke = open('/proc/bus/input/devices', encoding='utf-8', errors='replace').read().split('\n\n')
+    except OSError:
+        return geraete
+    for b in bloecke:
+        name = re.search(r'N: Name="([^"]*)"', b)
+        h = re.search(r'H: Handlers=([^\n]*)', b)
+        if not h or 'kbd' not in h.group(1).split():
+            continue
+        ev = re.search(r'\b(event\d+)\b', h.group(1))
+        if ev:
+            geraete.append(('/dev/input/' + ev.group(1), name.group(1) if name else '?'))
+    return geraete
+
+
+class Tastenwaechter(threading.Thread):
+    """Liest Tastendrücke mit (ohne sie StockTV wegzunehmen) und meldet sie per Rückruf."""
+    def __init__(self, bei_taste):
+        super().__init__(daemon=True)
+        self.bei_taste = bei_taste
+        self.offen = {}
+
+    def _geraete_pruefen(self):
+        for pfad, name in tastaturen():
+            if pfad in self.offen:
+                continue
+            try:
+                self.offen[pfad] = open(pfad, 'rb', buffering=0)
+                log('Tastatur erkannt:', name, pfad)
+            except PermissionError:
+                log('Keine Berechtigung für', pfad, '– Benutzer in Gruppe „input“ aufnehmen:',
+                    'sudo usermod -aG input $USER (danach neu starten)')
+                self.offen[pfad] = None
+            except OSError:
+                pass
+
+    def run(self):
+        naechste_suche = 0
+        while True:
+            if time.monotonic() >= naechste_suche:      # Ziffernblock später eingesteckt?
+                self._geraete_pruefen()
+                naechste_suche = time.monotonic() + 30
+            dateien = [f for f in self.offen.values() if f]
+            if not dateien:
+                time.sleep(5)
+                continue
+            try:
+                bereit, _, _ = select.select(dateien, [], [], 5)
+            except (OSError, ValueError):
+                bereit = []
+            for f in bereit:
+                try:
+                    daten = f.read(EVENT_LEN * 64)
+                except OSError:                          # Gerät abgezogen
+                    for k, v in list(self.offen.items()):
+                        if v is f:
+                            del self.offen[k]
+                    continue
+                for i in range(0, len(daten) - EVENT_LEN + 1, EVENT_LEN):
+                    _, _, typ, code, wert = struct.unpack(EVENT_FMT, daten[i:i + EVENT_LEN])
+                    if typ == EV_KEY and wert in (1, 2):    # gedrückt / gehalten
+                        self.bei_taste(code)
 
 
 def chromium():
@@ -132,37 +238,74 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('--bahn', type=int, choices=[1, 2, 3, 4])
     ap.add_argument('--test', action='store_true', help='nur Status anzeigen, kein Fenster öffnen')
+    ap.add_argument('--tasten', action='store_true', help='Tastatur-Test: zeigt jeden Tastendruck')
     args = ap.parse_args()
+    if args.tasten:
+        print('Gefundene Tastaturen:', tastaturen() or 'keine')
+        print('Tasten drücken (Strg+C beendet) …')
+        Tastenwaechter(lambda c: print(time.strftime('%H:%M:%S'), 'Taste, Code', c, flush=True)).run()
+        return
     bahn = args.bahn or bahn_aus_name()
     if not bahn:
         raise SystemExit('Bahn unbekannt: --bahn 1..4 angeben (Gerätename enthält kein stocktv1..4).')
 
     if args.test:
-        aktiv, bahnen = status_lesen()
+        aktiv, bahnen, taste, pmin = status_lesen()
         soll = aktiv and bahn in bahnen
         print(f'Bahn {bahn}: Werbung ist {"EIN" if aktiv else "AUS"}, Bahnen {bahnen or "-"} '
               f'-> hier {"Werbung anzeigen" if soll else "StockTV anzeigen"}')
+        print(f'Pause bei Tastendruck: {"EIN, " + str(pmin) + " Minuten" if taste else "AUS"}; '
+              f'Tastaturen: {tastaturen() or "keine gefunden"}')
         print('Test: kein Fenster geöffnet')
         return
 
     fenster = Werbefenster(bahn)
     signal.signal(signal.SIGTERM, lambda *_: (fenster.schliessen(), sys.exit(0)))
     log(f'Werbe-Dienst gestartet für Bahn {bahn}')
+
+    zustand = {'taste': False, 'pmin': 3, 'letzte': 0.0}
+    wecken = threading.Event()
+
+    def bei_taste(_code):
+        zustand['letzte'] = time.monotonic()
+        if zustand['taste'] and fenster.offen():
+            wecken.set()                    # sofort schließen, nicht erst bei der nächsten Abfrage
+
+    Tastenwaechter(bei_taste).start()
     time.sleep(20)                     # StockTV zuerst starten lassen
     letzter_kontakt = time.monotonic()
+    werbung_an = False
+    gemeldet = None                    # zuletzt gemeldete Pause (Monotonic-Zeit) oder None
+    naechste_abfrage = 0.0
     while True:
-        try:
-            aktiv, bahnen = status_lesen()
-            letzter_kontakt = time.monotonic()
-            soll = aktiv and bahn in bahnen
-        except Exception as exc:     # Netzwerk weg o. Ä.
-            log('Firebase nicht erreichbar:', exc)
-            soll = fenster.offen() and time.monotonic() - letzter_kontakt < AUSFALL_S
+        jetzt = time.monotonic()
+        if jetzt >= naechste_abfrage:
+            try:
+                aktiv, bahnen, zustand['taste'], zustand['pmin'] = status_lesen()
+                letzter_kontakt = jetzt
+                werbung_an = aktiv and bahn in bahnen
+            except Exception as exc:     # Netzwerk weg o. Ä.
+                log('Firebase nicht erreichbar:', exc)
+                werbung_an = werbung_an and jetzt - letzter_kontakt < AUSFALL_S
+            naechste_abfrage = jetzt + ABFRAGE_S
+        pausiert = (werbung_an and zustand['taste']
+                    and jetzt - zustand['letzte'] < zustand['pmin'] * 60)
+        soll = werbung_an and not pausiert
         if soll and not fenster.offen():
-            fenster.oeffnen()
+            fenster.oeffnen()          # die Werbeseite meldet sich selbst (pause entfällt)
+            gemeldet = None
         elif not soll and fenster.offen():
+            if pausiert:
+                log(f'Taste gedrückt – Werbung pausiert ({zustand["pmin"]} min ohne Eingabe)')
             fenster.schliessen()
-        time.sleep(ABFRAGE_S)
+        if pausiert and (gemeldet is None or jetzt - gemeldet > 60):
+            pause_melden(bahn, True)   # Durchlauf überspringt diese Bahn, Steuerung zeigt „pausiert“
+            gemeldet = jetzt
+        if not pausiert:
+            gemeldet = None
+        bis_pause_ende = zustand['pmin'] * 60 - (jetzt - zustand['letzte']) if pausiert else ABFRAGE_S
+        wecken.wait(max(0.5, min(naechste_abfrage - time.monotonic(), bis_pause_ende, ABFRAGE_S)))
+        wecken.clear()
 
 
 if __name__ == '__main__':
