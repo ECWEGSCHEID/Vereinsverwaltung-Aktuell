@@ -448,7 +448,7 @@ def verbuchen(z, m, jetzt):
 
 
 VERBRAUCHER_STROM_AB_W = 2   # darunter: Gerät zieht gar keinen Strom (aus / Stecker lose)
-LUEFTUNG_AB_W = 5            # ab hier läuft die Lüftung
+LUEFTUNG_AB_W = 20           # ab hier läuft die Lüftung (V3.1.295: Standby der Lüftung Anbau ~8 W, Theke ~4 W, Betrieb Theke ~67 W)
 KOMPRESSOR_AB_W = 25         # ab hier läuft der Kompressor (Anzeige, Elektronik und Licht liegen darunter)
 
 
