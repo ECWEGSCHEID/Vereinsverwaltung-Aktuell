@@ -196,6 +196,36 @@ def anzeige_url():
     return ANZEIGE_URL
 
 
+def profil_aufraeumen():
+    """V3.1.295: Reste eines beendeten Werbefensters entfernen. Laufen noch Chromium-Prozesse mit dem
+    Werbe-Profil oder liegt die Profilsperre noch da, übergibt ein neu gestartetes Chromium nur an die
+    alte Sitzung – das Fenster bleibt dann weiß und das Video startet nicht (Werbung nach Tasten-Pause)."""
+    muster = f'--user-data-dir={PROFIL}'
+    for sig in ('TERM', 'KILL'):
+        if subprocess.run(['pgrep', '-f', muster], capture_output=True).returncode != 0:
+            break
+        subprocess.run(['pkill', f'-{sig}', '-f', muster], capture_output=True)
+        for _ in range(20):
+            if subprocess.run(['pgrep', '-f', muster], capture_output=True).returncode != 0:
+                break
+            time.sleep(0.25)
+    for name in ('SingletonLock', 'SingletonSocket', 'SingletonCookie'):
+        try:
+            os.remove(os.path.join(PROFIL, name))
+        except OSError:
+            pass
+    # Nach dem Beenden gilt die Sitzung als abgestürzt: als sauber beendet markieren (kein Wiederherstellen)
+    pfad = os.path.join(PROFIL, 'Default', 'Preferences')
+    try:
+        with open(pfad, encoding='utf-8') as f:
+            pref = json.load(f)
+        pref.setdefault('profile', {}).update(exit_type='Normal', exited_cleanly=True)
+        with open(pfad, 'w', encoding='utf-8') as f:
+            json.dump(pref, f)
+    except (OSError, ValueError):
+        pass
+
+
 class Werbefenster:
     def __init__(self, bahn):
         self.bahn = bahn
@@ -208,6 +238,7 @@ class Werbefenster:
         if self.offen():
             return
         os.makedirs(PROFIL, exist_ok=True)
+        profil_aufraeumen()
         url = f'{anzeige_url()}?bahn={self.bahn}&t={int(time.time())}'
         cmd = [chromium(), '--kiosk', '--start-fullscreen', f'--app={url}',
                f'--user-data-dir={PROFIL}',            # eigenes Profil: StockTV bleibt unberührt
@@ -232,6 +263,7 @@ class Werbefenster:
             except ProcessLookupError:
                 pass
         self.proc = None
+        profil_aufraeumen()
 
 
 def main():

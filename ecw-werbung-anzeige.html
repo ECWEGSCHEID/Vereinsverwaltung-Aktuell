@@ -60,7 +60,11 @@ function naechstes(){
   if(!l.length){zeigen(null);weiter(5000);return;}
   index=(index+1)%l.length;
   const m=l[index],el=zeigen(m,false);
-  if(m.typ==='video'){el.onended=()=>weiter(0);weiter(Math.max(10,Number(m.maxDauer)||300)*1000);}
+  if(m.typ==='video'){el.onended=()=>weiter(0);weiter(Math.max(10,Number(m.maxDauer)||300)*1000);
+   // V3.1.295: Startet das Video nicht innerhalb von 12 s (z. B. nach dem Wiederöffnen), erneut versuchen, dann weiter
+   let versuch=0;const pruef=()=>{if(aktuellId!==m.id||!el.isConnected)return;if(!el.paused&&el.currentTime>0)return;
+    if(++versuch>2){weiter(0);return;}try{el.load();el.play().catch(()=>{});}catch(e){}setTimeout(pruef,12000);};
+   el.play?.().catch(()=>{});setTimeout(pruef,12000);}
   else weiter(Math.max(2,Number(m.dauer)||10)*1000);
   el.onerror=()=>weiter(500);
 }
