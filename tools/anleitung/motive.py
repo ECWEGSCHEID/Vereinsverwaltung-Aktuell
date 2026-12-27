@@ -68,7 +68,7 @@ einfach('dokumente', lambda s: info(s, js="ecwDocsOpen('formulare')", warte=3000
 einfach('links', lambda s: info(s, js="ecwUtility.open('links')", warte=900), [('css:.utility-hex-tile', .5, .1), ('css:.ecw-partner', 0, 0), ('css:.utility-hex-tile:last-child', .5, .1), Z])
 einfach('nuetzliches', lambda s: info(s, js="ecwUtility.open()", warte=900), [(f'css:.utility-hex-tile:nth-of-type({i})', .5, .1) for i in (1, 2, 3, 4, 5, 6)])
 einfach('wlan', lambda s: nutz(s, 'W-Lan', 1500), [('css:dialog[open] svg,dialog[open] img,dialog[open] canvas', 0, 0), ('Gast-WLAN', -.1, .5), ('Beispiel1234', -.1, .5), ('Schließen', 0, 0)])
-einfach('infohalle', lambda s: nutz(s, 'INFO'), [('● HALLE GEÖFFNET', 0, .5), ('Bahn 1', .1, .5), ('Außen', .3, .5), ('Öffnungstage 2027', .2, .5), ('Heizleistung', .2, .5)])
+einfach('infohalle', lambda s: nutz(s, 'INFO'), [('● HALLE GEÖFFNET', 0, .5), ('Bahn 1', .1, .5), ('Fenster und Türen:', 0, .5), ('Außen', .3, .5), ('Öffnungstage 2027', .2, .5), ('Heizleistung', .2, .5)])
 FREI = "(()=>{for(const p in __fsStore.docs)if(/^(licht|werbung|anmelde)Freigaben\\//.test(p)){Object.assign(__fsStore.docs[p],{status:'freigegeben',name:'Max Mustermann',freigegebenAm:__fs.TS.now()})}__fsStore.subs.forEach(f=>f())})()"
 def werb(s):
     pg = nutz(s, 'Werbung', 5000); pg.evaluate(FREI); pg.wait_for_timeout(2500); return pg
@@ -173,7 +173,7 @@ def halle(*k, h=900):
         for x in k: pg.evaluate(KLICK, x); pg.wait_for_timeout(900)
         return pg
     return f
-einfach('halle', halle(), [('● HALLE GEÖFFNET', 0, .5), ('Datenstand:…', 0, .5), ('Bahn 1', .1, .5), ('Außen', .2, .5), ('Öffnungstage 2027', .1, .5), ('Heizleistung', .2, .5)])
+einfach('halle', halle(h=1300), [('● HALLE GEÖFFNET', 0, .5), ('Datenstand:…', 0, .5), ('Bahn 1', .1, .5), ('Fenster und Türen', 0, .5), ('Außen', .2, .5), ('Öffnungstage 2027', .1, .5), ('Heizleistung', .2, .5)])
 einfach('halle-heizung', halle('Infrarotheizungen', h=1200), [('Übersicht', 0, 0), ('Heizleistung jetzt', -.1, .5), ('Kosten Monat', -.1, .5), ('Infrarotheizung Bahn 1…', -.1, .5), ('Schalten', .5, 0)])
 einfach('versammlungen', lambda s: verw(s, 'vs', '📋 Vorstandssitzung', warte=7000), [('🏛 Generalversammlung', 0, 0), ('📋 Vorstandssitzung', 0, 0), ('👥 Mannschaftssitzung', 0, 0), ('🛠 Arbeitseinsatz', 0, 0), ('💶 Projektkosten', 0, 0), ('🧾 Abrechnung EC Wegscheid', 0, 0), ('➕ Themensammlung', 0, 0), ('🔒 Protokoll freigeben', 1, 0)])
 einfach('wirtschaft', lambda s: verw(s, 'tw', warte=6000), [('+ Jahr', 0, 0), ('+ Turnier', 0, 0), ('Turnierübersicht', 0, 0), ('Helfer', 0, 0), ('Sponsoring', 0, 0), ('Jahresauswertung', 0, 0), ('CSV exportieren', 0, 0)])
