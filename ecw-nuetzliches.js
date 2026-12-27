@@ -81,6 +81,9 @@ function normalize(d,j){
  // V3.1.239: Begrüßungstext für den Bildschirm des Informationssystems (einmalig anlegen)
  if(j.begruessungItemAdded!==true&&!d.utilityItems.some(x=>x.u==='#ecw-begruessung'))d.utilityItems.push({t:'Begrüßungstext',u:'#ecw-begruessung'});
  d.begruessungItemAdded=true;
+ // V3.1.293: Ruhebildschirm ein-/ausschalten (einmalig anlegen, danach frei verschiebbar/löschbar)
+ if(j.ruheItemAdded!==true&&!d.utilityItems.some(x=>x.u==='#ecw-ruhebildschirm'))d.utilityItems.push({t:'Ruhebildschirm',u:'#ecw-ruhebildschirm'});
+ d.ruheItemAdded=true;
  // V3.1.283: Bedienungsanleitung (einmalig anlegen, danach frei verschiebbar/löschbar)
  if(j.anleitungItemAdded!==true&&!d.utilityItems.some(x=>x.u==='#ecw-anleitung'))d.utilityItems.push({t:'Bedienungsanleitung',u:'#ecw-anleitung'});
  d.anleitungItemAdded=true;
@@ -132,7 +135,7 @@ function renderPage(){
  visible.forEach((item,i)=>{
   const [row,column]=cellMode?shSubCellPos(item.cell%pageSize):shStaggeredPosition(i,visible.length,columns);
   const isFolder=!folder&&Array.isArray(item.sub);
-  const b=(isFolder||item.u==='#ecw-info-halle'||item.u==='#ecw-werbung'||item.u==='#ecw-begruessung'||item.u==='#ecw-anleitung')?shMakeBtn({t:item.t,u:''},-1):shMakeBtn(item,-1);
+  const b=(isFolder||item.u==='#ecw-info-halle'||item.u==='#ecw-werbung'||item.u==='#ecw-begruessung'||item.u==='#ecw-ruhebildschirm'||item.u==='#ecw-anleitung')?shMakeBtn({t:item.t,u:''},-1):shMakeBtn(item,-1);
   if(activeMenu==='useful')b.textContent=stockTvLabel(window.ecwTileLabel?.(item.t,'useful')??item.t);
   if(activeMenu==='links'&&item.partner)markPartner(b);
   b.classList.add('utility-hex-tile');
@@ -140,6 +143,7 @@ function renderPage(){
   if(isFolder){b.classList.remove('nolink');b.classList.add('hassub');b.href='#';b.onclick=e=>{e.preventDefault();folder=item;page=0;renderPage()};}
   else if(item.u==='#ecw-info-halle'){b.classList.remove('nolink');b.href='#';b.onclick=e=>{e.preventDefault();e.stopImmediatePropagation();hallInfo();};}
   else if(item.u==='#ecw-begruessung'){b.classList.remove('nolink');b.href='#';b.onclick=e=>{e.preventDefault();e.stopImmediatePropagation();begruessung();};}
+  else if(item.u==='#ecw-ruhebildschirm'){b.classList.remove('nolink');b.href='#';b.onclick=e=>{e.preventDefault();e.stopImmediatePropagation();ruhebildschirm();};}
   else if(item.u==='#ecw-anleitung'){b.classList.remove('nolink');b.href='#';b.onclick=e=>{e.preventDefault();e.stopImmediatePropagation();anleitung();};}
   else if(item.u==='#ecw-werbung'){b.classList.remove('nolink');b.href='#';b.onclick=e=>{e.preventDefault();e.stopImmediatePropagation();werbung();};}
   else b.addEventListener('click',()=>{if(!b.classList.contains('nolink')&&!b.classList.contains('app-disabled')){
@@ -162,6 +166,11 @@ function hallInfo(){let d=document.getElementById('ecwHallInfoDialog');if(!d){d=
 // V3.1.211: Werbung auf StockTV – Steuerseite im Vollbild-Dialog, Zurück-Knöpfe rechts unten
 // V3.1.239: Begrüßungstext – Eingabe im Vollbild-Dialog
 function begruessung(){let d=document.getElementById('ecwBegruessungDialog');if(!d){d=document.createElement('dialog');d.id='ecwBegruessungDialog';d.setAttribute('aria-label','Begrüßungstext');d.style.cssText='width:100vw;height:100dvh;max-width:none;max-height:none;margin:0;padding:0;background:#151515;color:white;border:0';document.body.append(d);}d.innerHTML='<iframe title="Begrüßungstext" src="begruessung-eingabe.html?v='+encodeURIComponent(typeof APP_RELEASE!=='undefined'?APP_RELEASE:'')+'" style="width:100%;height:100%;border:0;display:block"></iframe><div class="ecw-zb-stapel"><button type="button" class="ecw-zb" onclick="this.closest(\'dialog\').close()">Zurück</button><button type="button" class="ecw-zb" onclick="this.closest(\'dialog\').close();ecwUtility.home()">Zurück zum Startmenü</button></div>';if(!d.open)d.showModal();}
+// V3.1.293: Ruhebildschirm – Einstellungen im Vollbild-Dialog (auch am Informationssystem)
+function ruhebildschirm(){let d=document.getElementById('ecwRuheDialog');if(!d){d=document.createElement('dialog');d.id='ecwRuheDialog';d.setAttribute('aria-label','Ruhebildschirm');d.style.cssText='width:100vw;height:100dvh;max-width:none;max-height:none;margin:0;padding:0;background:#151515 url(assets/hintergrund-carbon-rot.jpg) center/cover;color:white;border:0';document.body.append(d);}
+ d.innerHTML='<div style="max-width:980px;margin:0 auto;padding:28px 24px 120px;box-sizing:border-box;font-size:20px"><h2 style="font-size:34px;margin:0 0 12px;text-shadow:0 2px 4px #000a">Ruhebildschirm</h2><div id="ecwRuheEinst" class="ecw-ruhe-einst"></div></div><div class="ecw-zb-stapel"><button type="button" class="ecw-zb" onclick="this.closest(\'dialog\').close()">Zurück</button><button type="button" class="ecw-zb" onclick="this.closest(\'dialog\').close();ecwUtility.home()">Zurück zum Startmenü</button></div>';
+ if(window.ECWRuhebildschirm)ECWRuhebildschirm.admin(d.querySelector('#ecwRuheEinst'));else d.querySelector('#ecwRuheEinst').textContent='Ruhebildschirm ist nicht geladen.';
+ if(!d.open)d.showModal();}
 // V3.1.283: Bedienungsanleitung im Vollbild-Dialog
 function anleitung(){let d=document.getElementById('ecwAnleitungDialog');if(!d){d=document.createElement('dialog');d.id='ecwAnleitungDialog';d.setAttribute('aria-label','Bedienungsanleitung');d.style.cssText='width:100vw;height:100dvh;max-width:none;max-height:none;margin:0;padding:0;background:#151515;color:white;border:0';document.body.append(d);}d.innerHTML='<iframe title="Bedienungsanleitung" src="anleitung.html?eingebettet=1&amp;v='+encodeURIComponent(typeof APP_RELEASE!=='undefined'?APP_RELEASE:'')+'" style="width:100%;height:100%;border:0;display:block"></iframe><div class="ecw-zb-stapel"><button type="button" class="ecw-zb" onclick="this.closest(\'dialog\').close()">Zurück</button><button type="button" class="ecw-zb" onclick="this.closest(\'dialog\').close();ecwUtility.home()">Zurück zum Startmenü</button></div>';if(!d.open)d.showModal();}
 function werbung(){let d=document.getElementById('ecwWerbungDialog');if(!d){d=document.createElement('dialog');d.id='ecwWerbungDialog';d.setAttribute('aria-label','Werbung auf StockTV');d.style.cssText='width:100vw;height:100dvh;max-width:none;max-height:none;margin:0;padding:0;background:#151515;color:white;border:0';document.body.append(d);}d.innerHTML='<iframe title="Werbung auf StockTV" src="ecw-werbung.html?v=3.1.221" style="width:100%;height:100%;border:0;display:block"></iframe><div class="ecw-zb-stapel"><button type="button" class="ecw-zb" onclick="this.closest(\'dialog\').close()">Zurück</button><button type="button" class="ecw-zb" onclick="this.closest(\'dialog\').close();ecwUtility.home()">Zurück zum Startmenü</button></div>';if(!d.open)d.showModal();}

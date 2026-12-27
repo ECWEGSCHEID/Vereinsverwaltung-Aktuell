@@ -5,9 +5,9 @@
    eine Tabelle (pro Durchlauf die nächste: Duo Cup, Solo Pyramide, Ziel-JM, Vereinsmeisterschaft,
    Vereinsrangliste), Geburtstage der nächsten 7 Tage und Vereinsnachrichten.
    Antippen irgendwo → Startseite. Ist die Begrüßung eingeschaltet, hat sie Vorrang.
-   Einstellungen: Verwaltung › Startseite verwalten › Ruhebildschirm, gespeichert in appSettings/ruhebildschirm
+   Einstellungen: Nützliches › Ruhebildschirm (auch am Informationssystem) und Verwaltung › Startseite verwalten › Ruhebildschirm, gespeichert in appSettings/ruhebildschirm
    {an, minuten, sekunden, seiten:{termine,ergebnisse,tabelle,geburtstage,nachrichten}, tabellen:{duo,pyramide,jm,vm,rangliste}}
-   (gleiche Firebase-Regel wie appSettings/autoStartseite, keine neue Regel nötig). Liest nur. */
+   (eigener Regelblock ab V3.1.293, damit auch das Konto Informationssystem speichern darf). Liest nur. */
 (function(){
   'use strict';
   const DOC = ['appSettings', 'ruhebildschirm'];
@@ -288,7 +288,8 @@
   function verbergen() {
     clearInterval(uhr); clearInterval(wechsel); uhr = wechsel = null;
     if (el) { el.remove(); el = null; }
-    vorschau = false;
+    const warVorschau = vorschau; vorschau = false;
+    if (warVorschau) return;
     try { if (typeof showView === 'function' && document.getElementById('startseite') && !document.getElementById('startseite').classList.contains('active')) showView('startseite'); } catch (e) {}
   }
 
@@ -325,6 +326,7 @@
   function admin(ziel) {
     adminBox = ziel; if (!ziel) return;
     const haken = (gruppe, k, t, an) => '<label style="display:flex;gap:8px;align-items:center;margin:4px 0"><input type="checkbox" data-rb="' + gruppe + ':' + k + '"' + (an ? ' checked' : '') + '> ' + esc(t) + '</label>';
+    if (!document.getElementById('ecwRuheEinstCss')) { const c = document.createElement('style'); c.id = 'ecwRuheEinstCss'; c.textContent = '.ecw-ruhe-einst .card{background:rgba(20,20,24,.82);border:1px solid rgba(220,224,230,.6);border-radius:12px;color:#fff}.ecw-ruhe-einst .muted{color:#e6d6d8}.ecw-ruhe-einst input[type=checkbox]{width:24px;height:24px}.ecw-ruhe-einst input[type=number]{font-size:20px;padding:6px 8px;border-radius:8px;border:1px solid #888;background:#1b1c20;color:#fff}.ecw-ruhe-einst button{font-size:20px;padding:12px 18px;border-radius:10px}.ecw-ruhe-einst .row{display:flex;flex-wrap:wrap;align-items:center}'; document.head.appendChild(c); }
     ziel.innerHTML = '<p class="muted">Wird die Startseite am Informationssystem eine bestimmte Zeit nicht bedient, erscheint im Vollbild oben „Halle jetzt“ (Uhr und Temperaturen) und darunter abwechselnd die angehakten Seiten. Pro Durchlauf wird eine Tabelle gezeigt, beim nächsten Durchlauf die nächste. Antippen bringt die Startseite zurück. Ist die Begrüßung eingeschaltet, hat sie Vorrang.</p>' +
       '<div class="card" style="padding:12px;margin:10px 0">' + haken('x', 'an', 'Ruhebildschirm einschalten', cfg.an === true) +
       '<label style="display:flex;gap:8px;align-items:center;margin:8px 0">Start nach <input type="number" min="1" max="60" step="1" data-rb-zahl="minuten" value="' + minuten() + '" style="width:80px"> Minuten ohne Bedienung</label>' +
@@ -333,7 +335,7 @@
       '<div class="card" style="padding:12px;min-width:260px"><b>Tabellen (abwechselnd)</b>' + TABELLEN.map(([k, t]) => haken('tabellen', k, t, tabelleAn(k))).join('') + '</div></div>' +
       '<div class="row" style="gap:8px;margin-top:12px"><button type="button" class="primary" data-rb-speichern>Ruhebildschirm speichern</button><button type="button" data-rb-vorschau>Vorschau anzeigen</button><span class="muted" data-rb-status></span></div>';
     ziel.querySelector('[data-rb-speichern]').onclick = speichern;
-    ziel.querySelector('[data-rb-vorschau]').onclick = () => { verbergen(); setTimeout(() => zeigen(true), 50); };
+    ziel.querySelector('[data-rb-vorschau]').onclick = () => { try { ziel.closest('dialog')?.close(); } catch (e) {} verbergen(); setTimeout(() => zeigen(true), 50); };
   }
   async function speichern() {
     const z = adminBox, st = z.querySelector('[data-rb-status]'), neu = {seiten: {}, tabellen: {}};
