@@ -273,7 +273,7 @@ main:has(#menu:not([hidden])){
 #invitation-prev{margin:0 0 10px;background:#302529;border-color:#6f626b}
 [hidden]{display:none!important}
 </style>
-<script src="ecw-site-base.js?v=3.1.300.271226"></script>
+<script src="ecw-site-base.js?v=3.1.301.271226"></script>
 <script src="ecw-cup-results.js?v=20261121-meine"></script>
 <script src="js/ecw-meine-ergebnisse.js?v=18-antippen"></script>
 <script src="js/ecw-mein-ueberblick.js?v=9-pyramide-damen"></script>
@@ -1341,13 +1341,14 @@ async function loadHallStatus(signal) {
   const tvOn = [1, 2, 3, 4].filter(n => tv[n] === 'on');
   document.getElementById('hall-tv-detail').textContent = tvOn.length ? 'StockTV an: Bahn ' + tvOn.join(', ')
     : [1, 2, 3, 4].every(n => tv[n] === 'off') ? 'StockTV: alle aus' : 'StockTV: kein aktueller Status';
+  return lit.length > 0 || heating.length > 0 || tvOn.length > 0;   // geöffnet wie in der Statistik
 }
 
 // V3.1.236: Öffnungstage der Halle (statistik/oeffnung-JJJJ vom ECWDRUCKSERVER, ecw_oeffnung.py).
 // Geöffnet = Bahnlicht an, StockTV an oder Infrarotheizung heizt; ein Tag zählt ab 15 Minuten.
-// Gezählt wird ab 01.01.2027; „Heute“ zeigt nur, seit wann die Halle heute geöffnet ist.
+// Gezählt wird ab 01.01.2027; „Heute“ zeigt „seit …“, solange geöffnet ist, danach die Dauer (V3.1.301).
 const HALL_COUNT_START = 2027;
-async function loadOpeningDays(signal) {
+async function loadOpeningDays(signal, openPromise) {
   const set = (id, value) => { document.getElementById(id).textContent = value; };
   const status = document.getElementById('hall-open-status');
   const parts = Object.fromEntries(new Intl.DateTimeFormat('en-CA', {timeZone: 'Europe/Berlin', year: 'numeric', month: '2-digit', day: '2-digit'}).formatToParts(new Date()).map(p => [p.type, p.value]));
@@ -1370,7 +1371,7 @@ async function loadOpeningDays(signal) {
     };
     const days = fields => Object.entries(fields?.tage?.mapValue?.fields || {}).map(([key, value]) => {
       const f = value?.mapValue?.fields || {};
-      return {key, m: restNumber(f.m) || 0, von: f.von?.stringValue || ''};
+      return {key, m: restNumber(f.m) || 0, von: f.von?.stringValue || '', bis: f.bis?.stringValue || ''};
     });
     // „Heute“ immer aus dem laufenden Jahr, Summen erst ab dem Zählbeginn.
     const [currentFields, yearFields] = await Promise.all([read(currentYear), year === currentYear ? null : Promise.resolve({})]);
@@ -1385,8 +1386,10 @@ async function loadOpeningDays(signal) {
     set('hall-open-hours', duration(minutes));
     set('hall-open-month', 'Monat: ' + duration(monthMinutes));
     const today = days(currentFields).find(d => d.key === todayKey);
-    set('hall-open-today', today?.von ? 'seit ' + today.von : '–');
-    set('hall-open-today-dur', today?.von ? '\u00a0' : 'noch nicht geöffnet');
+    const openNow = await openPromise;
+    if (signal.aborted) return;
+    set('hall-open-today', !today?.von ? '–' : openNow ? 'seit ' + today.von : duration(today.m));
+    set('hall-open-today-dur', !today?.von ? 'noch nicht geöffnet' : openNow ? 'geöffnet' : today.bis ? today.von + '–' + today.bis : '\u00a0');
     status.textContent = (year > currentYear ? 'Die Zählung beginnt am 01.01.' + year + '. ' : '')
       + 'Geöffnet = Bahnlicht, StockTV oder Heizung an; ein Tag zählt ab ' + threshold + ' Minuten.';
   } catch {
@@ -1395,8 +1398,7 @@ async function loadOpeningDays(signal) {
 }
 
 async function loadTemperatures(signal) {
-  void loadHallStatus(signal);
-  void loadOpeningDays(signal);
+  void loadOpeningDays(signal, loadHallStatus(signal).catch(() => false));
   temperatureStatus.textContent = 'Temperaturen werden geladen …';
   for (const field of temperatureFields) {
     document.getElementById(field).textContent = '–';
