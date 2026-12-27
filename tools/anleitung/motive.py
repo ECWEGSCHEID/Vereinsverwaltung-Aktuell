@@ -29,7 +29,12 @@ def einfach(name, pg_fn, nr):
 def _(st):
     pg = st.seite('none'); pg.goto('https://ecwegscheid.github.io/Vereinsverwaltung-Aktuell/index.html?ziel=startseite'); pg.wait_for_timeout(4000)
     st.speichern('anmelden', st.foto(pg, 'anmelden', [('css:#firebaseLoginEmail', 0, .5), ('css:#firebaseLoginPassword', 0, .5), ('Anmelden', 0, .5), ('Abbrechen…', 1, .5), ('Kennwort vergessen?', 0, .5)]))
-einfach('startseite', lambda s: info(s, warte=1500), [('css:#shGrid .shbtn', .5, .12), ('css:#shGrid .hassub', .5, .12), ('css:.ecw-ribbon-news', .03, .5), ('css:.ecw-temp-cell', .08, -.35), ('css:#ecwRibbonClock', .12, -.35), ('css:#shUserLogin', .1, -.35), ('css:#appVersion', 1.05, .6), ('css:#ecwHomeLogin', 1.05, .6), ('css:#ecwBegruessungMenu>button', 1.05, .5)])
+einfach('startseite', lambda s: info(s, warte=1500), [('css:#shGrid .shbtn', .5, .12), ('css:#shGrid .hassub', .5, .12), ('css:.ecw-ribbon-news', .03, .5), ('css:.ecw-temp-cell', .08, -.35), ('css:#ecwRibbonClock', .12, -.35), ('css:#shUserLogin', .1, -.35), ('css:#appVersion', 1.05, .6), ('css:#ecwHomeLogin', 1.05, .6)])
+@bild('ruhebildschirm')
+def _(st):
+    pg = info(st, js="ECWRuhebildschirm._setzen({an:false,minuten:60,sekunden:600});ECWRuhebildschirm.zeigen()", warte=2500)
+    st.speichern('ruhebildschirm', st.foto(pg, 'ruhebildschirm', [('css:#ecwRuhe .rb-zeit', .5, -.2), ('css:#ecwRuhe .rb-tit', .97, .5), ('css:#ecwRuhe .rb-punkte i', 0, -1.2)]))
+    pg.evaluate("ECWRuhebildschirm.verbergen()")
 einfach('untermenue', lambda s: info(s, 'Ergebnisse Cups', warte=800), [('css:#shGrid .shbtn', .5, .12), Z])
 einfach('einladungen-monate', lambda s: info(s, js="openTournamentMonthsOverview()", warte=1200), [('css:.month-tile.has-items', .08, .15), ('css:.month-tile:not(.has-items)', .08, .15), Z])
 einfach('einladungen-monat', lambda s: info(s, js="openTournamentMonthsOverview();openTournamentMonth('2027-01')", warte=1500), [('css:#tContent img', .1, .06), ('css:#nextMonthBtn', 0, .5), ('css:#tMonthsBtn', 0, .5), E, ('Zurück zum Startmenü', 1, .5)])
@@ -61,7 +66,7 @@ einfach('fotos', lambda s: info(s, 'Fotos Verein', js="pCollection='photos'", wa
 einfach('mitgliederliste', lambda s: info(s, 'Mitgliederliste', warte=6000), [('Übersicht', 0, 0), ('Mitglieder', 0, 0), ('Mitglieder mit Spielerpässen', 0, 0), ('Geburtstagskalender', 0, 0), ('Bevorstehende Geburtstage', -.03, .5), ('Runde Geburtstage dieses Jahr', -.03, .5)])
 einfach('dokumente', lambda s: info(s, js="ecwDocsOpen('formulare')", warte=3000), [('← Alle Bereiche', 0, 0), ('Vorschau', 0, 0), ('Drucken', 0, 0), ('Über Hallendrucker drucken', 0, 0), Z])
 einfach('links', lambda s: info(s, js="ecwUtility.open('links')", warte=900), [('css:.utility-hex-tile', .5, .1), ('css:.ecw-partner', 0, 0), ('css:.utility-hex-tile:last-child', .5, .1), Z])
-einfach('nuetzliches', lambda s: info(s, js="ecwUtility.open()", warte=900), [(f'css:.utility-hex-tile:nth-of-type({i})', .5, .1) for i in (1, 2, 3, 4, 5)])
+einfach('nuetzliches', lambda s: info(s, js="ecwUtility.open()", warte=900), [(f'css:.utility-hex-tile:nth-of-type({i})', .5, .1) for i in (1, 2, 3, 4, 5, 6)])
 einfach('wlan', lambda s: nutz(s, 'W-Lan', 1500), [('css:dialog[open] svg,dialog[open] img,dialog[open] canvas', 0, 0), ('Gast-WLAN', -.1, .5), ('Beispiel1234', -.1, .5), ('Schließen', 0, 0)])
 einfach('infohalle', lambda s: nutz(s, 'INFO'), [('● HALLE GEÖFFNET', 0, .5), ('Bahn 1', .1, .5), ('Außen', .3, .5), ('Öffnungstage 2027', .2, .5), ('Heizleistung', .2, .5)])
 FREI = "(()=>{for(const p in __fsStore.docs)if(/^(licht|werbung|anmelde)Freigaben\\//.test(p)){Object.assign(__fsStore.docs[p],{status:'freigegeben',name:'Max Mustermann',freigegebenAm:__fs.TS.now()})}__fsStore.subs.forEach(f=>f())})()"
@@ -69,6 +74,7 @@ def werb(s):
     pg = nutz(s, 'Werbung', 5000); pg.evaluate(FREI); pg.wait_for_timeout(2500); return pg
 einfach('werbung', werb, [('🔒 Sperren', 1, .5), ('Werbung ist EIN…', -.1, .5), ('Bahn 1…', 0, 0), ('Alle Bahnen', 0, 0), ('Keine Bahn', 1, 0), ('Jede Bahn einzeln', -.05, .5), ('Durchlauf über die Bahnen', -.05, .5)])
 einfach('begruessung', lambda s: nutz(s, 'Begrüßung'), [('– neue Begrüßung –', 0, .5), ('css:input', 0, .5), ('Begrüßung EIN', 0, 0), ('Begrüßung AUS', 1, 0), ('Als Vorlage speichern', 0, 0), ('Bei Berührung Startseite zeigen', 0, 0), ('css:#pauseMin', 0, .5)])
+einfach('ruhe-einst', lambda s: nutz(s, 'Ruhebildschirm', 1500), [('Ruhebildschirm einschalten', 0, .5), ('css:[data-rb-zahl=minuten]', 1.08, .5), ('css:[data-rb-zahl=sekunden]', 1.08, .5), ('css:#ecwRuheEinst .row .card:nth-child(1) b', 0, .5), ('css:#ecwRuheEinst .row .card:nth-child(2) b', 0, .5), ('Ruhebildschirm speichern', 0, 0), ('Vorschau anzeigen', 1, 0)])
 def licht(s):
     pg = extern(s, 'ecw-lichtsteuerung.html', 6000, 'Lichtsteuerung'); pg.evaluate(FREI); pg.wait_for_timeout(2500)
     pg.evaluate("(()=>{for(const p in __fsStore.docs){const m=p.match(/^lichtWhiteboardAuftraege\\/(.+)/);if(m)__fsStore.docs['lichtWhiteboardAntworten/'+m[1]]={status:'ausgefuehrt',detail:'',erledigt:__fs.TS.now()}}__fsStore.subs.forEach(f=>f())})()"); pg.wait_for_timeout(2500); return pg
@@ -133,7 +139,7 @@ einfach('verwaltung', lambda s: verw(s, 't'), [('Startseite verwalten', -.05, .5
 einfach('startseite-verwalten', lambda s: verw(s, 'sh', h=1100, js="document.getElementById('adminMain').scrollTop=0"), [('css:#adminMain input[type=text]', 0, .5), ('🖼 Hintergrundbild ändern', 0, 0), ('Reihen:', -.2, .5), ('Kachelgröße:', -.1, .5), ('💾 Startseite speichern', 0, 0)])
 def shd(s):
     pg = verw(s, 'sh', h=1100); pg.evaluate("document.querySelectorAll('#adminMain details').forEach(d=>d.open=false)"); pg.wait_for_timeout(500); return pg
-einfach('startseite-bereiche', shd, [('css:#adminMain details summary', .98, .5)] + [(f'css:#{i} summary', .98, .5) for i in ( 'shdSubLayout', 'shdButtons', 'shdAuto', 'shdUtility', 'shdExternal', 'shdLinks', 'shdExtOpen', 'shdMore')])
+einfach('startseite-bereiche', shd, [('css:#adminMain details summary', .98, .5)] + [(f'css:#{i} summary', .98, .5) for i in ( 'shdSubLayout', 'shdButtons', 'shdAuto', 'shdRuhe', 'shdUtility', 'shdExternal', 'shdLinks', 'shdExtOpen', 'shdMore')])
 def tpneu(s):
     pg = verw(s, 'tp'); pg.evaluate("tpAdminSubSection('plan');tpCancelEdit&&tpCancelEdit()"); pg.fill('#tpName', 'Winterturnier SV Beispieldorf'); pg.evaluate("tpWizNext(1)"); pg.fill('#tpDate', '2027-01-16'); pg.select_option('#tpTime', '09:00'); pg.evaluate("tpWizNext(2)")
     pg.select_option('#tpType', 'Turnier'); pg.wait_for_timeout(300); pg.select_option('#tpContestClass', 'Herren'); pg.wait_for_timeout(500); return pg

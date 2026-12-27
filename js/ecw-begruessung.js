@@ -124,7 +124,8 @@
   }
   function menuAktualisieren() {
     const start = document.getElementById('startseite')?.classList.contains('active');
-    if (!anzeigeGeraet() || !stand || !start) { if (menu) menu.hidden = true; return; }
+    // V3.1.291: Knopf nur, wenn die Begrüßung unter Nützliches › Begrüßungstext auf EIN steht
+    if (!anzeigeGeraet() || !stand || !stand.aktiv || !start) { if (menu) { menu.hidden = true; menu.querySelector('[data-panel]').hidden = true; } return; }
     const m = menuBauen(); m.hidden = false;
     const p = pause();
     if (document.activeElement !== m.querySelector('[data-minuten]')) m.querySelector('[data-minuten]').value = p.minuten;
@@ -163,5 +164,5 @@
 
   setInterval(pruefen, 5000);
   setTimeout(pruefen, 1500);
-  window.ECWBegruessung = {pruefen, beenden: () => speichern({aktiv: false})};
+  window.ECWBegruessung = {pruefen, beenden: () => speichern({aktiv: false}), aktiv: () => !!stand?.aktiv};
 })();
