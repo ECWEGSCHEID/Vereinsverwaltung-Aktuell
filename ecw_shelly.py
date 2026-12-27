@@ -57,6 +57,8 @@ sys.path.insert(0, '/home/administrator')
 
 KONFIG = os.path.expanduser('~/.ecw-shelly.json')
 ZUSTAND = os.path.expanduser('~/.ecw_shelly_zustand.json')
+PLUG_MAX_W = 3700           # Shelly Plug M Gen3: höchstens 16 A · 230 V – mehr Verbrauch ist ein Zählerfehler
+ZAEHLER_NEUSTART_WH = 1000  # kleiner als das und unter halbem Altstand: Zähler wurde wirklich zurückgesetzt
 
 # Standard-Belegung: Schlüssel in Firebase -> Name in der Shelly-App, Bahn in der Übersicht
 STANDARD = {
@@ -422,11 +424,23 @@ def verbuchen(z, m, jetzt):
     zaehler = m.get('zaehlerWh')
     if zaehler is not None:
         letzter = z.get('letzterZaehlerWh')
-        if isinstance(letzter, (int, float)):
-            delta = zaehler - letzter if zaehler >= letzter else zaehler  # Zähler neu gestartet
-        else:
+        if not isinstance(letzter, (int, float)):
             delta = 0.0  # erste Messung: nur Startwert merken
+        elif zaehler >= letzter:
+            delta = zaehler - letzter
+        elif zaehler < ZAEHLER_NEUSTART_WH and zaehler < letzter / 2:
+            delta = zaehler  # Zähler wirklich auf 0 zurückgesetzt (z. B. Werksreset)
+        else:
+            delta = 0.0  # Zähler etwas kleiner (z. B. Firmware-Update): kein Verbrauch, nur neuen Stand merken
+        # V3.1.298: Plausibilität – mehr als die Höchstleistung des Plugs seit der letzten Zählung ist unmöglich
+        seit = jetzt - float(z.get('zaehlerZeit') or (jetzt - 3600))
+        moeglich = PLUG_MAX_W * max(seit, 60) / 3600 + 5
+        if delta > moeglich:
+            print(f"⚠ Zählersprung verworfen ({m.get('name') or ''}): {delta:.0f} Wh in {seit / 60:.0f} Min., möglich {moeglich:.0f} Wh",
+                  file=sys.stderr)
+            delta = 0.0
         delta = max(0.0, delta)
+        z['zaehlerZeit'] = jetzt
         for k in ('heuteWh', 'monatWh', 'jahrWh'):
             z[k] = float(z.get(k) or 0) + delta
         verlauf[monat] = float(verlauf.get(monat) or 0) + delta
@@ -695,6 +709,35 @@ def lauf_publish(args):
     print('Shelly-Status in Firebase aktualisiert')
 
 
+def abziehen(angaben):
+    """Falsch gezählten Verbrauch herausrechnen, z. B. nach einem Zählersprung: --abziehen kuehl1=11000"""
+    zustand = json_laden(ZUSTAND, {})
+    json_speichern(ZUSTAND + '.alt', zustand)
+    geraete = zustand.get('geraete', {})
+    for a in angaben:
+        key, _, wert = a.partition('=')
+        z = geraete.get(key)
+        try:
+            wh = float(wert.replace(',', '.'))
+        except ValueError:
+            wh = -1
+        if z is None or wh <= 0:
+            print(f'Übersprungen: {a} (Gerät unbekannt oder Wert ungültig; bekannt: {", ".join(sorted(geraete))})')
+            continue
+        vorher = {k: round(float(z.get(k) or 0)) for k in ('heuteWh', 'monatWh', 'jahrWh')}
+        if float(z.get('heuteWh') or 0) >= wh:
+            z['heuteWh'] = float(z['heuteWh']) - wh
+        for k in ('monatWh', 'jahrWh'):
+            z[k] = max(0.0, float(z.get(k) or 0) - wh)
+        v = z.get('verlauf') or {}
+        if z.get('monat') in v:
+            v[z['monat']] = max(0.0, float(v[z['monat']]) - wh)
+        nachher = {k: round(float(z.get(k) or 0)) for k in ('heuteWh', 'monatWh', 'jahrWh')}
+        print(f'{key}: {wh:.0f} Wh abgezogen · vorher {vorher} · jetzt {nachher}')
+    json_speichern(ZUSTAND, zustand)
+    print('Gespeichert. Vorherige Fassung in', ZUSTAND + '.alt')
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     mode = ap.add_mutually_exclusive_group(required=True)
@@ -705,6 +748,7 @@ def main():
     mode.add_argument('--publish', action='store_true')
     mode.add_argument('--fenster', action='store_true', help='nur Fenster-/Türsensoren anzeigen')
     mode.add_argument('--fenster-anlernen', nargs=2, metavar=('MAC', 'NAME'))
+    mode.add_argument('--abziehen', nargs='+', metavar='GERÄT=WH', help='falsch gezählten Verbrauch abziehen (Monat, Jahr, Verlauf; heute, falls dort enthalten)')
     ap.add_argument('--gateway', default='', help='Plug für --fenster-anlernen (Schlüssel oder Name)')
     ap.add_argument('--befehle', action='store_true', help='offene Schaltbefehle ausführen (nur mit --publish)')
     ap.add_argument('--netz', help='Netz für --scan/--einrichten, z. B. 192.168.178.0/24 (Standard: eigenes Netz)')
@@ -723,6 +767,9 @@ def main():
         return
     if args.publish:
         lauf_publish(args)
+        return
+    if args.abziehen:
+        abziehen(args.abziehen)
         return
     if args.fenster_anlernen:
         fenster_anlernen(args.fenster_anlernen[0], args.fenster_anlernen[1], args.gateway)

@@ -15,7 +15,8 @@ Eine Quelle, die nicht aktuell ist (Dienst steht), zählt als „aus“.
 
 Ergebnis je Jahr in Firebase: statistik/oeffnung-JJJJ
   tage: {'MM-TT': {m: Minuten offen, von: 'HH:MM', bis: 'HH:MM',
-                   l: [Minuten Licht Bahn 1..4], t: [StockTV 1..4], h: [Heizung 1..4]}}
+                   l: [Minuten Licht Bahn 1..4], t: [StockTV 1..4], h: [Heizung 1..4],
+                   w: Minuten Whiteboard an (zählt nicht zur Öffnung)}}
   offeneTage (Tage mit mindestens 15 Minuten), stunden, updatedAt
 Lokal: ~/.ecw_oeffnung_zustand.json (wird bei jedem Lauf fortgeschrieben).
 
@@ -32,7 +33,7 @@ from datetime import datetime
 sys.path.insert(0, '/home/administrator')
 
 ZUSTAND = os.path.expanduser('~/.ecw_oeffnung_zustand.json')
-FRISCH_S = {'licht': 330, 'tv': 180, 'heizung': 420}
+FRISCH_S = {'licht': 330, 'tv': 180, 'heizung': 420, 'whiteboard': 330}
 HEIZT_AB_W = 100
 MAX_SCHRITT_S = 180          # fehlt ein Lauf, höchstens so viel Zeit anrechnen
 OFFEN_AB_MIN = 15            # ab so vielen Minuten zählt ein Tag als Öffnungstag
@@ -98,6 +99,21 @@ def lesen(token):
                 if isinstance(b, int) and 1 <= b <= 4 and g.get('online') and (g.get('leistung') or 0) >= HEIZT_AB_W:
                     bahnen[b - 1] = True
         ergebnis[quelle] = bahnen
+    # V3.1.298: Laufzeit des Whiteboards (zählt nicht zur Öffnung der Halle): Netzwerk-Ping oder Lebenszeichen des Programms
+    ergebnis['whiteboard'] = False
+    try:
+        felder = doc('technik/stockTvStatus', token).get('fields', {})
+        a = alter_s(felder)
+        anz = field(felder.get('anzeigen', {'nullValue': None})) or {}
+        if a is not None and -60 <= a <= FRISCH_S['tv'] and anz.get('whiteboard') is True:
+            ergebnis['whiteboard'] = True
+        if not ergebnis['whiteboard']:
+            f = doc('technik/whiteboardStatus', token).get('fields', {})
+            ts = (f.get('zuletztAktiv') or {}).get('timestampValue')
+            if ts and -60 <= time.time() - datetime.fromisoformat(ts.replace('Z', '+00:00')).timestamp() <= FRISCH_S['whiteboard']:
+                ergebnis['whiteboard'] = True
+    except Exception as exc:
+        hinweise.append(f'whiteboard: nicht lesbar ({type(exc).__name__})')
     return ergebnis, hinweise
 
 
@@ -124,6 +140,8 @@ def zaehlen(zustand, quellen, jetzt):
         for i, an in enumerate(quellen[q]):
             if an:
                 d[k][i] += minuten
+    if quellen.get('whiteboard'):
+        d['w'] = float(d.get('w') or 0) + minuten
     # nur aktuelles und Vorjahr lokal behalten (Firebase hat alle Jahre)
     for alt in sorted(zustand['jahre'])[:-2]:
         del zustand['jahre'][alt]
@@ -133,7 +151,7 @@ def zaehlen(zustand, quellen, jetzt):
 def jahresdokument(jahr, tage):
     rund = lambda xs: [int(round(x)) for x in xs]
     out = {tag: {'m': int(round(d['m'])), 'von': d['von'], 'bis': d['bis'],
-                 'l': rund(d['l']), 't': rund(d['t']), 'h': rund(d['h'])}
+                 'l': rund(d['l']), 't': rund(d['t']), 'h': rund(d['h']), 'w': int(round(d.get('w') or 0))}
            for tag, d in sorted(tage.items())}
     offene = sum(1 for d in out.values() if d['m'] >= OFFEN_AB_MIN)
     stunden = round(sum(d['m'] for d in out.values()) / 60, 1)
@@ -165,7 +183,8 @@ def anzeigen(quellen, hinweise):
     print('Licht   ', zeichen(quellen['licht']))
     print('StockTV ', zeichen(quellen['tv']))
     print('Heizung ', zeichen(quellen['heizung']))
-    offen = any(any(quellen[q]) for q in quellen)
+    print('Whiteboard', 'an' if quellen.get('whiteboard') else 'aus', '(zählt nicht zur Öffnung)')
+    offen = any(any(quellen[q]) for q in ('licht', 'tv', 'heizung'))
     print('Halle:', 'GEÖFFNET' if offen else 'geschlossen')
     for h in hinweise:
         print('Hinweis:', h)
