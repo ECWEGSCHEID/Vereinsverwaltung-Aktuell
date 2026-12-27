@@ -6,6 +6,16 @@ Shellys, keine Shelly-Cloud, kein Cloud-Schlüssel), zählt den Verbrauch für h
 Monat und Jahr und schreibt alles nach Firebase (technik/shellyStatus).
 Mit --befehle werden freigegebene Schaltbefehle aus shellyBefehle ausgeführt.
 
+Seit V3.1.295 liest der Dienst zusätzlich die Bluetooth-Fenster-/Türsensoren
+(Shelly BLU Door/Window, auch „Mini ZB“), die in der Shelly-App einem der Plugs
+als Bluetooth-Gateway zugeordnet sind. Es muss nichts eingetragen werden: alle
+Plugs werden nach angelernten BLU-Sensoren gefragt (Feld „fenster“ in
+technik/shellyStatus: zu / gekippt / offen, Kippwinkel, Batterie).
+  --fenster            nur die Fenster-/Türsensoren anzeigen (keine Änderung)
+  --fenster-anlernen 60:d1:d8:c0:d7:a6 "Fenster Vereinslokal 2" --gateway "Kühlschrank 1"
+                       Sensor direkt auf einem Plug als Gateway eintragen, falls die
+                       Shelly-App das nicht erledigt (MAC: App › Sensor › Geräteinformationen)
+
   --scan               Shellys im Hallennetz suchen und anzeigen (keine Änderung)
   --einrichten         Shellys suchen und nach ihrem Namen in der Shelly-App
                        („Infrarotheizung Bahn 1“ … „… Bahn 4“) in ~/.ecw-shelly.json
@@ -71,6 +81,12 @@ MAX_BEFEHLE = 10
 RUHIG_MELDEN_S = 300       # alle Plugs aus/offline und nichts geändert: höchstens alle 5 Minuten melden
 VERLAUF_MONATE = 24
 HTTP_TIMEOUT = 3
+# BTHome-Objekte der BLU-Sensoren (https://bthome.io/format/)
+BTHOME_FENSTER = 0x2D      # Fenster/Tür: True = offen
+BTHOME_DREHUNG = 0x3F      # Neigung in Grad (Kippstellung)
+BTHOME_BATTERIE = 0x01     # Batterie in %
+GEKIPPT_AB_GRAD = 3        # offen und mindestens so weit geneigt -> „gekippt“
+FENSTER_ALT_S = 26 * 3600  # länger keine Meldung -> „keine Meldung“ (Sensor meldet sonst etwa stündlich)
 
 
 # ---------- Hilfen ----------
@@ -164,6 +180,113 @@ def schalten(eintrag, an):
     time.sleep(1.5)
     st = rpc(eintrag['ip'], 'Switch.GetStatus', {'id': 0})
     return st.get('output') is an, zahl(st.get('apower'))
+
+
+# ---------- Fenster-/Türsensoren (Shelly BLU über einen Plug als Bluetooth-Gateway) ----------
+def bthome_komponenten(ip):
+    """Alle angelernten BLU-Geräte und -Sensoren eines Gateways (Shelly.GetComponents, seitenweise)."""
+    alle, offset = [], 0
+    for _ in range(10):
+        antwort = rpc(ip, 'Shelly.GetComponents', {'offset': offset, 'dynamic_only': 'true',
+                                                    'include': json.dumps(['status', 'config'])}, versuche=1)
+        teil = antwort.get('components') or []
+        alle += teil
+        offset += len(teil)
+        if not teil or offset >= int(antwort.get('total') or 0):
+            break
+    return alle
+
+
+def rpc_post(ip, methode, params, timeout=30):
+    """RPC als POST (für Aufrufe mit verschachtelten Einstellungen wie BTHome.AddDevice)."""
+    req = urllib.request.Request(f'http://{ip}/rpc', data=json.dumps({'id': 1, 'method': methode, 'params': params}).encode(),
+                                 headers={'Content-Type': 'application/json'})
+    with urllib.request.urlopen(req, timeout=timeout) as antwort:
+        r = json.load(antwort)
+    if 'error' in r:
+        raise RuntimeError(r['error'].get('message') or str(r['error']))
+    return r.get('result')
+
+
+def fenster_anlernen(mac, name, gateway):
+    mac = mac.strip().lower()
+    if not re.fullmatch(r'([0-9a-f]{2}:){5}[0-9a-f]{2}', mac):
+        raise SystemExit('MAC-Adresse bitte so angeben: 60:d1:d8:c0:d7:a6')
+    konfig = konfig_laden()
+    treffer = [e for k, e in konfig.items() if gateway in (k, e.get('name'))]
+    if not treffer or not treffer[0].get('ip'):
+        raise SystemExit('Gateway nicht gefunden. Möglich: ' + ', '.join(f"{k} ({e.get('name')})" for k, e in konfig.items()))
+    ip = treffer[0]['ip']
+    vorhanden = [c for c in bthome_komponenten(ip) if str((c.get('config') or {}).get('addr') or '').lower() == mac]
+    if not any(str(c.get('key')).startswith('bthomedevice:') for c in vorhanden):
+        print('Gerät:', rpc_post(ip, 'BTHome.AddDevice', {'config': {'addr': mac, 'name': name}}))
+    else:
+        print('Gerät ist auf diesem Plug schon eingetragen')
+    da = {(c.get('config') or {}).get('obj_id') for c in vorhanden if str(c.get('key')).startswith('bthomesensor:')}
+    for obj, zusatz in ((BTHOME_FENSTER, ''), (BTHOME_DREHUNG, ' Winkel'), (BTHOME_BATTERIE, ' Batterie')):
+        if obj not in da:
+            print('Sensor', obj, ':', rpc_post(ip, 'BTHome.AddSensor', {'config': {'addr': mac, 'obj_id': obj, 'idx': 0, 'name': name + zusatz}}))
+    print('Fertig. Magnet einmal wegnehmen und wieder anlegen, dann  python3 ecw_shelly.py --fenster')
+
+
+def fenster_schluessel(addr):
+    return 'f' + re.sub(r'[^0-9a-f]', '', str(addr).lower())[:16]
+
+
+def fenster_lesen(konfig, messungen):
+    """Fenster-/Türsensoren aller erreichbaren Plugs sammeln. Derselbe Sensor an mehreren Gateways:
+    die jüngste Meldung zählt. Gibt {schlüssel: {name, offen, winkel, batterie, zuletzt, gateway}} zurück."""
+    geraete, sensoren = {}, []
+    for key, e in konfig.items():
+        if not (messungen.get(key) or {}).get('online') or not e.get('ip'):
+            continue
+        try:
+            komp = bthome_komponenten(e['ip'])
+        except (ConnectionError, ValueError, AttributeError):
+            continue
+        for c in komp:
+            k, cfg, st = str(c.get('key') or ''), c.get('config') or {}, c.get('status') or {}
+            addr = str(cfg.get('addr') or '').lower()
+            if not addr:
+                continue
+            if k.startswith('bthomedevice:'):
+                alt = geraete.get(addr)
+                zuletzt = zahl(st.get('last_updated_ts')) or 0
+                if not alt or zuletzt > alt['zuletzt']:
+                    geraete[addr] = {'name': cfg.get('name') or '', 'batterie': zahl(st.get('battery')),
+                                     'zuletzt': zuletzt, 'gateway': e.get('name') or key}
+            elif k.startswith('bthomesensor:'):
+                sensoren.append((addr, cfg.get('obj_id'), st.get('value'), zahl(st.get('last_updated_ts')) or 0))
+    werte = {}
+    for addr, obj, wert, ts in sensoren:
+        w = werte.setdefault(addr, {})
+        if obj in w and w[obj][1] >= ts:
+            continue
+        w[obj] = (wert, ts)
+    fenster = {}
+    for addr, w in werte.items():
+        if BTHOME_FENSTER not in w:
+            continue  # kein Fenster-/Türsensor (z. B. Taster oder Bewegungsmelder)
+        g = geraete.get(addr, {})
+        offen = w[BTHOME_FENSTER][0]
+        winkel = zahl(w.get(BTHOME_DREHUNG, (None,))[0])
+        batt = g.get('batterie') if g.get('batterie') is not None else zahl(w.get(BTHOME_BATTERIE, (None,))[0])
+        zuletzt = max([g.get('zuletzt') or 0] + [ts for _, ts in w.values()])
+        fenster[fenster_schluessel(addr)] = {
+            'name': g.get('name') or ('Sensor ' + addr[-5:]), 'offen': offen if isinstance(offen, bool) else None,
+            'winkel': round(abs(winkel)) if winkel is not None else None,
+            'batterie': round(batt) if batt is not None else None,
+            'zuletzt': int(zuletzt * 1000) if zuletzt else None, 'gateway': g.get('gateway') or '',
+        }
+    return fenster
+
+
+def fenster_zustand(f, jetzt):
+    if not f.get('zuletzt') or jetzt - f['zuletzt'] / 1000 > FENSTER_ALT_S or f.get('offen') is None:
+        return 'unbekannt'
+    if not f['offen']:
+        return 'zu'
+    return 'gekippt' if (f.get('winkel') or 0) >= GEKIPPT_AB_GRAD else 'offen'
 
 
 # ---------- Suche im Hallennetz ----------
@@ -325,7 +448,7 @@ def verbuchen(z, m, jetzt):
 
 
 VERBRAUCHER_STROM_AB_W = 2   # darunter: Gerät zieht gar keinen Strom (aus / Stecker lose)
-LUEFTUNG_AB_W = 5            # ab hier läuft die Lüftung
+LUEFTUNG_AB_W = 10           # ab hier läuft die Lüftung (V3.1.295 gemessen: aus 4–8 W, Stufe 1 Anbau 16 W / Theke 12 W, höhere Stufe Theke 67 W)
 KOMPRESSOR_AB_W = 25         # ab hier läuft der Kompressor (Anzeige, Elektronik und Licht liegen darunter)
 
 
@@ -419,7 +542,21 @@ def sammeln(zustand, jetzt):
         verbuchen(geraete_zustand.setdefault(key, {}), m, jetzt)
         if konfig[key].get('typ') == 'verbraucher':
             verbraucher_ueberwachen(geraete_zustand[key], m, jetzt, konfig[key].get('art'))
-    return konfig, messungen, status_bauen(konfig, messungen, geraete_zustand, jetzt)
+    daten = status_bauen(konfig, messungen, geraete_zustand, jetzt)
+    try:
+        fenster = fenster_lesen(konfig, messungen)
+    except Exception as exc:  # Fenster dürfen die Heizungsmeldung nie verhindern
+        print('Fenster-/Türsensoren nicht lesbar:', exc, file=sys.stderr)
+        fenster = zustand.get('fensterLetzte') or {}
+    if fenster:
+        zustand['fensterLetzte'] = fenster
+    elif zustand.get('fensterLetzte'):
+        fenster = zustand['fensterLetzte']  # Gateway gerade nicht erreichbar: letzten Stand behalten
+    for f in fenster.values():
+        f['zustand'] = fenster_zustand(f, jetzt)
+    daten['fenster'] = fenster
+    daten['fensterOffen'] = sum(1 for f in fenster.values() if f['zustand'] in ('offen', 'gekippt'))
+    return konfig, messungen, daten
 
 
 def ausgabe(daten):
@@ -438,6 +575,9 @@ def ausgabe(daten):
     s = daten['summe']
     print(f"Summe: {s['leistung']} W · {s['laufend']}/{s['gesamt']} laufen · heute {s['heuteKwh']} kWh · "
           f"Monat {s['monatKwh']} kWh · Jahr {s['jahrKwh']} kWh · Zeitschalter {daten['zeitschalter']}")
+    for f in (daten.get('fenster') or {}).values():
+        print(f"Fenster/Tür {f['name']}: {f['zustand'].upper()}" + (f" ({f['winkel']}°)" if f.get('winkel') else '')
+              + (f" · Batterie {f['batterie']} %" if f.get('batterie') is not None else '') + f" · über {f['gateway'] or '?'}")
     v = daten.get('verbraucher') or {}
     if v.get('gesamt'):
         print(f"Zusätzliche Verbraucher: {v['leistung']} W · {v['online']}/{v['gesamt']} erreichbar · heute {v['heuteKwh']} kWh · Monat {v['monatKwh']} kWh")
@@ -542,7 +682,8 @@ def lauf_publish(args):
 
     # Firebase schonen: Laufen Heizungen oder hat sich etwas geändert, jede Minute melden,
     # sonst höchstens alle 5 Minuten.
-    vergleich = json.dumps({k: (g['online'], g['an'], g['problem']) for k, g in daten['geraete'].items()}, sort_keys=True)
+    vergleich = json.dumps({**{k: (g['online'], g['an'], g['problem']) for k, g in daten['geraete'].items()},
+                            **{k: f['zustand'] for k, f in (daten.get('fenster') or {}).items()}}, sort_keys=True)
     ruhig = daten['summe']['online'] == 0 and vergleich == zustand.get('letzterVergleich')
     if ruhig and jetzt - float(zustand.get('letzteMeldung') or 0) < RUHIG_MELDEN_S:
         json_speichern(ZUSTAND, zustand)
@@ -562,6 +703,9 @@ def main():
     mode.add_argument('--eintragen', nargs='+', metavar='GERÄT=IP')
     mode.add_argument('--dry-run', action='store_true')
     mode.add_argument('--publish', action='store_true')
+    mode.add_argument('--fenster', action='store_true', help='nur Fenster-/Türsensoren anzeigen')
+    mode.add_argument('--fenster-anlernen', nargs=2, metavar=('MAC', 'NAME'))
+    ap.add_argument('--gateway', default='', help='Plug für --fenster-anlernen (Schlüssel oder Name)')
     ap.add_argument('--befehle', action='store_true', help='offene Schaltbefehle ausführen (nur mit --publish)')
     ap.add_argument('--netz', help='Netz für --scan/--einrichten, z. B. 192.168.178.0/24 (Standard: eigenes Netz)')
     args = ap.parse_args()
@@ -579,6 +723,23 @@ def main():
         return
     if args.publish:
         lauf_publish(args)
+        return
+    if args.fenster_anlernen:
+        fenster_anlernen(args.fenster_anlernen[0], args.fenster_anlernen[1], args.gateway)
+        return
+    if args.fenster:
+        konfig = konfig_laden()
+        with ThreadPoolExecutor(max_workers=max(1, len(konfig))) as pool:
+            messungen = dict(zip(konfig, pool.map(lesen, konfig.values())))
+        fenster, jetzt = fenster_lesen(konfig, messungen), time.time()
+        erreichbar = [e.get('name') or k for k, e in konfig.items() if messungen[k].get('online')]
+        print('Erreichbare Plugs (mögliche Gateways):', ', '.join(erreichbar) or 'keine')
+        if not fenster:
+            print('Keine Fenster-/Türsensoren gefunden. In der Shelly-App beim Sensor unter „Gateways“ einen dieser Plugs anhaken.')
+        for f in fenster.values():
+            alter = round((jetzt - f['zuletzt'] / 1000) / 60) if f.get('zuletzt') else None
+            print(f"  {f['name']}: {fenster_zustand(f, jetzt).upper()} · Winkel {f['winkel']}° · Batterie {f['batterie']} % · "
+                  f"über {f['gateway']} · letzte Meldung vor {alter} Min.")
         return
     # --dry-run: Zählerstände nicht fortschreiben, nur anzeigen
     zustand = json_laden(ZUSTAND, {})
