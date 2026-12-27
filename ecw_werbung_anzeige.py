@@ -245,7 +245,8 @@ class Werbefenster:
                '--noerrdialogs', '--disable-infobars', '--no-first-run',
                '--disable-session-crashed-bubble', '--disable-features=Translate',
                '--autoplay-policy=no-user-gesture-required', '--password-store=basic',
-               '--check-for-update-interval=31536000']
+               '--check-for-update-interval=31536000',
+               '--disable-accelerated-video-decode']   # Pi 3: Videochip wird nach einem Video nicht freigegeben → weiß/schwarz
         log('Werbung EIN – öffne', url)
         self.proc = subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                                      start_new_session=True)
