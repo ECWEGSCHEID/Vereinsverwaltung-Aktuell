@@ -273,7 +273,7 @@ main:has(#menu:not([hidden])){
 #invitation-prev{margin:0 0 10px;background:#302529;border-color:#6f626b}
 [hidden]{display:none!important}
 </style>
-<script src="ecw-site-base.js?v=3.1.301.271226"></script>
+<script src="ecw-site-base.js?v=3.1.302.271226"></script>
 <script src="ecw-cup-results.js?v=20261121-meine"></script>
 <script src="js/ecw-meine-ergebnisse.js?v=18-antippen"></script>
 <script src="js/ecw-mein-ueberblick.js?v=9-pyramide-damen"></script>
@@ -1334,11 +1334,12 @@ async function loadHallStatus(signal) {
   const heating = [1, 2, 3, 4].filter(n => heat[n] === 'on');
   const stand = updated ? ' · Stand ' + dateFormat.format(updated) + ' Uhr' : '';
   const parts = [lit.length ? 'Licht an: Bahn ' + lit.join(', ') : '', heating.length ? 'Heizung an: Bahn ' + heating.join(', ') : ''].filter(Boolean);
-  if (lit.length || heating.length) show('Geöffnet', '#7ee07e', parts.join(' · ') + stand);
+  // V3.1.302: auch ein eingeschaltetes StockTV zählt als geöffnet (wie in der Statistik)
+  const tvOn = [1, 2, 3, 4].filter(n => tv[n] === 'on');
+  if (lit.length || heating.length || tvOn.length) show('Geöffnet', '#7ee07e', (parts.join(' · ') || 'StockTV ist eingeschaltet') + stand);
   else if (updated && [1, 2, 3, 4].every(n => lightByLane[n] === 'off')) show('Geschlossen', '#ff9b9b', 'Alle Bahnbeleuchtungen aus' + (Object.keys(heat).length ? ', keine Heizung an' : '') + stand);
   else show('Unbekannt', '', lightInfo || 'Mindestens ein Lichtstatus fehlt.');
   renderLanes(lightByLane, tv, heat);
-  const tvOn = [1, 2, 3, 4].filter(n => tv[n] === 'on');
   document.getElementById('hall-tv-detail').textContent = tvOn.length ? 'StockTV an: Bahn ' + tvOn.join(', ')
     : [1, 2, 3, 4].every(n => tv[n] === 'off') ? 'StockTV: alle aus' : 'StockTV: kein aktueller Status';
   return lit.length > 0 || heating.length > 0 || tvOn.length > 0;   // geöffnet wie in der Statistik
