@@ -533,8 +533,9 @@ function geraeteListe(){
   if(!shFresh())add('Fenstersensoren',x.name,'gelb','keine aktuellen Daten');
   else if(!z)add('Fenstersensoren',x.name,'rot','keine Meldung vom Sensor');
   else add('Fenstersensoren',x.name,x.batterie!=null&&x.batterie<=20?'gelb':'gruen',z+(x.batterie!=null?' · Batterie '+x.batterie+' %':''));});
- [1,2,3,4].forEach(n=>{const e=stockState('stocktv'+n),w=werbungBahn(n);add('Bildschirme','StockTV Bahn '+n,e.state==='on'?'gruen':e.state==='off'?'grau':'gelb',e.state==='on'?'an'+(w==='an'?' · Werbung läuft':w==='pause'?' · Werbung pausiert':''):e.state==='off'?'aus':'keine aktuellen Daten');});
- const wb=whiteboardState();add('Bildschirme','Whiteboard',wb.program.connected?'gruen':wb.state==='on'?'gelb':'grau',whiteboardNote(wb));
+ const sa=quelleAlter(stockReport?.updatedAt),sz=' · '+alt(sa);
+ [1,2,3,4].forEach(n=>{const e=stockState('stocktv'+n),w=werbungBahn(n);add('Bildschirme','StockTV Bahn '+n,e.state==='on'?'gruen':e.state==='off'?'grau':'gelb',(e.state==='on'?'an'+(w==='an'?' · Werbung läuft':w==='pause'?' · Werbung pausiert':''):e.state==='off'?'aus':'keine aktuellen Daten')+sz);});
+ const wb=whiteboardState(),wa=quelleAlter(wbReport?.zuletztAktiv);add('Bildschirme','Whiteboard',wb.program.connected?'gruen':wb.state==='on'?'gelb':'grau',(wb.program.connected?'Programm verbunden':wb.state==='on'?'eingeschaltet · Programm nicht verbunden':'aus oder nicht verbunden')+' · zuletzt '+alt(wa)+(wb.program.started?' · gestartet '+fmt(wb.program.started):''));
  return L;
 }
 function geraeteAnsicht(){
