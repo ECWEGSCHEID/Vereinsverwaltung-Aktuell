@@ -11,6 +11,9 @@ Mit --befehle werden freigegebene Schaltbefehle aus shellyBefehle ausgeführt.
                        („Infrarotheizung Bahn 1“ … „… Bahn 4“) in ~/.ecw-shelly.json
                        eintragen; bereits eingetragene Plugs werden über ihre
                        Geräte-ID wiedergefunden (auch bei neuer IP-Adresse)
+  --eintragen kuehlkueche=192.168.178.50 lueftanbau=192.168.178.51
+                       weitere Mess-Plugs eintragen oder ihre IP-Adresse ändern
+                       (Bezeichnungen siehe WEITERE); sie werden nie geschaltet
   --dry-run            Plugs lesen und anzeigen, keine Firebase-Änderung
   --publish            Status nach Firebase schreiben
   --publish --befehle  zusätzlich offene Schaltbefehle ausführen
@@ -51,6 +54,13 @@ STANDARD = {
     'ir2': {'name': 'Infrarotheizung Bahn 2', 'bahn': 2},
     'ir3': {'name': 'Infrarotheizung Bahn 3', 'bahn': 3},
     'ir4': {'name': 'Infrarotheizung Bahn 4', 'bahn': 4},
+}
+# Weitere Plugs, die nur messen (--eintragen): Schlüssel -> Name, Art
+WEITERE = {
+    'kuehlkueche': ('Kühlschrank Küche', 'kuehlgeraet'),
+    'kuehlvorrat': ('Kühlschrank Vorrat', 'kuehlgeraet'),
+    'lueftanbau': ('Lüftung Anbau', 'lueftung'),
+    'lueftheke': ('Lüftung Theke', 'lueftung'),
 }
 SCHLUESSEL = re.compile(r'^[a-z][a-z0-9]{1,19}$')
 LAEUFT_AB_W = 100          # ab dieser Leistung gilt die Heizung als „läuft“
@@ -193,6 +203,8 @@ def konfig_laden():
             typ = 'heizung' if key.startswith('ir') else ('heizung' if e.get('typ') == 'heizung' else 'verbraucher')
             sauber[key] = {'name': str(e.get('name') or key)[:60], 'ip': str(e.get('ip') or ''),
                            'id': str(e.get('id') or ''), 'typ': typ,
+                           # Lüftung zählt zu den Verbrauchern, darf aber ausgeschaltet sein (keine Warnung)
+                           'art': 'lueftung' if typ == 'verbraucher' and e.get('art') == 'lueftung' else '',
                            'bahn': bahn if typ == 'heizung' and isinstance(bahn, int) and 1 <= bahn <= 4 else None}
     return sauber
 
@@ -229,6 +241,43 @@ def einrichten(netz=None):
         print('Ist der Zeitschalter an? Heißen die Plugs in der Shelly-App genau so?')
         print('Sonst IP-Adresse von Hand in', KONFIG, 'eintragen.')
     return neu
+
+
+def eintragen(paare):
+    k = json_laden(KONFIG, {})
+    geraete = k.get('geraete')
+    if not isinstance(geraete, dict) or not geraete:
+        raise RuntimeError(f'{KONFIG} fehlt oder ist leer – zuerst --einrichten ausführen')
+    neu = {key: dict(e) for key, e in geraete.items()}
+    for paar in paare:
+        key, _, ip = paar.partition('=')
+        if key not in WEITERE:
+            raise RuntimeError(f'„{key}“ unbekannt – möglich: ' + ', '.join(WEITERE))
+        try:
+            ip = str(ipaddress.IPv4Address(ip))
+        except ValueError:
+            raise RuntimeError(f'„{ip}“ ist keine gültige IP-Adresse') from None
+        name, art = WEITERE[key]
+        try:
+            plug = geraet_info(ip)['id']
+            regel = rpc(ip, 'Switch.GetConfig', {'id': 0}).get('initial_state')
+            an = rpc(ip, 'Switch.GetStatus', {'id': 0}).get('output')
+        except ConnectionError:
+            raise RuntimeError(f'{name}: unter {ip} antwortet kein Shelly-Stecker') from None
+        doppelt = [e.get('name') for kk, e in neu.items() if kk != key and e.get('id') == plug]
+        if doppelt:
+            raise RuntimeError(f'{name}: Der Stecker {ip} ist schon als „{doppelt[0]}“ eingetragen')
+        neu[key] = {'name': name, 'typ': 'verbraucher', 'ip': ip, 'id': plug}
+        if art == 'lueftung':
+            neu[key]['art'] = art
+        print(f'{name}: {ip} · {plug}')
+        if regel != 'on':
+            print('  ⚠ „Verhalten nach Stromausfall“ steht nicht auf „Ein“ – bitte in der Shelly-App umstellen')
+        if an is not True:
+            print('  ⚠ Der Stecker ist ausgeschaltet – das Gerät bekommt keinen Strom')
+    json_speichern(KONFIG + '.alt', k)
+    json_speichern(KONFIG, dict(k, geraete=neu))
+    print('Eingetragen in', KONFIG, '· vorherige Fassung in', KONFIG + '.alt')
 
 
 # ---------- Verbrauch zählen ----------
@@ -276,18 +325,19 @@ def verbuchen(z, m, jetzt):
 
 
 VERBRAUCHER_STROM_AB_W = 2   # darunter: Gerät zieht gar keinen Strom (aus / Stecker lose)
+LUEFTUNG_AB_W = 5            # ab hier läuft die Lüftung
 KOMPRESSOR_AB_W = 25         # ab hier läuft der Kompressor (Anzeige, Elektronik und Licht liegen darunter)
 
 
-def verbraucher_ueberwachen(z, m, jetzt):
-    """Für Kühlgeräte: wie lange schon ohne Strom bzw. ununterbrochen mit Strom."""
+def verbraucher_ueberwachen(z, m, jetzt, art=''):
+    """Für Kühlgeräte und Lüftung: wie lange schon ohne Strom bzw. ununterbrochen mit Strom."""
     if not m.get('online'):
         return
     z.setdefault('beobachtetSeit', jetzt)
     w = m.get('leistung') or 0
     if w >= VERBRAUCHER_STROM_AB_W:
         z['letzterStrom'] = jetzt
-    if w >= KOMPRESSOR_AB_W:
+    if w >= (LUEFTUNG_AB_W if art == 'lueftung' else KOMPRESSOR_AB_W):
         if not z.get('stromSeit'):
             z['stromSeit'] = jetzt
     else:
@@ -318,7 +368,7 @@ def status_bauen(konfig, messungen, zustand, jetzt):
             'betriebHeuteMin': round(float(z.get('betriebHeuteS') or 0) / 60),
             'betriebMonatMin': round(float(z.get('betriebMonatS') or 0) / 60),
             'anSeit': int(z['anSeit'] * 1000) if z.get('anSeit') else None,
-            'problem': problem, 'typ': e.get('typ', 'heizung'),
+            'problem': problem, 'typ': e.get('typ', 'heizung'), 'art': e.get('art') or '',
         }
         geraete[key] = g
         if g['typ'] == 'verbraucher':
@@ -326,6 +376,8 @@ def status_bauen(konfig, messungen, zustand, jetzt):
             basis = letzter if isinstance(letzter, (int, float)) else z.get('beobachtetSeit')
             g['ohneStromMin'] = round((jetzt - basis) / 60) if g['online'] and isinstance(basis, (int, float)) and (g['leistung'] or 0) < VERBRAUCHER_STROM_AB_W else 0
             g['dauerlaufMin'] = round((jetzt - seit) / 60) if g['online'] and isinstance(seit, (int, float)) else 0
+            if g['art'] == 'lueftung':
+                g['ohneStromMin'] = 0  # ausgeschaltet ist bei der Lüftung normal
             vsumme['online'] += g['online']
             vsumme['leistung'] += g['leistung'] or 0
             for k in ('heuteKwh', 'monatKwh', 'jahrKwh'):
@@ -366,7 +418,7 @@ def sammeln(zustand, jetzt):
     for key, m in messungen.items():
         verbuchen(geraete_zustand.setdefault(key, {}), m, jetzt)
         if konfig[key].get('typ') == 'verbraucher':
-            verbraucher_ueberwachen(geraete_zustand[key], m, jetzt)
+            verbraucher_ueberwachen(geraete_zustand[key], m, jetzt, konfig[key].get('art'))
     return konfig, messungen, status_bauen(konfig, messungen, geraete_zustand, jetzt)
 
 
@@ -443,7 +495,7 @@ def befehl_ausfuehren(konfig, f, erstellt, jetzt):
     if e is None or not e.get('ip'):
         return 'fehler', 'Heizung unbekannt'
     if e.get('typ') == 'verbraucher':
-        return 'fehler', f"{e['name']} wird nie geschaltet (Kühlgerät, nur Messung)"
+        return 'fehler', f"{e['name']} wird nie geschaltet (nur Messung)"
     if not isinstance(f.get('an'), bool):
         return 'fehler', 'Befehl unvollständig'
     an = f['an']
@@ -507,6 +559,7 @@ def main():
     mode = ap.add_mutually_exclusive_group(required=True)
     mode.add_argument('--scan', action='store_true')
     mode.add_argument('--einrichten', action='store_true')
+    mode.add_argument('--eintragen', nargs='+', metavar='GERÄT=IP')
     mode.add_argument('--dry-run', action='store_true')
     mode.add_argument('--publish', action='store_true')
     ap.add_argument('--befehle', action='store_true', help='offene Schaltbefehle ausführen (nur mit --publish)')
@@ -520,6 +573,9 @@ def main():
         return
     if args.einrichten:
         einrichten(args.netz)
+        return
+    if args.eintragen:
+        eintragen(args.eintragen)
         return
     if args.publish:
         lauf_publish(args)

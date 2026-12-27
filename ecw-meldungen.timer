@@ -1,0 +1,11 @@
+[Unit]
+Description=EC Wegscheid WhatsApp-Meldungen jede Minute
+
+[Timer]
+OnBootSec=120s
+OnUnitActiveSec=60s
+AccuracySec=5s
+Unit=ecw-meldungen.service
+
+[Install]
+WantedBy=timers.target
