@@ -162,7 +162,7 @@ def teinl(s):
 einfach('einladungen-verwalten', teinl, [('css:#tm', 0, .5), ('css:#tfiles', 0, .5), ('Präsentationsseite…', 0, .5), ('💾 Speichern', 0, 0)])
 einfach('eigene-verwalten', lambda s: verw(s, 'o'), [('css:#ofiles', 0, .5), ('Speichern', 0, 0), ('css:#adminMain input[type=date]', 0, .5), ('Löschen', 0, 0)])
 TVT = ['Turnier anlegen', 'Turnier verwalten', 'Einladungen / Startlisten erstellen', 'Live Startliste', 'Einladungen senden', 'Vereine organisieren', 'Archiv', 'Historie']
-einfach('tv-reiter', lambda s: verw(s, 'tv', warte=7000), [(f'css:nav.tv-leiste button:nth-of-type({i+1})', .1, .1) for i in range(8)] + [('css:.tv-kachel', .02, .5), ('css:.tv-stand', .5, 0), ('css:.tv-legende', 0, .5)])
+einfach('tv-reiter', lambda s: verw(s, 'tv', warte=7000), [(f'css:nav.ecw-six-nav button:nth-of-type({i+1})', .1, .1) for i in range(8)] + [('css:.tv-kachel', .02, .5), ('css:.tv-stand', .5, 0), ('css:.tv-legende', 0, .5)])
 def tvm(s):
     pg = verw(s, 'tv', 'Neujahrsturnier', warte=7000); pg.wait_for_timeout(1500); return pg
 einfach('tv-meldungen', tvm, [('Turnier bearbeiten', 0, 0), ('Turnierlink kopieren', 0, 0), ('Smartphone-Link / QR-Code', 0, 0), ('StockApp-Datei speichern (.skmr)', 0, 0), ('☁ StockApp-Datei in OneDrive', 0, 0), ('Veröffentlichung auf der Homepage', -.1, .5), ('Mannschaft hinzufügen', -.1, .5)])

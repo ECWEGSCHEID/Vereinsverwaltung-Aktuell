@@ -867,12 +867,7 @@ html body nav.ecw-six-nav>button .step{margin-right:3px!important;font-size:.7re
 @media(max-width:560px){html body nav.ecw-six-nav{grid-template-columns:repeat(2,minmax(0,1fr))!important}}
 </style>
 <style id="tv3113-start">
-/* V3.1.313: schmale Funktionsleiste, alle Turniere als einzeilige Kacheln ohne Scrollen */
-html body nav.ecw-six-nav.tv-leiste{display:flex!important;flex-direction:row!important;flex-wrap:wrap!important;grid-template-columns:none!important;gap:6px!important;max-width:1500px!important;width:calc(100% - 28px)!important;margin:10px auto 0!important;padding:0!important;min-height:0!important;border:0!important;background:none!important}
-html body nav.ecw-six-nav.tv-leiste>button{flex:1 1 0!important;min-width:0!important;width:auto!important;max-width:none!important;min-height:40px!important;height:auto!important;padding:7px 12px!important;font-size:.92rem!important;font-weight:700!important;border-radius:10px!important;background:#24262b!important;border:1px solid #3a3c43!important;color:#f4f4f5!important;gap:7px!important;white-space:normal!important;line-height:1.15!important;box-shadow:none!important}
-html body nav.ecw-six-nav.tv-leiste>button .ico{font-size:1.05rem;line-height:1}
-html body nav.ecw-six-nav.tv-leiste>button.tv-neu{background:#b51e2d!important;border-color:#b51e2d!important}
-html body nav.ecw-six-nav.tv-leiste>button.active{outline:2px solid #fff!important;outline-offset:-2px}
+/* V3.1.313: alle Turniere als einzeilige Kacheln ohne Scrollen */
 .tv-kopf{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:18px 0 10px;padding-top:16px;border-top:1px solid rgba(255,255,255,.18)}
 .tv-kopf h2{margin:0;font-size:1.25rem}.tv-kopf input{max-width:240px;margin:0}
 .tv-kacheln{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
@@ -886,8 +881,6 @@ html body nav.ecw-six-nav.tv-leiste>button.active{outline:2px solid #fff!importa
 .tv-legende span::before{content:'';display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:5px;vertical-align:-1px}
 .tv-legende .l-frei::before{background:#2f9e44}.tv-legende .l-knapp::before{background:#e8890c}.tv-legende .l-voll::before{background:#d63a3a}.tv-legende .l-offen::before{background:#8d929b}
 @media(max-width:1100px){.tv-kacheln{grid-template-columns:repeat(3,minmax(0,1fr))}}
-@media(max-width:1300px){html body nav.ecw-six-nav.tv-leiste>button{font-size:.82rem!important;padding:6px 6px!important}}
-@media(max-width:760px){.tv-kacheln{grid-template-columns:repeat(2,minmax(0,1fr))}html body nav.ecw-six-nav.tv-leiste>button{flex:1 1 40%!important}}
 </style>
 </head>
 <body>
@@ -1573,15 +1566,15 @@ setTimeout(() => {
     <div id="userStatus"></div></div><div><button id="logoutBtn">Abmelden</button></div>
   </header>
 
-  <nav class="ecw-six-nav tv-leiste" aria-label="Funktionen der Turnierverwaltung">
-    <button id="navTurniere"><span class="ico" aria-hidden="true">🏆</span>Turniere</button>
-    <button id="navAnlegen" class="tv-neu"><span class="ico" aria-hidden="true">＋</span>Neues Turnier</button>
-    <button id="navDokumente"><span class="ico" aria-hidden="true">📄</span>Einladung / Startliste</button>
-    <button id="navSenden"><span class="ico" aria-hidden="true">✉</span>Einladungen senden</button>
-    <button id="navLiveStartliste"><span class="ico" aria-hidden="true">📺</span>Live-Startliste</button>
-    <button id="navVereine"><span class="ico" aria-hidden="true">👥</span>Vereine</button>
-    <button id="navArchiv"><span class="ico" aria-hidden="true">🗄</span>Archiv</button>
-    <button id="navHistorie"><span class="ico" aria-hidden="true">🕘</span>Historie</button>
+  <nav class="ecw-six-nav">
+    <button id="navAnlegen"><span class="step">01</span>Turnier anlegen</button>
+    <button id="navTurniere" class="active"><span class="step">02</span>Turnier verwalten</button>
+    <button id="navDokumente"><span class="step">03</span>Einladungen / Startlisten erstellen</button>
+    <button id="navLiveStartliste"><span class="step">04</span>Live Startliste</button>
+    <button id="navSenden"><span class="step">05</span>Einladungen senden</button>
+    <button id="navVereine"><span class="step">06</span>Vereine organisieren</button>
+    <button id="navArchiv"><span class="step">07</span>Archiv</button>
+    <button id="navHistorie"><span class="step">08</span>Historie</button>
   </nav>
 
   <main>
