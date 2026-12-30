@@ -178,7 +178,8 @@ def halle(*k, h=900):
     return f
 einfach('halle', halle(h=1300), [('Übersicht', .1, .5), ('Beleuchtung', 0, .5), ('● HALLE GEÖFFNET', 0, .5), ('css:.warnbox', 0, .5), ('Bahn 1', .1, .5), ('css:.klima', 0, .5), ('Strom heute', 0, .5)])
 einfach('halle-verbraucher', halle('Verbraucher', h=2100), [('Leistung jetzt', -.1, .5), ('Heizung Details', 0, .5), ('Kühlgeräte Details', 0, .5), ('Lüftung Details', 0, .5), ('Gesamt Strom', 0, .5), ('Licht Details', 0, .5), ('Verlauf je Monat', 0, .5)])
-einfach('halle-geraete', halle('Gerätestatus', h=1800), [('css:.stoer', 0, .5), ('Server und Funk', 0, .5), ('Shelly-Stecker', 0, .5), ('Fenstersensoren', 0, .5), ('Bildschirme', 0, .5)])
+einfach('halle-fenster', halle('Fenster und Türen', h=1100), [('Öffnungen heute', -.1, .5), ('css:.card.scroll th:nth-child(2)', 0, .5), ('css:.card.scroll th:nth-child(3)', 0, .5), ('css:.card.scroll th:nth-child(6)', 0, .5), ('css:.card.scroll th:nth-child(9)', 0, .5), ('css:.card.scroll th:nth-child(10)', 0, .5)])
+einfach('halle-geraete', halle('Gerätestatus', h=1800), [('css:.stoer', 0, .5), ('Server und Funk', 0, .5), ('Shelly-Stecker', 0, .5), ('Fenster und Türen', 0, .5), ('Bildschirme', 0, .5)])
 einfach('halle-heizung', halle('Infrarotheizungen', h=1200), [('Übersicht', 0, 0), ('Heizleistung jetzt', -.1, .5), ('Kosten Monat', -.1, .5), ('Infrarotheizung Bahn 1…', -.1, .5), ('Schalten', .5, 0)])
 einfach('versammlungen', lambda s: verw(s, 'vs', '📋 Vorstandssitzung', warte=7000), [('🏛 Generalversammlung', 0, 0), ('📋 Vorstandssitzung', 0, 0), ('👥 Mannschaftssitzung', 0, 0), ('🛠 Arbeitseinsatz', 0, 0), ('💶 Projektkosten', 0, 0), ('🧾 Abrechnung EC Wegscheid', 0, 0), ('➕ Themensammlung', 0, 0), ('🔒 Protokoll freigeben', 1, 0)])
 einfach('wirtschaft', lambda s: verw(s, 'tw', warte=6000), [('+ Jahr', 0, 0), ('+ Turnier', 0, 0), ('Turnierübersicht', 0, 0), ('Helfer', 0, 0), ('Sponsoring', 0, 0), ('Jahresauswertung', 0, 0), ('CSV exportieren', 0, 0)])
