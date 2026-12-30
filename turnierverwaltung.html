@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="de">
-<head><script src="ecw-site-base.js?v=3.1.316.301226"></script>
+<head><script src="ecw-site-base.js?v=3.1.317.301226"></script>
 <script>if(window.self!==window.top)document.documentElement.classList.add("ecw-inside-frame");</script>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -881,6 +881,17 @@ html body nav.ecw-six-nav>button .step{margin-right:3px!important;font-size:.7re
 .tv-legende span::before{content:'';display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:5px;vertical-align:-1px}
 .tv-legende .l-frei::before{background:#2f9e44}.tv-legende .l-knapp::before{background:#e8890c}.tv-legende .l-voll::before{background:#d63a3a}.tv-legende .l-offen::before{background:#8d929b}
 @media(max-width:1100px){.tv-kacheln{grid-template-columns:repeat(3,minmax(0,1fr))}}
+/* V3.1.317: 9 Reiter, Smartphone-Zugang eigener Reiter, größere Turnierkacheln über die ganze Breite */
+html body nav.ecw-six-nav{grid-template-columns:repeat(9,minmax(0,1fr))!important}
+@media(max-width:1150px){html body nav.ecw-six-nav{grid-template-columns:repeat(3,minmax(0,1fr))!important}}
+@media(max-width:560px){html body nav.ecw-six-nav{grid-template-columns:repeat(2,minmax(0,1fr))!important}}
+.tv-kacheln{grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:10px}
+.tv-kachel{gap:5px;padding:12px 14px;border-left-width:7px;border-radius:0 10px 10px 0}
+.tv-kachel strong{font-size:1.1rem}
+.tv-zeile{font-size:.92rem}.tv-stand{font-size:1.05rem}
+.tv-hinweis{font-size:.88rem}
+@media(max-width:1100px){.tv-kacheln{grid-template-columns:repeat(auto-fill,minmax(260px,1fr))}}
+.mobile-mode .tv-kacheln{grid-template-columns:1fr}
 </style>
 </head>
 <body>
@@ -1575,6 +1586,7 @@ setTimeout(() => {
     <button id="navVereine"><span class="step">06</span>Vereine organisieren</button>
     <button id="navArchiv"><span class="step">07</span>Archiv</button>
     <button id="navHistorie"><span class="step">08</span>Historie</button>
+    <button id="navSmartphone"><span class="step">09</span>Smartphone-Zugang</button>
   </nav>
 
   <main>
@@ -1632,12 +1644,16 @@ setTimeout(() => {
 
     </section>
     <section id="viewTurniereListe" class="hidden">
-      <div class="tv-kopf"><h2>Unsere Turniere <span class="meta" id="turnierAnzahl"></span></h2><input id="turnierSuche" type="search" placeholder="Suchen …" aria-label="Turnier suchen" /></div>
+      <div class="tv-kopf"><h2>Unsere Turniere <span class="meta" id="turnierAnzahl"></span></h2></div>
       <div id="turniereListe" class="tv-kacheln"><p class="meta">Turniere werden geladen …</p></div>
       <div class="tv-legende" aria-hidden="true"><span class="l-frei">Meldung offen</span><span class="l-knapp">Fast voll</span><span class="l-voll">Ausgebucht</span><span class="l-offen">ohne Höchstzahl</span> · Gespielte Turniere stehen im Archiv</div>
-      <div class="card desktop-mobile-access"><h3>Smartphone-Zugang</h3><p class="meta">Turnier auswählen, Mannschaft anmelden sowie bestehende Meldungen direkt bearbeiten oder löschen. Speichere den Link auf dem Smartphone als Lesezeichen.</p><div class="inline-actions"><button class="secondary" id="mobileLinkBtn">Smartphone-Zugang / QR-Code</button><button class="secondary" id="mobileOpenBtn">Schnellanmeldung öffnen</button></div></div>
     </section>
 
+
+    <section id="viewSmartphone" class="hidden">
+      <div class="section-intro"><h2>Smartphone-Zugang</h2><p>Mannschaften unterwegs am Handy melden, ändern oder löschen.</p></div>
+      <div class="card desktop-mobile-access"><h3>Smartphone-Zugang</h3><p class="meta">Turnier auswählen, Mannschaft anmelden sowie bestehende Meldungen direkt bearbeiten oder löschen. Speichere den Link auf dem Smartphone als Lesezeichen.</p><div class="inline-actions"><button class="secondary" id="mobileLinkBtn">Smartphone-Zugang / QR-Code</button><button class="secondary" id="mobileOpenBtn">Schnellanmeldung öffnen</button></div></div>
+    </section>
 
     <section id="viewLiveStartliste" class="hidden">
       <div class="section-intro"><h2>Live Startliste</h2><p>Aktuelle Startliste direkt aus den Mannschaftsmeldungen · Änderungen werden automatisch aktualisiert.</p></div>
@@ -5047,10 +5063,10 @@ const viewTurnierDetail = document.getElementById('viewTurnierDetail');
 const viewVereine = document.getElementById('viewVereine');
 const viewArchiv = document.getElementById('viewArchiv');
 function showView(viewId, navId) {
-  document.body.classList.toggle('ecw-wide-view',['viewTurnierDetail','viewArchiv','viewVereine','viewHistorie'].includes(viewId));
+  document.body.classList.toggle('ecw-wide-view',['viewTurniereListe','viewTurnierDetail','viewArchiv','viewVereine','viewHistorie'].includes(viewId));
   if(mobileMode && !['viewTurniereListe','viewTurnierDetail','viewLiveStartliste'].includes(viewId)){viewId='viewTurniereListe';navId='navTurniere';}
-  ['viewAnlegen','viewTurniereListe','viewLiveStartliste','viewArchiv','viewTurnierDetail','viewVereine','viewHistorie','viewDokumente','viewSenden'].forEach(id => document.getElementById(id).classList.toggle('hidden',id !== viewId));
-  ['navAnlegen','navTurniere','navLiveStartliste','navArchiv','navVereine','navHistorie','navDokumente','navSenden'].forEach(id => { const b=document.getElementById(id); b.classList.toggle('active',id===navId); b.setAttribute('aria-current',id===navId?'page':'false'); });
+  ['viewAnlegen','viewTurniereListe','viewLiveStartliste','viewArchiv','viewTurnierDetail','viewVereine','viewHistorie','viewDokumente','viewSenden','viewSmartphone'].forEach(id => document.getElementById(id).classList.toggle('hidden',id !== viewId));
+  ['navAnlegen','navTurniere','navLiveStartliste','navArchiv','navVereine','navHistorie','navDokumente','navSenden','navSmartphone'].forEach(id => { const b=document.getElementById(id); b.classList.toggle('active',id===navId); b.setAttribute('aria-current',id===navId?'page':'false'); });
   if(viewId !== 'viewDokumente') { if(dokumenteUnsub) dokumenteUnsub(); dokumenteUnsub=null; clearDocumentPreview(); }
   else if(document.getElementById('dTurnierSelect').value && !dokumenteUnsub) loadDocumentMeldungen();
   if(viewId !== 'viewTurnierDetail' && meldungenUnsub) { meldungenUnsub(); meldungenUnsub=null; meldungenGeladen=false; }
@@ -5082,6 +5098,7 @@ function routeFromHash() {
   else if(hash==='#senden') {showView('viewSenden','navSenden');updateSendStatus();}
   else if(hash==='#dokumente') showView('viewDokumente','navDokumente');
   else if(hash==='#anlegen') showView('viewAnlegen','navAnlegen');
+  else if(hash==='#smartphone') showView('viewSmartphone','navSmartphone');
   else showTurniereListe();   // V3.1.313: Startseite = alle Turniere
 }
 function navigate(hash) { if(location.hash===hash) routeFromHash(); else location.hash=hash; }
@@ -5094,9 +5111,9 @@ navVereine.addEventListener('click',()=>navigate('#vereine'));
 document.getElementById('navHistorie').addEventListener('click',()=>navigate('#historie'));
 document.getElementById('navDokumente').addEventListener('click',()=>navigate('#dokumente'));
 document.getElementById('navSenden').addEventListener('click',()=>navigate('#senden'));
+document.getElementById('navSmartphone').addEventListener('click',()=>navigate('#smartphone'));
 document.getElementById('backToTurniere').addEventListener('click',()=>navigate(mobileMode?'#mobil':(document.body.classList.contains('ecw-archive-readonly')?'#archiv':'#verwalten')));
 document.getElementById('liveStartTurnierSelect').addEventListener('change',renderLiveStartliste);
-document.getElementById('turnierSuche').addEventListener('input',renderTurniere);
 document.getElementById('archivSuche').addEventListener('input',renderArchiv);
 document.getElementById('loginPassword').addEventListener('keydown',e=>{if(e.key==='Enter') document.getElementById('loginBtn').click();});
 document.getElementById('tdLinkBtn').addEventListener('click',async()=>{
@@ -5841,7 +5858,7 @@ function listenTurniere() {
 }
 function renderTurniere() {
   updateDocumentOptions(); updateSendOptions();
-  const term=document.getElementById('turnierSuche').value.trim().toLocaleLowerCase('de');
+  const term=(document.getElementById('turnierSuche')?.value||'').trim().toLocaleLowerCase('de');
   const list=turniereCache
     .filter(t=>tournamentIsActive(t))
     .filter(t=>`${t.name} ${t.ort||''}`.toLocaleLowerCase('de').includes(term));
