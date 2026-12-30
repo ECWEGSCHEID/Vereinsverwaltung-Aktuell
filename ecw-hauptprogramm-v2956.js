@@ -5146,7 +5146,7 @@ function tpUpdateFormPlayerState(){
   const reported=document.getElementById('tpReportedBy');
   if(reported){reported.disabled=!enabled;if(!enabled)reported.value='';}
   [0,1,2,3].forEach(i=>{const el=document.getElementById('tpPlayer'+i);if(el){el.disabled=!enabled;if(!enabled)el.value='';}});
-  const invRow=document.getElementById('tpInvitationRow');if(invRow){invRow.hidden=!enabled;const inf=document.getElementById('tpInvitationInfo');if(inf){const id=document.getElementById('tpEditId')?.value,l=enabled&&id?tpEinladungen(tpFindEvent(id)):[];inf.textContent=l.length?'Vorhanden: '+l.map(i=>i.name).join(', ')+' – eine neue Datei kommt dazu.':'';}}
+  const invRow=document.getElementById('tpInvitationRow');if(invRow){invRow.hidden=!enabled;const uRow=document.getElementById('tpInvitationUntilRow');if(uRow)uRow.hidden=!enabled;const id=document.getElementById('tpEditId')?.value,l=enabled&&id?tpEinladungen(tpFindEvent(id)):[];const inf=document.getElementById('tpInvitationInfo');if(inf){inf.textContent=l.length?'Vorhanden: '+l.map(i=>i.name+(i.endDate?' (bis '+i.endDate.split('-').reverse().join('.')+')':'')).join(', ')+' – eine neue Datei kommt dazu.':'';}const u=document.getElementById('tpInvitationUntil');if(u&&!u.dataset.manual)u.value=l.length?String(l[0].endDate||''):'';}
   tpRefreshContestForm();
 }
 function tpAddNewType(){
@@ -7125,7 +7125,7 @@ function tpAdminFormHtml(){if(isWhiteboardUser()){showToast('Whiteboard: nur Spi
     +step(5,'Gemeldet von und Mitspieler','<div class="tp-inline"><label>Gemeldet von<select id="tpReportedBy" disabled>'+tpPlayerOptionsHtml('')+'</select></label></div>'
       +'<div class="tp-players tp-players-grid">'+[0,1,2,3].map(i=>'<label>Spieler '+(i+1)+'<select id="tpPlayer'+i+'" onchange="tpRefreshContestForm()" disabled>'+tpPlayerOptionsHtml('')+'</select></label>').join('')+'</div>'
       +'<div class="small">Kann auch später eingetragen werden.</div>'
-      +'<label id="tpInvitationRow" style="margin-top:10px">Einladung <span class="small">(PDF, Word oder Bild – wird automatisch bei den Turniereinladungen im Monat des Termins abgelegt)</span><input id="tpInvitationFile" type="file" accept="application/pdf,.pdf,.docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document,.png,.bmp,.jpg,.jpeg,image/png,image/bmp,image/jpeg"></label><div id="tpInvitationInfo" class="small"></div>',true)
+      +'<label id="tpInvitationRow" style="margin-top:10px">Einladung <span class="small">(PDF, Word oder Bild – wird automatisch bei den Turniereinladungen im Monat des Termins abgelegt)</span><input id="tpInvitationFile" type="file" accept="application/pdf,.pdf,.docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document,.png,.bmp,.jpg,.jpeg,image/png,image/bmp,image/jpeg"></label><label id="tpInvitationUntilRow" style="margin-top:8px">Einladung anzeigen bis <span class="small">(leer = bis zum Turniertag; gilt auch bei den Turniereinladungen)</span><input id="tpInvitationUntil" type="date" style="max-width:200px" onchange="this.dataset.manual=\'1\'"></label><div id="tpInvitationInfo" class="small"></div>',true)
     +step(6,'Homepage und Speichern',tpHomepageFormHtml()
       +'<div class="row" style="margin-top:10px;gap:8px"><button class="primary" onclick="this.disabled=true;Promise.resolve(saveAllTournamentPlannerChanges()).finally(()=>{this.disabled=false})">💾 Veranstaltung speichern</button><button id="tpCancelBtn" style="display:none" onclick="tpCancelEdit()">Bearbeitung abbrechen</button></div>'
       +'<div class="small" style="margin-top:8px">Neue Veranstaltungen werden beim Speichern automatisch mit Google Kalender synchronisiert (bei bestehender Google-Verbindung). Bereits vorhandene Termine werden vor dem Erstellen geprüft.</div>')
@@ -7221,12 +7221,27 @@ function tpCommitFormIfFilled(){if(isWhiteboardUser()){showToast('Whiteboard: nu
     data.tournamentPlanner.push({...(homepageEnabled?{homepageFreigabe}:{}),id:neueId,name,date,time,reportedBy,players,location,type,contestClass,internal:(type==='Turnier intern'),addToTurnierWirtschaftlichkeit:addToTw,updatedAt:new Date().toISOString()});
   }
   const invInput=document.getElementById('tpInvitationFile'),invFile=allowPeople?invInput?.files?.[0]:null;if(invInput)invInput.value='';
+  const untilEl=document.getElementById('tpInvitationUntil'),invUntil=allowPeople&&untilEl?String(untilEl.value||''):'',untilManual=!!untilEl?.dataset.manual;if(untilEl){untilEl.value='';delete untilEl.dataset.manual;}
   tpCancelEdit();
   renderTournamentPlannerAdminList();
   if(typeof renderTournamentPlannerAdminPreview==='function')renderTournamentPlannerAdminPreview();
   tpRenderStats();
   setTimeout(tpUpdateFormPlayerState,0);
-  if(invFile)tpEinladungUebernehmen(invFile,editId||neueId,date,name);
+  if(invFile)tpEinladungUebernehmen(invFile,editId||neueId,date,name,invUntil);
+  else if(editId&&allowPeople&&untilManual)tpEinladungAnzeigeBis(editId,invUntil||date);
+}
+// V3.1.316: „Anzeigen bis“ der vorhandenen Einladungen eines Termins ändern
+async function tpEinladungAnzeigeBis(id,bis){
+  const x=tpFindEvent(id),l=tpEinladungen(x);if(!l.length||!/^\d{4}-\d{2}-\d{2}$/.test(String(bis||'')))return;
+  const month=String(x.date).slice(0,7);l.forEach(i=>{i.endDate=String(bis);if(!i.terminId)i.terminId=String(id);});
+  sortTournamentMonthByEndDate(month);
+  const alt=tCollection;tCollection='tournaments';
+  try{if(!save())throw new Error('lokales Speichern fehlgeschlagen');
+    const fb=firebaseReady&&firestoreDb?await syncTournamentsToFirebase():null;
+    if(fb&&!fb.ok)showToast('Anzeigedauer lokal gespeichert – Firebase: '+(fb.error||fb.message),8000);
+    else showToast('Einladung wird bis '+String(bis).split('-').reverse().join('.')+' angezeigt',4000);
+  }catch(e){console.error(e);showToast('Anzeigedauer nicht gespeichert: '+(e?.message||e),8000);}
+  finally{tCollection=alt;try{renderTournamentPlanner();renderTournamentPlannerAdminList();}catch(_){}}
 }
 
 // V3.1.314: Turniereinladung zum Termin. Die Einladung liegt bei den Turniereinladungen im Monat des Termins
@@ -7257,7 +7272,7 @@ function tpEinladungZeigen(id){
     nav.onclick=e=>e.stopPropagation();ov.appendChild(nav);};
   zeigen();
 }
-async function tpEinladungUebernehmen(file,id,date,name){
+async function tpEinladungUebernehmen(file,id,date,name,bis){
   const month=String(date||'').slice(0,7);
   if(!/^\d{4}-\d{2}$/.test(month)){showToast('Einladung nicht übernommen: Der Termin hat kein Datum.',6000);return;}
   const alt=tCollection;tCollection='tournaments';
@@ -7268,13 +7283,13 @@ async function tpEinladungUebernehmen(file,id,date,name){
     else if(/\.(png|bmp|jpe?g)$/i.test(file.name)||/^image\/(png|bmp|jpeg)$/i.test(file.type))await addTournamentImageFile(file,month);
     else if(window.ecwWordImport?.istWord(file))await addTournamentWordFile(file,month);
     else throw new Error('Nur PDF, Word (.docx), PNG, JPG oder BMP sind erlaubt');
-    (st[month]||[]).filter(i=>i&&!vorher.has(i.id)).forEach(i=>{i.terminId=String(id);if(!i.endDate)i.endDate=String(date);});
+    (st[month]||[]).filter(i=>i&&!vorher.has(i.id)).forEach(i=>{i.terminId=String(id);i.endDate=/^\d{4}-\d{2}-\d{2}$/.test(String(bis||''))?String(bis):String(date);});
     sortTournamentMonthByEndDate(month);
     if(!save())throw new Error('lokales Speichern fehlgeschlagen');
     await hydrateMedia();
     const fb=firebaseReady&&firestoreDb?await syncTournamentsToFirebase():null;
     if(fb&&!fb.ok)showToast('Einladung lokal gespeichert – Firebase: '+(fb.error||fb.message),8000);
-    else showToast('Einladung „'+(name||file.name)+'“ bei den Turniereinladungen gespeichert',4000);
+    else showToast('Einladung „'+(name||file.name)+'“ bei den Turniereinladungen gespeichert'+(bis?' (anzeigen bis '+String(bis).split('-').reverse().join('.')+')':''),4000);
   }catch(e){console.error(e);showToast('Einladung nicht gespeichert: '+(e?.message||e),8000);}
   finally{tCollection=alt;try{renderTournamentPlanner();renderTournamentPlannerAdminList();}catch(_){}}
 }
@@ -7288,6 +7303,7 @@ function tpReturnToEventList(){
 }
 function tpEditEvent(id){if(isWhiteboardUser()){showToast('Whiteboard: nur Spielerauswahl und Gemeldet von sind bearbeitbar.');return;}
   const x=tpFindEvent(id);if(!x)return;
+  {const u=document.getElementById('tpInvitationUntil');if(u)delete u.dataset.manual;}
   const listEl=document.getElementById('tpSub-events');
   const amEl=document.getElementById('adminMain');
   if(listEl&&listEl.style.display!=='none'){tpReturnToList=true;tpReturnScroll=amEl?amEl.scrollTop:0}
@@ -7328,6 +7344,7 @@ function tpEditEvent(id){if(isWhiteboardUser()){showToast('Whiteboard: nur Spiel
   nameEl.focus();
 }
 function tpCancelEdit(){
+  {const u=document.getElementById('tpInvitationUntil');if(u){u.value='';delete u.dataset.manual;}}
   document.getElementById('tpEditId').value='';
   document.getElementById('tpName').value='';
   document.getElementById('tpDate').value='';
