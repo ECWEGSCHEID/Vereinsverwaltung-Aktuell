@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="de">
-<head><script src="ecw-site-base.js?v=3.1.312.301226"></script>
+<head><script src="ecw-site-base.js?v=3.1.313.301226"></script>
 <script>if(window.self!==window.top)document.documentElement.classList.add("ecw-inside-frame");</script>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -866,6 +866,29 @@ html body nav.ecw-six-nav>button .step{margin-right:3px!important;font-size:.7re
 @media(max-width:1150px){html body nav.ecw-six-nav{grid-template-columns:repeat(4,minmax(0,1fr))!important}}
 @media(max-width:560px){html body nav.ecw-six-nav{grid-template-columns:repeat(2,minmax(0,1fr))!important}}
 </style>
+<style id="tv3113-start">
+/* V3.1.313: schmale Funktionsleiste, alle Turniere als einzeilige Kacheln ohne Scrollen */
+html body nav.ecw-six-nav.tv-leiste{display:flex!important;flex-direction:row!important;flex-wrap:wrap!important;grid-template-columns:none!important;gap:6px!important;max-width:1500px!important;width:calc(100% - 28px)!important;margin:10px auto 0!important;padding:0!important;min-height:0!important;border:0!important;background:none!important}
+html body nav.ecw-six-nav.tv-leiste>button{flex:1 1 0!important;min-width:0!important;width:auto!important;max-width:none!important;min-height:40px!important;height:auto!important;padding:7px 12px!important;font-size:.92rem!important;font-weight:700!important;border-radius:10px!important;background:#24262b!important;border:1px solid #3a3c43!important;color:#f4f4f5!important;gap:7px!important;white-space:normal!important;line-height:1.15!important;box-shadow:none!important}
+html body nav.ecw-six-nav.tv-leiste>button .ico{font-size:1.05rem;line-height:1}
+html body nav.ecw-six-nav.tv-leiste>button.tv-neu{background:#b51e2d!important;border-color:#b51e2d!important}
+html body nav.ecw-six-nav.tv-leiste>button.active{outline:2px solid #fff!important;outline-offset:-2px}
+.tv-kopf{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:18px 0 10px;padding-top:16px;border-top:1px solid rgba(255,255,255,.18)}
+.tv-kopf h2{margin:0;font-size:1.25rem}.tv-kopf input{max-width:240px;margin:0}
+.tv-kacheln{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.tv-kachel{display:flex;flex-direction:column;gap:2px;text-align:left;background:#202227;color:#f4f4f5;border:1px solid #3a3c43;border-left:5px solid #2f9e44;border-radius:0 8px 8px 0;padding:7px 9px;cursor:pointer;min-width:0;font:inherit}
+.tv-kachel:hover{background:#2a2d33}.tv-kachel strong{font-size:.95rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tv-zeile{display:flex;justify-content:space-between;gap:6px;font-size:.8rem;color:#aeb5bf}.tv-zeile>span:first-child{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tv-stand{font-weight:800;color:#fff;white-space:nowrap}
+.tv-hinweis{font-size:.78rem;font-weight:700;color:#7ee2a0}.tv-hinweis:empty{display:none}.tv-kachel[data-stand="knapp"] .tv-hinweis{color:#ffb35c}.tv-kachel[data-stand="voll"] .tv-hinweis{color:#ff7b7b;text-transform:uppercase;letter-spacing:.03em}
+.tv-kachel[data-stand="knapp"]{border-left-color:#e8890c}.tv-kachel[data-stand="voll"]{border-left-color:#d63a3a}.tv-kachel[data-stand="offen"]{border-left-color:#8d929b}
+.tv-legende{font-size:.78rem;color:#aeb5bf;margin:8px 0 14px;display:flex;gap:12px;flex-wrap:wrap}
+.tv-legende span::before{content:'';display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+.tv-legende .l-frei::before{background:#2f9e44}.tv-legende .l-knapp::before{background:#e8890c}.tv-legende .l-voll::before{background:#d63a3a}.tv-legende .l-offen::before{background:#8d929b}
+@media(max-width:1100px){.tv-kacheln{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:1300px){html body nav.ecw-six-nav.tv-leiste>button{font-size:.82rem!important;padding:6px 6px!important}}
+@media(max-width:760px){.tv-kacheln{grid-template-columns:repeat(2,minmax(0,1fr))}html body nav.ecw-six-nav.tv-leiste>button{flex:1 1 40%!important}}
+</style>
 </head>
 <body>
 
@@ -1550,15 +1573,15 @@ setTimeout(() => {
     <div id="userStatus"></div></div><div><button id="logoutBtn">Abmelden</button></div>
   </header>
 
-  <nav class="ecw-six-nav">
-    <button id="navAnlegen" class="active"><span class="step">01</span>Turnier anlegen</button>
-    <button id="navTurniere"><span class="step">02</span>Turnier verwalten</button>
-    <button id="navDokumente"><span class="step">03</span>Einladungen / Startlisten erstellen</button>
-    <button id="navLiveStartliste"><span class="step">04</span>Live Startliste</button>
-    <button id="navSenden"><span class="step">05</span>Einladungen senden</button>
-    <button id="navVereine"><span class="step">06</span>Vereine organisieren</button>
-    <button id="navArchiv"><span class="step">07</span>Archiv</button>
-    <button id="navHistorie"><span class="step">08</span>Historie</button>
+  <nav class="ecw-six-nav tv-leiste" aria-label="Funktionen der Turnierverwaltung">
+    <button id="navTurniere"><span class="ico" aria-hidden="true">🏆</span>Turniere</button>
+    <button id="navAnlegen" class="tv-neu"><span class="ico" aria-hidden="true">＋</span>Neues Turnier</button>
+    <button id="navDokumente"><span class="ico" aria-hidden="true">📄</span>Einladung / Startliste</button>
+    <button id="navSenden"><span class="ico" aria-hidden="true">✉</span>Einladungen senden</button>
+    <button id="navLiveStartliste"><span class="ico" aria-hidden="true">📺</span>Live-Startliste</button>
+    <button id="navVereine"><span class="ico" aria-hidden="true">👥</span>Vereine</button>
+    <button id="navArchiv"><span class="ico" aria-hidden="true">🗄</span>Archiv</button>
+    <button id="navHistorie"><span class="ico" aria-hidden="true">🕘</span>Historie</button>
   </nav>
 
   <main>
@@ -1616,13 +1639,10 @@ setTimeout(() => {
 
     </section>
     <section id="viewTurniereListe" class="hidden">
-      <div class="section-intro"><h2>Turnier verwalten</h2><p>Turnier auswählen und Mannschaften von jedem Gerät aus ergänzen oder bearbeiten.</p></div>
+      <div class="tv-kopf"><h2>Unsere Turniere <span class="meta" id="turnierAnzahl"></span></h2><input id="turnierSuche" type="search" placeholder="Suchen …" aria-label="Turnier suchen" /></div>
+      <div id="turniereListe" class="tv-kacheln"><p class="meta">Turniere werden geladen …</p></div>
+      <div class="tv-legende" aria-hidden="true"><span class="l-frei">Meldung offen</span><span class="l-knapp">Fast voll</span><span class="l-voll">Ausgebucht</span><span class="l-offen">ohne Höchstzahl</span> · Gespielte Turniere stehen im Archiv</div>
       <div class="card desktop-mobile-access"><h3>Smartphone-Zugang</h3><p class="meta">Turnier auswählen, Mannschaft anmelden sowie bestehende Meldungen direkt bearbeiten oder löschen. Speichere den Link auf dem Smartphone als Lesezeichen.</p><div class="inline-actions"><button class="secondary" id="mobileLinkBtn">Smartphone-Zugang / QR-Code</button><button class="secondary" id="mobileOpenBtn">Schnellanmeldung öffnen</button></div></div>
-      <div class="card">
-        <label for="turnierSuche">Turnier suchen</label><input id="turnierSuche" type="search" placeholder="Turniername oder Ort" />
-        <div class="meta" id="turnierAnzahl" style="margin-top:12px"></div>
-        <div id="turniereListe"><p class="meta">Turniere werden geladen …</p></div>
-      </div>
     </section>
 
 
@@ -5068,7 +5088,8 @@ function routeFromHash() {
   else if(hash==='#historie') {showHistorie();}
   else if(hash==='#senden') {showView('viewSenden','navSenden');updateSendStatus();}
   else if(hash==='#dokumente') showView('viewDokumente','navDokumente');
-  else showView('viewAnlegen','navAnlegen');
+  else if(hash==='#anlegen') showView('viewAnlegen','navAnlegen');
+  else showTurniereListe();   // V3.1.313: Startseite = alle Turniere
 }
 function navigate(hash) { if(location.hash===hash) routeFromHash(); else location.hash=hash; }
 window.addEventListener('hashchange',routeFromHash);
@@ -5832,11 +5853,12 @@ function renderTurniere() {
     .filter(t=>tournamentIsActive(t))
     .filter(t=>`${t.name} ${t.ort||''}`.toLocaleLowerCase('de').includes(term));
   const container=document.getElementById('turniereListe'); container.replaceChildren();
-  document.getElementById('turnierAnzahl').textContent=`${list.length} offenes Turnier${list.length===1?'':'e'}`;
+  document.getElementById('turnierAnzahl').textContent=`(${list.length})`;
   if(!list.length) container.innerHTML='<p class="meta">'+(term?'Keine passenden offenen Turniere gefunden.':'Keine offenen Turniere vorhanden. Abgeschlossene Turniere findest du im Archiv.')+'</p>';
   list.forEach(t=>{
-    const item=document.createElement('button'); item.className='list-item';
-    item.innerHTML=`<div><strong>${escapeHtml(t.name||'Turnier')}</strong><div class="meta">${escapeHtml([t.datum?formatDatum(t.datum):'Datum offen',tournamentCategory(t),t.uhrzeit?t.uhrzeit+' Uhr':'',t.ort,t.maxMannschaften?'Max. '+t.maxMannschaften+' Mannschaften':''].filter(Boolean).join(' · '))}</div><div class="meldestand" data-meldestand="${escapeHtml(t.id)}"></div></div><span aria-hidden="true">›</span>`;
+    const item=document.createElement('button'); item.className='tv-kachel'; item.dataset.tvId=t.id;
+    item.title=[t.name,t.datum?formatDatum(t.datum):'Datum offen',tournamentCategory(t),t.uhrzeit?t.uhrzeit+' Uhr':'',t.ort].filter(Boolean).join(' · ');
+    item.innerHTML=`<strong>${escapeHtml(t.name||'Turnier')}</strong><span class="tv-zeile"><span>${escapeHtml([t.datum?formatDatum(t.datum).replace(/\.\d{4}$/,'.'):'Datum offen',tournamentCategory(t),t.uhrzeit?t.uhrzeit:''].filter(Boolean).join(' · '))}</span><span class="tv-stand" data-meldestand="${escapeHtml(t.id)}"></span></span>`;
     item.addEventListener('click',()=>openTurnier(t.id,t)); container.appendChild(item);
   });
   renderArchiv();
@@ -5849,10 +5871,13 @@ function meldestandText(anzahl,max){return max?`${anzahl} von ${max} Mannschafte
 function updateMeldestandAnzeigen(){
   document.querySelectorAll('#turniereListe [data-meldestand]').forEach(el=>{
     const t=turniereCache.find(x=>x.id===el.dataset.meldestand);if(!t)return;
-    if(!liveMeldungenGeladen){el.removeAttribute('data-stand');el.textContent='Meldungen werden geladen …';return;}
+    if(!liveMeldungenGeladen){el.removeAttribute('data-stand');el.textContent=el.classList.contains('tv-stand')?'…':'Meldungen werden geladen …';return;}
     const anzahl=liveMeldungenAll.filter(m=>m.turnierId===t.id).length,max=Number(t.maxMannschaften)||0,frei=max-anzahl;
     const stand=!max?'offen':frei<=0?'voll':frei<=2?'knapp':'frei';
     el.dataset.stand=stand;
+    if(el.classList.contains('tv-stand')){const k=el.closest('.tv-kachel');k?.setAttribute('data-stand',stand);el.textContent=max?`${anzahl}/${max}`:`${anzahl}`;el.title=meldestandText(anzahl,max);
+      let h=k?.querySelector('.tv-hinweis');if(k&&!h){h=document.createElement('span');h.className='tv-hinweis';k.appendChild(h);}
+      if(h)h.textContent=stand==='voll'?'Ausgebucht':stand==='knapp'?`noch ${frei} ${frei===1?'Platz':'Plätze'} frei`:max?`${frei} Plätze frei`:'';return;}
     const hinweis=stand==='voll'?'Ausgebucht':stand==='knapp'?`noch ${frei} ${frei===1?'Platz':'Plätze'} frei`:'';
     el.innerHTML=(max?`<span class="meldestand-balken" aria-hidden="true"><span style="width:${Math.min(100,Math.round(anzahl/max*100))}%"></span></span>`:'')
       +`<span>${meldestandText(anzahl,max)}</span>`+(hinweis?`<span class="meldestand-hinweis">${hinweis}</span>`:'');
