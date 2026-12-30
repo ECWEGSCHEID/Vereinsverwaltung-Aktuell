@@ -20,7 +20,15 @@ Solange meldet der Raspberry werbung_anzeigen/bahnN mit pause: true – im Durch
 wird die Bahn dann übersprungen. Die Tasten werden nur mitgelesen (nicht abgefangen);
 dafür muss der Benutzer in der Gruppe „input“ sein: sudo usermod -aG input $USER
 
+Betriebsmeldung (V3.1.310): Der Raspberry läuft, solange der Schalter an ist – auch wenn der
+Fernseher schon von selbst ausgegangen ist. Damit man sieht, ob wirklich gespielt wird, antwortet
+dieses Programm im Hallennetz auf http://<IP>:8091/status mit der Zeit seit der letzten Taste,
+der Laufzeit seit dem Einschalten und – falls der Fernseher es über HDMI-CEC meldet – ob der
+Fernseher an oder im Standby ist. Der ECWDRUCKSERVER fragt das jede Minute ab. Es wird nur
+gelesen, nichts geschaltet.
+
 Aufruf:
+  python3 ecw_werbung_anzeige.py --status          # Betriebsmeldung einmal anzeigen
   python3 ecw_werbung_anzeige.py --test            # nur Status anzeigen, nichts öffnen
   python3 ecw_werbung_anzeige.py                   # Dauerbetrieb (Autostart)
   python3 ecw_werbung_anzeige.py --bahn 2          # Bahn fest vorgeben
@@ -41,6 +49,7 @@ import subprocess
 import sys
 import time
 import urllib.request
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 PROJECT = 'ec-wegscheid-verwaltung-neu'
 STATUS_URL = (f'https://firestore.googleapis.com/v1/projects/{PROJECT}'
@@ -57,6 +66,9 @@ COMMIT_URL = f'https://firestore.googleapis.com/v1/{DOC_BASIS}:commit'
 EVENT_FMT = 'llHHi'                       # struct input_event (Zeit, Typ, Code, Wert)
 EVENT_LEN = struct.calcsize(EVENT_FMT)
 EV_KEY = 1
+STATUS_PORT = 8091                        # Betriebsmeldung für den ECWDRUCKSERVER (nur Hallennetz)
+CEC_GERAET = '/dev/cec0'
+LETZTE_TASTE = {'zeit': None}             # time.time() der letzten Taste (seit Programmstart)
 
 
 def log(*a):
@@ -129,6 +141,76 @@ def tastaturen():
     return geraete
 
 
+def laufzeit_s():
+    try:
+        with open('/proc/uptime') as f:
+            return int(float(f.read().split()[0]))
+    except (OSError, ValueError):
+        return None
+
+
+_cec = {'zeit': 0.0, 'wert': None, 'bereit': False}
+
+
+def fernseher():
+    """'an' / 'standby' / None (unbekannt) über HDMI-CEC; nur Abfrage, schaltet nichts. Ergebnis 60 s gemerkt."""
+    if time.monotonic() - _cec['zeit'] < 60:
+        return _cec['wert']
+    _cec['zeit'] = time.monotonic()
+    wert = None
+    if shutil.which('cec-ctl') and os.path.exists(CEC_GERAET):
+        try:
+            if not _cec['bereit']:   # eigene CEC-Adresse einmal festlegen (weckt den Fernseher nicht)
+                subprocess.run(['cec-ctl', '-d', CEC_GERAET, '--playback'], capture_output=True, timeout=5)
+                _cec['bereit'] = True
+            r = subprocess.run(['cec-ctl', '-d', CEC_GERAET, '--to', '0', '--give-device-power-status'],
+                               capture_output=True, text=True, timeout=5)
+            t = (r.stdout or '').lower()
+            m = re.search(r'pwr-state:\s*([a-z-]+)', t)
+            if m:
+                wert = 'an' if m.group(1) in ('on', 'to-on') else 'standby' if m.group(1) in ('standby', 'to-standby') else None
+        except (OSError, subprocess.SubprocessError):
+            wert = None
+    _cec['wert'] = wert
+    return wert
+
+
+def betrieb(bahn):
+    t = LETZTE_TASTE['zeit']
+    return {'bahn': bahn, 'eingabeVorS': None if t is None else max(0, int(time.time() - t)),
+            'laufzeitS': laufzeit_s(), 'fernseher': _cec['wert']}
+
+
+def status_server(bahn):
+    class Antwort(BaseHTTPRequestHandler):
+        def do_GET(self):
+            if self.path.split('?')[0] != '/status':
+                self.send_error(404)
+                return
+            daten = json.dumps(betrieb(bahn)).encode()
+            self.send_response(200)
+            self.send_header('Content-Type', 'application/json')
+            self.send_header('Content-Length', str(len(daten)))
+            self.end_headers()
+            self.wfile.write(daten)
+
+        def log_message(self, *_):
+            pass
+    try:
+        srv = ThreadingHTTPServer(('0.0.0.0', STATUS_PORT), Antwort)
+    except OSError as exc:
+        log('Betriebsmeldung nicht möglich (Port', STATUS_PORT, '):', exc)
+        return
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+
+    def cec_schleife():
+        while True:
+            fernseher()
+            time.sleep(60)
+    threading.Thread(target=cec_schleife, daemon=True).start()
+    log('Betriebsmeldung auf Port', STATUS_PORT)
+
+
 class Tastenwaechter(threading.Thread):
     """Liest Tastendrücke mit (ohne sie StockTV wegzunehmen) und meldet sie per Rückruf."""
     def __init__(self, bei_taste):
@@ -175,6 +257,7 @@ class Tastenwaechter(threading.Thread):
                 for i in range(0, len(daten) - EVENT_LEN + 1, EVENT_LEN):
                     _, _, typ, code, wert = struct.unpack(EVENT_FMT, daten[i:i + EVENT_LEN])
                     if typ == EV_KEY and wert in (1, 2):    # gedrückt / gehalten
+                        LETZTE_TASTE['zeit'] = time.time()
                         self.bei_taste(code)
 
 
@@ -272,6 +355,7 @@ def main():
     ap.add_argument('--bahn', type=int, choices=[1, 2, 3, 4])
     ap.add_argument('--test', action='store_true', help='nur Status anzeigen, kein Fenster öffnen')
     ap.add_argument('--tasten', action='store_true', help='Tastatur-Test: zeigt jeden Tastendruck')
+    ap.add_argument('--status', action='store_true', help='Betriebsmeldung einmal anzeigen')
     args = ap.parse_args()
     if args.tasten:
         print('Gefundene Tastaturen:', tastaturen() or 'keine')
@@ -282,6 +366,12 @@ def main():
     if not bahn:
         raise SystemExit('Bahn unbekannt: --bahn 1..4 angeben (Gerätename enthält kein stocktv1..4).')
 
+    if args.status:
+        fernseher()
+        b = betrieb(bahn)
+        print(f"Bahn {bahn}: läuft seit {b['laufzeitS']} s · Fernseher (CEC): {b['fernseher'] or 'unbekannt'}"
+              f" · cec-ctl {'vorhanden' if shutil.which('cec-ctl') else 'fehlt'} · {CEC_GERAET} {'vorhanden' if os.path.exists(CEC_GERAET) else 'fehlt'}")
+        return
     if args.test:
         aktiv, bahnen, taste, pmin = status_lesen()
         soll = aktiv and bahn in bahnen
@@ -305,6 +395,7 @@ def main():
             wecken.set()                    # sofort schließen, nicht erst bei der nächsten Abfrage
 
     Tastenwaechter(bei_taste).start()
+    status_server(bahn)
     time.sleep(20)                     # StockTV zuerst starten lassen
     letzter_kontakt = time.monotonic()
     werbung_an = False
