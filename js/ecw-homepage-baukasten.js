@@ -264,20 +264,30 @@ window.ecwBaukasten = (wurzel, api) => {
     const k = knopf('Empfänger speichern', async () => { k.disabled = true; try { s = await api.pflege('formular-mail?bereich=' + kanal, {recipient: i.value.trim(), version: s.version}); i.value = s.recipient; stand0(); hinweis('Empfänger gespeichert.'); } catch (e) { hinweis(e.message); } k.disabled = false; }, 'bk-k');
     return h('div', {class: 'bk-f'}, h('label', {for: id}, was), i, st, h('div', {}, k));
   }
+  // Löschen mit zwei Rückfragen hintereinander
+  const doppelt = (was, artikel, tun) => {
+    const frage = (titel, text, ja, weiter) => { const d = h('dialog', {class: 'bk-frage', 'aria-labelledby': 'bk-frage-t'}, h('h2', {id: 'bk-frage-t'}, titel), h('p', {}, text), h('div', {}, knopf('Abbrechen', () => zu(), 'bk-k'), knopf(ja, () => { zu(); weiter(); }, 'bk-k leise', 'weg'))), zu = () => { d.close(); d.remove(); }; d.addEventListener('cancel', e => { e.preventDefault(); zu(); }); wurzel.append(d); d.showModal(); };
+    frage(was + ' löschen?', 'Danach kommt noch eine zweite Rückfrage.', 'Löschen', () => frage('Wirklich endgültig löschen?', artikel + ' ist danach weg und lässt sich nicht zurückholen.', 'Ja, endgültig löschen', tun));
+  };
   const SONDER = {
     gaestebuch: ['Gästebuch', async e => {
       const mail = await empfaenger('gaestebuch', 'E-Mail bei neuen Einträgen an'), l = h('div', {class: 'bk-liste'}), ZUSTAND = {pending: 'Wartet auf Freigabe', approved: 'Auf der Homepage zu sehen', rejected: 'Abgelehnt'}; let ab = 0;
       const holen = async () => {
         const a = await api.pflege('gaestebuch-pflege?offset=' + ab); if (!a.entries.length && ab) { ab = Math.max(0, ab - 100); return holen(); } if (!ab) neueGaeste = a.entries.filter(x => x.status === 'pending').length;
         const tun = (x, status, fertig) => async () => { try { await api.pflege('gaestebuch-pflege', {id: x.id, status}); hinweis(fertig); await holen(); neuLaden(); } catch (f) { hinweis(f.message); } };
-        l.replaceChildren(...(a.entries.length ? a.entries.map(x => h('article', {class: 'bk-post' + (x.status === 'pending' ? ' neu' : '')}, h('b', {}, x.name), h('small', {}, [ZUSTAND[x.status], datum(x.date)].filter(Boolean).join(' · ')), h('p', {}, x.text), h('div', {}, x.status === 'pending' ? [knopf('Freigeben', tun(x, 'approved', 'Eintrag ist jetzt auf der Homepage.'), 'bk-k haupt'), knopf('Ablehnen', tun(x, 'rejected', 'Eintrag abgelehnt.'), 'bk-k leise')] : null, sicher('Löschen', 'Endgültig löschen?', tun(x, 'delete', 'Eintrag gelöscht.'), 'weg')))) : [h('p', {class: 'bk-tipp'}, 'Noch keine Einträge.')]),
+        l.replaceChildren(...(a.entries.length ? a.entries.map(x => h('article', {class: 'bk-post' + (x.status === 'pending' ? ' neu' : '')}, h('b', {}, x.name), h('small', {}, [ZUSTAND[x.status], datum(x.date)].filter(Boolean).join(' · ')), h('p', {}, x.text), h('div', {}, x.status === 'pending' ? [knopf('Freigeben', tun(x, 'approved', 'Eintrag ist jetzt auf der Homepage.'), 'bk-k haupt'), knopf('Ablehnen', tun(x, 'rejected', 'Eintrag abgelehnt.'), 'bk-k leise')] : null, knopf('Löschen', () => doppelt('Eintrag von ' + x.name, 'Der Eintrag', tun(x, 'delete', 'Eintrag gelöscht.')), 'bk-k leise', 'weg')))) : [h('p', {class: 'bk-tipp'}, 'Noch keine Einträge.')]),
           ...(ab ? [knopf('Neuere Einträge', () => { ab -= 100; holen(); }, 'bk-k leise')] : []), ...(a.hasMore ? [knopf('Ältere Einträge', () => { ab += 100; holen(); }, 'bk-k leise')] : []));
       };
       await holen(); e.replaceChildren(h('p', {class: 'bk-tipp'}, 'Neue Einträge erscheinen erst, wenn du sie freigibst. Änderungen hier gelten sofort.'), l, mail);
     }],
     kontakt: ['Kontaktnachrichten', async e => {
-      const [mail, a] = await Promise.all([empfaenger('kontakt', 'E-Mail bei neuen Nachrichten an'), api.pflege('kontakt-pflege')]);
-      e.replaceChildren(mail, h('h3', {}, 'Eingegangene Nachrichten'), h('div', {class: 'bk-liste'}, a.entries.length ? a.entries.map(x => h('article', {class: 'bk-post'}, h('b', {}, x.name), h('small', {}, datum(x.date)), h('p', {}, x.text), h('div', {}, h('a', {class: 'bk-k leise', href: 'mailto:' + x.email}, 'Antworten'), x.phone ? h('a', {class: 'bk-k leise', href: 'tel:' + x.phone.replace(/[^+\d]/g, '')}, x.phone) : null), h('small', {}, x.email))) : h('p', {class: 'bk-tipp'}, 'Noch keine Nachrichten.')));
+      const mail = await empfaenger('kontakt', 'E-Mail bei neuen Nachrichten an'), l = h('div', {class: 'bk-liste'});
+      const holen = async () => {
+        const a = await api.pflege('kontakt-pflege');
+        l.replaceChildren(...(a.entries.length ? a.entries.map(x => h('article', {class: 'bk-post'}, h('b', {}, x.name), h('small', {}, datum(x.date)), h('p', {}, x.text), h('small', {}, x.email), h('div', {}, h('a', {class: 'bk-k leise', href: 'mailto:' + x.email}, 'Antworten'), x.phone ? h('a', {class: 'bk-k leise', href: 'tel:' + x.phone.replace(/[^+\d]/g, '')}, x.phone) : null,
+          knopf('Löschen', () => doppelt('Nachricht von ' + x.name, 'Die Nachricht', async () => { try { await api.pflege('kontakt-pflege', {id: x.id, status: 'delete'}); hinweis('Nachricht gelöscht.'); await holen(); } catch (f) { hinweis(f.message); } }), 'bk-k leise', 'weg')))) : [h('p', {class: 'bk-tipp'}, 'Noch keine Nachrichten.')]));
+      };
+      await holen(); e.replaceChildren(mail, h('h3', {}, 'Eingegangene Nachrichten'), l);
     }],
     kalender: ['Google-Kalender', async e => {
       let a = await api.pflege('kalender-pflege'); const i = h('input', {id: 'bk-kal', type: 'email', value: a.settings.calendarId, maxlength: 254, autocomplete: 'off'});
