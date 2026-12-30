@@ -434,7 +434,9 @@ def verbuchen(z, m, jetzt):
             delta = 0.0  # Zähler etwas kleiner (z. B. Firmware-Update): kein Verbrauch, nur neuen Stand merken
         # V3.1.298: Plausibilität – mehr als die Höchstleistung des Plugs seit der letzten Zählung ist unmöglich
         seit = jetzt - float(z.get('zaehlerZeit') or (jetzt - 3600))
-        moeglich = PLUG_MAX_W * max(seit, 60) / 3600 + 5
+        # V3.1.311: Zeitspanne auf 30 Min. begrenzt. Ein Plug ohne Strom (Zeitschaltuhr aus) verbraucht nichts;
+        # sonst hätte nach langer Pause ein falscher Zählersprung als „möglich“ gegolten (Infrarot Bahn 3, Dezember 2026).
+        moeglich = PLUG_MAX_W * min(max(seit, 60), 1800) / 3600 + 5
         if delta > moeglich:
             print(f"⚠ Zählersprung verworfen ({m.get('name') or ''}): {delta:.0f} Wh in {seit / 60:.0f} Min., möglich {moeglich:.0f} Wh",
                   file=sys.stderr)
