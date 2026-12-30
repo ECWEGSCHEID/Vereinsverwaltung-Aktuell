@@ -8274,10 +8274,19 @@ function renderHomepageAdmin(){
   +'<section class="card hp-group"><h3>Einstellungen</h3>'+tile('👥','Vorstand bearbeiten','Vorstand')+tile('📅','Kalender','Kalender','Anzahl der Termine, Google-Kalender')+'</section>'
   +'<section class="card hp-group"><h3>Links, Kontakt und Gästebuch</h3>'+tile('🔗','Links','Links')+tile('✉','Kontakt','Kontakt','Empfänger der Kontaktnachrichten')+tile('📖','Gästebuch','Gaestebuch')+'</section>'
   +'<section class="card hp-group"><h3>Optik</h3>'+tile('🖼','Hintergrund','Hintergrund')+tile('🎨','Gestaltung','Design','Schrift und Farben')+tile('📷','Fotos und Videos','Fotos')+'</section>'
-  +'</div><p class="small">Alle Bereiche öffnen die Homepage-Pflege in einem neuen Fenster direkt an der richtigen Stelle.</p>';
+  +'</div><p class="small">Alle Bereiche öffnen die Homepage-Pflege in einem neuen Fenster direkt an der richtigen Stelle.</p><div class="hp-zurueck"><button type="button" class="ecw-zb" onclick="ecwHomepageVerlassen()">Zurück zur Verwaltung</button></div>';
 }
 
+// Homepage und Homepage-Baukasten laufen immer im Vollbild: große Vorschau, kein versehentlicher Wechsel über das Menü
+function ecwHomepageVollbild(on){
+ const ad=document.getElementById('admin');if(!ad)return;
+ if(on){ad.classList.add('hp-voll');ecwSetWide(true)}
+ else if(ad.classList.contains('hp-voll')){ad.classList.remove('hp-voll');ecwSetWide(false)}
+}
+function ecwHomepageVerlassen(){ecwHomepageVollbild(false);renderAdminMenuLanding();}
+
 function adminSection(s){
+ if(s!=='homepage'&&s!=='hpbau')ecwHomepageVollbild(false);
  if(isWhiteboardUser()){showToast('Bearbeitungsverwaltung für Whiteboard gesperrt.');return;}
  if(s==='password'){openUserPassword();return;}
  // V3.1.283: Bedienungsanleitung neben dem Menü, für alle Benutzer der Verwaltung ohne eigenes Recht
@@ -8298,11 +8307,11 @@ function adminSection(s){
  if(s==='players'){adminSection('tp');tpAdminSubSection('players');const am=document.getElementById('adminMain');const h=am?.querySelector('h2');if(h)h.textContent='Spielerliste';const tb=am?.querySelector('.tp-subnav');if(tb)tb.style.display='none';return}
  if(s==='autostart'){shDetailsOpen.add('shdAuto');adminSection('sh');setTimeout(()=>document.getElementById('shdAuto')?.scrollIntoView({block:'start'}),50);return}
  if(s==='docs'){ecwDocsAdmin();return}
- if(s==='homepage'){renderHomepageAdmin();return}
+ if(s==='homepage'){renderHomepageAdmin();ecwHomepageVollbild(true);return}
  if(s==='hpbau'){ // Homepage-Baukasten: Texte und Fotos der neuen Homepage mit Live-Vorschau
   const am=document.getElementById('adminMain');if(!am)return;
-  am.innerHTML='<div class="tv-admin-embed"><iframe title="Homepage-Baukasten" data-ecw-speichern src="homepage-baukasten.html?v='+esc(APP_RELEASE)+'"></iframe></div>';
-  return}
+  am.innerHTML='<div class="tv-admin-embed"><iframe title="Homepage-Baukasten" data-ecw-speichern src="homepage-baukasten.html?v='+esc(APP_RELEASE)+'"></iframe></div><div class="hp-zurueck"><button type="button" class="ecw-zb" onclick="adminSection(\'homepage\')">Eine Ebene zurück</button></div>';
+  ecwHomepageVollbild(true);return}
  if(s==='ergebnisse'){ecwResults.admin();return}
  if(s==='ea'){if(window.ECWErgebnisAssistent)ECWErgebnisAssistent.open();return}
  if(s==='sysconfig'){ECWConfig.open();return}
@@ -9731,7 +9740,7 @@ function ecwSetWide(on){
  const ad=document.getElementById('admin');if(!ad)return;
  ad.classList.toggle('ecw-wide',!!on);
 }
-document.addEventListener('keydown',e=>{if(e.key==='Escape'&&document.getElementById('admin')?.classList.contains('ecw-wide')&&!document.querySelector('dialog[open]'))ecwSetWide(false);});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&document.getElementById('admin')?.classList.contains('ecw-wide')&&!document.querySelector('#admin.hp-voll .hp-zurueck')&&!document.querySelector('dialog[open]'))ecwSetWide(false);});
 
 // V3.1.208: nach jedem Ansichtswechsel die Zurück-Knöpfe beschriften
 (function(){const orig=window.showView;if(typeof orig!=='function'||orig.__ecwBack)return;
