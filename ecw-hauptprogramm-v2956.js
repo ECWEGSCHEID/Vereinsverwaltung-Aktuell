@@ -8293,7 +8293,7 @@ function adminSection(s){
  if(s==='docs'){ecwDocsAdmin();return}
  if(s==='homepage'){ // Homepage-Baukasten: Texte und Fotos der neuen Homepage mit Live-Vorschau
   const am=document.getElementById('adminMain');if(!am)return;
-  am.innerHTML='<div class="tv-admin-embed"><iframe title="Homepage-Baukasten" data-ecw-speichern src="homepage-baukasten.html?v='+esc(APP_RELEASE)+'"></iframe></div><div class="hp-zurueck"><button type="button" class="ecw-zb" onclick="adminSection(\'homepageende\')">Zurück zur Verwaltung</button></div>';
+  am.innerHTML='<div class="tv-admin-embed"><iframe title="Homepage-Baukasten" data-ecw-verlassen src="homepage-baukasten.html?v='+esc(APP_RELEASE)+'"></iframe></div><div class="hp-zurueck"><button type="button" class="ecw-zb" onclick="adminSection(\'homepageende\')">Zurück zur Verwaltung</button></div>';
   ecwHomepageVollbild(true);return}
  if(s==='ergebnisse'){ecwResults.admin();return}
  if(s==='ea'){if(window.ECWErgebnisAssistent)ECWErgebnisAssistent.open();return}

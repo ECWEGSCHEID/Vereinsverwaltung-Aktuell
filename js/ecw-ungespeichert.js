@@ -27,8 +27,6 @@
     return bs.find(b=>b.classList.contains('primary'))||bs[0]||null;
   }
   async function runSave(){
-    // eingebettete Seiten mit eigener Speicherfunktion (Homepage-Baukasten)
-    const f=main()?.querySelector('iframe[data-ecw-speichern]')?.contentWindow?.ecwSpeichern;if(typeof f==='function')return await f()!==false;
     const b=saveButton();if(!b)return false;
     const m=String(b.getAttribute('onclick')||'').match(/^\s*(?:this\.disabled=true;\s*Promise\.resolve\()?\s*([\w.$]+)\(\)/);
     if(m){let fn=window;for(const k of m[1].split('.'))fn=fn?.[k];
@@ -52,6 +50,9 @@
   // true = weitermachen
   async function leaveOk(){
     if(!dirty)return true;
+    // Homepage-Baukasten fragt selbst, weil er zwischen Speichern und Veröffentlichen unterscheidet
+    const eigen=main()?.querySelector('iframe[data-ecw-verlassen]')?.contentWindow?.ecwVerlassen;
+    if(typeof eigen==='function'){const ok=await eigen();if(ok)dirty=false;return ok;}
     const a=await ask();
     if(a==='cancel')return false;
     if(a==='save'){try{busy=true;const ok=await runSave();busy=false;if(!ok){if(window.showToast)showToast('Speichern nicht möglich – bitte Eingaben prüfen.',5000);return false;}}catch(e){busy=false;console.error('Speichern:',e);if(window.showToast)showToast('Speichern fehlgeschlagen: '+(e?.message||e),6000);return false;}}

@@ -55,8 +55,10 @@ window.ecwBaukasten = (wurzel, api) => {
   const neuerB = art => ({k: kurz(), art, ...kopie(B[art][4] || {})});
 
   // ---------- Zustand ----------
-  let stand = {}, gespeichert = '{}', version = 0, frueher = [], seiten = [], seite = 'Startseite', liste = [], wahl = '', ansicht = 'bausteine', zurueck = [], vor = [], letzter = ['', 0], bereit = false, laeuft = 0, modus = 'bearbeiten', hoch = false, eintragOffen = -1, warteAuf = '', online = null, sonder = null, neueGaeste = 0, ursprung = api.ursprung || '*';
+  let stand = {}, gespeichert = '{}', version = 0, frueher = [], seiten = [], seite = 'Startseite', liste = [], wahl = '', ansicht = 'bausteine', zurueck = [], vor = [], letzter = ['', 0], bereit = false, laeuft = 0, modus = 'bearbeiten', hoch = false, eintragOffen = -1, warteAuf = '', online = null, live = null, sonder = null, neueGaeste = 0, ursprung = api.ursprung || '*';
   const alsText = () => JSON.stringify(stand), offen = () => alsText() !== gespeichert;
+  // live: true = der gespeicherte Stand ist veröffentlicht, false = nur Entwurf, null = der Webserver kennt noch keine Entwürfe
+  const fertig = () => !offen() && live !== false;
   const seitenDaten = () => { stand.seiten ??= {}; return stand.seiten[seite] ??= {}; };
   const merken = (schluessel = '') => { const jetzt = Date.now(); if (schluessel && letzter[0] === schluessel && jetzt - letzter[1] < 1500) { letzter[1] = jetzt; return; } letzter = [schluessel, jetzt]; zurueck.push(JSON.stringify({stand, seite})); if (zurueck.length > 80) zurueck.shift(); vor = []; };
   // Jede Änderung an den Bausteinen der offenen Seite
@@ -230,7 +232,7 @@ window.ecwBaukasten = (wurzel, api) => {
     const reihe = (s, tief) => h('button', {type: 'button', class: 'bk-s' + (s.id === seite ? ' an' : '') + (s.hidden ? ' weg' : ''), style: '--t:' + tief, onclick: () => gehe(s.id)}, h('span', {}, s.title), stand.seiten?.[s.id] || stand.neu?.some(n => n.id === s.id) ? h('small', {}, s.hidden ? 'ausgeblendet' : 'bearbeitet') : s.hidden ? h('small', {}, 'ausgeblendet') : null);
     const baum = (id, tief) => kinder(id).flatMap(s => [reihe(s, tief), ...baum(s.id, tief + 1)]), l = h('div', {class: 'bk-baum'});
     const fuellen = () => { const w = suchwort.trim().toLowerCase(); l.replaceChildren(...(w ? seiten.filter(s => pfadVon(s).toLowerCase().includes(w)).map(s => reihe({...s, title: pfadVon(s)}, 0)) : [reihe(seiten.find(s => s.id === 'Startseite') || {id: 'Startseite', title: 'Startseite'}, 0), ...baum('', 0)])); }; fuellen();
-    return [oben('Alle Seiten', () => { ansicht = 'bausteine'; links(); }), api.pflege ? h('div', {class: 'bk-einst'}, [['gaestebuch', 'Gästebuch', 'text'], ['kontakt', 'Nachrichten', 'formular'], ['kalender', 'Kalender', 'kalender']].map(([n, t, ic]) => h('button', {type: 'button', onclick: () => sonderZeigen(n)}, bildchen(IC[ic]), h('span', {}, t), n === 'gaestebuch' && neueGaeste ? h('b', {'aria-label': neueGaeste + ' warten auf Freigabe'}, String(neueGaeste)) : null))) : null, knopf('Neue Seite oder neues Album', () => { ansicht = 'neu'; links(); }, 'bk-k haupt', 'plus'), h('input', {type: 'search', class: 'bk-suche', placeholder: 'Seite suchen', 'aria-label': 'Seite suchen', value: suchwort, oninput: e => { suchwort = e.target.value; fuellen(); }}), l, frueher.length ? knopf('Frühere Fassungen', () => { ansicht = 'frueher'; links(); }, 'bk-k leise', 'zurueck') : null, api.schalten ? knopf('Neue oder bisherige Homepage zeigen', () => { ansicht = 'schalter'; links(); }, 'bk-k leise', 'auge') : null];
+    return [oben('Alle Seiten', () => { ansicht = 'bausteine'; links(); }), api.pflege ? h('div', {class: 'bk-einst'}, [['gaestebuch', 'Gästebuch', 'text'], ['kontakt', 'Nachrichten', 'formular'], ['kalender', 'Kalender', 'kalender']].map(([n, t, ic]) => h('button', {type: 'button', onclick: () => sonderZeigen(n)}, bildchen(IC[ic]), h('span', {}, t), n === 'gaestebuch' && neueGaeste ? h('b', {'aria-label': neueGaeste + ' warten auf Freigabe'}, String(neueGaeste)) : null))) : null, knopf('Neue Seite oder neues Album', () => { ansicht = 'neu'; links(); }, 'bk-k haupt', 'plus'), h('input', {type: 'search', class: 'bk-suche', placeholder: 'Seite suchen', 'aria-label': 'Seite suchen', value: suchwort, oninput: e => { suchwort = e.target.value; fuellen(); }}), l, frueher.length || live === false ? knopf('Frühere Fassungen', () => { ansicht = 'frueher'; links(); }, 'bk-k leise', 'zurueck') : null, api.schalten ? knopf('Neue oder bisherige Homepage zeigen', () => { ansicht = 'schalter'; links(); }, 'bk-k leise', 'auge') : null];
   }
   let neuT = '', neuW = 'Fotos-und-Videos/Vereinsleben', neuV = 0;
   function neuAnsicht() {
@@ -249,7 +251,7 @@ window.ecwBaukasten = (wurzel, api) => {
       h('div', {class: 'bk-fuss'}, n ? sicher('Seite löschen', 'Wirklich löschen?', () => { const id = seite, oberhalb = n.parent || 'Startseite'; merken(); const weg = new Set([id]); let mehr = true; while (mehr) { mehr = false; stand.neu.forEach(x => { if (weg.has(x.parent) && !weg.has(x.id)) { weg.add(x.id); mehr = true; } }); } stand.neu = stand.neu.filter(x => !weg.has(x.id)); weg.forEach(x => { delete stand.seiten?.[x]; }); seiten = seiten.filter(x => !weg.has(x.id)); seite = oberhalb; wahl = ''; ansicht = 'bausteine'; warteAuf = oberhalb; schicke({inhalt: stand, gehe: oberhalb, neu: true, wahl: ''}); links(); kopf(); hinweis('Seite gelöscht.', 'Rückgängig', () => springe(zurueck, vor)); }, 'weg') : d.bausteine ? sicher('Auf ursprünglichen Stand zurücksetzen', 'Wirklich zurücksetzen?', () => { merken(); delete stand.seiten[seite]; wahl = ''; ansicht = 'bausteine'; warteAuf = seite; schicke({inhalt: stand, neu: true, wahl: ''}); kopf(); }, 'zurueck') : null)];
   }
   const zeit = s => new Date(s).toLocaleString('de-DE', {weekday: 'short', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit'});
-  const frueherAnsicht = () => [oben('Frühere Fassungen', () => { ansicht = 'seiten'; links(); }), h('p', {class: 'bk-tipp'}, 'Jedes Speichern hebt den vorigen Stand auf. So holst du ihn zurück.'), h('div', {class: 'bk-liste'}, frueher.map(f => h('div', {class: 'bk-alt'}, h('span', {}, 'Bis ' + zeit(f.zeit)), sicher('Zurückholen', 'Wirklich?', async () => { try { uebernehmen(await api.frueher(f.id, version)); hinweis('Frühere Fassung ist wieder da.'); } catch (e) { hinweis(e.message); } }))))];
+  const frueherAnsicht = () => [oben('Frühere Fassungen', () => { ansicht = 'seiten'; links(); }), h('p', {class: 'bk-tipp'}, 'Jedes Speichern hebt den vorigen Stand auf. So holst du ihn zurück.' + (live === null ? '' : ' Besucher sehen ihn erst, wenn du danach veröffentlichst.')), live === false ? h('div', {class: 'bk-alt'}, h('span', {}, 'Stand, den die Besucher sehen'), sicher('Zurückholen', 'Entwurf verwerfen?', async () => { try { uebernehmen(await api.verwerfen(version)); hinweis('Der veröffentlichte Stand ist wieder da.'); } catch (e) { hinweis(e.message); } })) : null, h('div', {class: 'bk-liste'}, frueher.map(f => h('div', {class: 'bk-alt'}, h('span', {}, 'Bis ' + zeit(f.zeit)), sicher('Zurückholen', 'Wirklich?', async () => { try { uebernehmen(await api.frueher(f.id, version)); hinweis('Frühere Fassung ist wieder da.'); } catch (e) { hinweis(e.message); } }))))];
 
   // Gästebuch, Kontakt und Kalender: wirken sofort, unabhängig von „Speichern“ oben
   const datum = s => { const d = new Date(s); return Number.isNaN(d.getTime()) ? '' : d.toLocaleString('de-DE', {day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit'}) + ' Uhr'; };
@@ -284,35 +286,56 @@ window.ecwBaukasten = (wurzel, api) => {
     }]
   };
   const schalterAnsicht = () => [oben('Was sehen die Besucher?', () => { ansicht = 'seiten'; links(); }), h('p', {class: 'bk-quelle'}, online ? 'Besucher sehen gerade die neue Homepage.' : 'Besucher sehen gerade die bisherige Homepage.'),
-    h('p', {class: 'bk-tipp'}, online ? 'Mit einem Klick ist die bisherige Homepage wieder da. Deine Änderungen im Baukasten bleiben gespeichert.' : 'Mit einem Klick zeigt ec-wegscheid.de die neue Homepage. Die bisherige wird dabei nicht gelöscht, du kannst jederzeit zurückschalten.'),
-    offen() && !online ? h('p', {class: 'bk-tipp'}, 'Du hast noch ungespeicherte Änderungen. Bitte zuerst speichern.') : sicher(online ? 'Bisherige Homepage zurückholen' : 'Neue Homepage einschalten', 'Wirklich umschalten?', async () => { try { online = (await api.schalten(!online)).offen === true; hinweis(online ? 'Die neue Homepage ist jetzt online.' : 'Die bisherige Homepage ist wieder online.'); } catch (e) { hinweis(e.message); } links(); kopf(); }, 'auge')];
+    h('p', {class: 'bk-tipp'}, online ? 'Mit einem Klick ist die bisherige Homepage wieder da. Deine Änderungen im Baukasten bleiben gespeichert.' : 'Mit einem Klick zeigt ec-wegscheid.de die neue Homepage' + (live === null ? '' : ', so wie du sie zuletzt veröffentlicht hast') + '. Die bisherige wird dabei nicht gelöscht, du kannst jederzeit zurückschalten.'),
+    live === null && offen() && !online ? h('p', {class: 'bk-tipp'}, 'Du hast noch ungespeicherte Änderungen. Bitte zuerst speichern.') : sicher(online ? 'Bisherige Homepage zurückholen' : 'Neue Homepage einschalten', 'Wirklich umschalten?', async () => { try { online = (await api.schalten(!online)).offen === true; hinweis(online ? 'Die neue Homepage ist jetzt online.' : 'Die bisherige Homepage ist wieder online.'); } catch (e) { hinweis(e.message); } links(); kopf(); }, 'auge')];
 
   // ---------- Kopfzeile ----------
   const kopfE = h('header', {class: 'bk-kopf'}), streifen = h('p', {class: 'bk-streifen'});
   const zeigeTeil = t => { wurzel.dataset.teil = t; kopf(); if (t === 'rechts') passt(); };
   function kopf() {
-    streifen.textContent = api.streifen || (online ? 'Die neue Homepage ist online: Was du speicherst, sehen die Besucher sofort.' : 'Die neue Homepage ist noch nicht online: Gespeichertes sehen nur Administratoren.'); streifen.classList.toggle('ist-online', !!online);
-    const o = offen(); api.geaendert?.(o); const umschalter = (name, werte, jetzt, tun) => h('div', {class: 'bk-um', role: 'group', 'aria-label': name}, werte.map(([w, t]) => h('button', {type: 'button', 'aria-pressed': String(w === jetzt), onclick: () => tun(w)}, t)));
+    const o = offen(), ruht = live === false && !o;
+    streifen.textContent = api.streifen || (live === null ? (online ? 'Die neue Homepage ist online: Was du speicherst, sehen die Besucher sofort.' : 'Die neue Homepage ist noch nicht online: Gespeichertes sehen nur Administratoren.')
+      : o ? 'Du hast Änderungen, die noch nicht gespeichert sind.' : ruht ? 'Gespeichert, aber noch nicht veröffentlicht. Besucher sehen noch den alten Stand.' : online ? 'Alles veröffentlicht. Die Besucher sehen genau diesen Stand.' : 'Alles veröffentlicht. Die neue Homepage ist aber noch nicht eingeschaltet.');
+    streifen.classList.toggle('ist-online', !!online && (live === null || fertig()));
+    api.geaendert?.(!fertig()); const umschalter = (name, werte, jetzt, tun) => h('div', {class: 'bk-um', role: 'group', 'aria-label': name}, werte.map(([w, t]) => h('button', {type: 'button', 'aria-pressed': String(w === jetzt), onclick: () => tun(w)}, t)));
     kopfE.replaceChildren(...[h('button', {type: 'button', class: 'bk-seitenwahl', 'aria-label': 'Seite wechseln, offen: ' + titelVon(seite), onclick: () => { ansicht = ansicht === 'seiten' ? 'bausteine' : 'seiten'; if (schmal()) zeigeTeil('links'); links(); }}, bildchen(IC.unterseiten), h('span', {}, titelVon(seite)), h('small', {}, 'Seite wechseln')),
       h('div', {class: 'bk-paar'}, icKnopf('Rückgängig', 'zurueck', () => springe(zurueck, vor), {disabled: !zurueck.length}), icKnopf('Wiederholen', 'vor', () => springe(vor, zurueck), {disabled: !vor.length})), h('span', {class: 'bk-luft'}),
       h('span', {class: 'bk-nurbreit'}, umschalter('Größe der Vorschau', [['pc', 'PC'], ['handy', 'Handy']], hoch ? 'handy' : 'pc', w => { hoch = w === 'handy'; passt(); kopf(); })),
       h('span', {class: 'bk-nurbreit'}, umschalter('Was ein Klick in der Vorschau tut', [['bearbeiten', 'Bearbeiten'], ['ausprobieren', 'Ausprobieren']], modus, w => { modus = w; wurzel.dataset.modus = w; schicke({bearbeiten: w === 'bearbeiten'}); kopf(); passt(); })),
       h('span', {class: 'bk-nurschmal'}, umschalter('Ansicht', [['links', 'Baukasten'], ['rechts', 'Vorschau']], wurzel.dataset.teil || 'links', zeigeTeil)),
-      h('button', {type: 'button', class: 'bk-k haupt bk-sp', disabled: !o || laeuft > 0, onclick: speichern}, laeuft ? 'Moment …' : o ? 'Speichern' : 'Gespeichert')].filter(Boolean));
+      h('button', {type: 'button', class: 'bk-k bk-sp' + (live === null ? ' haupt' : ''), disabled: !o || laeuft > 0, onclick: speichern}, laeuft && live === null ? 'Moment …' : o ? 'Speichern' : 'Gespeichert'),
+      live === null ? null : h('button', {type: 'button', class: 'bk-k haupt bk-sp bk-live', disabled: fertig() || laeuft > 0, onclick: veroeffentlichen}, laeuft ? 'Moment …' : fertig() ? 'Veröffentlicht' : 'Veröffentlichen')].filter(Boolean));
   }
-  const uebernehmen = a => { stand = Object.assign({}, a.inhalt); if (stand.seiten) stand.seiten = Object.assign({}, stand.seiten); version = a.version; frueher = a.frueher || []; gespeichert = alsText(); zurueck = []; vor = []; letzter = ['', 0]; wahl = ''; warteAuf = seite; schicke({inhalt: stand, gehe: seite, neu: true, wahl: ''}); links(); kopf(); };
+  const uebernehmen = a => { stand = Object.assign({}, a.inhalt); if (stand.seiten) stand.seiten = Object.assign({}, stand.seiten); version = a.version; frueher = a.frueher || []; live = a.veroeffentlicht ?? null; gespeichert = alsText(); zurueck = []; vor = []; letzter = ['', 0]; wahl = ''; warteAuf = seite; schicke({inhalt: stand, gehe: seite, neu: true, wahl: ''}); links(); kopf(); };
   async function speichern() {
     if (!offen()) return true; if (laeuft) return false; laeuft++; kopf(); const text = alsText(); let gut = false;
-    try { const a = await api.speichern(JSON.parse(text), version); version = a.version; frueher = a.frueher || frueher; gespeichert = text; gut = true; hinweis(api.gespeichertText || (online ? 'Gespeichert und auf der Homepage zu sehen.' : 'Gespeichert.')); } catch (e) { hinweis(e.message || 'Speichern hat nicht geklappt.'); } finally { laeuft--; kopf(); }
+    try { const a = await api.speichern(JSON.parse(text), version); version = a.version; frueher = a.frueher || frueher; live = a.veroeffentlicht ?? null; gespeichert = text; gut = true; if (live === false) hinweis('Gespeichert. Auf der Homepage noch nicht zu sehen.', 'Veröffentlichen', veroeffentlichen); else hinweis(live === null && online ? 'Gespeichert und auf der Homepage zu sehen.' : 'Gespeichert.'); } catch (e) { hinweis(e.message || 'Speichern hat nicht geklappt.'); } finally { laeuft--; kopf(); }
     return gut;
   }
+  async function veroeffentlichen() {
+    if (offen() && !await speichern()) return false; if (live !== false) return true; if (laeuft) return false; laeuft++; kopf(); let gut = false;
+    try { const a = await api.veroeffentlichen(version); live = a.veroeffentlicht; frueher = a.frueher || frueher; gut = live === true; hinweis(api.veroeffentlichtText || (online ? 'Veröffentlicht. Die Besucher sehen jetzt den neuen Stand.' : 'Veröffentlicht. Sichtbar wird es, sobald die neue Homepage eingeschaltet ist.')); } catch (e) { hinweis(e.message || 'Veröffentlichen hat nicht geklappt.'); } finally { laeuft--; kopf(); if (ansicht === 'frueher') links(); }
+    return gut;
+  }
+  // Frage beim Verlassen; true = der Baukasten darf geschlossen werden
+  function verlassen() {
+    if (fertig()) return Promise.resolve(true); if (wurzel.querySelector('dialog')) return Promise.resolve(false);
+    const o = offen();
+    return new Promise(gib => {
+      const weg = w => { d.close(); d.remove(); gib(w); }, mach = tun => async () => { d.querySelectorAll('button').forEach(b => { b.disabled = true; }); weg(await tun()); };
+      const d = h('dialog', {class: 'bk-frage', 'aria-labelledby': 'bk-frage-t'}, h('h2', {id: 'bk-frage-t'}, o ? 'Änderungen noch nicht gespeichert' : 'Noch nicht veröffentlicht'),
+        h('p', {}, o ? (live === null ? 'Wenn du jetzt gehst, gehen deine letzten Änderungen verloren.' : 'Wenn du ohne Speichern gehst, gehen deine letzten Änderungen verloren. Besucher sehen sie erst nach dem Veröffentlichen.') : 'Deine Änderungen sind gespeichert, die Besucher sehen aber noch den alten Stand.'),
+        h('div', {}, live === null ? null : knopf(o ? 'Speichern und veröffentlichen' : 'Jetzt veröffentlichen', mach(veroeffentlichen), 'bk-k haupt'), o ? knopf(live === null ? 'Speichern' : 'Nur speichern', mach(speichern), 'bk-k') : knopf('Später veröffentlichen', () => weg(true), 'bk-k'), o ? knopf('Nicht speichern', () => weg(true), 'bk-k leise') : null, knopf('Weiter bearbeiten', () => weg(false), 'bk-k leise')));
+      d.addEventListener('cancel', e => { e.preventDefault(); weg(false); }); wurzel.append(d); d.showModal();
+    });
+  }
   addEventListener('keydown', e => { if (!(e.ctrlKey || e.metaKey)) return; const k = e.key.toLowerCase(); if (k === 's') { e.preventDefault(); speichern(); } const imFeld = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || ''); if (!imFeld && k === 'z') { e.preventDefault(); springe(...(e.shiftKey ? [vor, zurueck] : [zurueck, vor])); } if (!imFeld && k === 'y') { e.preventDefault(); springe(vor, zurueck); } });
-  addEventListener('beforeunload', e => { if (offen() && !api.nurVorschau) e.preventDefault(); });
+  addEventListener('beforeunload', e => { if (!fertig() && !api.nurVorschau) e.preventDefault(); });
 
   wurzel.classList.add('bk'); wurzel.dataset.teil = 'links';
   wurzel.append(...[streifen, kopfE, h('div', {class: 'bk-mitte'}, panel, buehne), meldung].filter(Boolean)); links(); kopf();
-  api.laden().then(a => { online = a.offen === true; stand = Object.assign({}, a.inhalt); if (stand.seiten) stand.seiten = Object.assign({}, stand.seiten); version = a.version; frueher = a.frueher || []; gespeichert = alsText(); if (api.html) { rahmen.setAttribute('sandbox', 'allow-scripts allow-popups allow-popups-to-escape-sandbox allow-forms'); rahmen.srcdoc = api.html; } else rahmen.src = typeof api.adresse === 'function' ? api.adresse(a) : api.adresse; kopf(); passt(); if (api.pflege) api.pflege('gaestebuch-pflege?offset=0').then(a => { neueGaeste = a.entries.filter(x => x.status === 'pending').length; if (neueGaeste) hinweis(neueGaeste === 1 ? 'Ein neuer Gästebucheintrag wartet auf Freigabe.' : neueGaeste + ' neue Gästebucheinträge warten auf Freigabe.', 'Ansehen', () => sonderZeigen('gaestebuch')); }, () => {}); }).catch(e => { inhaltE.replaceChildren(h('p', {class: 'bk-tipp'}, e.message || 'Der Baukasten konnte nicht geladen werden.')); });
-  return {speichern, offen};
+  api.laden().then(a => { online = a.offen === true; stand = Object.assign({}, a.inhalt); if (stand.seiten) stand.seiten = Object.assign({}, stand.seiten); version = a.version; frueher = a.frueher || []; live = a.veroeffentlicht ?? null; gespeichert = alsText(); if (api.html) { rahmen.setAttribute('sandbox', 'allow-scripts allow-popups allow-popups-to-escape-sandbox allow-forms'); rahmen.srcdoc = api.html; } else rahmen.src = typeof api.adresse === 'function' ? api.adresse(a) : api.adresse; kopf(); passt(); if (api.pflege) api.pflege('gaestebuch-pflege?offset=0').then(a => { neueGaeste = a.entries.filter(x => x.status === 'pending').length; if (neueGaeste) hinweis(neueGaeste === 1 ? 'Ein neuer Gästebucheintrag wartet auf Freigabe.' : neueGaeste + ' neue Gästebucheinträge warten auf Freigabe.', 'Ansehen', () => sonderZeigen('gaestebuch')); }, () => {}); }).catch(e => { inhaltE.replaceChildren(h('p', {class: 'bk-tipp'}, e.message || 'Der Baukasten konnte nicht geladen werden.')); });
+  return {speichern, veroeffentlichen, verlassen, offen};
 };
 
 (() => {
@@ -328,11 +351,11 @@ window.ecwBaukasten = (wurzel, api) => {
   const baukasten = ecwBaukasten(wurzel, {
     urspruenge: [basis, 'https://ec-wegscheid.de'], ursprung: basis,
     adresse: a => basis + '/homepage-test/neue-startseite?schau=' + encodeURIComponent(a.schau),
-    laden: () => ruf({}), speichern: (inhalt, version) => post({inhalt, version}), frueher: (frueher, version) => post({frueher, version}), schalten: offen => post({offen}),
+    laden: () => ruf({}), speichern: (inhalt, version) => post({inhalt, version}), frueher: (frueher, version) => post({frueher, version}), veroeffentlichen: version => post({veroeffentlichen: true, version}), verwerfen: version => post({verwerfen: true, version}), schalten: offen => post({offen}),
     foto: async b => (await ruf({method: 'POST', headers: {'Content-Type': b.type}, body: b}, '?foto=1')).url,
     bild: u => /^\/(galerie-bild|assets)\//.test(u) ? basis + '/homepage-api/vorschaubild?bild=' + encodeURIComponent(u.slice(1)) + '&b=640' : u.startsWith('/') ? basis + u : u,
     pflege: (pfad, daten) => ruf(daten ? {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(daten)} : {}, '', pfad),
     geaendert: ja => { try { ja ? parent.ecwMarkDirty?.() : parent.ecwClearDirty?.(); } catch {} }
   });
-  window.ecwSpeichern = () => baukasten.speichern(); // für die Frage „Änderungen speichern?“ beim Wechsel des Bereichs
+  window.ecwVerlassen = () => baukasten.verlassen(); // Frage beim Wechsel des Bereichs, siehe ecw-ungespeichert.js
 })();
