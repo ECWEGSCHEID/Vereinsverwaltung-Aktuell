@@ -73,7 +73,7 @@ S['appSettings/navigation']=dict(baseUrl='',startseiteUrl='')
 S['sensors/temperatures']=dict(halle=8.4,aussen=-1.6,vereinsheim=20.3,halle_luftfeuchte_prozent=68.0,aussen_luftfeuchte_prozent=84.0,vereinsheim_luftfeuchte_prozent=46.0,halle_batteriespannung_v=2.98,aussen_batteriespannung_v=2.91,vereinsheim_batteriespannung_v=3.01,updatedAt=T)
 L={f'Bahn {b} Leuchte {l}':dict(an=b<3,helligkeit=100 if b<3 else 0,erreichbar=True) for b in range(1,5) for l in range(1,5)}
 S['technik/lichtStatus']=dict(whiteboardSteuerung=True,leuchten=L,gruppen={f'licht{b}':dict(an=4 if b<3 else 0,gesamt=4) for b in range(1,5)},updatedAt=T,modus='',effekt='')
-S['technik/stockTvStatus']=dict(anzeigen={'1':True,'2':True,'3':False,'4':False,'whiteboard':True},updatedAt=T)
+S['technik/stockTvStatus']=dict(anzeigen={'1':True,'2':True,'3':True,'4':False,'whiteboard':True},betrieb={'1':dict(inBetrieb=True,eingabeVorS=40,laufzeitS=3900,fernseher='an'),'2':dict(inBetrieb=True,eingabeVorS=95,laufzeitS=2700,fernseher=None),'3':dict(inBetrieb=False,eingabeVorS=None,laufzeitS=14*3600,fernseher='standby'),'4':None},updatedAt=T)
 S['technik/whiteboardStatus']=dict(zuletztAktiv=T,gestartetAm=(now-7200)*1000,sichtbar=True,modus='angemeldet')
 def g(n,typ,b,w):return dict(name=n,bahn=b,online=True,an=True,leistung=w,spannung=231.0,temperatur=24.0,heuteKwh=round(w*.0012,2),monatKwh=round(w*.02,1),jahrKwh=round(w*.02,1),betriebHeuteMin=60 if w else 0,betriebMonatMin=600 if w else 0,anSeit=None,problem='',typ=typ,ohneStromMin=0,dauerlaufMin=20)
 G={f'ir{b}':g(f'Infrarotheizung Bahn {b}','heizung',b,2480.0 if b==1 else 0.0) for b in range(1,5)}

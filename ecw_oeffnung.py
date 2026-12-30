@@ -90,8 +90,12 @@ def lesen(token):
                 bahnen[n - 1] = isinstance(g.get('an'), (int, float)) and g['an'] > 0
         elif quelle == 'tv':
             anz = field(felder.get('anzeigen', {'nullValue': None})) or {}
+            # V3.1.310: Der Raspberry läuft, solange der Schalter an ist. Gibt es eine Betriebsmeldung,
+            # zählt die Bahn nur, wenn wirklich gespielt wird (Fernseher an oder Taste vor ≤ 30 Min.).
+            betrieb = field(felder.get('betrieb', {'nullValue': None})) or {}
             for n in range(1, 5):
-                bahnen[n - 1] = anz.get(str(n)) is True
+                b = betrieb.get(str(n))
+                bahnen[n - 1] = anz.get(str(n)) is True and (not isinstance(b, dict) or b.get('inBetrieb') is True)
         else:
             geraete = field(felder.get('geraete', {'nullValue': None})) or {}
             for g in geraete.values():
