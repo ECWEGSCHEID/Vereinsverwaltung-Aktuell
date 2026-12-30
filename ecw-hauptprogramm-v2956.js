@@ -5202,6 +5202,20 @@ function tpPopulateTypeFilter(selectId){
   const values=[...sel.options].map(o=>o.value);
   sel.value=(prev&&values.includes(prev))?prev:'all';
 }
+// V3.1.315: Suche nach Turnieren oder Spielern (Name, Ort, Art, Klasse, Gemeldet von, Spieler)
+function tpSuchNorm(v){return String(v||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/ß/g,'ss').replace(/\s+/g,' ').trim()}
+function tpSuchText(){return tpSuchNorm(document.getElementById('tpSearch')?.value)}
+function tpFilterBySearch(items,q){
+  if(!q)return items;const worte=q.split(' ').filter(Boolean);
+  return items.filter(x=>{if(!x)return false;
+    const t=tpSuchNorm([x.name,x.location,x.type,x.contestClass,x.reportedBy,...(Array.isArray(x.players)?x.players:[]),...(Array.isArray(x.participants)?x.participants.map(p=>typeof p==='string'?p:(p&&p.name)||''):[])].join(' | '));
+    return worte.every(w=>t.includes(w));});
+}
+let tpSucheTimer=null;
+function tpSucheEingabe(){
+  const box=document.querySelector('.tp-suche');if(box)box.classList.toggle('aktiv',!!tpSuchText());
+  clearTimeout(tpSucheTimer);tpSucheTimer=setTimeout(()=>{renderTournamentPlanner();const el=document.getElementById('tpContent');if(el)el.scrollTop=0},180);
+}
 function tpFilterByType(items,typeFilter){
   if(!typeFilter||typeFilter==='all')return items;
   return items.filter(x=>x&&tpCanonicalType(x.type)===typeFilter);
@@ -6275,11 +6289,12 @@ function renderTournamentPlanner(){
   tpRenderStats();
   const filter=document.getElementById('tpPeriodFilter')?.value||'upcoming';
   const typeFilter=document.getElementById('tpTypeFilter')?.value||'all';
-  let items=tpFilterByType(tpFilterByPeriod(tpSortedEvents(),filter),typeFilter);
-  if(!items.length){el.innerHTML='<div class="tp-empty">Keine Veranstaltungen in diesem Zeitraum.</div>';const ln=document.getElementById('tpListNote');if(ln)ln.textContent='(0 angezeigt)';return}
+  const suche=tpSuchText();
+  let items=tpFilterBySearch(tpFilterByType(tpFilterByPeriod(tpSortedEvents(),filter),typeFilter),suche);
+  if(!items.length){el.innerHTML='<div class="tp-empty">'+(suche?'Keine Treffer für „'+esc(document.getElementById('tpSearch').value.trim())+'“ in diesem Zeitraum.'+(filter!=='all'?' <button type="button" onclick="const p=document.getElementById(\'tpPeriodFilter\');p.value=\'all\';tpSyncStatsAndPeriod()">In allen Terminen suchen</button>':''):'Keine Veranstaltungen in diesem Zeitraum.')+'</div>';const ln=document.getElementById('tpListNote');if(ln)ln.textContent=suche?'(0 Treffer)':'(0 angezeigt)';return}
   const totalItems=items.length;
   const listNote=document.getElementById('tpListNote');
-  if(listNote)listNote.textContent='('+totalItems+' angezeigt)';
+  if(listNote)listNote.textContent='('+totalItems+(suche?' Treffer':' angezeigt')+')';
   const today=todayStr();
   el.innerHTML=items.map(x=>{
     const players=(x.players&&x.players.length===4)?x.players:['','','',''];
