@@ -85,7 +85,7 @@ class Studio:
                 return r.fulfill(status=404, body='')
             if u == 'https://www.ec-wegscheid.de/homepage-api/bearbeiten':
                 cors = {'access-control-allow-origin': '*', 'access-control-allow-headers': '*'}
-                return r.fulfill(json={'inhalt': {}, 'version': 0, 'frueher': [], 'offen': False, 'schau': 'x'}, headers=cors)
+                return r.fulfill(json={'inhalt': {}, 'version': 0, 'frueher': [], 'offen': True, 'veroeffentlicht': False, 'schau': 'x'}, headers=cors)
             if u.startswith('https://www.ec-wegscheid.de/homepage-api/gaestebuch-pflege'):
                 return r.fulfill(json={'entries': [{'id': 'a', 'name': 'Maria Muster', 'text': 'Ein schöner Turniertag bei euch in der Halle!', 'date': '2026-12-20T10:00:00Z', 'status': 'pending'}, {'id': 'b', 'name': 'SV Beispieldorf', 'text': 'Danke für die gute Bewirtung.', 'date': '2026-11-14T18:00:00Z', 'status': 'approved'}], 'hasMore': False}, headers={'access-control-allow-origin': '*', 'access-control-allow-headers': '*'})
             if u == 'https://www.ec-wegscheid.de/homepage-test/neue-startseite': return r.fulfill(body=rd(HIER + '/nachbau-homepage.html'), content_type='text/html; charset=utf-8')
