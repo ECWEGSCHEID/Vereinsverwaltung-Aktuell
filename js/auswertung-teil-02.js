@@ -827,11 +827,57 @@
       }
       const nameA = g.teams.find(x => String(x.id) === String(scheduledMatch.teamA))?.name || 'Spieler 1';
       const nameB = g.teams.find(x => String(x.id) === String(scheduledMatch.teamB))?.name || 'Spieler 2';
-      const confirmed = window.confirm(
-        `Ergebnis mit Gegner kontrollieren und bestätigen.\n\n${nameA} – ${nameB}\n` +
-        `Gesamte Stockpunkte: ${stA} : ${stB}\nSpielergebnis: ${pA} : ${pB}\n\nErgebnis verbindlich speichern?`
-      );
-      if (!confirmed) return;
+      if (!currentMatchGames.some(gm => gm.sA > 0 || gm.sB > 0)) {
+        cupBestaetigung({ nameA, nameB, leer: true });
+        return;
+      }
+      cupBestaetigung({ nameA, nameB, games: currentMatchGames, pA, pB, stA, stB }).then(ok => { if (ok) saveMatchResultSpeichern(targetMatchId, pA, pB, stA, stB); });
+    }
+
+    // V3.1.312: Bestätigung als großes Fenster im Programm (statt Browser-Rückfrage), wie die Spielkarte
+    function cupBestaetigung(d) {
+      return new Promise(resolve => {
+        document.getElementById('cupBestaetigungDialog')?.remove();
+        const e = escHtmlCup, ov = document.createElement('div');
+        ov.id = 'cupBestaetigungDialog';
+        ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-modal', 'true');
+        ov.style.cssText = 'position:fixed;inset:0;z-index:20000;background:rgba(10,2,3,.78);display:flex;align-items:center;justify-content:center;padding:16px';
+        const box = 'background:#1d1f23;color:#fff;border:2px solid #b51e2d;border-radius:16px;max-width:760px;width:100%;max-height:94vh;overflow:auto;padding:20px 22px;font:17px/1.4 system-ui,Arial,sans-serif;box-shadow:0 10px 40px #000a';
+        const knopf = (id, text, farbe) => `<button type="button" id="${id}" style="flex:1;min-height:56px;font-size:19px;font-weight:700;border-radius:12px;border:2px solid ${farbe};background:${farbe === '#2e7d4f' ? farbe : 'transparent'};color:#fff;cursor:pointer">${text}</button>`;
+        if (d.leer) {
+          ov.innerHTML = `<div style="${box}"><h2 style="margin:0 0 10px;font-size:24px">Noch kein Ergebnis eingegeben</h2><p style="margin:0 0 18px">${e(d.nameA)} – ${e(d.nameB)}: Alle Durchgänge stehen auf 0 : 0. Bitte zuerst die Stockpunkte der Durchgänge eingeben.</p><div style="display:flex;gap:12px">${knopf('cupBestZurueck', 'Zurück zur Eingabe', '#8d929b')}</div></div>`;
+        } else {
+          const offen = d.games.map((gm, i) => gm.sA === 0 && gm.sB === 0 ? i + 1 : 0).filter(Boolean);
+          const sieger = d.pA > d.pB ? `Sieger: ${e(d.nameA)}` : d.pB > d.pA ? `Sieger: ${e(d.nameB)}` : 'Unentschieden';
+          const zeilen = d.games.map((gm, i) => { const sp = cupRowPoints(gm), leer = gm.sA === 0 && gm.sB === 0;
+            return `<tr style="${leer ? 'color:#ffd16e' : ''}"><td style="padding:6px 8px">Durchgang ${i + 1}</td><td style="text-align:center;padding:6px 8px;font-weight:700">${gm.sA} : ${gm.sB}</td><td style="text-align:center;padding:6px 8px">${leer ? 'leer' : sp[0] + ' : ' + sp[1]}</td></tr>`; }).join('');
+          ov.innerHTML = `<div style="${box}"><h2 style="margin:0 0 4px;font-size:24px">Ergebnis mit dem Gegner kontrollieren</h2>
+            <p style="margin:0 0 12px;color:#cdd0d8">Bitte gemeinsam mit der Spielkarte vergleichen.</p>
+            <div style="display:flex;justify-content:space-between;gap:10px;font-size:20px;font-weight:700;margin-bottom:8px"><span>${e(d.nameA)}</span><span style="color:#8d929b">gegen</span><span style="text-align:right">${e(d.nameB)}</span></div>
+            <table style="width:100%;border-collapse:collapse;margin-bottom:10px"><thead><tr style="color:#aeb3bd;font-size:14px"><th style="text-align:left;padding:4px 8px"></th><th style="padding:4px 8px">Stockpunkte</th><th style="padding:4px 8px">Spielpunkte</th></tr></thead>
+            <tbody>${zeilen}<tr style="border-top:2px solid #b51e2d;font-weight:800;font-size:19px"><td style="padding:8px">Summe</td><td style="text-align:center;padding:8px">${d.stA} : ${d.stB}</td><td style="text-align:center;padding:8px">${d.pA} : ${d.pB}</td></tr></tbody></table>
+            <div style="text-align:center;font-size:24px;font-weight:800;color:#65db98;margin:6px 0 10px">${sieger} (${d.pA} : ${d.pB})</div>
+            ${offen.length ? `<div style="border:1px solid #ad873e;background:#302719;color:#ffe4a7;border-radius:10px;padding:10px 12px;margin-bottom:12px">⚠ ${offen.length === 1 ? 'Durchgang ' + offen[0] + ' ist' : 'Durchgang ' + offen.slice(0, -1).join(', ') + ' und ' + offen[offen.length - 1] + ' sind'} noch leer (0 : 0). Ist das Spiel wirklich fertig?</div>` : ''}
+            <div style="display:flex;gap:12px;flex-wrap:wrap">${knopf('cupBestZurueck', 'Zurück zur Eingabe', '#8d929b')}${knopf('cupBestOk', 'Ergebnis speichern', '#2e7d4f')}</div></div>`;
+        }
+        ov.insertAdjacentHTML('afterbegin', '<style>#cupBestaetigungDialog td,#cupBestaetigungDialog th{font-size:18px!important;padding:7px 8px!important}#cupBestaetigungDialog th{font-size:15px!important}</style>');
+        const fertig = ok => { ov.remove(); document.removeEventListener('keydown', taste); resolve(ok); };
+        const taste = ev => { if (ev.key === 'Escape') fertig(false); };
+        document.addEventListener('keydown', taste);
+        document.body.appendChild(ov);
+        ov.querySelector('#cupBestZurueck').onclick = () => fertig(false);
+        const ok = ov.querySelector('#cupBestOk'); if (ok) { ok.onclick = () => fertig(true); ok.focus(); }
+      });
+    }
+
+    function saveMatchResultSpeichern(targetMatchId, pA, pB, stA, stB) {
+      const t = tournaments[activeId];
+      const g = t.groups[activeGroup];
+      const scheduledMatch = (g.matches || {})[targetMatchId];
+      if (!scheduledMatch || scheduledMatch.completed) {
+        alert("Dieses Spiel ist nicht mehr offen.");
+        return;
+      }
 
       const selectedIsHome = true; // Eingabe entspricht immer der Reihenfolge der Spielkarte.
       const valA = scheduledMatch.teamA;
@@ -862,7 +908,6 @@
         {kind: 'result', group: g.name || '', nameA: teamAObj.name, nameB: teamBObj.name, pointsA: pA, pointsB: pB, stocksA: stA, stocksB: stB});
 
       saveData();
-      alert("Ergebnis übernommen. Die Firebase-Speicherung wird unten angezeigt.");
       openGroupSelection(activeId);
     }
 

@@ -53,6 +53,17 @@ einfach('ergebnisse', lambda s: info(s, js="ecwResults.open(false)"), [('Pokaltu
 einfach('cup', lambda s: info(s, 'Ergebnisse Cups', 'Duo Cup', warte=5000), [('Ergebnis eingeben', .1, 0), ('Tabelle', .1, 0), ('Viertelfinale', 0, 0), E])
 def cuptab(s):
     pg = info(s, 'Ergebnisse Cups', 'Duo Cup', warte=5000); pg.evaluate(KLICK, 'Tabelle'); pg.wait_for_timeout(1200); return pg
+def cupbest(s):
+    pg = info(s, 'Ergebnisse Cups', 'Duo Cup', warte=5000)
+    for fr in pg.frames:
+        try:
+            if not fr.evaluate("typeof saveMatchResult==='function'"): continue
+        except Exception:
+            continue
+        fr.evaluate("""()=>{cupBestaetigung({nameA:'Anna Muster / Berta Beispiel',nameB:'Clara Test / Doris Probe',games:[{sA:9,sB:4},{sA:3,sB:7},{sA:6,sB:6},{sA:8,sB:2},{sA:0,sB:0}],pA:5,pB:3,stA:26,stB:19});}""")
+        break
+    pg.wait_for_timeout(800); return pg
+einfach('cup-bestaetigung', cupbest, [('Durchgang 1', -.05, .5), ('Summe', -.05, .5), ('css:#cupBestaetigungDialog h2 + p + div + table + div', 0, .5), ('css:#cupBestaetigungDialog [style*=ffe4a7]', 0, .5), ('Zurück zur Eingabe', .1, .5), ('Ergebnis speichern', .9, .5)])
 einfach('cup-tabelle', cuptab, [('Team', -.1, .5), ('Quote', .5, 0), E])
 einfach('jahresmeisterschaft', lambda s: info(s, 'Ergebnisse Cups', 'Jahresmeister', warte=6000), [('Rangliste', 0, 0), ('Bestleistungen', 0, 0), ('Regeln', 0, 0), ('Endergebnis', .5, -.4)])
 einfach('auslosung', lambda s: info(s, 'Ergebnisse Cups', 'Turnierauslosung', warte=5000), [('Art des Turniers:', 0, .5), ('Freier Turniername (für Auslosung):', 0, .5), ('Spielerliste aus Firebase laden', 0, .5), ('Eintragen', 1, .5)])
