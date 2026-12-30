@@ -38,7 +38,7 @@ def _(st):
 einfach('untermenue', lambda s: info(s, 'Ergebnisse Cups', warte=800), [('css:#shGrid .shbtn', .5, .12), Z])
 einfach('einladungen-monate', lambda s: info(s, js="openTournamentMonthsOverview()", warte=1200), [('css:.month-tile.has-items', .08, .15), ('css:.month-tile:not(.has-items)', .08, .15), Z])
 einfach('einladungen-monat', lambda s: info(s, js="openTournamentMonthsOverview();openTournamentMonth('2027-01')", warte=1500), [('css:#tContent img', .1, .06), ('css:#nextMonthBtn', 0, .5), ('css:#tMonthsBtn', 0, .5), E, ('Zurück zum Startmenü', 1, .5)])
-einfach('termine', lambda s: info(s, 'Termin Kalender'), [('css:#tpStats', 0, .5), ('css:#tpPeriodFilter', .1, 0), ('css:#tpTypeFilter', .1, 0), ('Aktueller Termin', 0, 0), ('Turnierliste aktualisieren', 0, 0), ('Historie', 0, 0), ('Jahresauswertung', 0, 0), ('Besuchte Turniere', 0, 0), ('css:[data-tp-field=reportedBy]', 0, .5), ('css:[data-tp-field=players]', 0, .5)])
+einfach('termine', lambda s: info(s, 'Termin Kalender'), [('css:#tpStats', 0, .5), ('css:#tpPeriodFilter', .1, 0), ('css:#tpTypeFilter', .1, 0), ('css:#tpSearch', .1, 0), ('Aktueller Termin', 0, 0), ('Turnierliste aktualisieren', 0, 0), ('Historie', 0, 0), ('Jahresauswertung', 0, 0), ('Besuchte Turniere', 0, 0), ('css:[data-tp-field=reportedBy]', 0, .5), ('css:[data-tp-field=players]', 0, .5)])
 def res(s):
     pg = extern(s, 'reservierung.html'); f = [x for x in pg.frames if 'reservierung.html' in x.url][0]
     f.evaluate("(()=>{const e=[...document.querySelectorAll('td,div')].find(x=>x.children.length===0&&x.textContent.trim()==='13:30');e&&e.scrollIntoView({block:'start'})})()"); pg.wait_for_timeout(500); return pg
