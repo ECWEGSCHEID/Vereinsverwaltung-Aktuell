@@ -27,6 +27,8 @@
     return bs.find(b=>b.classList.contains('primary'))||bs[0]||null;
   }
   async function runSave(){
+    // eingebettete Seiten mit eigener Speicherfunktion (Homepage-Baukasten)
+    const f=main()?.querySelector('iframe[data-ecw-speichern]')?.contentWindow?.ecwSpeichern;if(typeof f==='function')return await f()!==false;
     const b=saveButton();if(!b)return false;
     const m=String(b.getAttribute('onclick')||'').match(/^\s*(?:this\.disabled=true;\s*Promise\.resolve\()?\s*([\w.$]+)\(\)/);
     if(m){let fn=window;for(const k of m[1].split('.'))fn=fn?.[k];

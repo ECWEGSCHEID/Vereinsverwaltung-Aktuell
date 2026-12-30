@@ -11,7 +11,7 @@ rd = lambda *p: open(os.path.join(R, *p), encoding='utf-8').read()
 
 # Bereich im Verwaltungsmenü -> Abschnitt der Anleitung. Neue Menüpunkte hier und in inhalt.js ergänzen.
 MENUE = {'sh': 'startseite-verwalten', 'tp': 'terminplaner', 'ea': 'ergebnisse-eingeben', 't': 'einladungen-verwalten', 'o': 'einladungen-verwalten', 'tv': 'turnierverwaltung', 'ic': 'interne-cups',
-         'homepage': 'homepage', 'ergebnisse': 'ergebnisse-verwalten', 'n': 'nachrichten-verwalten', 'p': 'fotos-verwalten', 'sp': 'fotos-verwalten', 'zr': 'fotos-verwalten', 'mv': 'mitgliederverwaltung',
+         'homepage': 'homepage', 'hpbau': 'homepage', 'ergebnisse': 'ergebnisse-verwalten', 'n': 'nachrichten-verwalten', 'p': 'fotos-verwalten', 'sp': 'fotos-verwalten', 'zr': 'fotos-verwalten', 'mv': 'mitgliederverwaltung',
          'm': 'mannschaften-verwalten', 'docs': 'dokumente-verwalten', 'vs': 'versammlungen', 'tw': 'turnierwirtschaftlichkeit', 'fi': 'finanzverwaltung', 'reservadmin': 'reservierungssystem-admin',
          'players': 'spielerliste', 'u': 'benutzer', 'checklists': 'todo-system', 'sysconfig': 'todo-system', 'anleitung': None, 'werbung': 'werbung-verwalten'}
 # Programmdatei (Anfang des Namens) -> Abschnitte, die nach einer Änderung zu prüfen sind
@@ -23,7 +23,7 @@ DATEIEN = {'reservierung': ['reservierung', 'app-reservierung', 'reservierungssy
            'mitgliederverwaltung': ['mitgliederverwaltung', 'mitgliederliste'], 'js/mitglieder': ['mitgliederverwaltung', 'mitgliederliste'], 'js/ecw-sponsor': ['mitgliederverwaltung'], 'js/dokumente': ['dokumente', 'dokumente-verwalten'],
            'ecw-versammlungen': ['versammlungen'], 'ecw-vs-': ['versammlungen'], 'turnierwirtschaftlichkeit': ['turnierwirtschaftlichkeit'], 'finanzverwaltung': ['finanzverwaltung'], 'js/ecw-ergebnis-assistent': ['ergebnisse-eingeben'], 'js/ecw-spielerpunkte': ['ergebnisse-eingeben'],
            'js/ecw-whatsapp': ['ergebnisse-eingeben'], 'ecw-ergebnisse': ['ergebnisse', 'ergebnisse-verwalten'], 'systemeinstellungen': ['todo-system'], 'ecw-checklists': ['todo-system'], 'ecw-smartphone-einstellungen': ['smartphonezugaenge', 'app-menue'],
-           'js/ecw-auto-startseite': ['startseite', 'startseite-verwalten'], 'js/ecw-sicherung': ['benutzer'], 'js/ecw-homepage': ['homepage'], 'index.html': ['startseite', 'verwaltung'], 'ecw-hauptprogramm': ['startseite', 'termine', 'terminplaner', 'verwaltung und alle Bereiche, deren Funktionen geändert wurden']}
+           'js/ecw-auto-startseite': ['startseite', 'startseite-verwalten'], 'js/ecw-sicherung': ['benutzer'], 'js/ecw-homepage': ['homepage'], 'homepage-baukasten': ['homepage'], 'index.html': ['startseite', 'verwaltung'], 'ecw-hauptprogramm': ['startseite', 'termine', 'terminplaner', 'verwaltung und alle Bereiche, deren Funktionen geändert wurden']}
 
 def abschnitte():
     """id -> [(bild, Anzahl Nummern)]"""

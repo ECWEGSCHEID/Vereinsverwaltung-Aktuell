@@ -8265,8 +8265,11 @@ function renderHomepageAdmin(){
  if(!box)return;
  const tile=(icon,label,area,sub)=>'<button type="button" class="hp-tile" onclick="openHomepageEditor('+(area?'\''+area+'\'':'')+')"><span class="hp-ico">'+icon+'</span><span><b>'+label+'</b>'+(sub?'<small>'+sub+'</small>':'')+'</span></button>';
  box.innerHTML='<h2>Homepage</h2>'
-  +'<div class="hp-big"><button type="button" class="hp-big-btn" onclick="openHomepagePreview()"><span>👁</span>Homepage-Vorschau</button>'
-  +'<button type="button" class="hp-big-btn primary" onclick="openHomepageEditor()"><span>✎</span>Homepage bearbeiten</button></div>'
+  +'<div class="hp-big">'
+  // Neue Homepage: Bausteine mit Vorschau, nur für Administratoren (der Webserver prüft das zusätzlich selbst)
+  +(appPermissions.admin===true?'<button type="button" class="hp-big-btn primary" style="grid-column:1/-1" onclick="adminSection(\'hpbau\')"><span>▦</span>Homepage-Baukasten (neue Homepage)</button>':'')
+  +'<button type="button" class="hp-big-btn" onclick="openHomepagePreview()"><span>👁</span>Homepage-Vorschau</button>'
+  +'<button type="button" class="hp-big-btn" onclick="openHomepageEditor()"><span>✎</span>Bisherige Homepage bearbeiten</button></div>'
   +'<div class="hp-groups">'
   +'<section class="card hp-group"><h3>Einstellungen</h3>'+tile('👥','Vorstand bearbeiten','Vorstand')+tile('📅','Kalender','Kalender','Anzahl der Termine, Google-Kalender')+'</section>'
   +'<section class="card hp-group"><h3>Links, Kontakt und Gästebuch</h3>'+tile('🔗','Links','Links')+tile('✉','Kontakt','Kontakt','Empfänger der Kontaktnachrichten')+tile('📖','Gästebuch','Gaestebuch')+'</section>'
@@ -8285,7 +8288,7 @@ function adminSection(s){
   return;
  }
  const permKey=(s==='zr'?'t':s==='docs'||s==='ergebnisse'||s==='homepage'||s==='autostart'?'sh':s==='players'?'tp':s);
- const adminOnly=['u','backup','wb','solo','ic','sysconfig','reservadmin','checklists','ea'];
+ const adminOnly=['hpbau','u','backup','wb','solo','ic','sysconfig','reservadmin','checklists','ea'];
  if((adminOnly.includes(s) && appPermissions.admin!==true) || (!adminOnly.includes(s) && !hasAppPermission(permKey))){showToast('Dieser Bereich ist für Sie nicht freigegeben.',4000);return;}
  window.__adminBack=null;
  try{unloadMvAdmin()}catch(e){}
@@ -8296,6 +8299,10 @@ function adminSection(s){
  if(s==='autostart'){shDetailsOpen.add('shdAuto');adminSection('sh');setTimeout(()=>document.getElementById('shdAuto')?.scrollIntoView({block:'start'}),50);return}
  if(s==='docs'){ecwDocsAdmin();return}
  if(s==='homepage'){renderHomepageAdmin();return}
+ if(s==='hpbau'){ // Homepage-Baukasten: Texte und Fotos der neuen Homepage mit Live-Vorschau
+  const am=document.getElementById('adminMain');if(!am)return;
+  am.innerHTML='<div class="tv-admin-embed"><iframe title="Homepage-Baukasten" data-ecw-speichern src="homepage-baukasten.html?v='+esc(APP_RELEASE)+'"></iframe></div>';
+  return}
  if(s==='ergebnisse'){ecwResults.admin();return}
  if(s==='ea'){if(window.ECWErgebnisAssistent)ECWErgebnisAssistent.open();return}
  if(s==='sysconfig'){ECWConfig.open();return}

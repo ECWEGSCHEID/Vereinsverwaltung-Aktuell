@@ -1,0 +1,18 @@
+<!doctype html>
+<!-- Nachbau der neuen Homepage für das Bild „homepage-baukasten“: spricht wie die echte Seite mit dem Baukasten, mit erfundenem Inhalt. -->
+<html lang="de"><head><meta charset="utf-8"><title>Beispiel</title><style>
+*{box-sizing:border-box}body{margin:0;background:#0e0e10;color:#f4f2f2;font:18px/1.5 Arial,sans-serif}
+header{display:flex;gap:34px;align-items:center;padding:24px 40px;border-bottom:3px solid #c4161c;font-weight:700}header b{font-size:26px;margin-right:auto}
+section{padding:56px 40px;position:relative}.gross{min-height:430px;background:linear-gradient(120deg,#2a0608,#7c1015 60%,#1b1b1f);display:flex;flex-direction:column;justify-content:center;outline:3px solid #ff7b73;outline-offset:-4px}
+h1{font-size:72px;line-height:1;margin:0 0 14px}h2{font-size:38px;margin:0 0 18px}i{font-style:normal;background:#c4161c;font-weight:700;padding:14px 22px;display:inline-block;margin-top:22px}
+p{margin:0;max-width:600px}div{display:flex;gap:28px;border-top:1px solid #45454c;padding:16px 0}div strong{width:150px;font-size:24px}
+</style></head><body>
+<header><b>Musterverein</b><span>Startseite</span><span>Verein</span><span>Sport</span><span>Termine</span><span>Kontakt</span></header>
+<section class="gross"><h1>Stocksport im Musterverein</h1><p>Herzlich willkommen! Hier findest du unsere Termine und alles rund um den Verein.</p><span><i>Nächste Termine</i></span></section>
+<section><h2>Nächste Termine</h2><div><strong>6. Jänner</strong>Mustercup in der Halle</div><div><strong>15. Jänner</strong>Turnier in Beispieldorf</div><div><strong>30. Jänner</strong>Faschingsschießen</div></section>
+<script>
+const senden = m => parent.postMessage({ecw: m}, '*');
+const bausteine = [{k: 's0', art: 'held', titel: 'Stocksport im Musterverein', text: 'Herzlich willkommen!', fotos: [], eintraege: []}, {k: 's1', art: 'termine', titel: 'Nächste Termine', anzahl: 6}, {k: 's2', art: 'turnier', titel: 'Unser nächstes Turnier'}, {k: 's3', art: 'training', titel: 'Komm zum Training', zeile1: 'Dienstag und Freitag', zeile2: 'Stockhalle'}];
+addEventListener('message', e => { if (e.data?.ecwBau?.neu || e.data?.ecwBau?.gehe) senden({was: 'seite', id: 'Startseite', bausteine}); });
+senden({was: 'bereit', seiten: [{id: 'Startseite', parent: '', title: 'Startseite', order: 0}, {id: 'Kontakt', parent: '', title: 'Kontakt', order: 1}]});
+</script></body></html>
