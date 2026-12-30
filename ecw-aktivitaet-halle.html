@@ -350,11 +350,18 @@ function vbState(g){
 function vbWarnungen(){return vbKeys().map(k=>{const g=shReport.geraete[k],e=vbState(g);return e.warn?{name:g.name,warn:e.warn}:null;}).filter(Boolean);}
 // ---------- Fenster-/Türsensoren (Shelly BLU Door/Window über einen Plug als Gateway, V3.1.295) ----------
 // Aus technik/shellyStatus: fenster.{f…:{name, zustand:'zu'|'gekippt'|'offen'|'unbekannt', winkel, batterie, zuletzt, gateway}}, fensterOffen
-function fensterListe(){const f=shReport?.fenster||{};return Object.values(f).sort((a,b)=>String(a.name).localeCompare(String(b.name),'de'));}
-function fensterPill(x){const z=shFresh()?x.zustand:'unbekannt',m={zu:['on','● ZU'],gekippt:['partial','◐ GEKIPPT'],offen:['off','○ OFFEN'],unbekannt:['unknown','? KEINE MELDUNG']}[z]||['unknown','?'];return '<span class="pill '+m[0]+'">'+m[1]+'</span>';}
+// V3.1.311: Fenster und Türen aus beiden Quellen – Shelly BLU (über die Plugs) und Homematic-Türkontakte (Eingangstür, Küchentür …)
+function fensterListe(){
+ const sh=Object.values(shReport?.fenster||{}).map(x=>({...x,frisch:shFresh(),quelle:'Shelly'}));
+ const bat=hmReport?.geraete?.batterieLeer||[],t=stockTime(hmReport?.updatedAt);
+ const hm=(hmReport?.kontakte||[]).map(c=>({name:String(c.name||'Türkontakt'),quelle:'Homematic',frisch:hmFresh()&&c.erreichbar!==false,erreichbar:c.erreichbar!==false,
+  zustand:typeof c.offen!=='boolean'?'unbekannt':c.gekippt?'gekippt':c.offen?'offen':'zu',batterie:null,batterieLeer:bat.includes(c.name),zuletzt:Number.isFinite(t)?t:null}));
+ return [...sh,...hm].sort((a,b)=>String(a.name).localeCompare(String(b.name),'de'));
+}
+function fensterPill(x){const z=x.frisch?x.zustand:'unbekannt',m={zu:['on','● ZU'],gekippt:['partial','◐ GEKIPPT'],offen:['off','○ OFFEN'],unbekannt:['unknown','? KEINE MELDUNG']}[z]||['unknown','?'];return '<span class="pill '+m[0]+'">'+m[1]+'</span>';}
 function fensterKarte(){
  const l=fensterListe();if(!l.length)return '';
- const offen=l.filter(x=>shFresh()&&(x.zustand==='offen'||x.zustand==='gekippt')).length;
+ const offen=l.filter(x=>x.frisch&&(x.zustand==='offen'||x.zustand==='gekippt')).length;
  // INFO Halle / Übersicht ohne Scrollen: nur eine Zeile mit allen Fenstern
  if(document.body.classList.contains('overview'))return '<div class="card" style="display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;justify-content:center"><b>Fenster und Türen:</b>'+l.map(x=>'<span>'+esc(x.name.replace(/\s*Vereinslokal\s*/i,' ').trim())+' '+fensterPill(x)+'</span>').join('')+'</div>';
  return '<div class="card"><div class="section-head"><h2>Fenster und Türen</h2><span class="'+(offen?'off':'on')+'">'+(offen?offen+' offen / gekippt':'alle zu')+'</span></div><table><thead><tr><th>Fenster / Tür</th><th>Zustand</th><th class="num">Batterie</th><th>Letzte Meldung</th></tr></thead><tbody>'+
@@ -493,7 +500,7 @@ function warnListe(){
  const w=[];
  [1,2,3,4].forEach(n=>{const e=stockState('stocktv'+n),b=e.betrieb;const ruhe=typeof b?.eingabeVorS==='number'?b.eingabeVorS:b?.laufzeitS;if(e.state==='idle'&&typeof ruhe==='number'&&ruhe>=3*3600)w.push(['partial','StockTV Bahn '+n+': Schalter an, aber seit '+Math.floor(ruhe/3600)+' Std. kein Spiel – ausschalten vergessen?','geraete']);});
  if(shReport)vbWarnungen().forEach(x=>w.push(['partial',x.name+' – '+x.warn,'vb']));
- fensterListe().filter(x=>shFresh()&&(x.zustand==='offen'||x.zustand==='gekippt')).forEach(x=>w.push(['partial',x.name+(x.zustand==='gekippt'?' gekippt':' offen'),'']));
+ fensterListe().filter(x=>x.frisch&&(x.zustand==='offen'||x.zustand==='gekippt')).forEach(x=>w.push(['partial',x.name+(x.zustand==='gekippt'?' gekippt':' offen'),'']));
  geraeteListe().filter(g=>g.s==='rot').forEach(g=>w.push(['off',g.name+' – '+g.info,'geraete']));
  return w;
 }
@@ -502,7 +509,7 @@ function uebersicht(){
  const h=hallenOffen(),cls=h.offen===true?'on':h.offen===false?'off':'unknown',jahr=new Date().getFullYear(),heute=statDocs[jahr]?.tage?.[statHeuteKey()];
  const text=h.offen===true?'Halle geöffnet':h.offen===false?'Halle geschlossen':'Hallenstatus unbekannt';
  const seit=h.offen===true&&heute?.von?' · heute seit '+esc(heute.von):'';
- const w=warnListe(),f=fensterListe(),fo=f.filter(x=>shFresh()&&(x.zustand==='offen'||x.zustand==='gekippt')).length;
+ const w=warnListe(),f=fensterListe(),fo=f.filter(x=>x.frisch&&(x.zustand==='offen'||x.zustand==='gekippt')).length;
  const ss=stromSumme(),kwhHeute=ss?ss.heuteKwh:null;
  return '<div class="held '+cls+'"><h2>● '+text.toUpperCase()+'</h2><p>'+(h.grund?esc(h.grund):h.offen===false?'Licht, StockTV und Heizung aus':'Lichtstatus nicht verfügbar')+seit+'</p></div>'+
   (w.length?'<div class="warnbox">'+w.map(([c,t,ziel])=>'<div class="'+c+'">⚠ '+esc(t)+(ziel?' <button data-tab="'+ziel+'">Ansehen</button>':'')+'</div>').join('')+'</div>':'')+
@@ -542,9 +549,11 @@ function geraeteListe(){
   else if(ir&&!d.problem)add('Shelly-Stecker',d.name||k,'grau','Zeitschaltuhr aus (ohne Strom, normal)');
   else add('Shelly-Stecker',d.name||k,ir?'gelb':'rot',d.problem||'nicht erreichbar');});
  fensterListe().forEach(x=>{const z={zu:'zu',gekippt:'gekippt',offen:'offen'}[x.zustand];
-  if(!shFresh())add('Fenstersensoren',x.name,'gelb','keine aktuellen Daten');
-  else if(!z)add('Fenstersensoren',x.name,'rot','keine Meldung vom Sensor');
-  else add('Fenstersensoren',x.name,x.batterie!=null&&x.batterie<=20?'gelb':'gruen',z+(x.batterie!=null?' · Batterie '+x.batterie+' %':''));});
+  const q=x.quelle==='Homematic'?' · Homematic':'';
+  if(x.quelle==='Homematic'&&!x.erreichbar)add('Fenster und Türen',x.name,'rot','nicht erreichbar'+q);
+  else if(!x.frisch)add('Fenster und Türen',x.name,'gelb','keine aktuellen Daten'+q);
+  else if(!z)add('Fenster und Türen',x.name,'rot','keine Meldung vom Sensor'+q);
+  else add('Fenster und Türen',x.name,(x.batterie!=null&&x.batterie<=20)||x.batterieLeer?'gelb':'gruen',z+(x.batterie!=null?' · Batterie '+x.batterie+' %':x.batterieLeer?' · Batterie leer':'')+q);});
  const sa=quelleAlter(stockReport?.updatedAt),sz=' · '+alt(sa),zt=statLane('t');
  [1,2,3,4].forEach(n=>{const e=stockState('stocktv'+n),w=werbungBahn(n);add('Bildschirme','StockTV Bahn '+n,e.state==='on'?'gruen':e.state==='off'?'grau':'gelb',e.state==='idle'?stockBetriebText(e)+sz:(e.state==='on'?'an'+(w==='an'?' · Werbung läuft':w==='pause'?' · Werbung pausiert':''):e.state==='off'?'aus':'keine aktuellen Daten')+sz+(zt?' · gelaufen heute '+statDauer(zt.heute[n-1]):''));});
  const wb=whiteboardState(),wa=quelleAlter(wbReport?.zuletztAktiv),sw=statWb();add('Bildschirme','Whiteboard',wb.program.connected?'gruen':wb.state==='on'?'gelb':'grau',(wb.program.connected?'Programm verbunden':wb.state==='on'?'eingeschaltet · Programm nicht verbunden':'aus oder nicht verbunden')+' · zuletzt '+alt(wa)+(wb.program.started?' · gestartet '+fmt(wb.program.started):'')+(sw?' · gelaufen heute '+statDauer(sw.heute)+', Monat '+statDauer(sw.monat):''));

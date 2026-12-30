@@ -13,6 +13,7 @@ Plugs werden nach angelernten BLU-Sensoren gefragt (Feld „fenster“ in
 technik/shellyStatus: zu / gekippt / offen, Kippwinkel, Batterie).
   --fenster            nur die Fenster-/Türsensoren anzeigen (keine Änderung)
   --fenster-anlernen 60:d1:d8:c0:d7:a6 "Fenster Vereinslokal 2" --gateway "Kühlschrank 1"
+  --fenster-umbenennen 60:d1:d8:c0:d7:a6 "Terrassentür Vereinslokal"
                        Sensor direkt auf einem Plug als Gateway eintragen, falls die
                        Shelly-App das nicht erledigt (MAC: App › Sensor › Geräteinformationen)
 
@@ -229,6 +230,39 @@ def fenster_anlernen(mac, name, gateway):
         if obj not in da:
             print('Sensor', obj, ':', rpc_post(ip, 'BTHome.AddSensor', {'config': {'addr': mac, 'obj_id': obj, 'idx': 0, 'name': name + zusatz}}))
     print('Fertig. Magnet einmal wegnehmen und wieder anlegen, dann  python3 ecw_shelly.py --fenster')
+
+
+def fenster_umbenennen(mac, name):
+    """V3.1.311: Namen eines schon angelernten Sensors auf allen Plugs ändern (z. B. Fenster → Terrassentür)."""
+    mac = mac.strip().lower()
+    if not re.fullmatch(r'([0-9a-f]{2}:){5}[0-9a-f]{2}', mac):
+        raise SystemExit('MAC-Adresse bitte so angeben: 60:d1:d8:c0:d7:a6')
+    zusatz = {BTHOME_FENSTER: '', BTHOME_DREHUNG: ' Winkel', BTHOME_BATTERIE: ' Batterie'}
+    gefunden = 0
+    for key, e in konfig_laden().items():
+        if not e.get('ip'):
+            continue
+        try:
+            komp = bthome_komponenten(e['ip'])
+        except (ConnectionError, ValueError, AttributeError):
+            continue
+        for c in komp:
+            k, cfg = str(c.get('key') or ''), c.get('config') or {}
+            if str(cfg.get('addr') or '').lower() != mac:
+                continue
+            art, _, nr = k.partition(':')
+            if art == 'bthomedevice':
+                neu = name
+                methode = 'BTHomeDevice.SetConfig'
+            elif art == 'bthomesensor':
+                neu = name + zusatz.get(cfg.get('obj_id'), '')
+                methode = 'BTHomeSensor.SetConfig'
+            else:
+                continue
+            print(e.get('name') or key, k, '→', neu, ':', rpc_post(e['ip'], methode, {'id': int(nr), 'config': {'name': neu}}))
+            gefunden += 1
+    print('Fertig.' if gefunden else 'Sensor auf keinem erreichbaren Plug gefunden.',
+          'Neuer Name erscheint nach der nächsten Abfrage (1 Minute).' if gefunden else '')
 
 
 def fenster_schluessel(addr):
@@ -750,6 +784,7 @@ def main():
     mode.add_argument('--publish', action='store_true')
     mode.add_argument('--fenster', action='store_true', help='nur Fenster-/Türsensoren anzeigen')
     mode.add_argument('--fenster-anlernen', nargs=2, metavar=('MAC', 'NAME'))
+    mode.add_argument('--fenster-umbenennen', nargs=2, metavar=('MAC', 'NAME'))
     mode.add_argument('--abziehen', nargs='+', metavar='GERÄT=WH', help='falsch gezählten Verbrauch abziehen (Monat, Jahr, Verlauf; heute, falls dort enthalten)')
     ap.add_argument('--gateway', default='', help='Plug für --fenster-anlernen (Schlüssel oder Name)')
     ap.add_argument('--befehle', action='store_true', help='offene Schaltbefehle ausführen (nur mit --publish)')
@@ -772,6 +807,9 @@ def main():
         return
     if args.abziehen:
         abziehen(args.abziehen)
+        return
+    if args.fenster_umbenennen:
+        fenster_umbenennen(*args.fenster_umbenennen)
         return
     if args.fenster_anlernen:
         fenster_anlernen(args.fenster_anlernen[0], args.fenster_anlernen[1], args.gateway)
