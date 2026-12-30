@@ -5883,7 +5883,10 @@ function tpRefreshContestForm(){
  const type=document.getElementById('tpType')?.value||'',sel=document.getElementById('tpContestClass'),row=document.getElementById('tpContestRow');if(!sel||!row)return;
  const current=sel.value,classes=tpContestClasses(type);row.hidden=!classes.length;sel.required=!!classes.length;sel.innerHTML=tpContestOptions(type,current);
  const c=sel.value,players=[0,1,2,3].map(i=>document.getElementById('tpPlayer'+i)?.value||'');
- [0,1,2,3].forEach(i=>{const e=document.getElementById('tpPlayer'+i);if(!e)return; e.disabled=!classes.length||!c||(i>=tpContestSlots(c)&&!players[i]);e.innerHTML=tpPlayerOptionsHtml(players[i],type,c,players,i);});
+ // V3.1.311: Ohne Wettkampfklasse (ältere, vergangene Termine) sind die Spieler trotzdem wählbar; die Klasse bleibt Pflicht beim Speichern.
+ [0,1,2,3].forEach(i=>{const e=document.getElementById('tpPlayer'+i);if(!e)return; e.disabled=!classes.length||(!!c&&i>=tpContestSlots(c)&&!players[i]);e.innerHTML=tpPlayerOptionsHtml(players[i],type,c,players,i);});
+ let h=document.getElementById('tpContestHint');if(!h&&row){h=document.createElement('div');h.id='tpContestHint';h.className='small';h.style.cssText='color:#ffd16e;margin-top:4px';row.appendChild(h);}
+ if(h)h.textContent=classes.length&&!c?'Bitte noch die Wettkampfklasse wählen (Pflichtfeld beim Speichern).':'';
 }
 async function tpSetGender(name,value){
  if(isWhiteboardUser()||!canEditTpSmartphoneAccess())return;

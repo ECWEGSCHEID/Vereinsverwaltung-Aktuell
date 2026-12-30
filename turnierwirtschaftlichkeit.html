@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="de"><head><script src="ecw-site-base.js?v=3.1.310.301226"></script><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<html lang="de"><head><script src="ecw-site-base.js?v=3.1.311.301226"></script><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>EC Wegscheid · Turnierwirtschaftlichkeit und Helfer 2.9.11</title>
 <style>
 :root{--red:#b5121c;--deep:#780d14;--line:#dce1e6;--ink:#222b33;--muted:#66727e;--bg:#f2f4f6;--good:#0a7b47;--bad:#bc2731}
@@ -107,7 +107,7 @@ dialog{background:#202025;color:#fff;border:1px solid #a64550;box-shadow:0 24px 
 <nav class="tabs"><button class="tab active" data-tab="events">Turnierübersicht</button><button class="tab" data-tab="helpers">Helfer</button><button class="tab" data-tab="sponsors">Sponsoring</button><button class="tab" data-tab="annual">Jahresauswertung</button><button class="tab" data-tab="backup">Datensicherung</button></nav>
 <section id="tab-events"><div class="kpis" id="eventKpis"></div><div class="panel"><div class="panel-head"><h2>Turniere <span id="eventYear"></span></h2><span class="hint">Alle Einzelheiten über „Bearbeiten“. Bei schmalem Bildschirm: unten waagerecht verschieben.</span></div><div class="table-wrap" id="eventScroll"><table id="eventTable"><colgroup><col><col><col><col><col><col><col><col><col><col><col><col></colgroup><thead><tr><th>Datum</th><th>Turnier</th><th>Art</th><th>Mann-<br>schaften</th><th>Turnierpreise</th><th class="money">Kosten für<br>Preise</th><th class="money">Startgeld</th><th class="money">Einnahmen<br>Gastro</th><th class="money">Einnahmen</th><th class="money">Ausgaben</th><th class="money">Gewinn</th><th>Aktion</th></tr></thead><tbody id="eventRows"></tbody></table></div></div></section>
 <section id="tab-helpers" class="hidden"><div class="panel"><div class="panel-head"><h2>Helferplanung <span id="helperYear"></span></h2><span class="hint">Pro Turnier beliebig viele Helfer je Aufgabe eintragen. Bereits verwendete Namen werden vorgeschlagen.</span></div><div class="table-wrap" style="max-height:none"><table id="helperTable" style="min-width:980px"><thead><tr><th>Datum</th><th>Turnier</th><th>Schiedsrichter</th><th>Auswertung</th><th>Ausschank</th><th>Bedienung</th><th>Zusammenräumen</th><th>Aktion</th></tr></thead><tbody id="helperRows"></tbody></table></div></div>
-<div class="panel-head"><h2>Helferstatistik – nach Anzahl der Einsätze</h2><span class="hint">Jede Aufgabe zählt als eine Mithilfe. Übernimmt eine Person bei einem Turnier mehrere Aufgaben, werden diese einzeln gezählt.</span></div>
+<div class="panel-head"><h2>Helferstatistik – nach Anzahl der Einsätze</h2><span class="hint">Jede Aufgabe zählt als eine Mithilfe. Übernimmt eine Person bei einem Turnier mehrere Aufgaben, werden diese einzeln gezählt.</span><button class="secondary" id="helperPrintBtn" type="button" onclick="printHelperList()">🖨 Helferliste drucken</button></div>
 <div class="table-wrap" style="max-height:460px"><table id="helperRankingTable" style="min-width:650px"><thead><tr><th>Rang</th><th>Helfer</th><th>Mithilfen gesamt</th><th>Turniere</th><th>Schiedsrichter</th><th>Auswertung</th><th>Ausschank</th><th>Bedienung</th><th>Zusammenräumen</th></tr></thead><tbody id="helperRankingRows"></tbody></table></div>
 </div></section>
 <section id="tab-sponsors" class="hidden"><div class="kpis" id="sponsorKpis"></div><div class="panel"><div class="panel-head sponsor-head"><h2>Sponsoring <span id="sponsorYear"></span></h2><span class="hint">Geldspenden, Sachspenden und Leistungen zentral für das ganze Jahr erfassen.</span><button class="primary push" id="newSponsorBtn">+ Sponsoring eintragen</button></div><div class="table-wrap"><table id="sponsorTable"><thead><tr><th>Datum</th><th>Sponsor / Firma</th><th>Art</th><th>Gesponsert / Beschreibung</th><th>Gesammelt von</th><th class="money">Wert (€)</th><th>Aktion</th></tr></thead><tbody id="sponsorRows"></tbody></table></div><div class="year-note" style="margin:12px">Übernommene Sponsoring-Angaben aus der alten Turnierliste sind als „Art noch offen“ markiert. Bitte prüfen, ob es sich um Geld, Waren oder Leistungen handelt.</div></div></section>
@@ -377,6 +377,17 @@ function renderHelpers(){
  $('helperTable').querySelector('thead tr').innerHTML='<th>Datum</th><th>Turnier</th>'+roles.map(role=>`<th>${esc(role)}</th>`).join('')+'<th>Aktion</th>';
  $('helperRows').innerHTML=(state.events[y]||[]).map((r,i)=>`<tr><td>${esc(r.date||'')}</td><td><b>${esc(r.title)}</b></td>${roles.map(role=>`<td>${(r.helpers?.[role]||[]).map(n=>esc(n)).join('<br>')||'–'}</td>`).join('')}<td><button class="mini primary" data-helper-edit="${i}">Helfer bearbeiten</button></td></tr>`).join('')||`<tr><td colspan="${roles.length+3}">Keine Turniere vorhanden.</td></tr>`;
 }
+let helperRankingCache=[];
+// V3.1.311: Helferliste zum Ausdrucken – je Helfer mit Anzahl und den Turnieren samt Aufgaben (z. B. für die Generalversammlung)
+function printHelperList(){
+ const y=year(),events=state.events[y]||[],d=v=>{const m=/^(\d{4})-(\d{2})-(\d{2})/.exec(String(v||''));return m?m[3]+'.'+m[2]+'.'+m[1]:String(v||'')};
+ const rows=helperRankingCache.map((a,n)=>`<tr><td class="c">${n+1}</td><td><b>${esc(a.name)}</b></td><td class="c"><b>${a.total}</b></td><td class="c">${a.turniere.size}</td><td>${Object.entries(a.einsaetze||{}).sort((x,z)=>String(events[x[0]]?.date||'').localeCompare(String(events[z[0]]?.date||''))).map(([i,rs])=>`${esc(d(events[i]?.date))} ${esc(events[i]?.title||'')} <span class="r">(${rs.map(esc).join(', ')})</span>`).join('<br>')}</td></tr>`).join('');
+ const html=`<!DOCTYPE html><html lang="de"><head><meta charset="utf-8"><title>Helferliste ${y}</title><style>@page{size:A4;margin:14mm}body{font:11pt Arial,sans-serif;color:#000}h1{font-size:16pt;margin:0 0 2mm}p{margin:0 0 5mm;color:#444;font-size:9.5pt}table{width:100%;border-collapse:collapse}th,td{border:1px solid #888;padding:4px 6px;vertical-align:top;text-align:left}th{background:#e6e6e6}td.c,th.c{text-align:center;white-space:nowrap}.r{color:#555}tr{page-break-inside:avoid}</style></head><body><h1>EC Wegscheid · Helferliste ${y}</h1><p>${helperRankingCache.length} Helfer · ${helperRankingCache.reduce((s,a)=>s+a.total,0)} Mithilfen · Jede Aufgabe zählt als eine Mithilfe · Stand ${new Date().toLocaleDateString('de-AT')}</p><table><thead><tr><th class="c">Rang</th><th>Helfer</th><th class="c">Mithilfen</th><th class="c">Turniere</th><th>Turniere und Aufgaben</th></tr></thead><tbody>${rows||'<tr><td colspan="5">Noch keine Helfereinsätze erfasst.</td></tr>'}</tbody></table></body></html>`;
+ let f=document.getElementById('helperPrintFrame');if(f)f.remove();
+ f=document.createElement('iframe');f.id='helperPrintFrame';f.style.cssText='position:fixed;right:0;bottom:0;width:0;height:0;border:0';document.body.appendChild(f);
+ const doc=f.contentWindow.document;doc.open();doc.write(html);doc.close();
+ setTimeout(()=>{f.contentWindow.focus();f.contentWindow.print();},300);
+}
 function renderHelperRanking(){
  const roles=helperRoles(),counts=new Map();
  $('helperRankingTable').querySelector('thead tr').innerHTML='<th>Rang</th><th>Helfer</th><th>Mithilfen gesamt</th><th>Turniere</th>'+roles.map(role=>`<th>${esc(role)}</th>`).join('');
@@ -384,9 +395,10 @@ function renderHelperRanking(){
   const name=String(raw||'').trim();if(!name)continue;
   const key=name.toLocaleLowerCase('de');
   if(!counts.has(key))counts.set(key,{name,total:0,turniere:new Set(),roles:Object.fromEntries(roles.map(x=>[x,0]))});
-  const a=counts.get(key);a.total++;a.turniere.add(i);a.roles[role]++;
+  const a=counts.get(key);a.total++;a.turniere.add(i);a.roles[role]++;(a.einsaetze||(a.einsaetze={}))[i]=[...(a.einsaetze[i]||[]),role];
  }
  const ranking=[...counts.values()].sort((a,b)=>b.total-a.total||a.name.localeCompare(b.name,'de'));
+ helperRankingCache=ranking;
  $('helperRankingRows').innerHTML=ranking.map((a,i)=>`<tr><td>${i+1}</td><td><b>${esc(a.name)}</b></td><td><b>${a.total}</b></td><td>${a.turniere.size}</td>${roles.map(role=>`<td>${a.roles[role]}</td>`).join('')}</tr>`).join('')||`<tr><td colspan="${roles.length+4}" class="no-data">Noch keine Helfereinsätze erfasst.</td></tr>`;
 }
 function renderHelperGroups(){
