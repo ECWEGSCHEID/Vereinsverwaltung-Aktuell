@@ -69,6 +69,8 @@ body{background:#101012;color:#f4f2f2;color-scheme:dark;overflow:hidden}
 .bk-fuss{display:flex;flex-wrap:wrap;gap:8px;border-top:1px solid var(--l);padding-top:18px}
 .bk-baum{display:grid}.bk-s{display:flex!important;justify-content:space-between;align-items:center;gap:10px;min-height:46px;padding:4px 12px 4px calc(12px + var(--t)*20px)!important;text-align:left;border-bottom:1px solid #2a2a30!important}.bk-s.an{background:var(--h)!important;box-shadow:inset 4px 0 var(--r)}.bk-s.weg span{color:var(--m);text-decoration:line-through}.bk-s small{flex:none}
 .bk-alt{display:flex;justify-content:space-between;align-items:center;gap:12px;background:var(--p);padding:10px 14px}
+.bk-einst{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.bk-einst button{position:relative;display:grid;justify-items:center;gap:6px;padding:12px 4px;background:var(--p);border:1px solid var(--l,#3a3a40);color:inherit;font:inherit;font-size:14px;font-weight:600;cursor:pointer}.bk-einst button:hover{border-color:currentColor}.bk-einst b{position:absolute;top:-7px;right:-5px;min-width:22px;height:22px;padding:0 6px;display:grid;place-items:center;background:#f0b429;color:#111;border-radius:11px;font-size:13px}
+.bk-sonder{display:flex;flex-direction:column;gap:18px}.bk-post{background:var(--p);padding:14px;display:grid;gap:6px;border-left:4px solid transparent}.bk-post.neu{border-left-color:#f0b429}.bk-post p{white-space:pre-line;overflow-wrap:anywhere}.bk-post>div{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}.bk a.bk-k{color:inherit;text-decoration:none}
 .bk-meldung{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:50;background:#f4f2f2;color:#17171a;font-weight:600;padding:12px 18px;display:flex;gap:18px;align-items:center;box-shadow:0 14px 40px rgba(0,0,0,.6);max-width:calc(100vw - 24px)}.bk-meldung[hidden]{display:none}.bk-meldung button{color:#b3121a;font-weight:700;min-height:32px}
 .bk-nurschmal{display:none}
 @media (hover:hover) and (pointer:fine){.bk-k:hover:not(:disabled),.bk-werk button:hover,.bk-i:hover:not(:disabled){background:#35353c!important}.bk-k.haupt:hover:not(:disabled){background:#dc1c23!important}.bk-karte:hover,.bk-s:hover{background:var(--h)!important}.bk-stein:hover{border-color:#6d6a72}}
@@ -80,6 +82,6 @@ body{background:#101012;color:#f4f2f2;color-scheme:dark;overflow:hidden}
 <body>
 <div id="baukasten"></div>
 <noscript>Der Baukasten braucht JavaScript.</noscript>
-<script src="js/ecw-homepage-baukasten.js?v=3.1.306.301226"></script>
+<script src="js/ecw-homepage-baukasten.js?v=3.1.307.301226"></script>
 </body>
 </html>

@@ -157,6 +157,9 @@ def tvm(s):
 einfach('tv-meldungen', tvm, [('Turnier bearbeiten', 0, 0), ('Turnierlink kopieren', 0, 0), ('Smartphone-Link / QR-Code', 0, 0), ('StockApp-Datei speichern (.skmr)', 0, 0), ('☁ StockApp-Datei in OneDrive', 0, 0), ('Veröffentlichung auf der Homepage', -.1, .5), ('Mannschaft hinzufügen', -.1, .5)])
 einfach('interne-cups', lambda s: verw(s, 'ic', warte=3000), [('➕ Neuen Cup hinzufügen', 0, 0), ('🏆 Duo Cup 2026/27', 0, 0), ('Weitere Bereiche', -.05, .5), ('Auf der Startseite anzeigen…', -.02, .5)])
 einfach('homepage-baukasten', lambda s: verw(s, 'homepage', warte=4000), [('css:.bk-seitenwahl', 0, .5), ('css:.bk-liste', 0, .1), ('Baustein hinzufügen', 0, .5), ('css:.bk-buehne', .5, .5), ('css:.bk-um', 0, 0), ('Ausprobieren', .5, 0), ('css:.bk-sp', 0, 0)])
+def hpg(s):
+    pg = verw(s, 'homepage', warte=4000); f = next(f for f in pg.frames if 'homepage-baukasten' in f.url); f.click('.bk-seitenwahl'); pg.wait_for_timeout(500); return pg
+einfach('homepage-gaestebuch', hpg, [('css:.bk-einst button:nth-of-type(1)', .1, 0), ('css:.bk-einst button:nth-of-type(2)', .1, 0), ('css:.bk-einst button:nth-of-type(3)', .1, 0)])
 einfach('ergebnisse-verwalten', lambda s: verw(s, 'ergebnisse'), [('💾 Speichern und veröffentlichen', 0, 0), ('👁 Vorschau', 0, 0), ('🌐 Ordner auf der Homepage öffnen', 0, 0), ('+ Unterordner', 0, 0), ('Pokalturniere', 0, 0), ('↑', 0, .5), ('✕', 1, .5)])
 einfach('nachrichten-verwalten', lambda s: verw(s, 'n'), [('css:#adminMain input[type=text]', 0, .5), ('Überschrift oben anzeigen', 1, .5), ('css:#adminMain textarea', 0, .2), ('Feststehend', 0, 0), ('Startdatum', 1, .5), ('💾 Speichern', 0, 0), ('Ausblenden', 0, 0)])
 einfach('fotos-verwalten', lambda s: verw(s, 'p', js="setTimeout(()=>adminSection('p'),9000)", warte=11000), [('📷 Fotos hinzufügen', 0, 0), ('Diashow – Karussell', 0, .5), ('css:#adminMain input[type=number]', 1, .5), ('✕', 1, 0), ('Speichern', 0, 0)])
