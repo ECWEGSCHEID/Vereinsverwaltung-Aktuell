@@ -83,6 +83,10 @@ class Studio:
                 f = os.path.join(R, n)
                 if os.path.isfile(f): return r.fulfill(path=f, content_type='text/javascript' if f.endswith('.mjs') else mimetypes.guess_type(f)[0] or 'application/octet-stream')
                 return r.fulfill(status=404, body='')
+            if u == 'https://www.ec-wegscheid.de/homepage-api/bearbeiten':
+                cors = {'access-control-allow-origin': '*', 'access-control-allow-headers': '*'}
+                return r.fulfill(json={'inhalt': {}, 'version': 0, 'frueher': [], 'offen': False, 'schau': 'x'}, headers=cors)
+            if u == 'https://www.ec-wegscheid.de/homepage-test/neue-startseite': return r.fulfill(body=rd(HIER + '/nachbau-homepage.html'), content_type='text/html; charset=utf-8')
             if 'gstatic.com/firebasejs' in u: return r.fulfill(body=rd(HIER + ('/nachbau-compat.js' if 'compat' in u else '/nachbau-modul.js')), content_type='text/javascript', headers={'access-control-allow-origin': '*'})
             if 'cdn.tailwindcss.com' in u: return r.fulfill(body=TW, content_type='text/javascript')
             x = {'pdf.min.js': 'pdfjs-dist/build/pdf.min.js', 'pdf.worker.min.js': 'pdfjs-dist/build/pdf.worker.min.js', 'xlsx.full.min.js': 'xlsx/dist/xlsx.full.min.js'}.get(u.split('/')[-1])
