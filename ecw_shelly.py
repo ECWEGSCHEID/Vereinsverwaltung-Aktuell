@@ -14,6 +14,7 @@ technik/shellyStatus: zu / gekippt / offen, Kippwinkel, Batterie).
   --fenster            nur die Fenster-/Türsensoren anzeigen (keine Änderung)
   --fenster-anlernen 60:d1:d8:c0:d7:a6 "Fenster Vereinslokal 2" --gateway "Kühlschrank 1"
   --fenster-umbenennen 60:d1:d8:c0:d7:a6 "Terrassentür Vereinslokal"
+  --fensterzaehler-installieren   Zähl-Skript (shelly-fensterzaehler.js) auf die Gateway-Plugs spielen
                        Sensor direkt auf einem Plug als Gateway eintragen, falls die
                        Shelly-App das nicht erledigt (MAC: App › Sensor › Geräteinformationen)
 
@@ -272,7 +273,7 @@ def fenster_schluessel(addr):
 def fenster_lesen(konfig, messungen):
     """Fenster-/Türsensoren aller erreichbaren Plugs sammeln. Derselbe Sensor an mehreren Gateways:
     die jüngste Meldung zählt. Gibt {schlüssel: {name, offen, winkel, batterie, zuletzt, gateway}} zurück."""
-    geraete, sensoren = {}, []
+    geraete, sensoren, zaehler = {}, [], {}
     for key, e in konfig.items():
         if not (messungen.get(key) or {}).get('online') or not e.get('ip'):
             continue
@@ -280,6 +281,11 @@ def fenster_lesen(konfig, messungen):
             komp = bthome_komponenten(e['ip'])
         except (ConnectionError, ValueError, AttributeError):
             continue
+        if any(str(c.get('key') or '').startswith('bthomesensor:') for c in komp):
+            for z in zaehler_lesen(e['ip']):   # V3.1.311: Öffnungszähler des Skripts auf dem Plug
+                alt = zaehler.get(z['a'])
+                if not alt or z.get('n', 0) > alt.get('n', 0) or (z.get('n') == alt.get('n') and z.get('zu', 0) > alt.get('zu', 0)):
+                    zaehler[z['a']] = z
         for c in komp:
             k, cfg, st = str(c.get('key') or ''), c.get('config') or {}, c.get('status') or {}
             addr = str(cfg.get('addr') or '').lower()
@@ -314,7 +320,107 @@ def fenster_lesen(konfig, messungen):
             'batterie': round(batt) if batt is not None else None,
             'zuletzt': int(zuletzt * 1000) if zuletzt else None, 'gateway': g.get('gateway') or '',
         }
+        if addr in zaehler:
+            fenster[fenster_schluessel(addr)]['_zaehler'] = zaehler[addr]
     return fenster
+
+
+# ---------- Öffnungszähler (Shelly-Skript shelly-fensterzaehler.js auf dem Gateway-Plug) ----------
+SKRIPT_NAME = 'ecw-fensterzaehler'
+SKRIPT_URL = 'https://raw.githubusercontent.com/ECWEGSCHEID/Vereinsverwaltung-Aktuell/main/shelly-fensterzaehler.js'
+
+
+def zaehler_lesen(ip):
+    """KVS-Einträge ecwf_* des Skripts: [{a, n, d, o, auf, zu, l}, …] (leer, wenn das Skript fehlt)."""
+    try:
+        r = rpc(ip, 'KVS.GetMany', {'match': 'ecwf_*'}, versuche=1)
+    except Exception:
+        return []
+    items = r.get('items') or []
+    if isinstance(items, dict):
+        items = [dict(v, key=k) for k, v in items.items()]
+    out = []
+    for it in items:
+        try:
+            z = json.loads(it.get('value') or '')
+        except (TypeError, ValueError):
+            continue
+        if isinstance(z, dict) and z.get('a'):
+            z['a'] = str(z['a']).lower()
+            out.append(z)
+    return out
+
+
+def oeffnungen_fortschreiben(st, z, jetzt):
+    """Heute/Monat/Jahr aus den fortlaufenden Zählern des Skripts. st = Zustand je Sensor (wird verändert)."""
+    tag, monat, jahr = perioden(jetzt)
+    for feld, wert in (('tag', tag), ('monat', monat), ('jahr', jahr)):
+        if st.get(feld) != wert:
+            st[feld], st[feld + 'N'], st[feld + 'S'] = wert, 0, 0
+            if feld == 'monat':
+                st['laengsteS'], st['laengsteAm'] = 0, None
+    n, d = int(z.get('n') or 0), float(z.get('d') or 0)
+    if 'n' in st:
+        dn = n - st['n'] if n >= st['n'] else n      # Zähler neu (Skript neu aufgespielt)
+        dd = d - st['d'] if d >= st['d'] else d
+    else:
+        dn = dd = 0                                  # erste Abfrage: nur Startwerte merken
+    for feld in ('tag', 'monat', 'jahr'):
+        st[feld + 'N'] += dn
+        st[feld + 'S'] += dd
+    zu, auf = int(z.get('zu') or 0), int(z.get('auf') or 0)
+    if zu and zu != st.get('zu') and auf and zu >= auf and 'n' in st and zu - auf > (st.get('laengsteS') or 0):
+        st['laengsteS'], st['laengsteAm'] = zu - auf, auf * 1000
+    st['n'], st['d'], st['zu'] = n, d, zu
+    o = int(z.get('o') or 0)
+    laufend = max(0, jetzt - o) if o else 0
+    return {'heuteN': st['tagN'], 'heuteS': round(st['tagS'] + laufend), 'monatN': st['monatN'],
+            'monatS': round(st['monatS'] + laufend), 'jahrN': st['jahrN'], 'jahrS': round(st['jahrS'] + laufend),
+            'laengsteS': round(max(st.get('laengsteS') or 0, laufend)),
+            'laengsteAm': (o * 1000 if laufend > (st.get('laengsteS') or 0) else st.get('laengsteAm')),
+            'letzteAuf': auf * 1000 or None, 'letzteZu': zu * 1000 or None, 'offenSeit': o * 1000 or None,
+            'gesamtN': n}
+
+
+def skript_code():
+    pfad = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'shelly-fensterzaehler.js')
+    if os.path.exists(pfad):
+        with open(pfad, encoding='utf-8') as f:
+            return f.read()
+    with urllib.request.urlopen(SKRIPT_URL, timeout=20) as r:
+        return r.read().decode('utf-8')
+
+
+def fensterzaehler_installieren():
+    """Spielt das Zähl-Skript auf jeden Plug, der Fenster-/Türsensoren empfängt, und startet es."""
+    code, fertig = skript_code(), 0
+    for key, e in konfig_laden().items():
+        if not e.get('ip'):
+            continue
+        try:
+            komp = bthome_komponenten(e['ip'])
+        except (ConnectionError, ValueError, AttributeError):
+            continue
+        if not any(str(c.get('key') or '').startswith('bthomesensor:') and (c.get('config') or {}).get('obj_id') == BTHOME_FENSTER for c in komp):
+            continue
+        ip, name = e['ip'], e.get('name') or key
+        liste = (rpc_post(ip, 'Script.List', {}) or {}).get('scripts') or []
+        sid = next((x['id'] for x in liste if x.get('name') == SKRIPT_NAME), None)
+        if sid is None:
+            sid = rpc_post(ip, 'Script.Create', {'name': SKRIPT_NAME})['id']
+        else:
+            try:
+                rpc_post(ip, 'Script.Stop', {'id': sid})
+            except RuntimeError:
+                pass
+        for i in range(0, len(code), 1000):
+            rpc_post(ip, 'Script.PutCode', {'id': sid, 'code': code[i:i + 1000], 'append': i > 0})
+        rpc_post(ip, 'Script.SetConfig', {'id': sid, 'config': {'enable': True}})
+        rpc_post(ip, 'Script.Start', {'id': sid})
+        print(f'{name} ({ip}): Zähl-Skript läuft (Skript {sid})')
+        fertig += 1
+    print('Fertig.' if fertig else 'Kein Plug mit Fenster-/Türsensor gefunden.',
+          'Nach der ersten Öffnung erscheinen die Zahlen in Aktivität Halle › Fenster und Türen.' if fertig else '')
 
 
 def fenster_zustand(f, jetzt):
@@ -602,9 +708,18 @@ def sammeln(zustand, jetzt):
         zustand['fensterLetzte'] = fenster
     elif zustand.get('fensterLetzte'):
         fenster = zustand['fensterLetzte']  # Gateway gerade nicht erreichbar: letzten Stand behalten
-    for f in fenster.values():
+    stat = zustand.setdefault('fensterStat', {})
+    for k, f in fenster.items():
         f['zustand'] = fenster_zustand(f, jetzt)
-    daten['fenster'] = fenster
+        z = f.pop('_zaehler', None)
+        if z:
+            f['statistik'] = oeffnungen_fortschreiben(stat.setdefault(k, {}), z, jetzt)
+        elif stat.get(k, {}).get('letzteAnzeige'):
+            f['statistik'] = stat[k]['letzteAnzeige']   # Plug kurz nicht erreichbar: letzte Zahlen behalten
+        if f.get('statistik'):
+            stat.setdefault(k, {})['letzteAnzeige'] = f['statistik']
+    daten['fenster'] = {k: {x: v for x, v in f.items() if x != '_zaehler'} for k, f in fenster.items()}
+    fenster = daten['fenster']
     daten['fensterOffen'] = sum(1 for f in fenster.values() if f['zustand'] in ('offen', 'gekippt'))
     return konfig, messungen, daten
 
@@ -785,6 +900,7 @@ def main():
     mode.add_argument('--fenster', action='store_true', help='nur Fenster-/Türsensoren anzeigen')
     mode.add_argument('--fenster-anlernen', nargs=2, metavar=('MAC', 'NAME'))
     mode.add_argument('--fenster-umbenennen', nargs=2, metavar=('MAC', 'NAME'))
+    mode.add_argument('--fensterzaehler-installieren', action='store_true', help='Zähl-Skript auf die Gateway-Plugs spielen')
     mode.add_argument('--abziehen', nargs='+', metavar='GERÄT=WH', help='falsch gezählten Verbrauch abziehen (Monat, Jahr, Verlauf; heute, falls dort enthalten)')
     ap.add_argument('--gateway', default='', help='Plug für --fenster-anlernen (Schlüssel oder Name)')
     ap.add_argument('--befehle', action='store_true', help='offene Schaltbefehle ausführen (nur mit --publish)')
@@ -807,6 +923,9 @@ def main():
         return
     if args.abziehen:
         abziehen(args.abziehen)
+        return
+    if args.fensterzaehler_installieren:
+        fensterzaehler_installieren()
         return
     if args.fenster_umbenennen:
         fenster_umbenennen(*args.fenster_umbenennen)
