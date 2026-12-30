@@ -34,6 +34,7 @@ window.ecwBaukasten = (wurzel, api) => {
     kalender: ['Kalender', 'Monatsblatt zum Blättern', 'kalender', [TITEL], {}],
     unterseiten: ['Unterseiten', 'Alben und Seiten unter dieser Seite', 'unterseiten', [TITEL], {}],
     ergebnisse: ['Ergebnisse', 'Alle Bewerbe als Liste', 'turnier', [TITEL], {}],
+    tabellen: ['Aktuelle Tabellen', 'Von den laufenden Wettbewerben', 'zeitleiste', [TITEL], {}],
     mannschaften: ['Mannschaften', 'Mit den Spielerfotos', 'personen', [TITEL], {}],
     sponsoren: ['Sponsoren', 'Logos als Karussell', 'fotos', [TITEL], {}],
     turniere: ['Turniere dieser Seite', 'Einladungen und Startlisten', 'turnier', [TITEL], {}],
@@ -46,8 +47,8 @@ window.ecwBaukasten = (wurzel, api) => {
     anfahrt: ['Anfahrt', 'Band mit „Route starten“', 'karte', [], null],
     sponsorenband: ['Sponsorenband', 'Laufende Logos', 'fotos', [], null]
   };
-  const EIGEN = ['text', 'fotos', 'fototext', 'titel', 'knoepfe', 'kasten', 'personen', 'links', 'zeitleiste'], AUTO = ['termine', 'turnier', 'kalender', 'ergebnisse', 'mannschaften', 'sponsoren', 'unterseiten', 'turniere', 'karte', 'formular', 'gaestebuch'], NURSTART = ['held', 'filmfoto', 'training', 'anfahrt', 'sponsorenband'];
-  const QUELLE = {mannschaften: 'Mannschaften und Spielerfotos werden in der Vereinsverwaltung gepflegt.', sponsoren: 'Die Logos werden in der Vereinsverwaltung gepflegt.', sponsorenband: 'Die Logos werden in der Vereinsverwaltung gepflegt.', ergebnisse: 'Ergebnisse kommen automatisch aus „Ergebnisse eintragen“.', termine: 'Die Termine kommen automatisch aus Vereinsverwaltung und Kalender.', kalender: 'Die Termine kommen automatisch aus dem Vereinskalender.', turnier: 'Das nächste Turnier erscheint groß, die weiteren darunter zum Anklicken. Alles kommt automatisch aus der Turnierverwaltung.', turniere: 'Einladungen und Startlisten kommen automatisch aus der Turnierverwaltung.', unterseiten: 'Zeigt automatisch alle Seiten und Alben, die unter dieser Seite liegen.', gaestebuch: 'Einträge erscheinen nach der Freigabe.', filmfoto: 'Das Imagevideo selbst bleibt fest eingebaut.', anfahrt: 'Das Ziel der Route ist fest auf die Halle eingestellt.'};
+  const EIGEN = ['text', 'fotos', 'fototext', 'titel', 'knoepfe', 'kasten', 'personen', 'links', 'zeitleiste'], AUTO = ['termine', 'turnier', 'kalender', 'ergebnisse', 'tabellen', 'mannschaften', 'sponsoren', 'unterseiten', 'turniere', 'karte', 'formular', 'gaestebuch'], NURSTART = ['held', 'filmfoto', 'training', 'anfahrt', 'sponsorenband'];
+  const QUELLE = {mannschaften: 'Mannschaften und Spielerfotos werden in der Vereinsverwaltung gepflegt.', sponsoren: 'Die Logos werden in der Vereinsverwaltung gepflegt.', sponsorenband: 'Die Logos werden in der Vereinsverwaltung gepflegt.', ergebnisse: 'Ergebnisse kommen automatisch aus „Ergebnisse eintragen“.', tabellen: 'Zeigt automatisch die Tabellen der Wettbewerbe, die in der Vereinsverwaltung als laufend angehakt sind (Smartphonezugänge › Laufende Wettbewerbe).', termine: 'Die Termine kommen automatisch aus Vereinsverwaltung und Kalender.', kalender: 'Die Termine kommen automatisch aus dem Vereinskalender.', turnier: 'Das nächste Turnier erscheint groß, die weiteren darunter zum Anklicken. Alles kommt automatisch aus der Turnierverwaltung.', turniere: 'Einladungen und Startlisten kommen automatisch aus der Turnierverwaltung.', unterseiten: 'Zeigt automatisch alle Seiten und Alben, die unter dieser Seite liegen.', gaestebuch: 'Einträge erscheinen nach der Freigabe.', filmfoto: 'Das Imagevideo selbst bleibt fest eingebaut.', anfahrt: 'Das Ziel der Route ist fest auf die Halle eingestellt.'};
   const VORLAGEN = [['Fotoalbum', 'Überschrift und Karussell', 'fotos', () => [neuerB('fotos')]], ['Bericht', 'Text, großes Foto und weitere Fotos', 'fototext', () => [neuerB('fototext'), neuerB('text'), {...neuerB('fotos'), ansicht: 'raster'}]], ['Ankündigung', 'Hinweis, Text und Knopf', 'kasten', () => [neuerB('kasten'), neuerB('text'), neuerB('knoepfe')]], ['Leere Seite', 'Ich baue sie selbst', 'plus', () => []]];
   const SCHUTZ = ['Startseite', 'Impressum', 'Datenschutz'];
   const kopie = x => JSON.parse(JSON.stringify(x)), kurz = () => Math.random().toString(36).slice(2, 9);
@@ -229,7 +230,7 @@ window.ecwBaukasten = (wurzel, api) => {
     const reihe = (s, tief) => h('button', {type: 'button', class: 'bk-s' + (s.id === seite ? ' an' : '') + (s.hidden ? ' weg' : ''), style: '--t:' + tief, onclick: () => gehe(s.id)}, h('span', {}, s.title), stand.seiten?.[s.id] || stand.neu?.some(n => n.id === s.id) ? h('small', {}, s.hidden ? 'ausgeblendet' : 'bearbeitet') : s.hidden ? h('small', {}, 'ausgeblendet') : null);
     const baum = (id, tief) => kinder(id).flatMap(s => [reihe(s, tief), ...baum(s.id, tief + 1)]), l = h('div', {class: 'bk-baum'});
     const fuellen = () => { const w = suchwort.trim().toLowerCase(); l.replaceChildren(...(w ? seiten.filter(s => pfadVon(s).toLowerCase().includes(w)).map(s => reihe({...s, title: pfadVon(s)}, 0)) : [reihe(seiten.find(s => s.id === 'Startseite') || {id: 'Startseite', title: 'Startseite'}, 0), ...baum('', 0)])); }; fuellen();
-    return [oben('Alle Seiten', () => { ansicht = 'bausteine'; links(); }), knopf('Neue Seite oder neues Album', () => { ansicht = 'neu'; links(); }, 'bk-k haupt', 'plus'), h('input', {type: 'search', class: 'bk-suche', placeholder: 'Seite suchen', 'aria-label': 'Seite suchen', value: suchwort, oninput: e => { suchwort = e.target.value; fuellen(); }}), l, frueher.length ? knopf('Frühere Fassungen', () => { ansicht = 'frueher'; links(); }, 'bk-k leise', 'zurueck') : null, api.schalten ? knopf('Neue oder bisherige Homepage zeigen', () => { ansicht = 'schalter'; links(); }, 'bk-k leise', 'auge') : null];
+    return [oben('Alle Seiten', () => { ansicht = 'bausteine'; links(); }), knopf('Neue Seite oder neues Album', () => { ansicht = 'neu'; links(); }, 'bk-k haupt', 'plus'), h('input', {type: 'search', class: 'bk-suche', placeholder: 'Seite suchen', 'aria-label': 'Seite suchen', value: suchwort, oninput: e => { suchwort = e.target.value; fuellen(); }}), l, frueher.length ? knopf('Frühere Fassungen', () => { ansicht = 'frueher'; links(); }, 'bk-k leise', 'zurueck') : null, api.schalten ? knopf('Neue oder bisherige Homepage zeigen', () => { ansicht = 'schalter'; links(); }, 'bk-k leise', 'auge') : null, ...(api.weitere ? [h('h3', {}, 'Weitere Einstellungen'), ...api.weitere.map(([text, tun]) => knopf(text, tun, 'bk-k leise', 'zahnrad'))] : [])];
   }
   let neuT = '', neuW = 'Fotos-und-Videos/Vereinsleben', neuV = 0;
   function neuAnsicht() {
@@ -285,7 +286,7 @@ window.ecwBaukasten = (wurzel, api) => {
 (() => {
   const basis = 'https://www.ec-wegscheid.de', wurzel = document.getElementById('baukasten');
   let konto = null; try { konto = parent !== window ? parent.firebaseAuth : null; } catch {}
-  if (!konto) { wurzel.innerHTML = '<p style="font:18px/1.5 Barlow,Arial,sans-serif;padding:40px">Bitte den Baukasten über die Vereinsverwaltung öffnen: Verwaltung › Homepage › Homepage-Baukasten.</p>'; return; }
+  if (!konto) { wurzel.innerHTML = '<p style="font:18px/1.5 Barlow,Arial,sans-serif;padding:40px">Bitte den Baukasten über die Vereinsverwaltung öffnen: Verwaltung › Homepage.</p>'; return; }
   const ruf = async (init, zusatz = '') => {
     const token = await konto.currentUser?.getIdToken(); if (!token) throw new Error('Du bist in der Vereinsverwaltung nicht angemeldet.');
     let r; try { r = await fetch(basis + '/homepage-api/bearbeiten' + zusatz, {cache: 'no-store', signal: AbortSignal.timeout(60000), ...init, headers: {...(init.headers || {}), 'X-ECW-Token': token}}); } catch { throw new Error('Der Webserver der Homepage antwortet nicht. Bitte Internetverbindung prüfen. Beim ersten Mal: Wurden die Dateien der neuen Homepage schon hochgeladen?'); }
@@ -298,6 +299,7 @@ window.ecwBaukasten = (wurzel, api) => {
     laden: () => ruf({}), speichern: (inhalt, version) => post({inhalt, version}), frueher: (frueher, version) => post({frueher, version}), schalten: offen => post({offen}),
     foto: async b => (await ruf({method: 'POST', headers: {'Content-Type': b.type}, body: b}, '?foto=1')).url,
     bild: u => /^\/(galerie-bild|assets)\//.test(u) ? basis + '/homepage-api/vorschaubild?bild=' + encodeURIComponent(u.slice(1)) + '&b=640' : u.startsWith('/') ? basis + u : u,
+    weitere: [['Gästebuch freigeben', 'Gaestebuch'], ['Empfänger der Kontaktnachrichten', 'Kontakt'], ['Google-Kalender einstellen', 'Kalender']].map(([text, bereich]) => [text, () => window.open(basis + '/homepage-pflege?bereich=' + bereich, '_blank', 'noopener')]),
     geaendert: ja => { try { ja ? parent.ecwMarkDirty?.() : parent.ecwClearDirty?.(); } catch {} }
   });
   window.ecwSpeichern = () => baukasten.speichern(); // für die Frage „Änderungen speichern?“ beim Wechsel des Bereichs

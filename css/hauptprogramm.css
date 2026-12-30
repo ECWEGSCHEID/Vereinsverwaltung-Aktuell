@@ -2231,15 +2231,6 @@ span.tp-result-open{cursor:default}
 .sp-admin .sp-bar{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end}.sp-admin .sp-bar label{margin:0}.sp-admin .sp-add{display:inline-flex;align-items:center;gap:6px;padding:10px 14px;border-radius:8px;background:#3a3438;border:1px solid #6b5b62;cursor:pointer;font-weight:700}.sp-admin .sp-add input{display:none}.sp-admin .card{margin-bottom:10px}
 
 /* Verwaltung → Homepage */
-.hp-big{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:6px 0 14px}
-.hp-big-btn{display:flex;align-items:center;justify-content:center;gap:12px;min-height:92px;font-size:22px;font-weight:800;border-radius:14px}
-.hp-big-btn span{font-size:30px}
-.hp-groups{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px}
-.hp-group h3{margin:0 0 8px}
-.hp-tile{display:flex;align-items:center;gap:10px;width:100%;text-align:left;margin:0 0 8px;padding:10px 12px;border-radius:10px}
-.hp-tile:last-child{margin-bottom:0}.hp-tile small{display:block;font-weight:400;opacity:.8;font-size:12px}
-.hp-ico{font-size:20px;width:26px;text-align:center}
-@media(max-width:700px){.hp-big{grid-template-columns:1fr}.hp-big-btn{min-height:70px;font-size:18px}}
 
 /* Verwaltung → Zeitungsberichte: echte Kachelansicht */
 .zr-admin{max-width:1400px}
@@ -2341,8 +2332,7 @@ span.tp-result-open{cursor:default}
 #admin.ecw-wide .ecw-embed,#admin.ecw-wide .tv-admin-embed{height:calc(100vh - 70px)}
 #admin.ecw-wide>#ecwWideOff{display:block;position:fixed;top:6px;left:50%;transform:translateX(-50%);z-index:60;padding:6px 14px;font-size:14px;opacity:.85}
 #admin.ecw-wide>#ecwWideOff:hover{opacity:1}
-/* Homepage und Homepage-Baukasten: immer Vollbild, Zurück-Knopf in eigener Zeile rechts unten (verdeckt die Vorschau nicht) */
-#admin.hp-voll #adminMain>h2{padding-left:64px}
+/* Homepage-Baukasten: immer Vollbild, Zurück-Knopf in eigener Zeile rechts unten (verdeckt die Vorschau nicht) */
 .hp-zurueck{display:flex;justify-content:flex-end;padding-top:10px}
 #admin.hp-voll:has(.hp-zurueck)>#ecwWideOff{display:none}
 #admin.ecw-wide.hp-voll .tv-admin-embed{height:calc(100vh - 114px);min-height:360px}

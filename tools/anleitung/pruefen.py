@@ -11,7 +11,7 @@ rd = lambda *p: open(os.path.join(R, *p), encoding='utf-8').read()
 
 # Bereich im Verwaltungsmenü -> Abschnitt der Anleitung. Neue Menüpunkte hier und in inhalt.js ergänzen.
 MENUE = {'sh': 'startseite-verwalten', 'tp': 'terminplaner', 'ea': 'ergebnisse-eingeben', 't': 'einladungen-verwalten', 'o': 'einladungen-verwalten', 'tv': 'turnierverwaltung', 'ic': 'interne-cups',
-         'homepage': 'homepage', 'hpbau': 'homepage', 'ergebnisse': 'ergebnisse-verwalten', 'n': 'nachrichten-verwalten', 'p': 'fotos-verwalten', 'sp': 'fotos-verwalten', 'zr': 'fotos-verwalten', 'mv': 'mitgliederverwaltung',
+         'homepage': 'homepage', 'ergebnisse': 'ergebnisse-verwalten', 'n': 'nachrichten-verwalten', 'p': 'fotos-verwalten', 'sp': 'fotos-verwalten', 'zr': 'fotos-verwalten', 'mv': 'mitgliederverwaltung',
          'm': 'mannschaften-verwalten', 'docs': 'dokumente-verwalten', 'vs': 'versammlungen', 'tw': 'turnierwirtschaftlichkeit', 'fi': 'finanzverwaltung', 'reservadmin': 'reservierungssystem-admin',
          'players': 'spielerliste', 'u': 'benutzer', 'checklists': 'todo-system', 'sysconfig': 'todo-system', 'anleitung': None, 'werbung': 'werbung-verwalten'}
 # Programmdatei (Anfang des Namens) -> Abschnitte, die nach einer Änderung zu prüfen sind
