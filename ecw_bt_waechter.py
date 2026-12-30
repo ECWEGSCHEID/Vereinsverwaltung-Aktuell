@@ -19,12 +19,18 @@ Fällt nur ein einzelner Sensor aus (z. B. Batterie leer), passiert nichts.
   --waechter  prüfen und bei Bedarf neu starten (läuft als root über ecw-bt-waechter.timer)
 
 Die dauerhafte Lösung ist ein eigener USB-Bluetooth-Stick für Casambi.
+
+V3.1.311 – Licht (Casambi) eigens überwacht: Kommen Temperaturen, aber meldet der Lichtdienst
+seit 20 Minuten nichts mehr an Firebase (technik/lichtStatus, öffentlich lesbar), startet der Wächter
+den Lichtdienst neu (Stufe 1), beim nächsten Mal zusätzlich Bluetooth (Stufe 2) – frühestens alle 30 Minuten.
+Am 28.12.2026 blieb der Lichtstatus so 47 Stunden stehen, ohne dass der Wächter eingriff.
 """
 import argparse
 import json
 import subprocess
 import sys
 import time
+import urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -35,6 +41,63 @@ ABSTAND_S = 30 * 60       # Mindestabstand zwischen zwei Eingriffen
 PI_NEUSTART_ABSTAND_S = 6 * 3600
 MIN_LAUFZEIT_S = 20 * 60  # so lange nach dem Hochfahren keinen Pi-Neustart
 DIENSTE = ['bluetooth', 'ecw-thermobeacon', 'ecw-lichtstatus']
+LICHT_URL = ('https://firestore.googleapis.com/v1/projects/ec-wegscheid-verwaltung-neu/databases/(default)'
+             '/documents/technik/lichtStatus?mask.fieldPaths=updatedAt')
+LICHT_GRENZE_S = 20 * 60
+LICHT_DIENSTE = ['ecw-licht', 'ecw-lichtstatus']   # neu gestartet wird nur, was aktiv/eingeschaltet ist
+
+
+def licht_alter_s():
+    try:
+        with urllib.request.urlopen(LICHT_URL, timeout=10) as r:
+            ts = json.loads(r.read().decode())['fields']['updatedAt']['timestampValue']
+        return time.time() - datetime.fromisoformat(ts.replace('Z', '+00:00')).timestamp()
+    except Exception:
+        return None   # Internet weg o. Ä.: nichts tun
+
+
+def licht_dienste():
+    aktiv = []
+    for d in LICHT_DIENSTE:
+        r = subprocess.run(['systemctl', 'is-enabled', d], capture_output=True, text=True, check=False)
+        if r.stdout.strip() == 'enabled':
+            aktiv.append(d)
+    return aktiv
+
+
+def licht_pruefen(z, jetzt, nur_pruefen):
+    alter = licht_alter_s()
+    if alter is None:
+        print('Licht: Status nicht abrufbar (Internet?)')
+        return
+    if alter <= LICHT_GRENZE_S:
+        print(f'Licht OK: letzter Lichtstatus vor {alter:.0f} Sekunden')
+        if z.get('lichtStufe'):
+            z['lichtStufe'] = 0
+            ZUSTAND.write_text(json.dumps(z), encoding='utf-8')
+        return
+    stufe = min(int(z.get('lichtStufe') or 0) + 1, 2)
+    dienste = licht_dienste()
+    text = f'Licht: seit {alter / 60:.0f} Minuten kein Lichtstatus'
+    if nur_pruefen:
+        print(f'WÜRDE EINGREIFEN (Licht Stufe {stufe}, Dienste {", ".join(dienste) or "keine"}):', text)
+        return
+    abstand = ABSTAND_S if int(z.get('lichtStufe') or 0) < 2 else 2 * 3600   # nach Stufe 2 nur noch alle 2 Stunden
+    if jetzt - float(z.get('letzterLichtNeustart') or 0) < abstand:
+        print(text, f'– letzter Licht-Eingriff vor weniger als {abstand // 60} Minuten, warte')
+        return
+    z.update(letzterLichtNeustart=jetzt, lichtStufe=stufe, lichtAnzahl=int(z.get('lichtAnzahl') or 0) + 1)
+    ZUSTAND.write_text(json.dumps(z), encoding='utf-8')
+    print(text, f'– Licht Stufe {stufe}:', ('Bluetooth und ' if stufe == 2 else '') + 'Lichtdienst neu starten', dienste)
+    for d in dienste:
+        subprocess.run(['systemctl', 'stop', d], check=False)
+    if stufe == 2:
+        subprocess.run(['systemctl', 'restart', 'bluetooth'], check=False)
+        time.sleep(5)
+        subprocess.run(['systemctl', 'restart', 'ecw-thermobeacon'], check=False)
+        time.sleep(30)
+    for d in dienste:
+        subprocess.run(['systemctl', 'start', d], check=False)
 
 
 def juengste_messung():
@@ -94,6 +157,7 @@ def main():
         if z.get('stufe'):
             z['stufe'] = 0
             ZUSTAND.write_text(json.dumps(z), encoding='utf-8')
+        licht_pruefen(z, jetzt, args.pruefen)
         return
     text = hinweis or f'seit {alter / 60:.0f} Minuten kein Sensorwert'
     seit_neustart = jetzt - float(z.get('letzterNeustart') or 0)
