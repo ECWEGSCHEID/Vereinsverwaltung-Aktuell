@@ -55,7 +55,7 @@ window.ecwBaukasten = (wurzel, api) => {
   const neuerB = art => ({k: kurz(), art, ...kopie(B[art][4] || {})});
 
   // ---------- Zustand ----------
-  let stand = {}, gespeichert = '{}', version = 0, frueher = [], seiten = [], seite = 'Startseite', liste = [], wahl = '', ansicht = 'bausteine', zurueck = [], vor = [], letzter = ['', 0], bereit = false, laeuft = 0, modus = 'bearbeiten', hoch = false, eintragOffen = -1, warteAuf = '', online = null, ursprung = api.ursprung || '*';
+  let stand = {}, gespeichert = '{}', version = 0, frueher = [], seiten = [], seite = 'Startseite', liste = [], wahl = '', ansicht = 'bausteine', zurueck = [], vor = [], letzter = ['', 0], bereit = false, laeuft = 0, modus = 'bearbeiten', hoch = false, eintragOffen = -1, warteAuf = '', online = null, sonder = null, neueGaeste = 0, ursprung = api.ursprung || '*';
   const alsText = () => JSON.stringify(stand), offen = () => alsText() !== gespeichert;
   const seitenDaten = () => { stand.seiten ??= {}; return stand.seiten[seite] ??= {}; };
   const merken = (schluessel = '') => { const jetzt = Date.now(); if (schluessel && letzter[0] === schluessel && jetzt - letzter[1] < 1500) { letzter[1] = jetzt; return; } letzter = [schluessel, jetzt]; zurueck.push(JSON.stringify({stand, seite})); if (zurueck.length > 80) zurueck.shift(); vor = []; };
@@ -201,7 +201,7 @@ window.ecwBaukasten = (wurzel, api) => {
   let gezeigt = '';
   function links() {
     const schluessel = ansicht + seite + wahl, y = gezeigt === schluessel ? inhaltE.scrollTop : 0; gezeigt = schluessel;
-    const auf = ansicht === 'seiten' ? seitenAnsicht() : ansicht === 'palette' ? paletteAnsicht() : ansicht === 'neu' ? neuAnsicht() : ansicht === 'einstellen' ? einstellAnsicht() : ansicht === 'frueher' ? frueherAnsicht() : ansicht === 'schalter' ? schalterAnsicht() : wahl && b() ? bausteinAnsicht(b()) : listenAnsicht();
+    const auf = ansicht === 'seiten' ? seitenAnsicht() : ansicht === 'palette' ? paletteAnsicht() : ansicht === 'neu' ? neuAnsicht() : ansicht === 'einstellen' ? einstellAnsicht() : ansicht === 'frueher' ? frueherAnsicht() : ansicht === 'schalter' ? schalterAnsicht() : SONDER[ansicht] ? sonderAnsicht() : wahl && b() ? bausteinAnsicht(b()) : listenAnsicht();
     inhaltE.replaceChildren(...[auf].flat(9).filter(Boolean)); inhaltE.scrollTop = y;
   }
   const oben = (text, tun, zurueckText) => h('div', {class: 'bk-oben'}, knopf(zurueckText || 'Zurück', tun, 'bk-zur', 'links2'), h('h2', {}, text));
@@ -214,7 +214,7 @@ window.ecwBaukasten = (wurzel, api) => {
   function bausteinAnsicht(x) {
     const d = B[x.art], i = liste.indexOf(x), setze = (n, w, key, neu) => aendern(l => { const q = l.find(y => y.k === x.k); if (q) q[n] = w; }, key, neu);
     const schieben = r => aendern(l => umsetzen(l, i, i + r));
-    return [oben(d?.[0] || 'Baustein', () => waehlen(''), 'Alle Bausteine'), QUELLE[x.art] ? h('p', {class: 'bk-quelle'}, QUELLE[x.art]) : null, (d?.[3] || []).map(f => feld(f, x, setze, x.k)),
+    return [oben(d?.[0] || 'Baustein', () => waehlen(''), 'Alle Bausteine'), QUELLE[x.art] ? h('p', {class: 'bk-quelle'}, QUELLE[x.art]) : null, (d?.[3] || []).map(f => feld(f, x, setze, x.k)), api.pflege && {gaestebuch: 1, formular: 1, kalender: 1, termine: 1}[x.art] ? knopf({gaestebuch: 'Einträge freigeben oder löschen', formular: 'Empfänger und Nachrichten', kalender: 'Google-Kalender einstellen', termine: 'Google-Kalender einstellen'}[x.art], () => sonderZeigen({gaestebuch: 'gaestebuch', formular: 'kontakt'}[x.art] || 'kalender'), 'bk-k') : null,
       h('div', {class: 'bk-fuss'}, knopf('Nach oben', () => schieben(-1), 'bk-k leise', 'hoch', {disabled: i === 0}), knopf('Nach unten', () => schieben(1), 'bk-k leise', 'runter', {disabled: i === liste.length - 1}), NURSTART.includes(x.art) ? null : knopf('Verdoppeln', () => { const n = {...kopie(x), k: kurz()}; aendern(l => { l.splice(i + 1, 0, n); }, '', false); waehlen(n.k); }, 'bk-k leise', 'doppelt'), knopf('Entfernen', () => { const n = d?.[0]; wahl = ''; aendern(l => { l.splice(i, 1); }); hinweis('„' + n + '“ entfernt.', 'Rückgängig', () => springe(zurueck, vor)); }, 'bk-k leise', 'weg'))];
   }
   let stelle = 0;
@@ -230,7 +230,7 @@ window.ecwBaukasten = (wurzel, api) => {
     const reihe = (s, tief) => h('button', {type: 'button', class: 'bk-s' + (s.id === seite ? ' an' : '') + (s.hidden ? ' weg' : ''), style: '--t:' + tief, onclick: () => gehe(s.id)}, h('span', {}, s.title), stand.seiten?.[s.id] || stand.neu?.some(n => n.id === s.id) ? h('small', {}, s.hidden ? 'ausgeblendet' : 'bearbeitet') : s.hidden ? h('small', {}, 'ausgeblendet') : null);
     const baum = (id, tief) => kinder(id).flatMap(s => [reihe(s, tief), ...baum(s.id, tief + 1)]), l = h('div', {class: 'bk-baum'});
     const fuellen = () => { const w = suchwort.trim().toLowerCase(); l.replaceChildren(...(w ? seiten.filter(s => pfadVon(s).toLowerCase().includes(w)).map(s => reihe({...s, title: pfadVon(s)}, 0)) : [reihe(seiten.find(s => s.id === 'Startseite') || {id: 'Startseite', title: 'Startseite'}, 0), ...baum('', 0)])); }; fuellen();
-    return [oben('Alle Seiten', () => { ansicht = 'bausteine'; links(); }), knopf('Neue Seite oder neues Album', () => { ansicht = 'neu'; links(); }, 'bk-k haupt', 'plus'), h('input', {type: 'search', class: 'bk-suche', placeholder: 'Seite suchen', 'aria-label': 'Seite suchen', value: suchwort, oninput: e => { suchwort = e.target.value; fuellen(); }}), l, frueher.length ? knopf('Frühere Fassungen', () => { ansicht = 'frueher'; links(); }, 'bk-k leise', 'zurueck') : null, api.schalten ? knopf('Neue oder bisherige Homepage zeigen', () => { ansicht = 'schalter'; links(); }, 'bk-k leise', 'auge') : null, ...(api.weitere ? [h('h3', {}, 'Weitere Einstellungen'), ...api.weitere.map(([text, tun]) => knopf(text, tun, 'bk-k leise', 'zahnrad'))] : [])];
+    return [oben('Alle Seiten', () => { ansicht = 'bausteine'; links(); }), api.pflege ? h('div', {class: 'bk-einst'}, [['gaestebuch', 'Gästebuch', 'text'], ['kontakt', 'Nachrichten', 'formular'], ['kalender', 'Kalender', 'kalender']].map(([n, t, ic]) => h('button', {type: 'button', onclick: () => sonderZeigen(n)}, bildchen(IC[ic]), h('span', {}, t), n === 'gaestebuch' && neueGaeste ? h('b', {'aria-label': neueGaeste + ' warten auf Freigabe'}, String(neueGaeste)) : null))) : null, knopf('Neue Seite oder neues Album', () => { ansicht = 'neu'; links(); }, 'bk-k haupt', 'plus'), h('input', {type: 'search', class: 'bk-suche', placeholder: 'Seite suchen', 'aria-label': 'Seite suchen', value: suchwort, oninput: e => { suchwort = e.target.value; fuellen(); }}), l, frueher.length ? knopf('Frühere Fassungen', () => { ansicht = 'frueher'; links(); }, 'bk-k leise', 'zurueck') : null, api.schalten ? knopf('Neue oder bisherige Homepage zeigen', () => { ansicht = 'schalter'; links(); }, 'bk-k leise', 'auge') : null];
   }
   let neuT = '', neuW = 'Fotos-und-Videos/Vereinsleben', neuV = 0;
   function neuAnsicht() {
@@ -251,6 +251,38 @@ window.ecwBaukasten = (wurzel, api) => {
   const zeit = s => new Date(s).toLocaleString('de-DE', {weekday: 'short', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit'});
   const frueherAnsicht = () => [oben('Frühere Fassungen', () => { ansicht = 'seiten'; links(); }), h('p', {class: 'bk-tipp'}, 'Jedes Speichern hebt den vorigen Stand auf. So holst du ihn zurück.'), h('div', {class: 'bk-liste'}, frueher.map(f => h('div', {class: 'bk-alt'}, h('span', {}, 'Bis ' + zeit(f.zeit)), sicher('Zurückholen', 'Wirklich?', async () => { try { uebernehmen(await api.frueher(f.id, version)); hinweis('Frühere Fassung ist wieder da.'); } catch (e) { hinweis(e.message); } }))))];
 
+  // Gästebuch, Kontakt und Kalender: wirken sofort, unabhängig von „Speichern“ oben
+  const datum = s => { const d = new Date(s); return Number.isNaN(d.getTime()) ? '' : d.toLocaleString('de-DE', {day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit'}) + ' Uhr'; };
+  const neuLaden = () => { if (api.adresse) rahmen.src = rahmen.src; }; // Vorschau zeigt danach den neuen Stand
+  const sonderZeigen = name => { sonder = null; ansicht = name; if (schmal()) zeigeTeil('links'); links(); };
+  const sonderAnsicht = () => { const [titel, bauen] = SONDER[ansicht]; if (sonder?.name !== ansicht) { sonder = {name: ansicht, e: h('div', {class: 'bk-sonder'}, h('p', {class: 'bk-tipp'}, 'Wird geladen …'))}; const e = sonder.e; bauen(e).catch(x => e.replaceChildren(h('p', {class: 'bk-quelle'}, x.message || 'Gerade nicht erreichbar.'), knopf('Noch einmal versuchen', () => sonderZeigen(ansicht)))); } return [oben(titel, () => { sonder = null; ansicht = 'seiten'; links(); }), sonder.e]; };
+  async function empfaenger(kanal, was) {
+    let s = await api.pflege('formular-mail?bereich=' + kanal); const id = 'm' + kurz(), i = h('input', {id, type: 'email', value: s.recipient, maxlength: 254, autocomplete: 'off', placeholder: 'name@ec-wegscheid.de'}), st = h('p', {class: 'bk-tipp'});
+    const stand0 = () => { st.textContent = !s.available ? 'Der E-Mail-Versand ist auf dem Webserver nicht eingerichtet.' : s.recipient ? 'Leer lassen, wenn keine E-Mail verschickt werden soll.' : 'Der E-Mail-Versand ist aus. Mit einer Adresse schaltest du ihn ein.'; }; stand0();
+    const k = knopf('Empfänger speichern', async () => { k.disabled = true; try { s = await api.pflege('formular-mail?bereich=' + kanal, {recipient: i.value.trim(), version: s.version}); i.value = s.recipient; stand0(); hinweis('Empfänger gespeichert.'); } catch (e) { hinweis(e.message); } k.disabled = false; }, 'bk-k');
+    return h('div', {class: 'bk-f'}, h('label', {for: id}, was), i, st, h('div', {}, k));
+  }
+  const SONDER = {
+    gaestebuch: ['Gästebuch', async e => {
+      const mail = await empfaenger('gaestebuch', 'E-Mail bei neuen Einträgen an'), l = h('div', {class: 'bk-liste'}), ZUSTAND = {pending: 'Wartet auf Freigabe', approved: 'Auf der Homepage zu sehen', rejected: 'Abgelehnt'}; let ab = 0;
+      const holen = async () => {
+        const a = await api.pflege('gaestebuch-pflege?offset=' + ab); if (!a.entries.length && ab) { ab = Math.max(0, ab - 100); return holen(); } if (!ab) neueGaeste = a.entries.filter(x => x.status === 'pending').length;
+        const tun = (x, status, fertig) => async () => { try { await api.pflege('gaestebuch-pflege', {id: x.id, status}); hinweis(fertig); await holen(); neuLaden(); } catch (f) { hinweis(f.message); } };
+        l.replaceChildren(...(a.entries.length ? a.entries.map(x => h('article', {class: 'bk-post' + (x.status === 'pending' ? ' neu' : '')}, h('b', {}, x.name), h('small', {}, [ZUSTAND[x.status], datum(x.date)].filter(Boolean).join(' · ')), h('p', {}, x.text), h('div', {}, x.status === 'pending' ? [knopf('Freigeben', tun(x, 'approved', 'Eintrag ist jetzt auf der Homepage.'), 'bk-k haupt'), knopf('Ablehnen', tun(x, 'rejected', 'Eintrag abgelehnt.'), 'bk-k leise')] : null, sicher('Löschen', 'Endgültig löschen?', tun(x, 'delete', 'Eintrag gelöscht.'), 'weg')))) : [h('p', {class: 'bk-tipp'}, 'Noch keine Einträge.')]),
+          ...(ab ? [knopf('Neuere Einträge', () => { ab -= 100; holen(); }, 'bk-k leise')] : []), ...(a.hasMore ? [knopf('Ältere Einträge', () => { ab += 100; holen(); }, 'bk-k leise')] : []));
+      };
+      await holen(); e.replaceChildren(h('p', {class: 'bk-tipp'}, 'Neue Einträge erscheinen erst, wenn du sie freigibst. Änderungen hier gelten sofort.'), l, mail);
+    }],
+    kontakt: ['Kontaktnachrichten', async e => {
+      const [mail, a] = await Promise.all([empfaenger('kontakt', 'E-Mail bei neuen Nachrichten an'), api.pflege('kontakt-pflege')]);
+      e.replaceChildren(mail, h('h3', {}, 'Eingegangene Nachrichten'), h('div', {class: 'bk-liste'}, a.entries.length ? a.entries.map(x => h('article', {class: 'bk-post'}, h('b', {}, x.name), h('small', {}, datum(x.date)), h('p', {}, x.text), h('div', {}, h('a', {class: 'bk-k leise', href: 'mailto:' + x.email}, 'Antworten'), x.phone ? h('a', {class: 'bk-k leise', href: 'tel:' + x.phone.replace(/[^+\d]/g, '')}, x.phone) : null), h('small', {}, x.email))) : h('p', {class: 'bk-tipp'}, 'Noch keine Nachrichten.')));
+    }],
+    kalender: ['Google-Kalender', async e => {
+      let a = await api.pflege('kalender-pflege'); const i = h('input', {id: 'bk-kal', type: 'email', value: a.settings.calendarId, maxlength: 254, autocomplete: 'off'});
+      const k = knopf('Kalender speichern', async () => { k.disabled = true; try { const settings = {...a.settings, calendarId: i.value.trim()}; a = {settings, version: (await api.pflege('kalender-pflege', {version: a.version, settings})).version}; hinweis('Kalender gespeichert.'); neuLaden(); } catch (f) { hinweis(f.message); } k.disabled = false; }, 'bk-k haupt');
+      e.replaceChildren(h('p', {class: 'bk-tipp'}, 'Aus diesem Kalender kommen die Termine auf der Startseite und unter Termine.'), h('div', {class: 'bk-f'}, h('label', {for: 'bk-kal'}, 'Kalender-ID (meist die Google-Adresse)'), i, h('p', {class: 'bk-tipp'}, 'Der Kalender muss in Google für alle freigegeben sein. Beim Speichern wird das geprüft.')), k, a.settings.calendarId ? h('a', {class: 'bk-k leise', target: '_blank', rel: 'noopener', href: 'https://calendar.google.com/calendar/u/0/r'}, 'Termine in Google bearbeiten') : null);
+    }]
+  };
   const schalterAnsicht = () => [oben('Was sehen die Besucher?', () => { ansicht = 'seiten'; links(); }), h('p', {class: 'bk-quelle'}, online ? 'Besucher sehen gerade die neue Homepage.' : 'Besucher sehen gerade die bisherige Homepage.'),
     h('p', {class: 'bk-tipp'}, online ? 'Mit einem Klick ist die bisherige Homepage wieder da. Deine Änderungen im Baukasten bleiben gespeichert.' : 'Mit einem Klick zeigt ec-wegscheid.de die neue Homepage. Die bisherige wird dabei nicht gelöscht, du kannst jederzeit zurückschalten.'),
     offen() && !online ? h('p', {class: 'bk-tipp'}, 'Du hast noch ungespeicherte Änderungen. Bitte zuerst speichern.') : sicher(online ? 'Bisherige Homepage zurückholen' : 'Neue Homepage einschalten', 'Wirklich umschalten?', async () => { try { online = (await api.schalten(!online)).offen === true; hinweis(online ? 'Die neue Homepage ist jetzt online.' : 'Die bisherige Homepage ist wieder online.'); } catch (e) { hinweis(e.message); } links(); kopf(); }, 'auge')];
@@ -279,7 +311,7 @@ window.ecwBaukasten = (wurzel, api) => {
 
   wurzel.classList.add('bk'); wurzel.dataset.teil = 'links';
   wurzel.append(...[streifen, kopfE, h('div', {class: 'bk-mitte'}, panel, buehne), meldung].filter(Boolean)); links(); kopf();
-  api.laden().then(a => { online = a.offen === true; stand = Object.assign({}, a.inhalt); if (stand.seiten) stand.seiten = Object.assign({}, stand.seiten); version = a.version; frueher = a.frueher || []; gespeichert = alsText(); if (api.html) { rahmen.setAttribute('sandbox', 'allow-scripts allow-popups allow-popups-to-escape-sandbox allow-forms'); rahmen.srcdoc = api.html; } else rahmen.src = typeof api.adresse === 'function' ? api.adresse(a) : api.adresse; kopf(); passt(); }).catch(e => { inhaltE.replaceChildren(h('p', {class: 'bk-tipp'}, e.message || 'Der Baukasten konnte nicht geladen werden.')); });
+  api.laden().then(a => { online = a.offen === true; stand = Object.assign({}, a.inhalt); if (stand.seiten) stand.seiten = Object.assign({}, stand.seiten); version = a.version; frueher = a.frueher || []; gespeichert = alsText(); if (api.html) { rahmen.setAttribute('sandbox', 'allow-scripts allow-popups allow-popups-to-escape-sandbox allow-forms'); rahmen.srcdoc = api.html; } else rahmen.src = typeof api.adresse === 'function' ? api.adresse(a) : api.adresse; kopf(); passt(); if (api.pflege) api.pflege('gaestebuch-pflege?offset=0').then(a => { neueGaeste = a.entries.filter(x => x.status === 'pending').length; if (neueGaeste) hinweis(neueGaeste === 1 ? 'Ein neuer Gästebucheintrag wartet auf Freigabe.' : neueGaeste + ' neue Gästebucheinträge warten auf Freigabe.', 'Ansehen', () => sonderZeigen('gaestebuch')); }, () => {}); }).catch(e => { inhaltE.replaceChildren(h('p', {class: 'bk-tipp'}, e.message || 'Der Baukasten konnte nicht geladen werden.')); });
   return {speichern, offen};
 };
 
@@ -287,9 +319,9 @@ window.ecwBaukasten = (wurzel, api) => {
   const basis = 'https://www.ec-wegscheid.de', wurzel = document.getElementById('baukasten');
   let konto = null; try { konto = parent !== window ? parent.firebaseAuth : null; } catch {}
   if (!konto) { wurzel.innerHTML = '<p style="font:18px/1.5 Barlow,Arial,sans-serif;padding:40px">Bitte den Baukasten über die Vereinsverwaltung öffnen: Verwaltung › Homepage.</p>'; return; }
-  const ruf = async (init, zusatz = '') => {
+  const ruf = async (init, zusatz = '', pfad = 'bearbeiten') => {
     const token = await konto.currentUser?.getIdToken(); if (!token) throw new Error('Du bist in der Vereinsverwaltung nicht angemeldet.');
-    let r; try { r = await fetch(basis + '/homepage-api/bearbeiten' + zusatz, {cache: 'no-store', signal: AbortSignal.timeout(60000), ...init, headers: {...(init.headers || {}), 'X-ECW-Token': token}}); } catch { throw new Error('Der Webserver der Homepage antwortet nicht. Bitte Internetverbindung prüfen. Beim ersten Mal: Wurden die Dateien der neuen Homepage schon hochgeladen?'); }
+    let r; try { r = await fetch(basis + '/homepage-api/' + pfad + zusatz, {cache: 'no-store', signal: AbortSignal.timeout(60000), ...init, headers: {...(init.headers || {}), 'X-ECW-Token': token}}); } catch { throw new Error('Der Webserver der Homepage antwortet nicht. Bitte Internetverbindung prüfen. Beim ersten Mal: Wurden die Dateien der neuen Homepage schon hochgeladen?'); }
     const a = await r.json().catch(() => null); if (!r.ok || !a) throw new Error(a?.error || 'Der Webserver antwortet nicht richtig (HTTP ' + r.status + ').'); return a;
   };
   const post = daten => ruf({method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(daten)});
@@ -299,7 +331,7 @@ window.ecwBaukasten = (wurzel, api) => {
     laden: () => ruf({}), speichern: (inhalt, version) => post({inhalt, version}), frueher: (frueher, version) => post({frueher, version}), schalten: offen => post({offen}),
     foto: async b => (await ruf({method: 'POST', headers: {'Content-Type': b.type}, body: b}, '?foto=1')).url,
     bild: u => /^\/(galerie-bild|assets)\//.test(u) ? basis + '/homepage-api/vorschaubild?bild=' + encodeURIComponent(u.slice(1)) + '&b=640' : u.startsWith('/') ? basis + u : u,
-    weitere: [['Gästebuch freigeben', 'Gaestebuch'], ['Empfänger der Kontaktnachrichten', 'Kontakt'], ['Google-Kalender einstellen', 'Kalender']].map(([text, bereich]) => [text, () => window.open(basis + '/homepage-pflege?bereich=' + bereich, '_blank', 'noopener')]),
+    pflege: (pfad, daten) => ruf(daten ? {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(daten)} : {}, '', pfad),
     geaendert: ja => { try { ja ? parent.ecwMarkDirty?.() : parent.ecwClearDirty?.(); } catch {} }
   });
   window.ecwSpeichern = () => baukasten.speichern(); // für die Frage „Änderungen speichern?“ beim Wechsel des Bereichs
