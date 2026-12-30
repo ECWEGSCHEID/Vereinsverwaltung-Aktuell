@@ -2555,3 +2555,11 @@ body.ecw-zl-unten #ecwZurueck{bottom:12px}
 #ecwUtilityDialog .utility-hex-grid.scrollbar { min-height: 0; max-height: 100%; overflow: hidden auto; place-content: start center; filter: none; outline: none; }
 /* V3.1.289: Anmeldung unter der Versionsnummer anzeigen (als wer dieses Gerät angemeldet ist) */
 .app-login{position:fixed;left:0;top:38px;z-index:3000;font-size:12px;font-weight:700;background:rgba(0,0,0,.55);padding:4px 9px;border-radius:7px;pointer-events:none;color:#fff;max-width:60vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* V3.1.314: Einladung zum Termin – kleiner Knopf zwischen „Gemeldet von“ und Spieler 1 */
+.tp-inv-row{display:flex;align-items:center}
+#tournamentPlanner .tp-row-rep+.tp-inv-row{margin-left:calc(-1 * clamp(10px,1.6vw,30px));margin-right:clamp(10px,1.6vw,30px)}
+.tp-inv-btn{font-size:.74rem!important;font-weight:700;padding:3px 8px!important;min-height:0!important;border-radius:8px!important;background:#b51e2d!important;border:1px solid #d84652!important;color:#fff!important;white-space:nowrap;cursor:pointer;line-height:1.2}
+.tp-inv-btn:hover{background:#d0293a!important}
+.tp-inv-fehlt{font-size:.75rem;color:#8d929b;white-space:nowrap;border:1px dashed #5a5d64;border-radius:8px;padding:4px 8px}
+.tp-inv-blaettern{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);display:flex;align-items:center;gap:14px;background:rgba(0,0,0,.75);border-radius:30px;padding:6px 14px;color:#fff;font-weight:700;z-index:2}
+.tp-inv-blaettern button{width:44px;height:44px;border-radius:50%;border:1px solid #fff;background:transparent;color:#fff;font-size:24px;cursor:pointer}
