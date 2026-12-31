@@ -170,7 +170,10 @@ einfach('interne-cups', lambda s: verw(s, 'ic', warte=3000), [('➕ Neuen Cup hi
 einfach('homepage-baukasten', lambda s: verw(s, 'homepage', warte=4000), [('css:.bk-seitenwahl', 0, .5), ('css:.bk-liste', 0, .1), ('Baustein hinzufügen', 0, .5), ('css:.bk-buehne', .5, .5), ('css:.bk-um', 0, 0), ('Ausprobieren', .5, 0), ('css:.bk-sp', 0, 0), ('css:.bk-live', 0, 0)])
 def hpg(s):
     pg = verw(s, 'homepage', warte=4000); f = next(f for f in pg.frames if 'homepage-baukasten' in f.url); f.click('.bk-seitenwahl'); pg.wait_for_timeout(500); return pg
-einfach('homepage-gaestebuch', hpg, [('css:.bk-einst button:nth-of-type(1)', .1, 0), ('css:.bk-einst button:nth-of-type(2)', .1, 0), ('css:.bk-einst button:nth-of-type(3)', .1, 0)])
+einfach('homepage-gaestebuch', hpg, [('css:.bk-einst button:nth-of-type(1)', .1, 0), ('css:.bk-einst button:nth-of-type(2)', .1, 0), ('css:.bk-einst button:nth-of-type(3)', .1, 0), ('css:.bk-einst button:nth-of-type(4)', .1, 0)])
+def hpb(s):
+    pg = hpg(s); f = next(f for f in pg.frames if 'homepage-baukasten' in f.url); f.click('.bk-einst button:nth-of-type(4)'); pg.wait_for_timeout(700); f.click('.bk-bkopf button:nth-of-type(1)'); f.click('.bk-btage button:nth-of-type(10)'); f.evaluate('document.activeElement.blur()'); return pg
+einfach('homepage-besucher', hpb, [('css:.bk-bzahl', 0, .5), ('css:.bk-sonder>.bk-quelle', 0, .5), ('css:.bk-bkopf', .2, .5), ('css:.bk-btage button[aria-pressed=true]', 0, 0)])
 einfach('ergebnisse-verwalten', lambda s: verw(s, 'ergebnisse'), [('💾 Speichern und veröffentlichen', 0, 0), ('👁 Vorschau', 0, 0), ('🌐 Ordner auf der Homepage öffnen', 0, 0), ('+ Unterordner', 0, 0), ('Pokalturniere', 0, 0), ('↑', 0, .5), ('✕', 1, .5)])
 einfach('nachrichten-verwalten', lambda s: verw(s, 'n'), [('css:#adminMain input[type=text]', 0, .5), ('Überschrift oben anzeigen', 1, .5), ('css:#adminMain textarea', 0, .2), ('Feststehend', 0, 0), ('Startdatum', 1, .5), ('💾 Speichern', 0, 0), ('Ausblenden', 0, 0)])
 einfach('fotos-verwalten', lambda s: verw(s, 'p', js="setTimeout(()=>adminSection('p'),9000)", warte=11000), [('📷 Fotos hinzufügen', 0, 0), ('Diashow – Karussell', 0, .5), ('css:#adminMain input[type=number]', 1, .5), ('✕', 1, 0), ('Speichern', 0, 0)])
