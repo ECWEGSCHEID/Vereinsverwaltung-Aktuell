@@ -339,7 +339,9 @@ async function importFromApp(kind){
     const rows=jmRows(st,ros);if(!rows.length)return toast('Noch keine Ergebnisse in der Ziel-Jahresmeisterschaft.');
     let rk=0,prev=null;add.push({category:'Ziel-JM',type:'jm',label:clean(st.title)||'Ziel-Jahresmeisterschaft',date:'',rows:rows.map((r,i)=>{if(r.result!==prev)rk=i+1;prev=r.result;return {rank:rk,team:r.name,players:[r.name],value:r.result,detail:r.detail};})});
   }else if(kind==='duo'){
-    add.push(...await liveDuoEvents(ros));
+    // V3.1.321: gleiche Auswertung wie bei der automatischen Aktualisierung
+    const ts=(await getDoc('turnierauswertung','cup'))?.tournaments||{};
+    add.push(...await liveCupEvents(ros,LIVE_CUPS.find(c=>c.source==='live-duo'),ts));
     if(!add.length)return toast('Im Duo Cup wurde noch nicht gespielt.');
   }else if(kind==='pyr'||kind==='pyrF'){
     const women=kind==='pyrF',cat=women?'Frauen Solo Pyramide':'Solo Pyramide';

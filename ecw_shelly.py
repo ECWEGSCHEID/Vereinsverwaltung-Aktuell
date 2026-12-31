@@ -296,13 +296,24 @@ def fenster_umbenennen(mac, name):
           'Neuer Name erscheint nach der nächsten Abfrage (1 Minute).' if gefunden else '')
 
 
+def fenster_behalten(fenster, letzte, konfig, gelesen):
+    """V3.1.321: Fällt nur ein Teil der Gateways aus, den letzten Stand ihrer Fenster behalten (nach 26 Std. „keine Meldung“).
+    Sensoren, die ein lesbarer Plug nicht mehr kennt, verschwinden weiterhin."""
+    fehlend = {e.get('name') or k for k, e in konfig.items()} - gelesen
+    for k, f in letzte.items():
+        if k not in fenster and (f.get('gateway') in fehlend or (not f.get('gateway') and fehlend)):
+            fenster[k] = f
+    return fenster
+
+
 def fenster_schluessel(addr):
     return 'f' + re.sub(r'[^0-9a-f]', '', str(addr).lower())[:16]
 
 
-def fenster_lesen(konfig, messungen):
+def fenster_lesen(konfig, messungen, gelesen=None):
     """Fenster-/Türsensoren aller erreichbaren Plugs sammeln. Derselbe Sensor an mehreren Gateways:
-    die jüngste Meldung zählt. Gibt {schlüssel: {name, offen, winkel, batterie, zuletzt, gateway}} zurück."""
+    die jüngste Meldung zählt. Gibt {schlüssel: {name, offen, winkel, batterie, zuletzt, gateway}} zurück.
+    gelesen (set): nimmt die Namen der Plugs auf, deren Sensoren gelesen werden konnten."""
     geraete, sensoren, zaehler = {}, [], {}
     for key, e in konfig.items():
         if not (messungen.get(key) or {}).get('online') or not e.get('ip'):
@@ -311,6 +322,8 @@ def fenster_lesen(konfig, messungen):
             komp = bthome_komponenten(e['ip'])
         except (ConnectionError, ValueError, AttributeError):
             continue
+        if gelesen is not None and komp:
+            gelesen.add(e.get('name') or key)
         if any(str(c.get('key') or '').startswith('bthomesensor:') for c in komp):
             for z in zaehler_lesen(e['ip']):   # V3.1.311: Öffnungszähler des Skripts auf dem Plug
                 alt = zaehler.get(z['a'])
@@ -730,7 +743,9 @@ def sammeln(zustand, jetzt):
             verbraucher_ueberwachen(geraete_zustand[key], m, jetzt, konfig[key].get('art'))
     daten = status_bauen(konfig, messungen, geraete_zustand, jetzt)
     try:
-        fenster = fenster_lesen(konfig, messungen)
+        gelesen = set()
+        fenster = fenster_lesen(konfig, messungen, gelesen)
+        fenster_behalten(fenster, zustand.get('fensterLetzte') or {}, konfig, gelesen)
     except Exception as exc:  # Fenster dürfen die Heizungsmeldung nie verhindern
         print('Fenster-/Türsensoren nicht lesbar:', exc, file=sys.stderr)
         fenster = zustand.get('fensterLetzte') or {}

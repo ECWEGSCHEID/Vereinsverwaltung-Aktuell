@@ -34,7 +34,17 @@ function aendern(id, offen) {
   }
 }
 
-function anmelden(id, addr, wert) {
+// V3.1.321: Sensoren wie der ECWDRUCKSERVER suchen – nur Einstellungen seitenweise lesen (mit „status“
+// blättert der Plug nicht zuverlässig und Fenster fehlen), doppelte Einträge überspringen und danach
+// jeden Fenstersensor einzeln der Reihe nach abfragen (ein Skript darf nur wenige Aufrufe gleichzeitig offen haben).
+let gesehen = {};
+let anzahl = 0;
+let sensoren = [];
+
+function anmelden(nr) {
+  if (nr >= sensoren.length) return;
+  let id = sensoren[nr].id;
+  let addr = sensoren[nr].addr;
   Shelly.call("KVS.Get", { key: "ecwf_" + id }, function (r) {
     let s = null;
     if (r && r.value) {
@@ -42,21 +52,31 @@ function anmelden(id, addr, wert) {
     }
     if (!s || s.a !== addr) s = { a: addr, n: 0, d: 0, o: 0, auf: 0, zu: 0, l: 0 };
     S[id] = s;
-    // Zustand beim Start übernehmen (z. B. nach Stromausfall), ohne eine Öffnung zu zählen
-    if (wert === true && !s.o) { s.o = jetzt(); speichern(id); }
-    if (wert === false && s.o) aendern(id, false);
+    Shelly.call("BTHomeSensor.GetStatus", { id: parseInt(id, 10) }, function (st) {
+      let wert = st ? st.value : null;
+      // Zustand beim Start übernehmen (z. B. nach Stromausfall), ohne eine Öffnung zu zählen
+      if (wert === true && !s.o) { s.o = jetzt(); speichern(id); }
+      if (wert === false && s.o) aendern(id, false);
+      anmelden(nr + 1);
+    });
   });
 }
 
 function suchen(offset) {
-  Shelly.call("Shelly.GetComponents", { offset: offset, dynamic_only: true, include: ["config", "status"] }, function (r) {
+  Shelly.call("Shelly.GetComponents", { offset: offset, dynamic_only: true, include: ["config"] }, function (r) {
     let liste = (r && r.components) || [];
+    let neu = 0;
     for (let i = 0; i < liste.length; i++) {
       let c = liste[i];
+      if (gesehen[c.key]) continue;
+      gesehen[c.key] = true;
+      neu++;
+      anzahl++;
       if (c.key.indexOf("bthomesensor:") !== 0 || !c.config || c.config.obj_id !== 45) continue;
-      anmelden(c.key.slice(13), c.config.addr, c.status ? c.status.value : null);
+      sensoren.push({ id: c.key.slice(13), addr: c.config.addr });
     }
-    if (liste.length && r.total && offset + liste.length < r.total) suchen(offset + liste.length);
+    if (neu && r.total && anzahl < r.total) suchen(offset + liste.length);
+    else anmelden(0);
   });
 }
 suchen(0);

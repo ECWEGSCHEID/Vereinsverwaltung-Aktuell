@@ -1203,6 +1203,11 @@ function downloadCsv(name,headers,rows){
   a.click();
   setTimeout(()=>URL.revokeObjectURL(a.href),1000);
 }
+// V3.1.321: aktive Mitglieder (ohne Ausgetretene/Verstorbene) nach Namen – die Funktion fehlte, dadurch gingen die drei Beitrags-Exporte nicht
+function activeMembersForPayment(){
+  return (S.members||[]).filter(m=>m.exitType!=="departed"&&m.exitType!=="deceased")
+    .sort((a,b)=>(a.lastName||"").localeCompare(b.lastName||"","de")||(a.firstName||"").localeCompare(b.firstName||"","de"));
+}
 function exportDirectDebit(){
   if(!ensureAdmin()||!U.export)return alert("Keine Export-Berechtigung.");
   let a=activeMembersForPayment().filter(m=>m.paymentMethod==="directDebit" && [m.accountHolder,m.iban,m.bic,m.bank].some(v=>String(v??"").trim()!==""));
