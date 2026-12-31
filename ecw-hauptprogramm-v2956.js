@@ -2058,6 +2058,9 @@ function shRender(){
  const label=grp?grp.t.replace(/\n/g,' '):SH.title;
  const background=SH.bg||SH_BG;
  art.style.backgroundImage='url("'+background+'")';
+ // V3.1.326: für das Tablet im Querformat (css: „Tablet quer“) – dort liegt das Logo einzeln über dem bildschirmfüllenden Hintergrund
+ document.documentElement.classList.toggle('sh-eigenes-bild',!!SH.bg);
+ if(SH.bg)document.documentElement.style.setProperty('--sh-eigenes-bild','url('+JSON.stringify(SH.bg)+')');else document.documentElement.style.removeProperty('--sh-eigenes-bild');
  const heading=document.getElementById('shTitle');
  heading.textContent=label;
  heading.classList.toggle('ecw-long-sh-title',!!grp && label.length>22);

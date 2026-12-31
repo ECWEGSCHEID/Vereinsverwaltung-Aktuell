@@ -1668,12 +1668,18 @@ body:has(#externalPage.active, #mitglieder.active) > #appVersion {
     --sh-tablet-art-top: max(0px, calc((100dvh - var(--sh-ribbon-height) - 56.25vw) / 2));
   }
   #startseite.active:has(#shGrid.sh-whiteboard-hex) #shArt {
-    left: 0;
-    top: var(--sh-tablet-art-top);
-    width: 100vw;
-    height: 56.25vw;
-    background-size: contain;
+    inset: 0;
+    width: auto;
+    height: auto;
+    --tab-logo-top: var(--sh-tablet-art-top);
   }
+  #startseite.active:has(#shGrid.sh-whiteboard-hex) #shTitle {
+    --tab-w: max(100vw, 150vh);
+    --tab-h: max(66.667vw, 100vh);
+    left: calc((100vw - var(--tab-w)) / 2 + var(--tab-w) * .132);
+    top: calc((100vh - var(--tab-h)) / 2 + var(--tab-h) * .225);
+  }
+  #startseite.active:not(.sh-submenu):has(#shGrid.sh-whiteboard-hex) #shTitle { font-size: min(3.125vw, 3.6vh); }
   #startseite.active #shGrid.sh-whiteboard-hex:not(.sh-centered-submenu-hex) {
     --sh-menu-top: calc(var(--sh-tablet-art-top) + 1.8vw);
   }
@@ -1688,6 +1694,16 @@ body:has(#externalPage.active, #mitglieder.active) > #appVersion {
     box-sizing: border-box;
     padding: 10px 0 calc(var(--sh-ribbon-height) + 20px);
     background: linear-gradient(180deg, #24070b, #100d10 72%);
+  }
+  /* V3.1.326: Tablet hoch – roter Hintergrund wie auf den anderen Seiten statt schwarzer Fläche */
+  @media (min-width: 768px) {
+    #startseite.active { background: transparent; }
+    #startseite.active:has(#shGrid.sh-whiteboard-hex) #shStage { background: transparent; }
+    #startseite.active:has(#shGrid.sh-whiteboard-hex) #shArt { opacity: 1; }
+  }
+  /* Im Hochformat wäre das Logo des Startbilds abgeschnitten: Hintergrund ohne Logo */
+  html:not(.sh-eigenes-bild) :is(#ecwUtilityDialog, #ecwResultsDialog.er-start) {
+    background: #5b0000 url("../assets/hintergrund-carbon-rot.jpg") center/cover no-repeat !important;
   }
   #startseite.active:has(#shGrid.sh-whiteboard-hex) #shArt {
     display: block;
@@ -2498,16 +2514,22 @@ body.ecw-zl-ueber2 #ecwZurueck{bottom:178px}
        (min-width:768px) and (max-width:999px) and (min-height:500px) and (orientation:landscape){
   :is(#startseite,#ecwUtilityDialog){--submenu-area-left:45vw;--submenu-area-right:2vw}
   :is(#ecwUtilityDialog,#ecwResultsDialog.er-start){
-    --tab-art-top:max(0px,calc((100dvh - 56.25vw - clamp(48px,5.8vh,65px)) / 2));
-    background-color:#120306;background-size:100vw 56.25vw;background-position:0 var(--tab-art-top);background-repeat:no-repeat;
+    --tab-logo-top:max(0px,calc((100dvh - 56.25vw - clamp(48px,5.8vh,65px)) / 2));
+  }
+  /* V3.1.326: Hintergrund füllt den ganzen Bildschirm (vorher schwarze Ränder oben und unten).
+     Das Logo liegt einzeln darüber, damit es ganz zu sehen und nicht verzerrt ist. */
+  :is(#ecwUtilityDialog,#ecwResultsDialog.er-start,#startseite.active:has(#shGrid.sh-whiteboard-hex) #shArt){
+    background:url("../assets/startseite-logo.webp?v=3.1.326") 4.88vw calc(var(--tab-logo-top,0px) + 16.6vw) / 39.06vw auto no-repeat,
+      #5b0000 url("../assets/hintergrund-carbon-rot.jpg") center/cover no-repeat!important;
+  }
+  /* Selbst gewähltes Startbild: ganz zeigen, dahinter ebenfalls bildschirmfüllend */
+  html.sh-eigenes-bild :is(#ecwUtilityDialog,#ecwResultsDialog.er-start,#startseite.active:has(#shGrid.sh-whiteboard-hex) #shArt){
+    background:var(--sh-eigenes-bild) 0 var(--tab-logo-top,0px) / 100vw auto no-repeat,
+      #5b0000 url("../assets/hintergrund-carbon-rot.jpg") center/cover no-repeat!important;
   }
   #ecwUtilityDialog .utility-hex-shell>.ecw-diagonal-title,
-  #ecwResultsDialog .ecw-results-menu-heading>.ecw-diagonal-title{
-    position:fixed;left:11.3vw;top:calc(var(--tab-art-top) + 13vw);inline-size:20vw;
-    font-size:clamp(18px,2.9vw,36px);font-weight:500;transform:translate(-50%,-50%) rotate(-52deg);
-  }
-  /* Bild ohne Logo (3:2, bildschirmfüllend): Unterordner der Ergebnisse, Mannschaften, Vereinsnachrichten, Links */
-  #ecwResultsDialog:not(.er-start) .ecw-results-menu-heading>.ecw-diagonal-title,
+  /* Hintergrund 3:2, bildschirmfüllend: Titel im Schrägstreifen */
+  #ecwResultsDialog .ecw-results-menu-heading>.ecw-diagonal-title,
   .ecw-side-title-view>.ecw-diagonal-title-strip,
   #links.ecw-side-title-view>.header .title{
     --tab-w:max(100vw,150vh);--tab-h:max(66.667vw,100vh);
