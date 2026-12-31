@@ -7027,6 +7027,127 @@ async function tpCalendarReviewCreate(){
   finally{tpCalendarExportInFlight.delete(sid);renderTournamentPlannerAdminList()}
 }
 
+// V3.1.330: Künftige Termine ohne Google-Eintrag suchen und nach Auswahl eintragen.
+const TP_GOOGLE_ALLGEMEIN=new Set('turnier turniere herren damen mixed senioren mannschaft mannschaften spieltag wegscheid halle stocksporthalle eishalle verein stocksport stockschiessen'.split(' '));
+function tpGoogleOffen(x){return !!x&&!x.googleEventId&&/^\d{4}-\d{2}-\d{2}$/.test(String(x.date||''))&&String(x.date)>=todayStr();}
+function tpGoogleBelegt(eventId,ausserId){return (data.tournamentPlanner||[]).some(y=>y&&String(y.id)!==String(ausserId)&&String(y.googleEventId||'')===String(eventId));}
+function tpGoogleDarf(){return !isWhiteboardUser()&&!isPublicWhiteboardMode()&&!!firebaseAuthUser&&appPermissions.admin===true&&firebaseReady&&!!firestoreDb;}
+function tpGoogleHinweis(){
+  const el=document.getElementById('tpGoogleHinweis');if(!el)return;
+  const n=tpGoogleDarf()&&tpCalendarSettings().clientId?(data.tournamentPlanner||[]).filter(tpGoogleOffen).length:0;
+  el.hidden=!n;if(!n){el.replaceChildren();return;}
+  const s=document.createElement('span');s.textContent=(n===1?'Ein künftiger Termin ist':n+' künftige Termine sind')+' noch nicht mit dem Google Kalender verbunden. ';
+  const b=document.createElement('button');b.type='button';b.textContent='Fehlende Termine suchen';b.onclick=()=>tpGoogleFehlende();
+  el.replaceChildren(s,b);
+}
+function tpGoogleWoerter(...v){return new Set(tpCalendarNorm(v.join(' ')).split(' ').filter(w=>w.length>3&&!TP_GOOGLE_ALLGEMEIN.has(w)));}
+async function tpGoogleListeLaden(token,bis){
+  const cfg=tpCalendarSettings(),von=new Date(todayStr()+'T00:00:00'),ende=new Date(bis+'T00:00:00');von.setDate(von.getDate()-1);ende.setDate(ende.getDate()+2);
+  let page='',seiten=0,name='';const liste=[];
+  do{
+    const url=new URL('https://www.googleapis.com/calendar/v3/calendars/'+encodeURIComponent(cfg.calendarId)+'/events');
+    for(const [k,v] of Object.entries({timeMin:von.toISOString(),timeMax:ende.toISOString(),singleEvents:'true',maxResults:'2500',...(page?{pageToken:page}:{})}))url.searchParams.set(k,v);
+    const r=await fetch(url.toString(),{headers:{Authorization:'Bearer '+token}});
+    if(!r.ok){if(r.status===401)tpGToken=null;let m='';try{m=(await r.json()).error?.message||''}catch(e){}throw new Error(m||('Google Kalender: Fehler '+r.status))}
+    const body=await r.json();name=body.summary||name;liste.push(...(body.items||[]).filter(e=>e&&e.id&&e.status!=='cancelled'));page=body.nextPageToken||'';
+    if(++seiten>=20&&page)throw new Error('Zu viele Termine im Google Kalender. Suche abgebrochen, es wurde nichts geändert.');
+  }while(page);
+  return {name:name||cfg.calendarId,liste};
+}
+// Ordnet jeden künftigen Termin genau einer Gruppe zu: ok, da (nur verbinden), fehlt, weg (in Google gelöscht) oder unklar.
+async function tpGoogleVergleich(termine,liste,holen){
+  const ids=new Set(liste.map(e=>String(e.id))),belegt=new Set(termine.filter(x=>x.googleEventId).map(x=>String(x.googleEventId))),frei=()=>liste.filter(e=>!belegt.has(String(e.id)));
+  const heute=todayStr(),aus=[],offen=[];
+  for(const x of termine.filter(x=>/^\d{4}-\d{2}-\d{2}$/.test(String(x.date||''))&&String(x.date)>=heute).sort((a,b)=>(a.date+(a.time||'')).localeCompare(b.date+(b.time||'')))){
+    if(!x.googleEventId){offen.push(x);continue;}
+    if(ids.has(String(x.googleEventId))){aus.push({x,art:'ok'});continue;}
+    if(x.googleEventCalendarId&&x.googleEventCalendarId!==tpCalendarSettings().calendarId){aus.push({x,art:'weg',grund:'Steht in einem anderen Google Kalender: '+x.googleEventCalendarId});continue;}
+    const e=await holen(x);aus.push(e&&e.status!=='cancelled'?{x,art:'ok'}:{x,art:'weg',grund:'War eingetragen und wurde im Google Kalender gelöscht.'});
+  }
+  // Zuerst alle eindeutigen Treffer vergeben, erst danach die übrigen Termine beurteilen.
+  const nimm=(x,e)=>{belegt.add(String(e.id));aus.push({x,art:'da',e});},rest=[];
+  for(const x of offen){const e=frei().find(e=>tpCalendarMatch(x,e).sameUid)||frei().find(e=>tpCalendarMatch(x,e).exact);if(e)nimm(x,e);else rest.push(x);}
+  for(const x of rest){
+    const tag=frei().filter(e=>{const a=tpCalendarGoogleDate(e),z=String(e.end?.date||'');return a===x.date||(z&&a<=x.date&&x.date<z);}),w=tpGoogleWoerter(x.name,x.location);
+    const gleich=tag.find(e=>tpCalendarMatch(x,e).sameName),aehnlich=gleich||tag.find(e=>[...tpGoogleWoerter(e.summary,e.location)].some(v=>w.has(v)));
+    if(aehnlich)aus.push({x,art:'unklar',e:aehnlich,grund:(gleich?'Gleicher Name, aber andere Uhrzeit: ':'Ähnlicher Eintrag am selben Tag: ')+(aehnlich.summary||'(Ohne Titel)')+(tpCalendarGoogleTime(aehnlich)?' · '+tpCalendarGoogleTime(aehnlich)+' Uhr':' · ganztägig')});
+    else aus.push({x,art:'fehlt',grund:tag.length?'Am selben Tag im Google Kalender: '+tag.map(e=>e.summary||'(Ohne Titel)').join(', '):''});
+  }
+  return aus.sort((a,b)=>(a.x.date+(a.x.time||'')).localeCompare(b.x.date+(b.x.time||'')));
+}
+let tpGoogleFehltLaeuft=false;
+async function tpGoogleFehlende(){
+  if(!tpGoogleDarf()){showToast('Fehlende Termine sucht nur ein angemeldeter Administrator mit Verbindung zur Datenbank.',8000);return;}
+  if(!tpCalendarSettings().clientId){showToast('Bitte zuerst die Google Client-ID in den Kalendereinstellungen hinterlegen.',8000);return;}
+  if(tpGoogleFehltLaeuft)return;tpGoogleFehltLaeuft=true;
+  try{
+    const anmeldung=tpGoogleToken();showToast('Termine werden mit dem Google Kalender verglichen …',6000);
+    const token=await anmeldung,calendarId=tpCalendarSettings().calendarId;
+    const snap=await fbTimeout(firestoreDb.collection('tournamentPlanner').get({source:'server'}),20000,'Termine laden'),termine=[];
+    snap.forEach(d=>termine.push({...d.data(),id:d.id}));
+    const heute=todayStr(),bis=termine.map(x=>String(x.date||'')).filter(d=>/^\d{4}-\d{2}-\d{2}$/.test(d)&&d>=heute).sort().pop()||heute;
+    const {name,liste}=await tpGoogleListeLaden(token,bis);
+    const erg=await tpGoogleVergleich(termine,liste,x=>tpGoogleFetchLinked(x,token));
+    tpGoogleFehltZeigen(erg,name,calendarId);
+  }catch(e){console.error('Fehlende Google-Termine:',e);showToast('Google Kalender: '+(e?.message||e),12000)}
+  finally{tpGoogleFehltLaeuft=false;}
+}
+function tpGoogleFehltZeigen(erg,name,calendarId){
+  document.getElementById('tpGoogleFehltFenster')?.remove();
+  const el=(tag,text,css,kinder=[])=>{const e=document.createElement(tag);if(text)e.textContent=text;if(css)e.style.cssText=css;e.append(...kinder);return e;};
+  const von=art=>erg.filter(v=>v.art===art),wahl=new Set([...von('fehlt'),...von('da')]);
+  const d=el('dialog','','width:min(760px,calc(100vw - 24px));max-height:90vh;overflow:auto;background:#211f22;color:#fff;border:2px solid #bd3636;border-radius:12px;padding:20px;box-sizing:border-box;font-size:16px;line-height:1.5');d.id='tpGoogleFehltFenster';
+  const h=el('h2','Termine im Google Kalender','margin:0 0 6px');h.id='tpGoogleFehltTitel';d.setAttribute('aria-labelledby',h.id);
+  const status=el('p','','margin:12px 0 0;font-weight:600');status.setAttribute('role','status');
+  const los=el('button');los.type='button';los.className='primary';const zu=el('button','Schließen');zu.type='button';zu.onclick=()=>d.close();
+  const zaehlen=()=>{los.textContent=wahl.size?'Ausgewählte übernehmen ('+wahl.size+')':'Nichts ausgewählt';los.disabled=!wahl.size;};
+  const zeile=v=>{
+    const x=v.x,text=el('span','','min-width:0;overflow-wrap:anywhere',[el('b',x.name||'(Ohne Namen)','display:block'),el('span',tpFormatDate(x.date)+(x.time?' · '+x.time+' Uhr':' · ganztägig')+(x.location?' · '+x.location:''),'display:block')]);
+    if(v.grund)text.append(el('span',v.grund,'display:block;color:#d9c9cb;font-size:15px'));
+    const reihe=el(v.art==='unklar'?'div':'label','','display:flex;gap:12px;align-items:flex-start;padding:10px 0;border-top:1px solid #4d4246;margin:0;font-weight:400');
+    if(v.art==='unklar'){const b=el('button','Vergleichen','margin-left:auto;flex:none');b.type='button';b.onclick=()=>{d.close();tpCalendarReviewOpen(x.id);};reihe.append(text,b);}
+    else{const c=el('input','','width:22px;height:22px;margin:2px 0 0;flex:none');c.type='checkbox';c.checked=wahl.has(v);c.onchange=()=>{if(c.checked)wahl.add(v);else wahl.delete(v);zaehlen();};reihe.append(c,text);}
+    v.reihe=reihe;return reihe;
+  };
+  const gruppe=(art,titel,hilfe)=>{const l=von(art);if(l.length)d.append(el('h3',titel+' ('+l.length+')','margin:18px 0 2px'),el('p',hilfe,'margin:0 0 8px;color:#d9c9cb;font-size:15px'),...l.map(zeile));};
+  d.append(h,el('p','Kalender: '+name+' · '+erg.length+' künftige Termine geprüft, '+von('ok').length+' sind in Ordnung.','margin:0'));
+  if(von('ok').length===erg.length)d.append(el('p','Es fehlt kein Termin.','margin:14px 0 0;font-weight:600'));
+  gruppe('fehlt','Fehlt im Google Kalender','Wird neu eingetragen.');
+  gruppe('da','Schon vorhanden, aber nicht verbunden','Wird nur verbunden. Der Eintrag im Google Kalender bleibt unverändert.');
+  gruppe('unklar','Bitte selbst vergleichen','Vielleicht steht der Termin schon unter anderem Namen im Google Kalender.');
+  gruppe('weg','Nicht mehr in diesem Google Kalender','Nur ankreuzen, wenn der Termin hier neu eingetragen werden soll.');
+  los.onclick=async()=>{
+    los.disabled=true;zu.disabled=true;d.querySelectorAll('input,button').forEach(b=>b.disabled=true);d.oncancel=e=>e.preventDefault();
+    const r=await tpGoogleFehltEintragen([...wahl],calendarId,(v,ok,text)=>{status.textContent=text;v.reihe.append(el('b',ok?'✓':'nicht übernommen','margin-left:auto;flex:none'));v.reihe.style.opacity=ok?'.7':'1';});
+    status.textContent=r;d.oncancel=null;los.hidden=true;zu.disabled=false;zu.focus();renderTournamentPlannerAdminList();
+  };
+  zaehlen();los.hidden=!erg.some(v=>['fehlt','da','weg'].includes(v.art));
+  d.append(el('div','','position:sticky;bottom:-20px;margin:16px -20px -20px;padding:4px 20px 16px;background:#211f22;border-top:1px solid #4d4246',[status,el('div','','display:flex;flex-wrap:wrap;gap:10px;margin-top:12px',[los,zu])]));d.onclose=()=>d.remove();document.body.append(d);d.showModal();
+}
+async function tpGoogleFehltEintragen(liste,calendarId,melden){
+  let neu=0,verbunden=0,nicht=0,abbruch='';
+  for(const v of liste){
+    const id=String(v.x.id);let erstellt=false;
+    if(tpCalendarExportInFlight.has(id)){nicht++;melden(v,false,'');continue;}
+    tpCalendarExportInFlight.add(id);
+    try{
+      if(tpCalendarSettings().calendarId!==calendarId)throw new Error('Die Kalender-ID wurde geändert. Bitte erneut suchen.');
+      const ref=firestoreDb.collection('tournamentPlanner').doc(id),snap=await fbTimeout(ref.get({source:'server'}),20000,'Termin laden'),x={...snap.data(),id};
+      // Seit der Suche gelöscht, geändert oder schon verbunden: nicht anfassen.
+      if(!snap.exists||String(x.googleEventId||'')!==String(v.x.googleEventId||'')||['name','date','time'].some(k=>String(x[k]||'')!==String(v.x[k]||''))){nicht++;melden(v,false,'Ein Termin wurde inzwischen geändert und übersprungen.');continue;}
+      let e;if(v.art==='da')e={id:String(v.e.id),calendarId,updated:String(v.e.updated||'')};else{e=await tpGoogleInsert(x);erstellt=true;}
+      const felder={googleEventId:e.id,googleEventCalendarId:e.calendarId,googleEventUpdated:e.updated,googleSyncedFields:tpGoogleCurrentFields(x),calendarExported:true,calendarExportedBeforeChange:false};
+      await fbTimeout(ref.set(felder,{merge:true}),20000,'Verbindung speichern');
+      const lokal=tpFindEvent(id);if(lokal)Object.assign(lokal,felder);
+      if(v.art==='da')verbunden++;else neu++;melden(v,true,(neu+verbunden)+' von '+liste.length+' übernommen …');
+    }catch(e){
+      console.error('Google-Termin nachtragen:',e);nicht++;melden(v,false,'');
+      abbruch=(erstellt?'„'+v.x.name+'“ steht jetzt im Google Kalender, die Verbindung wurde aber nicht gespeichert. Bitte die Suche noch einmal starten, dann wird er nur verbunden. ':'')+'Abgebrochen: '+(e?.message||e);break;
+    }finally{tpCalendarExportInFlight.delete(id);}
+  }
+  if(neu||verbunden)save();
+  return [neu+' neu eingetragen',verbunden+' verbunden',...(nicht?[nicht+' nicht übernommen']:[])].join(', ')+'.'+(abbruch?' '+abbruch:'');
+}
 const tpCalendarExportInFlight=new Set();
 async function tpAddToCalendar(id){
   if(isWhiteboardUser()){showToast('Whiteboard: Kalenderexport nur für Administratoren.');return;}
@@ -7414,6 +7535,7 @@ async function tpDeleteEvent(id){if(isWhiteboardUser()){showToast('Whiteboard: n
 }
 
 function renderTournamentPlannerAdminList(){if(isWhiteboardUser()){showToast('Whiteboard: nur Spielerauswahl und Gemeldet von sind bearbeitbar.');return;}
+  tpGoogleHinweis();
   const el=document.getElementById('tpAdminList');if(!el)return;
   tpPopulatePeriodFilter('tpAdminPeriodFilter','upcoming');
   const filter=document.getElementById('tpAdminPeriodFilter')?.value||'upcoming';
@@ -7548,7 +7670,7 @@ function tpCalendarApplySettings(cfg){
   data.settings.tpGoogleClientId=String(cfg.clientId||'').trim();
   const after=tpCalendarSettings();
   if(before.clientId!==after.clientId||before.calendarId!==after.calendarId){tpGToken=null;tpGTokenExp=0;}
-  save();
+  save();tpGoogleHinweis();
 }
 async function tpLoadCentralCalendarSettings(){
   if(!tpCalendarCanStore())return false;
@@ -7635,10 +7757,11 @@ async function tpCalendarAutoAfterSave(item,isNew,authPromise){
       const nearby=await tpGoogleListNearby(item);
       const possible=nearby.filter(e=>{
         const m=tpCalendarMatch(item,e);
-        return m.sameUid||(m.sameName&&m.sameDate);
+        // Gehört der Eintrag schon zu einem anderen Termin (zweite Mannschaft, Vor- und Nachmittag), ist er keine Dublette.
+        return m.sameUid||(m.sameName&&m.sameDate&&!tpGoogleBelegt(e.id,item.id));
       });
       if(possible.length){
-        const message='Termin in Firebase gespeichert. Im Google Kalender gibt es '+possible.length+' mögliche Übereinstimmung(en). Bitte die Verknüpfung in den Kalendereinstellungen prüfen. Es wurde KEIN neuer Google-Termin angelegt.';
+        const message='Termin in Firebase gespeichert. Im Google Kalender gibt es '+possible.length+' mögliche Übereinstimmung(en). Bitte unter Kalendereinstellungen „Fehlende Termine suchen“ wählen. Es wurde KEIN neuer Google-Termin angelegt.';
         setInfo('⚠ '+message);showToast(message,14000);
         return {ok:false,reason:'possible-duplicate'};
       }
@@ -7672,7 +7795,7 @@ async function tpCalendarAutoAfterSave(item,isNew,authPromise){
     return {ok:true};
   }catch(e){
     console.error('Automatische Google-Kalender-Synchronisierung:',e);
-    const message='Veranstaltung in Firebase gespeichert, Google-Kalender jedoch nicht bestätigt: '+(e?.message||e)+'. Bitte die Google-Verbindung und den Kalenderstatus prüfen.';
+    const message='Veranstaltung in Firebase gespeichert, Google-Kalender jedoch nicht bestätigt: '+(e?.message||e)+'. Unter Kalendereinstellungen „Fehlende Termine suchen“ kannst du ihn nachtragen.';
     setInfo('⚠ '+message);showToast(message,14000);
     return {ok:false,reason:e?.message||String(e)};
   }finally{
@@ -7716,8 +7839,9 @@ async function saveAllTournamentPlannerChanges(){if(isWhiteboardUser()){showToas
   // Beim normalen Formularspeichern nur das eine betroffene Dokument schreiben.
   // Die vollständige Synchronisierung ist für separate Massen-/Importvorgänge reserviert.
   const firebaseTarget=newItems[0]||editedItem||null;
-  const calendarTarget=newItems[0]||((editedItem&&editedItem.googleEventId&&editedItem.calendarExportedBeforeChange)?editedItem:null);
-  const calendarIsNew=!!newItems.length;
+  // Auch bearbeitete künftige Termine ohne Google-Eintrag werden nachgetragen.
+  const calendarTarget=newItems[0]||((editedItem&&(editedItem.googleEventId?editedItem.calendarExportedBeforeChange:tpGoogleOffen(editedItem)&&tpCalendarSettings().clientId))?editedItem:null);
+  const calendarIsNew=!!calendarTarget&&!calendarTarget.googleEventId;
   // OAuth möglichst innerhalb der unmittelbaren Benutzeraktion anstoßen;
   // nach einem langen Firebase-Speichervorgang können Browser Popups sperren.
   const calendarAuth=calendarTarget&&tpCalendarSettings().clientId?tpGoogleToken():null;
@@ -8474,8 +8598,9 @@ function adminSection(s){
     +'<button type="button" id="tpSubBtn-cal" onclick="tpAdminSubSection(\'cal\')">Kalendereinstellungen</button>'
     +'<button type="button" id="tpSubBtn-locs" onclick="tpAdminSubSection(\'locs\')">Veranstaltungsorte, Bahnen und Belag</button>'
    +'</div>'
+   +'<div id="tpGoogleHinweis" class="card" role="status" hidden style="margin:0 0 16px"></div>'
    +'<div id="tpSub-plan">'+tpAdminFormHtml()+'</div>'
-   +'<div id="tpSub-cal"><h3>Kalendereinstellungen</h3><div class="card"><label>Vereinsname (für Kalendereinträge)</label><input id="tpCalOrgName" type="text" value="'+esc((data.settings&&data.settings.tpCalendarOrgName)||'EC Wegscheid')+'" onchange="tpSaveCalendarSettings()"><label style="margin-top:8px">Standarddauer bei Veranstaltungen mit Uhrzeit (Stunden)</label><input id="tpCalDuration" type="number" min="1" max="24" value="'+esc(String((data.settings&&data.settings.tpCalendarDurationHours)||2))+'" onchange="tpSaveCalendarSettings()"><h4 style="margin-top:16px">Google Kalender</h4><label>Google Kalender-ID</label><input id="tpCalGoogleId" type="text" placeholder="primary oder abc123@group.calendar.google.com" value="'+esc((data.settings&&data.settings.tpGoogleCalendarId)||'')+'" onchange="tpSaveCalendarSettings()"><label style="margin-top:8px">Google Client-ID (OAuth, Web-Anwendung)</label><input id="tpCalGoogleClient" type="text" placeholder="1234567890-xxxx.apps.googleusercontent.com" value="'+esc((data.settings&&data.settings.tpGoogleClientId)||'')+'" onchange="tpSaveCalendarSettings()"><div class="row" style="margin-top:10px"><button type="button" onclick="tpSaveCalendarSettings(true)">In Firebase speichern</button><button type="button" onclick="tpSaveCalendarSettings(true);tpGoogleConnect()">Mit Google verbinden und abgleichen</button><button type="button" onclick="tpGooglePullLinkedChanges(true)">Jetzt abgleichen</button></div><div id="tpCalendarSaveStatus" class="small" role="status" style="margin-top:8px">'+esc(tpCalendarCentralStatus)+'</div><div id="tpGooglePullStatus" class="small" style="margin-top:8px">Google-Abgleich: Nur heutige und zukünftige Termine aus dem Programm werden geprüft. Bei Abweichungen wählst du die Übertragungsrichtung. Nach Ablauf der Google-Anmeldung bitte erneut verbinden.</div><div id="tpGoogleConflictList"></div><div class="small" style="margin-top:8px">Ist eine Client-ID eingetragen, trägt 📅 Exportieren den Termin direkt in den Google Kalender ein (Kalender-ID leer = Hauptkalender). Ohne Client-ID wird wie bisher eine .ics-Datei heruntergeladen. Einrichtung: In der Google Cloud Console die „Google Calendar API“ aktivieren, eine OAuth-Client-ID (Typ Web) anlegen und die Adresse dieser Seite als „Autorisierten JavaScript-Ursprung“ eintragen.</div><div class="small" style="margin-top:8px">Neue Termine werden beim Speichern automatisch in Google Kalender angelegt, sofern die Verbindung eingerichtet ist und keine mögliche Dublette gefunden wird. Bei einer Änderung eines bereits verknüpften Termins wird derselbe Kalendereintrag aktualisiert. Der automatische Rückabgleich berücksichtigt ausschließlich eindeutig mit Google verknüpfte Termine. Unverknüpfte ältere Exporte werden nicht automatisch geändert. Bei Konflikten oder gelöschten Google-Terminen werden keine Daten stillschweigend überschrieben oder gelöscht.</div></div></div>'
+   +'<div id="tpSub-cal"><h3>Kalendereinstellungen</h3><div class="card"><label>Vereinsname (für Kalendereinträge)</label><input id="tpCalOrgName" type="text" value="'+esc((data.settings&&data.settings.tpCalendarOrgName)||'EC Wegscheid')+'" onchange="tpSaveCalendarSettings()"><label style="margin-top:8px">Standarddauer bei Veranstaltungen mit Uhrzeit (Stunden)</label><input id="tpCalDuration" type="number" min="1" max="24" value="'+esc(String((data.settings&&data.settings.tpCalendarDurationHours)||2))+'" onchange="tpSaveCalendarSettings()"><h4 style="margin-top:16px">Google Kalender</h4><label>Google Kalender-ID</label><input id="tpCalGoogleId" type="text" placeholder="primary oder abc123@group.calendar.google.com" value="'+esc((data.settings&&data.settings.tpGoogleCalendarId)||'')+'" onchange="tpSaveCalendarSettings()"><label style="margin-top:8px">Google Client-ID (OAuth, Web-Anwendung)</label><input id="tpCalGoogleClient" type="text" placeholder="1234567890-xxxx.apps.googleusercontent.com" value="'+esc((data.settings&&data.settings.tpGoogleClientId)||'')+'" onchange="tpSaveCalendarSettings()"><div class="row" style="margin-top:10px"><button type="button" onclick="tpSaveCalendarSettings(true)">In Firebase speichern</button><button type="button" onclick="tpSaveCalendarSettings(true);tpGoogleConnect()">Mit Google verbinden und abgleichen</button><button type="button" onclick="tpGooglePullLinkedChanges(true)">Jetzt abgleichen</button><button type="button" id="tpGoogleFehltBtn" class="primary" onclick="tpGoogleFehlende()">Fehlende Termine suchen</button></div><div id="tpCalendarSaveStatus" class="small" role="status" style="margin-top:8px">'+esc(tpCalendarCentralStatus)+'</div><div id="tpGooglePullStatus" class="small" style="margin-top:8px">Google-Abgleich: Nur heutige und zukünftige Termine aus dem Programm werden geprüft. Bei Abweichungen wählst du die Übertragungsrichtung. Nach Ablauf der Google-Anmeldung bitte erneut verbinden.</div><div id="tpGoogleConflictList"></div><div class="small" style="margin-top:8px">Ist eine Client-ID eingetragen, trägt 📅 Exportieren den Termin direkt in den Google Kalender ein (Kalender-ID leer = Hauptkalender). Ohne Client-ID wird wie bisher eine .ics-Datei heruntergeladen. Einrichtung: In der Google Cloud Console die „Google Calendar API“ aktivieren, eine OAuth-Client-ID (Typ Web) anlegen und die Adresse dieser Seite als „Autorisierten JavaScript-Ursprung“ eintragen.</div><div class="small" style="margin-top:8px">Neue Termine werden beim Speichern automatisch in Google Kalender angelegt, sofern die Verbindung eingerichtet ist und keine mögliche Dublette gefunden wird. Bei einer Änderung eines bereits verknüpften Termins wird derselbe Kalendereintrag aktualisiert. Der automatische Rückabgleich berücksichtigt ausschließlich eindeutig mit Google verknüpfte Termine. Unverknüpfte ältere Exporte werden nicht automatisch geändert. Bei Konflikten oder gelöschten Google-Terminen werden keine Daten stillschweigend überschrieben oder gelöscht.</div></div></div>'
    +'<div id="tpSub-players"><h3>Spielerliste (Auswahl für Turniere/Meisterschaften)</h3><div class="card"><div class="row"><input id="tpNewPlayer" type="text" placeholder="Name, z. B. Mustermann Max" style="flex:1" onkeydown="if(event.key===\'Enter\')tpAddPlayer()"><button type="button" onclick="tpAddPlayer()">Hinzufügen</button></div><p id="tpPlayersLoadStatus" class="small" role="status"></p><div id="tpPlayersAdminList" style="margin-top:10px"></div></div></div>'
    +'<div id="tpSub-locs"><h3>Veranstaltungsorte, Bahnen und Belag</h3><div class="card" id="tpLocAdmin"></div></div>'
    +'<div id="tpSub-events"><div class="tp-events-header"><h3>Vorhandene Veranstaltungen</h3><div class="tp-toolbar"><label for="tpAdminPeriodFilter">Zeitraum</label><select id="tpAdminPeriodFilter" onchange="renderTournamentPlannerAdminList()"></select></div></div><div id="tpAdminList"></div></div>';
