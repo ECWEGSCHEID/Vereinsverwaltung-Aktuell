@@ -5,7 +5,7 @@ window.ecwLocalUrl=function(value){try{const u=new URL(value,location.href);if(u
 })();
 
 /* Gemeinsamer Versionsstand der aktiven Vereinsverwaltung. version.json führt denselben Stand für den Update-Check. */
-window.ECW_APP_VERSION = '3.1.322.311226';
+window.ECW_APP_VERSION = '3.1.323.311226';
 (function () {
   const page = location.pathname.split('/').pop();
   if (/^START_VEREINSVERWALTUNG_|^ecw-versammlungen-v295[56]\.html$/.test(page)) return;
@@ -148,4 +148,11 @@ window.ecwTileLabel = function (title, menu) {
     document.addEventListener('visibilitychange', () => { if (!document.hidden) void checkDesktopRelease(); });
   };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
+})();
+
+/* Knopf-Effekte (Drücken und silberner Glanz wie auf der Homepage) auf allen Seiten laden. */
+(function () {
+  const script = document.createElement('script');
+  script.src = new URL('js/ecw-druckeffekt.js?v=' + window.ECW_APP_VERSION, window.ECW_SITE_BASE).href;
+  document.head.append(script);
 })();
