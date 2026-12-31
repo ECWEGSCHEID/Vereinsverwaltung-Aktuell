@@ -155,6 +155,17 @@ def tpneu(s):
     pg = verw(s, 'tp'); pg.evaluate("tpAdminSubSection('plan');tpCancelEdit&&tpCancelEdit()"); pg.fill('#tpName', 'Winterturnier SV Beispieldorf'); pg.evaluate("tpWizNext(1)"); pg.fill('#tpDate', '2027-01-16'); pg.select_option('#tpTime', '09:00'); pg.evaluate("tpWizNext(2)")
     pg.select_option('#tpType', 'Turnier'); pg.wait_for_timeout(300); pg.select_option('#tpContestClass', 'Herren'); pg.wait_for_timeout(500); return pg
 einfach('termin-neu', tpneu, [('css:#tpSubBtn-plan', 0, 0), ('css:#tpSubBtn-events', 0, 0), ('css:.tp-save-top', 0, 0), ('css:#tpSubBtn-cal', .05, -.45), ('Veranstaltungsorte…', 0, 0), ('css:[data-tp-step="1"]', .95, .5), ('css:[data-tp-step="3"]', .95, .2)])
+GOOGLE = r"""async()=>{const o=window.fetch;window.__fetchAlt=o;window.__tokenAlt=tpGoogleToken;window.tpGoogleToken=async()=>'x';
+const g=(id,summary,tag,zeit,location)=>({id,summary,location,updated:'2026-12-20T10:00:00Z',start:{dateTime:tag+'T'+zeit+':00+01:00'},end:{dateTime:tag+'T23:00:00+01:00'}});window.__google=[g('g1','Meisterschaft Kreisliga','2027-01-23','08:00','Musterstadt'),g('g2','Feier im Vereinsheim','2027-01-30','18:00','Vereinsheim')];
+window.fetch=async(u,x)=>{const s=String(u);if(!s.includes('googleapis.com/calendar'))return o(u,x);if(x&&x.method==='POST'){const e={...JSON.parse(x.body),id:'n'+window.__google.length,updated:'2026-12-31T10:00:00Z'};window.__google.push(e);return new Response(JSON.stringify(e))}return new Response(JSON.stringify({summary:'Vereinskalender',items:window.__google}))};
+for(const [i,n] of ['Vorstandssitzung','Neujahrsturnier','Winterturnier SV Beispieldorf'].entries()){const x=data.tournamentPlanner.find(x=>x.name===n);window.__google.push(g('v'+i,n,x.date,x.time,x.location));await firestoreDb.collection('tournamentPlanner').doc(x.id).set({googleEventId:'v'+i},{merge:true})}
+data.settings=data.settings||{};data.settings.tpGoogleClientId='beispiel.apps.googleusercontent.com';tpGoogleFehlende()}"""
+@bild('termin-google')
+def _(st):
+    pg = verw(st, 'tp', js="[...document.querySelectorAll('button')].find(b=>b.textContent.trim()==='Nicht speichern')?.click();setTimeout(()=>{adminSection('tp');tpAdminSubSection('cal')},900)", warte=2500)
+    pg.evaluate(GOOGLE); pg.wait_for_selector('#tpGoogleFehltFenster[open]'); pg.wait_for_timeout(500)
+    st.speichern('termin-google', st.foto(pg, 'termin-google', [('css:#tpGoogleFehltFenster input', -.6, .5), ('css:#tpGoogleFehltFenster h3:nth-of-type(2)', -.03, .5), ('Vergleichen', 1.15, .5), ('css:#tpGoogleFehltFenster .primary', 0, 0)]))
+    pg.evaluate("()=>{document.getElementById('tpGoogleFehltFenster').close();window.fetch=window.__fetchAlt;window.tpGoogleToken=window.__tokenAlt;data.settings.tpGoogleClientId='';tpGoogleHinweis()}")
 einfach('termin-liste', lambda s: verw(s, 'tp', js="[...document.querySelectorAll('button')].find(b=>b.textContent.trim()==='Nicht speichern')?.click();setTimeout(()=>{adminSection('tp');tpAdminSubSection('events')},900)", warte=2500), [('css:#tpSub-events select', 1.12, .5), ('Bearbeiten', -.15, .5), ('Löschen', 1.05, .5)])
 einfach('ergebnis-eingeben', lambda s: verw(s, 'ea'), [('– frei eingeben –', 0, .5), ('css:#adminMain input[type=date]', 0, .5), ('Interner Wettbewerb…', 0, .5), ('Ergebnisliste wählen…', 0, 0), ('📷 Fotos hinzufügen', 0, 0), ('📱 Aus WhatsApp (1)', 1, 0)])
 def teinl(s):
