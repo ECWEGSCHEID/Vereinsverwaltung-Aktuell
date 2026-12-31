@@ -7070,7 +7070,8 @@ async function tpGoogleVergleich(termine,liste,holen){
   for(const x of rest){
     const tag=frei().filter(e=>{const a=tpCalendarGoogleDate(e),z=String(e.end?.date||'');return a===x.date||(z&&a<=x.date&&x.date<z);}),w=tpGoogleWoerter(x.name,x.location);
     const gleich=tag.find(e=>tpCalendarMatch(x,e).sameName),aehnlich=gleich||tag.find(e=>[...tpGoogleWoerter(e.summary,e.location)].some(v=>w.has(v)));
-    if(aehnlich)aus.push({x,art:'unklar',e:aehnlich,grund:(gleich?'Gleicher Name, aber andere Uhrzeit: ':'Ähnlicher Eintrag am selben Tag: ')+(aehnlich.summary||'(Ohne Titel)')+(tpCalendarGoogleTime(aehnlich)?' · '+tpCalendarGoogleTime(aehnlich)+' Uhr':' · ganztägig')});
+    if(aehnlich)aus.push({x,art:'unklar',moeglich:[aehnlich,...tag.filter(e=>e!==aehnlich)],grund:(gleich?'Gleicher Name, aber andere Uhrzeit: ':'Ähnlicher Eintrag am selben Tag: ')+(aehnlich.summary||'(Ohne Titel)')+(tpCalendarGoogleTime(aehnlich)?' · '+tpCalendarGoogleTime(aehnlich)+' Uhr':' · ganztägig')});
+    else if(termine.some(y=>y!==x&&y.date===x.date&&String(y.time||'')===String(x.time||'')&&tpCalendarNorm(y.name)===tpCalendarNorm(x.name)))aus.push({x,art:'fehlt',grund:'Achtung: Diesen Termin gibt es im Terminplaner mehrfach.'});
     else aus.push({x,art:'fehlt',grund:tag.length?'Am selben Tag im Google Kalender: '+tag.map(e=>e.summary||'(Ohne Titel)').join(', '):''});
   }
   return aus.sort((a,b)=>(a.x.date+(a.x.time||'')).localeCompare(b.x.date+(b.x.time||'')));
@@ -7103,9 +7104,16 @@ function tpGoogleFehltZeigen(erg,name,calendarId){
   const zaehlen=()=>{los.textContent=wahl.size?'Ausgewählte übernehmen ('+wahl.size+')':'Nichts ausgewählt';los.disabled=!wahl.size;};
   const zeile=v=>{
     const x=v.x,text=el('span','','min-width:0;overflow-wrap:anywhere',[el('b',x.name||'(Ohne Namen)','display:block'),el('span',tpFormatDate(x.date)+(x.time?' · '+x.time+' Uhr':' · ganztägig')+(x.location?' · '+x.location:''),'display:block')]);
-    if(v.grund)text.append(el('span',v.grund,'display:block;color:#d9c9cb;font-size:15px'));
+    if(v.grund&&v.art!=='unklar')text.append(el('span',v.grund,'display:block;color:#d9c9cb;font-size:15px'));
     const reihe=el(v.art==='unklar'?'div':'label','','display:flex;gap:12px;align-items:flex-start;padding:10px 0;border-top:1px solid #4d4246;margin:0;font-weight:400');
-    if(v.art==='unklar'){const b=el('button','Vergleichen','margin-left:auto;flex:none');b.type='button';b.onclick=()=>{d.close();tpCalendarReviewOpen(x.id);};reihe.append(text,b);}
+    if(v.art==='unklar'){
+      // Auswahl direkt in der Liste: derselbe Termin wie …, ein anderer Termin oder unverändert lassen.
+      const feld=el('fieldset','','border:0;margin:8px 0 0;padding:0;min-width:0'),l=el('legend','Welcher Eintrag im Google Kalender ist das?','padding:0;color:#d9c9cb;font-size:15px');feld.append(l);
+      const punkt=(titel,als,e)=>{const c=el('input','','width:22px;height:22px;margin:1px 0 0;flex:none');c.type='radio';c.name='tpGoogleWahl_'+x.id;c.checked=!als;c.onchange=()=>{v.als=als;v.e=e;if(als)wahl.add(v);else wahl.delete(v);zaehlen();};
+        feld.append(el('label','','display:flex;gap:12px;align-items:flex-start;padding:7px 0;margin:0;font-weight:400;cursor:pointer',[c,el('span',titel,'min-width:0;overflow-wrap:anywhere')]));};
+      v.moeglich.forEach(e=>punkt('„'+(e.summary||'Ohne Titel')+'“'+(tpCalendarGoogleTime(e)?', '+tpCalendarGoogleTime(e)+' Uhr':', ganztägig')+(e.location?', '+e.location:''),'da',e));
+      punkt('Keiner davon, bitte neu eintragen','fehlt');punkt('Noch nicht entscheiden','');text.style.flex='1';text.append(feld);reihe.append(text);
+    }
     else{const c=el('input','','width:22px;height:22px;margin:2px 0 0;flex:none');c.type='checkbox';c.checked=wahl.has(v);c.onchange=()=>{if(c.checked)wahl.add(v);else wahl.delete(v);zaehlen();};reihe.append(c,text);}
     v.reihe=reihe;return reihe;
   };
@@ -7114,20 +7122,20 @@ function tpGoogleFehltZeigen(erg,name,calendarId){
   if(von('ok').length===erg.length)d.append(el('p','Es fehlt kein Termin.','margin:14px 0 0;font-weight:600'));
   gruppe('fehlt','Fehlt im Google Kalender','Wird neu eingetragen.');
   gruppe('da','Schon vorhanden, aber nicht verbunden','Wird nur verbunden. Der Eintrag im Google Kalender bleibt unverändert.');
-  gruppe('unklar','Bitte selbst vergleichen','Vielleicht steht der Termin schon unter anderem Namen im Google Kalender.');
+  gruppe('unklar','Bitte auswählen','Diese Termine stehen vielleicht schon unter anderem Namen im Google Kalender.');
   gruppe('weg','Nicht mehr in diesem Google Kalender','Nur ankreuzen, wenn der Termin hier neu eingetragen werden soll.');
   los.onclick=async()=>{
     los.disabled=true;zu.disabled=true;d.querySelectorAll('input,button').forEach(b=>b.disabled=true);d.oncancel=e=>e.preventDefault();
-    const r=await tpGoogleFehltEintragen([...wahl],calendarId,(v,ok,text)=>{status.textContent=text;v.reihe.append(el('b',ok?'✓':'nicht übernommen','margin-left:auto;flex:none'));v.reihe.style.opacity=ok?'.7':'1';});
+    const r=await tpGoogleFehltEintragen([...wahl],calendarId,(v,ok,text)=>{status.textContent=text;v.reihe.append(el('b',ok?'✓':'nicht übernommen','margin-left:auto;flex:none'));if(!ok&&text)v.reihe.querySelector('span').append(el('span',text,'display:block;color:#ffb4a8'));v.reihe.style.opacity=ok?'.7':'1';});
     status.textContent=r;d.oncancel=null;los.hidden=true;zu.disabled=false;zu.focus();renderTournamentPlannerAdminList();
   };
-  zaehlen();los.hidden=!erg.some(v=>['fehlt','da','weg'].includes(v.art));
+  zaehlen();los.hidden=!erg.some(v=>v.art!=='ok');
   d.append(el('div','','position:sticky;bottom:-20px;margin:16px -20px -20px;padding:4px 20px 16px;background:#211f22;border-top:1px solid #4d4246',[status,el('div','','display:flex;flex-wrap:wrap;gap:10px;margin-top:12px',[los,zu])]));d.onclose=()=>d.remove();document.body.append(d);d.showModal();
 }
 async function tpGoogleFehltEintragen(liste,calendarId,melden){
-  let neu=0,verbunden=0,nicht=0,abbruch='';
+  let neu=0,verbunden=0,nicht=0,abbruch='';const vergeben=new Set();
   for(const v of liste){
-    const id=String(v.x.id);let erstellt=false;
+    const id=String(v.x.id),art=v.als||v.art;let erstellt=false;
     if(tpCalendarExportInFlight.has(id)){nicht++;melden(v,false,'');continue;}
     tpCalendarExportInFlight.add(id);
     try{
@@ -7135,11 +7143,12 @@ async function tpGoogleFehltEintragen(liste,calendarId,melden){
       const ref=firestoreDb.collection('tournamentPlanner').doc(id),snap=await fbTimeout(ref.get({source:'server'}),20000,'Termin laden'),x={...snap.data(),id};
       // Seit der Suche gelöscht, geändert oder schon verbunden: nicht anfassen.
       if(!snap.exists||String(x.googleEventId||'')!==String(v.x.googleEventId||'')||['name','date','time'].some(k=>String(x[k]||'')!==String(v.x[k]||''))){nicht++;melden(v,false,'Ein Termin wurde inzwischen geändert und übersprungen.');continue;}
-      let e;if(v.art==='da')e={id:String(v.e.id),calendarId,updated:String(v.e.updated||'')};else{e=await tpGoogleInsert(x);erstellt=true;}
+      if(art==='da'&&(vergeben.has(String(v.e.id))||tpGoogleBelegt(v.e.id,id))){nicht++;melden(v,false,'Dieser Google-Eintrag gehört schon zu einem anderen Termin.');continue;}
+      let e;if(art==='da')e={id:String(v.e.id),calendarId,updated:String(v.e.updated||'')};else{e=await tpGoogleInsert(x);erstellt=true;}
       const felder={googleEventId:e.id,googleEventCalendarId:e.calendarId,googleEventUpdated:e.updated,googleSyncedFields:tpGoogleCurrentFields(x),calendarExported:true,calendarExportedBeforeChange:false};
       await fbTimeout(ref.set(felder,{merge:true}),20000,'Verbindung speichern');
-      const lokal=tpFindEvent(id);if(lokal)Object.assign(lokal,felder);
-      if(v.art==='da')verbunden++;else neu++;melden(v,true,(neu+verbunden)+' von '+liste.length+' übernommen …');
+      const lokal=tpFindEvent(id);if(lokal)Object.assign(lokal,felder);vergeben.add(String(e.id));
+      if(art==='da')verbunden++;else neu++;melden(v,true,(neu+verbunden)+' von '+liste.length+' übernommen …');
     }catch(e){
       console.error('Google-Termin nachtragen:',e);nicht++;melden(v,false,'');
       abbruch=(erstellt?'„'+v.x.name+'“ steht jetzt im Google Kalender, die Verbindung wurde aber nicht gespeichert. Bitte die Suche noch einmal starten, dann wird er nur verbunden. ':'')+'Abgebrochen: '+(e?.message||e);break;
