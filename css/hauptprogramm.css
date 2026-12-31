@@ -1667,19 +1667,6 @@ body:has(#externalPage.active, #mitglieder.active) > #appVersion {
   #startseite.active:has(#shGrid.sh-whiteboard-hex) #shStage {
     --sh-tablet-art-top: max(0px, calc((100dvh - var(--sh-ribbon-height) - 56.25vw) / 2));
   }
-  #startseite.active:has(#shGrid.sh-whiteboard-hex) #shArt {
-    inset: 0;
-    width: auto;
-    height: auto;
-    --tab-logo-top: var(--sh-tablet-art-top);
-  }
-  #startseite.active:has(#shGrid.sh-whiteboard-hex) #shTitle {
-    --tab-w: max(100vw, 150vh);
-    --tab-h: max(66.667vw, 100vh);
-    left: calc((100vw - var(--tab-w)) / 2 + var(--tab-w) * .132);
-    top: calc((100vh - var(--tab-h)) / 2 + var(--tab-h) * .225);
-  }
-  #startseite.active:not(.sh-submenu):has(#shGrid.sh-whiteboard-hex) #shTitle { font-size: min(3.125vw, 3.6vh); }
   #startseite.active #shGrid.sh-whiteboard-hex:not(.sh-centered-submenu-hex) {
     --sh-menu-top: calc(var(--sh-tablet-art-top) + 1.8vw);
   }
@@ -2513,20 +2500,6 @@ body.ecw-zl-ueber2 #ecwZurueck{bottom:178px}
 @media (min-width:768px) and (min-height:500px) and (orientation:landscape) and (max-aspect-ratio:1599/1000),
        (min-width:768px) and (max-width:999px) and (min-height:500px) and (orientation:landscape){
   :is(#startseite,#ecwUtilityDialog){--submenu-area-left:45vw;--submenu-area-right:2vw}
-  :is(#ecwUtilityDialog,#ecwResultsDialog.er-start){
-    --tab-logo-top:max(0px,calc((100dvh - 56.25vw - clamp(48px,5.8vh,65px)) / 2));
-  }
-  /* V3.1.326: Hintergrund füllt den ganzen Bildschirm (vorher schwarze Ränder oben und unten).
-     Das Logo liegt einzeln darüber, damit es ganz zu sehen und nicht verzerrt ist. */
-  :is(#ecwUtilityDialog,#ecwResultsDialog.er-start,#startseite.active:has(#shGrid.sh-whiteboard-hex) #shArt){
-    background:url("../assets/startseite-logo.webp?v=3.1.326") 4.88vw calc(var(--tab-logo-top,0px) + 16.6vw) / 39.06vw auto no-repeat,
-      #5b0000 url("../assets/hintergrund-carbon-rot.jpg") center/cover no-repeat!important;
-  }
-  /* Selbst gewähltes Startbild: ganz zeigen, dahinter ebenfalls bildschirmfüllend */
-  html.sh-eigenes-bild :is(#ecwUtilityDialog,#ecwResultsDialog.er-start,#startseite.active:has(#shGrid.sh-whiteboard-hex) #shArt){
-    background:var(--sh-eigenes-bild) 0 var(--tab-logo-top,0px) / 100vw auto no-repeat,
-      #5b0000 url("../assets/hintergrund-carbon-rot.jpg") center/cover no-repeat!important;
-  }
   #ecwUtilityDialog .utility-hex-shell>.ecw-diagonal-title,
   /* Hintergrund 3:2, bildschirmfüllend: Titel im Schrägstreifen */
   #ecwResultsDialog .ecw-results-menu-heading>.ecw-diagonal-title,
@@ -2601,4 +2574,32 @@ body.ecw-zl-ueber2 #ecwZurueck{bottom:178px}
   #tournamentPlanner .tp-filter.tp-suche{grid-column:1 / -1}
   #tournamentPlanner .tp-suche-feld{display:flex}
   #tournamentPlanner .tp-suche-feld input{box-sizing:border-box;width:100%;min-width:0;min-height:36px;font-size:14px}
+}
+
+/* V3.1.327: Gemeinsames Raster – PC, Whiteboard und Tablet quer.
+   Hintergrund und Logo liegen auf allen Menüseiten gleich groß an derselben Stelle.
+   Schräge Titel und Kachelplätze berechnet js/ecw-raster.js.
+   Andere Designs (systemeinstellungen.js) setzen --menue-bild, --menue-logo und --menue-farbe. */
+@media (min-width:1000px) and (min-aspect-ratio:8/5), (min-width:768px) and (min-height:500px) and (orientation:landscape){
+  :root{--logo-b:min(39.0625vw,69.444vh)}
+  #startseite.active:has(#shGrid.sh-whiteboard-hex) #shArt{inset:0;width:auto;height:auto;opacity:1;container-type:normal}
+  :is(#ecwUtilityDialog,#ecwResultsDialog:not(.er-gallery-mode),#teams.active,#startseite.active:has(#shGrid.sh-whiteboard-hex) #shArt){
+    background:var(--menue-logo,url("../assets/startseite-logo.webp?v=3.1.326")) calc(var(--logo-b) * .125) calc(93.2vh - var(--logo-b) * .91667) / var(--logo-b) auto no-repeat,
+      var(--menue-bild,url("../assets/hintergrund-carbon-rot.jpg")) center/cover no-repeat var(--menue-farbe,#5b0000)!important;
+  }
+  /* Selbst gewähltes Startbild */
+  html.sh-eigenes-bild:not(.ecw-design) :is(#ecwUtilityDialog,#ecwResultsDialog.er-start,#startseite.active:has(#shGrid.sh-whiteboard-hex) #shArt){
+    background:var(--sh-eigenes-bild) 30% 60% / cover no-repeat!important;
+  }
+  .ecw-raster.ecw-raster,#teams #teamsGrid.ecw-raster{overflow:visible;container-type:normal;padding:0;max-height:none}
+  #ecwUtilityDialog .utility-hex-grid.ecw-raster,#startseite.active #shGrid.ecw-raster{display:block}
+  #ecwResultsDialog.er-fit .er-public-grid.ecw-raster>.er-tile.er-tile{padding-inline:.35em}
+}
+/* Tablet quer: Logo etwas kleiner, damit die Kacheln frei davon bleiben */
+@media (min-width:768px) and (min-height:500px) and (orientation:landscape) and (max-aspect-ratio:1599/1000){
+  :root{--logo-b:31.25vw}
+  html.sh-eigenes-bild:not(.ecw-design) :is(#ecwUtilityDialog,#ecwResultsDialog.er-start,#startseite.active:has(#shGrid.sh-whiteboard-hex) #shArt){
+    background:var(--sh-eigenes-bild) 0 max(0px,calc((100dvh - 56.25vw - clamp(48px,5.8vh,65px)) / 2)) / 100vw auto no-repeat,
+      #5b0000 url("../assets/hintergrund-carbon-rot.jpg") center/cover no-repeat!important;
+  }
 }

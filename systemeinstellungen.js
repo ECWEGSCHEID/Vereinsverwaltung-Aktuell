@@ -195,7 +195,11 @@ function cssFor(d){
   const startBackground=bg
     ? '#shArt{background-image:url("'+bg+'") !important;background-position:center !important;background-size:cover !important;}'
     : '';
-  const css='body{background-color:'+d.background+' !important;'
+  // V3.1.327: Menüseiten im Querformat – Bild ohne Logo, das Logo liegt überall gleich darüber (css/hauptprogramm.css)
+  const bild=d.colorOnly?'none':bg?'url("'+new URL(bgOhne||bg,location.href).href+'")':'';
+  const menue=x=>x+'{--menue-bild:'+bild+';--menue-farbe:'+d.background+';'+(bgOhne?'':'--menue-logo:none;')+'}';
+  const css=(bild?menue('html')+menue('.mini-frame'):'.mini-frame{--menue-bild:initial;--menue-logo:initial;--menue-farbe:initial;}')
+    +'body{background-color:'+d.background+' !important;'
     +(bg?'background-image:url("'+bg+'") !important;':(d.colorOnly?'background-image:none !important;':''))
     +'background-position:center !important;background-size:cover !important;}'
     +(bgOhne&&!d.colorOnly?'body.ecw-ohne-logo{background-image:url("'+bgOhne+'") !important;}.t-real-page{background-image:url("'+bgOhne+'") !important;}':'')
@@ -215,6 +219,10 @@ function apply(v){
   style.textContent=cssFor(d);
   if(!style.parentNode)document.head.appendChild(style);
   document.documentElement.dataset.ecwTheme=d.theme;
+  const bild=!!(d.backgroundImage||presetUrl(d.backgroundPreset));
+  document.documentElement.classList.toggle('ecw-design',bild||!!d.colorOnly);
+  document.documentElement.classList.toggle('ecw-design-bild',bild&&!d.colorOnly);
+  window.ecwRaster?.spaeter();
   applyTexts(d);
 }
 function cache(d){try{const c={...d};if(c.backgroundImage&&c.backgroundImage.length>300000)c.backgroundImage='';localStorage.setItem(CACHE_KEY,JSON.stringify(c));}catch(e){}}

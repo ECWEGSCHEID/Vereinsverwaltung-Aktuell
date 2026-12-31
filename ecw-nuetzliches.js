@@ -107,6 +107,7 @@ function stockTvLabel(title){
    ||name.match(/^bahn\s*(\d+)(?:[\s:–—-]+stock[\s-]*tv)?$/i);
  return lane?'Stock TV\nBahn '+lane[1]:title;
 }
+function ecwMenueRaster(){const d=dialog();if(!d.open)return;window.ecwRaster?.nuetzliches(d);window.ecwRaster?.titel(d.querySelector('h1'));}
 function renderPage(){
  const d=dialog();
  if(folder&&(activeMenu!=='useful'||!(SH.utilityItems||[]).includes(folder)||!Array.isArray(folder.sub)))folder=null;
@@ -131,6 +132,7 @@ function renderPage(){
  holder.style.setProperty('--utility-rows',cellMode?(reihen>3?reihen+.4:3):3);
  holder.classList.toggle('scrollbar',!cellMode&&reihen>3);   // Handy: Kacheln bleiben groß, dafür scrollen
  holder.replaceChildren();
+ holder.reihenAnzahl=cellMode?reihen:0;
  const visible=cellMode?sorted.filter(x=>Math.floor(x.cell/pageSize)===page):sorted.slice(page*pageSize,(page+1)*pageSize);
  visible.forEach((item,i)=>{
   const [row,column]=cellMode?shSubCellPos(item.cell%pageSize):shStaggeredPosition(i,visible.length,columns);
@@ -139,7 +141,7 @@ function renderPage(){
   if(activeMenu==='useful')b.textContent=stockTvLabel(window.ecwTileLabel?.(item.t,'useful')??item.t);
   if(activeMenu==='links'&&item.partner)markPartner(b);
   b.classList.add('utility-hex-tile');
-  b.style.gridArea=row+' / '+column+' / span 1 / span 2';
+  b.style.gridArea=row+' / '+column+' / span 1 / span 2';b.dataset.reihe=row;b.dataset.spalte=column;
   if(isFolder){b.classList.remove('nolink');b.classList.add('hassub');b.href='#';b.onclick=e=>{e.preventDefault();folder=item;page=0;renderPage()};}
   else if(item.u==='#ecw-info-halle'){b.classList.remove('nolink');b.href='#';b.onclick=e=>{e.preventDefault();e.stopImmediatePropagation();hallInfo();};}
   else if(item.u==='#ecw-begruessung'){b.classList.remove('nolink');b.href='#';b.onclick=e=>{e.preventDefault();e.stopImmediatePropagation();begruessung();};}
@@ -158,6 +160,7 @@ function renderPage(){
  paging.querySelector('[data-prev]').disabled=page===0;
  paging.querySelector('[data-next]').disabled=page===pageCount-1;
  paging.querySelector('output').textContent=(page+1)+' / '+pageCount;
+ ecwMenueRaster();
 }
 utilityColumns.addEventListener('change',()=>{
  if(document.getElementById('ecwUtilityDialog')?.open){page=0;renderPage()}
@@ -187,6 +190,7 @@ function open(menu='useful'){
  renderPage();
  if(!d.open){if(d.showModal)d.showModal();else{d.open=true;d.setAttribute('open','')}}
  document.body.classList.add('ecw-utility-open');
+ ecwMenueRaster();
 }
 function allowed(){return hasAppPermission('sh')&&(typeof isWhiteboardUser!=='function'||!isWhiteboardUser())}
 function adminHtml(){return '<div class="card" id="utilityItemsAdmin"><h3>Nützliches verwalten</h3><p class="small">Hier die Einträge für die Kachel „Nützliches“ ergänzen oder verschieben. Anschließend „Startseite speichern“ drücken.</p>'+(SH.utilityItems||[]).map((x,i)=>'<div class="sh-row"><div class="in"><label>Bezeichnung<input value="'+esc(x.t)+'" oninput="ecwUtility.set('+i+',\'t\',this.value)"></label><label>Adresse oder interner Link<input value="'+esc(x.u)+'" oninput="ecwUtility.set('+i+',\'u\',this.value)"></label></div><div class="acts"><button type="button" onclick="ecwUtility.move('+i+',-1)">↑</button><button type="button" onclick="ecwUtility.move('+i+',1)">↓</button><button type="button" class="danger" onclick="ecwUtility.remove('+i+')">Löschen</button></div></div>'+(Array.isArray(x.sub)?subAdminHtml(x,i):'')).join('')+'<div class="sh-row"><div class="in"><label>W-Lan Netzwerkname (SSID, für den QR-Code)<input value="'+esc(SH.wlan?.ssid)+'" maxlength="32" oninput="ecwUtility.setWlan(\'ssid\',this.value)"></label><label>W-Lan Passwort<input value="'+esc(SH.wlan?.pass)+'" maxlength="63" autocomplete="off" oninput="ecwUtility.setWlan(\'pass\',this.value)"></label></div><div class="acts"><button type="button" onclick="ecwUtility.wlan()">👁 W-Lan anzeigen</button></div></div><p class="small">Button „W-Lan Passwort“ = Eintrag mit Adresse <b>#ecw-wlan</b>.</p>'

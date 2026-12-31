@@ -1525,6 +1525,7 @@ function getStartseiteUrl(){
 /* ===== Startseite (integriert) ===== */
 const SH_BG='assets/startseite-standard.jpg';
 const SH_KEY='ecw-startseite-v1';
+window.SH_EIGENES_BILD=()=>!!SH.bg; // für js/ecw-raster.js
 const SH_B=new URL("",window.ECW_SITE_BASE||location.href).href;
 const SOLO_PYRAMIDE_PAGE=SH_B+'solo-pyramide.html?v=3.1.183';
 // V2.9.13: Die Verbands-/Regelwerk-Links werden zusammen mit der Startseite
@@ -2132,7 +2133,7 @@ function shRender(){
   });
   }
  }
- g.replaceChildren(...els);shScreenFill();shIcFill();shSubFill();shRenderExternalLinks();shUpdateBack();updateWhiteboardScreenControls()}
+ g.replaceChildren(...els);shScreenFill();shIcFill();shSubFill();shRenderExternalLinks();shUpdateBack();updateWhiteboardScreenControls();window.ecwRaster?.alles();window.ecwRaster?.spaeter()}
 // ---------- Interne Cups: aktiv / nicht aktiv ----------
 // V3.1.207: Cup Ergebnisse, Stockdartauswertung und Doppel KO System stehen nicht mehr in der Liste
 // (Doppel KO liegt fest unter „Neue Spielmöglichkeiten“; gespeicherte Einstellungen gelten weiter).
@@ -2388,7 +2389,7 @@ function shScreenInit(){shFrameInit('shScreen','shScreenWrap',shScreenFill);}
 function shFrameInit(frId,wrapId,fill){
  const fr=document.getElementById(frId),wrap=document.getElementById(wrapId);if(!fr||!wrap)return;
  fr.style.width=SH_SCREEN_W+'px';fr.style.height=SH_SCREEN_H+'px';
- const scale=()=>{const f=document.getElementById(frId),w=document.getElementById(wrapId);if(!f||!w)return;const s=w.clientWidth/SH_SCREEN_W;f.style.transform='scale('+s+')';w.style.height=Math.round(SH_SCREEN_H*s)+'px';};
+ const scale=()=>{const f=document.getElementById(frId),w=document.getElementById(wrapId);if(!f||!w)return;const s=w.clientWidth/SH_SCREEN_W;f.style.transform='scale('+s+')';w.style.height=Math.round(SH_SCREEN_H*s)+'px';if(s&&f.contentDocument?.getElementById('shGrid')&&window.ecwRaster)requestAnimationFrame(()=>{ecwRaster.menue(f.contentDocument);ecwRaster.alleTitel(f.contentDocument);});};
  scale();window.__shScaleFns=window.__shScaleFns||{};window.__shScaleFns[frId]=scale;
  if(!window.__shScreenResize){window.__shScreenResize=true;window.addEventListener('resize',()=>Object.values(window.__shScaleFns).forEach(f=>f()));}
  // aufgeklappter Bereich: Breite erst nach dem Öffnen bekannt
@@ -2398,7 +2399,7 @@ function shFrameInit(frId,wrapId,fill){
  clone.className='view active';clone.removeAttribute('style');
  const head=[...document.querySelectorAll('link[rel="stylesheet"],style')].map(x=>x.outerHTML).join('');
  fr.addEventListener('load',()=>fill(),{once:true});
- fr.srcdoc='<!DOCTYPE html><html lang="de"><head><meta charset="utf-8"><base href="'+esc(location.href.split('#')[0])+'">'+head
+ fr.srcdoc='<!DOCTYPE html><html lang="de" class="'+esc(document.documentElement.className)+'" style="'+esc(document.documentElement.getAttribute('style')||'')+'"><head><meta charset="utf-8"><base href="'+esc(location.href.split('#')[0])+'">'+head
   +'<style>html,body{margin:0;overflow:hidden;width:'+SH_SCREEN_W+'px;height:'+SH_SCREEN_H+'px}#shSubReturn{pointer-events:none}'
   +'#startseite #shGrid.sh-whiteboard-hex>.shbtn{cursor:grab;user-select:none}'
   +'#startseite #shGrid.sh-whiteboard-hex>.shbtn.sh-free{background:rgba(255,255,255,.13)!important;color:rgba(255,255,255,.55);font-weight:400;text-shadow:none;cursor:default}'
@@ -2454,6 +2455,7 @@ function shScreenFill(){
  for(let c=0;c<=maxCell;c++){if(used.has(c))continue;const x=doc.createElement('div');x.className='shbtn sh-free';x.dataset.cell=c;x.textContent='frei';
   const [r,col]=shCellPos(c);x.style.setProperty('--sh-tile-row',r);x.style.setProperty('--sh-tile-column',col);tiles.push(x);}
  g.replaceChildren(...tiles);
+ window.ecwRaster?.alleTitel(doc);
  shBindFrameDrag(g,()=>SH.buttons,shRefreshButtonsList);
 }
 function shIcFill(){
@@ -2477,6 +2479,7 @@ function shIcFill(){
  for(let c=0;c<rows*SH_SUB_PER_ROW;c++){if(used.has(c))continue;const x=doc.createElement('div');x.className='shbtn sh-free';x.dataset.cell=c;x.textContent='frei';
   const [r,col]=shSubCellPos(c);x.style.setProperty('--sh-tile-row',r);x.style.setProperty('--sh-tile-column',col);tiles.push(x);}
  g.replaceChildren(...tiles);
+ window.ecwRaster?.menue(doc);window.ecwRaster?.alleTitel(doc);
  shBindFrameDrag(g,()=>shInternalGroup()?.sub);
 }
 // ---------- V3.1.182: Untermenüs anordnen (Nützliches, Links, alle Gruppen-Untermenüs) ----------
@@ -2547,6 +2550,7 @@ function shSubFill(){
  for(let c=0;c<rows*SH_SUB_PER_ROW;c++){if(used.has(c))continue;const x=doc.createElement('div');x.className='shbtn sh-free';x.dataset.cell=c;x.textContent='frei'+pageNote(c);
   const [r,col]=shSubCellPos(c);x.style.setProperty('--sh-tile-row',r);x.style.setProperty('--sh-tile-column',col);tiles.push(x);}
  g.replaceChildren(...tiles);
+ window.ecwRaster?.menue(doc);window.ecwRaster?.alleTitel(doc);
  shBindFrameDrag(g,()=>shSubList(),()=>{shSubFill();window.ecwUtility?.refreshOpen?.();});
  const rv=document.getElementById('shSubRowsVal');if(rv)rv.textContent=rows;
  const fv=document.getElementById('shSubFreeVal');if(fv)fv.textContent='('+(rows*SH_SUB_PER_ROW-l.length)+' frei'+(shSubTarget==='useful'?' · '+Math.ceil(rows/perPageRows)+' Seite(n)':'')+')';
@@ -2809,6 +2813,7 @@ function renderTeamsOverview(){
     });
     sec.appendChild(grid);g.appendChild(sec);
   });
+  window.ecwRaster?.mannschaften(document);
 }
 function renderTeamDetail(){
   const t=(teamsData||[]).find(x=>x.id===currentTeamId);if(!t)return;

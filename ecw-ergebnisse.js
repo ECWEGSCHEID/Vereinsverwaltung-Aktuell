@@ -47,7 +47,10 @@ function layoutResultTiles(dialog){
  dialog.classList.remove('er-fit');grid.style.height='';grid.style.removeProperty('--submenu-hex-width');
  tiles.forEach(t=>{t.style.left=t.style.top=t.style.width='';});
  const W=window.innerWidth,H=window.innerHeight,n=tiles.length;
+ // V3.1.327: gleiche Plätze und Größe wie auf der Startseite; nur wenn das nicht passt, eigene Anordnung
+ const imRaster=window.ecwRaster?.ergebnisse(dialog);
  if(!n||W<768||H<500||W<=H)return;
+ if(imRaster){dialog.classList.add('er-fit');dialog.scrollTop=0;window.ecwRaster.titel(dialog.querySelector('.ecw-diagonal-title'));return;}
  dialog.classList.add('er-fit');dialog.scrollTop=0;
  const box=grid.getBoundingClientRect(),GAP=6;
  const left=W*(path.length?.27:.45),right=W*.98,top=Math.max(box.top,16),bottom=H-14;
