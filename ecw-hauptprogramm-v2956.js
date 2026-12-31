@@ -6555,6 +6555,14 @@ function tpGoogleEvent(x){
   const desc=[x.reportedBy?'Gemeldet von: '+x.reportedBy:'',players?'Spieler: '+players:''].filter(Boolean).join('\n');
   return {summary:x.name||'Termin',location:x.location||'',description:desc,start,end};
 }
+// Eigene Notizen im Google-Termin bleiben beim Aktualisieren stehen.
+function tpGoogleAenderung(x,alt){
+  const e=tpGoogleEvent(x),notiz=String(alt?.description||'').split(/\r?\n/).filter(z=>!/^\s*(Gemeldet von|Spieler):/i.test(z)).join('\n').trim();
+  if(notiz)e.description=[e.description,notiz].filter(Boolean).join('\n');
+  // Beim Wechsel zwischen ganztägig und Uhrzeit muss die alte Angabe ausdrücklich geleert werden.
+  for(const k of ['start','end'])e[k]={...(e[k].date?{dateTime:null,timeZone:null}:{date:null}),...e[k]};
+  return e;
+}
 async function tpGoogleInsert(x){
   const cfg=tpCalendarSettings();
   const tok=await tpGoogleToken();
@@ -6576,7 +6584,7 @@ async function tpGoogleUpdate(x){
   if(tpCalendarRemoteChanged(x,latest)){
     throw new Error('Google-Termin wurde inzwischen verändert. Bitte in Kalendereinstellungen → Jetzt abgleichen den Konflikt lösen (Google übernehmen / Programm übernehmen). Keine Überschreibung durchgeführt.');
   }
-  const r=await fetch(url,{method:'PATCH',headers:{Authorization:'Bearer '+tok,'Content-Type':'application/json'},body:JSON.stringify(tpGoogleEvent(x))});
+  const r=await fetch(url,{method:'PATCH',headers:{Authorization:'Bearer '+tok,'Content-Type':'application/json'},body:JSON.stringify(tpGoogleAenderung(x,latest))});
   if(!r.ok){if(r.status===401)tpGToken=null;let m='';try{m=(await r.json()).error.message}catch(e){}throw new Error(m||('Fehler '+r.status))}
   const body=await r.json();return {updated:String(body.updated||'')};
 }
@@ -6594,8 +6602,8 @@ function tpGoogleRemoteFields(e){
 }
 const TP_GOOGLE_FIELDS=['name','date','time','location','reportedBy','players'];
 function tpGoogleFieldValue(v,k){
-  if(k==='players')return JSON.stringify(Array.from({length:4},(_,i)=>String((Array.isArray(v?.players)?v.players:[])[i]||'').trim()));
-  return String(v?.[k]||'');
+  if(k==='players')return JSON.stringify((Array.isArray(v?.players)?v.players:[]).slice(0,4).map(n=>String(n||'').trim()).filter(Boolean));
+  return String(v?.[k]||'').trim();
 }
 function tpGoogleStoredFields(value){
   if(!value||typeof value!=='object'||Array.isArray(value))return null;
@@ -6648,35 +6656,46 @@ function tpGooglePullStatus(msg){
 }
 // Konflikte werden bewusst NICHT automatisch aufgelöst.
 const tpGoogleConflicts=new Map();
+const TP_GOOGLE_FELDNAMEN={name:'Name',date:'Datum',time:'Uhrzeit',location:'Ort',reportedBy:'Gemeldet von',players:'Spieler'};
+let tpGoogleKonfliktLaeuft=false,tpGoogleKonfliktMeldung='';
+function tpGoogleKonfliktFelder(c){return TP_GOOGLE_FIELDS.filter(k=>tpGoogleFieldValue(c.local,k)!==tpGoogleFieldValue(c.remote,k));}
+// Nur Ort, Spieler oder „Gemeldet von“ weichen ab: darf gesammelt übernommen werden.
+function tpGoogleKonfliktEinfach(c){return !!c.remote.date&&!tpGoogleKonfliktFelder(c).some(k=>k==='name'||k==='date'||k==='time');}
 function tpGoogleConflictPrompt(){
   if(!tpGoogleConflicts.size||isWhiteboardUser()||isPublicWhiteboardMode())return;
-  let overlay=document.getElementById('tpGoogleStartupOverlay');
-  if(!overlay){
-    overlay=document.createElement('div');overlay.id='tpGoogleStartupOverlay';
-    overlay.style.cssText='position:fixed;inset:0;z-index:2147483000;background:rgba(0,0,0,.78);display:flex;align-items:center;justify-content:center;padding:16px';
-    overlay.innerHTML='<div style="background:#fff;color:#222;max-width:800px;width:100%;max-height:88vh;overflow:auto;padding:22px;border-radius:12px"><h2>Änderungen im Google Kalender gefunden</h2><p>Nur heutige und zukünftige Termine aus dem Programm werden geprüft. Wähle die Quelle der richtigen Daten. Die jeweils andere Seite wird aktualisiert; ohne Bestätigung bleibt alles unverändert.</p><div id="tpGoogleStartupItems"></div><button type="button" id="tpGoogleLaterBtn">Später entscheiden</button></div>';
-    document.body.appendChild(overlay);
-    overlay.querySelector('#tpGoogleLaterBtn').onclick=()=>{overlay.style.display='none'};
+  tpGoogleKonfliktMeldung='';
+  let d=document.getElementById('tpGoogleKonfliktFenster');
+  if(!d){
+    d=document.createElement('dialog');d.id='tpGoogleKonfliktFenster';d.setAttribute('aria-labelledby','tpGoogleKonfliktTitel');
+    d.style.cssText='width:min(820px,calc(100vw - 24px));max-height:90vh;overflow:auto;background:#211f22;color:#fff;border:2px solid #bd3636;border-radius:12px;padding:20px;box-sizing:border-box;font-size:16px;line-height:1.5';
+    d.oncancel=e=>{if(tpGoogleKonfliktLaeuft)e.preventDefault();};d.onclose=()=>d.remove();document.body.append(d);
   }
-  overlay.style.display='flex';
-  const target=document.getElementById('tpGoogleStartupItems');
-  if(target)target.innerHTML=document.getElementById('tpGoogleConflictList')?.innerHTML||'';
+  tpGoogleKonfliktZeichnen();if(!d.open)d.showModal();
+}
+function tpGoogleKonfliktZeichnen(){
+  const d=document.getElementById('tpGoogleKonfliktFenster');if(!d)return;
+  const el=(tag,text,css,kinder=[])=>{const e=document.createElement(tag);if(text)e.textContent=text;if(css)e.style.cssText=css;e.append(...kinder);return e;};
+  const knopf=(text,tun,cls)=>{const b=el('button',text);b.type='button';if(cls)b.className=cls;b.disabled=tpGoogleKonfliktLaeuft;b.onclick=tun;return b;};
+  const wert=(v,k)=>k==='players'?(v.players||[]).filter(Boolean).join(', ')||'keine':k==='date'?tpFormatDate(v.date):k==='time'?(v.time?v.time+' Uhr':'ganztägig'):v[k]||'nicht angegeben';
+  const alle=[...tpGoogleConflicts],einfach=alle.filter(([,c])=>tpGoogleKonfliktEinfach(c)),oben=d.scrollTop;
+  const titel=el('h2','Terminplaner und Google Kalender vergleichen','margin:0 0 6px');titel.id='tpGoogleKonfliktTitel';
+  const teile=[titel,el('p',alle.length?(alle.length===1?'Ein Termin ist':alle.length+' Termine sind')+' nicht auf beiden Seiten gleich. Wähle, welche Angaben stimmen.':'Alles erledigt. Es ist kein Unterschied mehr offen.','margin:0')];
+  if(einfach.length>1)teile.push(el('div','','margin:14px 0 0;padding:12px;background:#2f2a2f;border-radius:8px',[knopf('Bei '+(einfach.length===alle.length?'allen ':'')+einfach.length+' Terminen gilt der Terminplaner',()=>tpGoogleKonflikteAlle(),'primary'),el('p','Überträgt Ort, Spieler und „Gemeldet von“ in den Google Kalender.'+(einfach.length<alle.length?' Termine mit anderem Namen, Datum oder anderer Uhrzeit entscheidest du einzeln.':''),'margin:8px 0 0;color:#d9c9cb;font-size:15px')]));
+  for(const [id,c] of alle){
+    const box=el('section','','padding:14px 0;border-top:1px solid #4d4246;margin-top:14px',[el('b',(c.local.name||'Ohne Namen')+' · '+tpFormatDate(c.local.date),'display:block;font-size:17px')]);
+    for(const k of tpGoogleKonfliktFelder(c))box.append(el('div','','margin-top:6px;overflow-wrap:anywhere',[el('b',TP_GOOGLE_FELDNAMEN[k],'display:block;color:#d9c9cb;font-size:15px'),el('span','Terminplaner: '+wert(c.local,k),'display:block'),el('span','Google Kalender: '+wert(c.remote,k),'display:block')]));
+    if(c.fehler)box.append(el('p',c.fehler,'margin:8px 0 0;color:#ffb4a8'));
+    box.append(el('div','','display:flex;flex-wrap:wrap;gap:10px;margin-top:10px',[knopf('Terminplaner stimmt',()=>tpGoogleResolveConflict(id,'program')),...(c.remote.date?[knopf('Google Kalender stimmt',()=>tpGoogleResolveConflict(id,'google'))]:[])]));teile.push(box);
+  }
+  const status=el('p',tpGoogleKonfliktMeldung,'margin:12px 0 0;font-weight:600');status.setAttribute('role','status');status.hidden=!tpGoogleKonfliktMeldung;
+  teile.push(el('div','','position:sticky;bottom:-20px;margin:16px -20px -20px;padding:4px 20px 16px;background:#211f22;border-top:1px solid #4d4246',[status,el('div','','margin-top:12px',[knopf(alle.length?'Später entscheiden':'Schließen',()=>d.close())])]));
+  d.replaceChildren(...teile);d.scrollTop=oben;
 }
 function tpGoogleConflictRender(){
+  tpGoogleKonfliktZeichnen();
   const el=document.getElementById('tpGoogleConflictList');if(!el)return;
-  if(!tpGoogleConflicts.size){el.innerHTML='';const popup=document.getElementById('tpGoogleStartupOverlay');if(popup)popup.style.display='none';return;}
-  let html='<div class="card" style="margin-top:10px;border:1px solid #d58d4b"><b>Kalender-Konflikte – bitte entscheiden</b>';
-  for(const [id,c] of tpGoogleConflicts){
-    const local=c.local,remote=c.remote;
-    const fmt=x=>esc((x.name||'Ohne Titel')+' · '+tpFormatDate(x.date)+' · '+(x.time?x.time+' Uhr':'ganztägig')+' · Ort: '+(x.location||'—')+' · Spieler: '+(x.players||[]).filter(Boolean).join(', ')+' · Gemeldet von: '+(x.reportedBy||'—'));
-    html+='<div style="padding:12px 0;border-bottom:1px solid #7775"><b>'+esc(local.name||id)+'</b>'+
-      '<div class="small"><b>Aktueller Stand im Programm:</b> '+fmt(local)+'</div><div class="small"><b>Aktueller Stand im Google Kalender:</b> '+fmt(remote)+'</div>'+
-      '<div class="row" style="margin-top:8px;flex-wrap:wrap">'+
-      '<button type="button" onclick="tpGoogleResolveConflict('+jsArg(id)+',&quot;google&quot;)">Vom Google Kalender ins Programm übernehmen</button>'+
-      '<button type="button" onclick="tpGoogleResolveConflict('+jsArg(id)+',&quot;program&quot;)">Vom Programm in den Google Kalender übernehmen</button>'+
-      '<button type="button" onclick="tpGoogleResolveConflict('+jsArg(id)+',&quot;cancel&quot;)">Später entscheiden (nichts ändern)</button></div></div>';
-  }
-  el.innerHTML=html+'</div>';
+  const n=tpGoogleConflicts.size;if(!n){el.replaceChildren();return;}
+  const b=document.createElement('button');b.type='button';b.textContent='Unterschiede ansehen ('+n+')';b.style.marginTop='10px';b.onclick=tpGoogleConflictPrompt;el.replaceChildren(b);
 }
 function tpGoogleConflictAdd(x,google){
   tpGoogleConflicts.set(String(x.id),{
@@ -6685,18 +6704,9 @@ function tpGoogleConflictAdd(x,google){
     remoteUpdated:String(google.updated||''),remoteEtag:String(google.etag||'')
   });
 }
-async function tpGoogleResolveConflict(id,decision){
-  const key=String(id),c=tpGoogleConflicts.get(key);
-  if(!c)return;
-  if(decision==='cancel'){
-    tpGoogleConflicts.delete(key);tpGoogleConflictRender();
-    tpGooglePullStatus('Konflikt zurückgestellt. Beim nächsten Abgleich wird er erneut geprüft.');return;
-  }
-  if(decision!=='google'&&decision!=='program')return;
-  if(!firebaseReady||!firestoreDb||!firebaseAuthUser||!appPermissions.admin||isWhiteboardUser()||isPublicWhiteboardMode())return;
-  const label=decision==='google'?'Vom Google Kalender ins Programm übernehmen':'Vom Programm in den Google Kalender übernehmen';
-  if(!confirm('Termin: „'+c.local.name+'“\n\n'+(decision==='google'?'Die Daten aus Google Kalender werden in der Vereinsverwaltung gespeichert. Der Google-Termin bleibt unverändert.':'Die Daten aus der Vereinsverwaltung werden in den bestehenden Google-Termin geschrieben. Die Programmdaten bleiben unverändert.')+'\n\nBetroffene Felder: Name, Datum, Uhrzeit, Ort, Spieler und „Gemeldet von“.\n\nFortfahren?'))return;
-  try{
+// Übernimmt einen Termin in die gewählte Richtung. Fehler werden geworfen, nichts wird stillschweigend überschrieben.
+async function tpGoogleKonfliktLoesen(key,decision){
+  const c=tpGoogleConflicts.get(key);if(!c)return;
     const token=await tpGoogleToken();
     const docRef=firestoreDb.collection('tournamentPlanner').doc(key);
     const currentSnap=await docRef.get({source:'server'});
@@ -6729,7 +6739,7 @@ async function tpGoogleResolveConflict(id,decision){
       const url='https://www.googleapis.com/calendar/v3/calendars/'+encodeURIComponent(calId)+'/events/'+encodeURIComponent(c.local.googleEventId);
       const headers={Authorization:'Bearer '+token,'Content-Type':'application/json'};
       if(latest.etag)headers['If-Match']=String(latest.etag);
-      const response=await fetch(url,{method:'PATCH',headers,body:JSON.stringify(tpGoogleEvent(current))});
+      const response=await fetch(url,{method:'PATCH',headers,body:JSON.stringify(tpGoogleAenderung(current,latest))});
       if(!response.ok){if(response.status===401)tpGToken=null;throw new Error(response.status===412?'Google-Termin wurde während des Abgleichs geändert. Bitte erneut abgleichen.':'Google Kalender: Fehler '+response.status)}
       const written=await response.json();
       // Google wurde bestätigt. Das Firestore-Dokument darf bei einem Fehler
@@ -6743,20 +6753,38 @@ async function tpGoogleResolveConflict(id,decision){
         tx.set(docRef,{googleEventUpdated:String(written.updated||''),googleSyncedFields:tpGoogleCurrentFields(v),calendarExported:true,calendarExportedBeforeChange:false},{merge:true});
       });
     }
-    tpGoogleConflicts.delete(key);tpGoogleConflictRender();
-    if(!await loadTournamentPlannerFromFirebase(true))throw new Error('Abgleich gespeichert, aber Firebase konnte nicht neu geladen werden. Bitte Seite neu laden.');
-    renderTournamentPlannerAdminList();
-    if(document.getElementById('tournamentPlanner')?.classList.contains('active'))renderTournamentPlanner();
-    tpGooglePullStatus('Konflikt für „'+c.local.name+'“ gelöst: '+label+'.');
-    showToast('Google-Konflikt erfolgreich gelöst: '+label,7000);
-  }catch(e){
-    const message=e?.message||String(e);
-    tpGooglePullStatus('Konflikt nicht gelöst: '+message);
-    showToast('Konflikt nicht gelöst: '+message,12000);
-  }
+    tpGoogleConflicts.delete(key);
+}
+async function tpGoogleKonflikteAusfuehren(ids,decision){
+  if(tpGoogleKonfliktLaeuft||tpGooglePullRunning)return;
+  if(!tpGoogleDarf()){showToast('Unterschiede übernimmt nur ein angemeldeter Administrator mit Verbindung zur Datenbank.',8000);return;}
+  tpGoogleKonfliktLaeuft=true;let ok=0,fehler=0;
+  const sagen=m=>{tpGoogleKonfliktMeldung=m;tpGoogleConflictRender();};
+  sagen('Wird übernommen …');
+  try{
+    await tpGoogleToken();
+    for(const id of ids){
+      const c=tpGoogleConflicts.get(id);if(!c)continue;
+      try{await tpGoogleKonfliktLoesen(id,decision);ok++;}catch(e){console.error('Google-Abgleich:',e);c.fehler='Nicht übernommen: '+(e?.message||e);fehler++;}
+      if(ids.length>1)sagen((ok+fehler)+' von '+ids.length+' bearbeitet …');
+    }
+    let text=(ok===1?'1 Termin':ok+' Termine')+' übernommen.'+(fehler?' '+fehler+' nicht übernommen, der Grund steht beim Termin.':'');
+    if(ok){
+      if(!await loadTournamentPlannerFromFirebase(true))text+=' Die Anzeige konnte nicht aktualisiert werden, bitte die Seite neu laden.';
+      renderTournamentPlannerAdminList();
+      if(document.getElementById('tournamentPlanner')?.classList.contains('active'))renderTournamentPlanner();
+    }
+    tpGoogleKonfliktMeldung=text;tpGooglePullStatus(text);
+  }catch(e){tpGoogleKonfliktMeldung='Nicht übernommen: '+(e?.message||e);tpGooglePullStatus(tpGoogleKonfliktMeldung);}
+  finally{tpGoogleKonfliktLaeuft=false;tpGoogleConflictRender();}
+}
+function tpGoogleResolveConflict(id,decision){if(decision==='google'||decision==='program')return tpGoogleKonflikteAusfuehren([String(id)],decision);}
+function tpGoogleKonflikteAlle(){
+  const ids=[...tpGoogleConflicts].filter(([,c])=>tpGoogleKonfliktEinfach(c)).map(([id])=>id);
+  if(ids.length&&confirm('Bei '+ids.length+' Terminen Ort, Spieler und „Gemeldet von“ aus dem Terminplaner in den Google Kalender übertragen?'))return tpGoogleKonflikteAusfuehren(ids,'program');
 }
 async function tpGooglePullLinkedChanges(interactive=false){
-  if(tpGooglePullRunning||isWhiteboardUser()||isPublicWhiteboardMode()||!firebaseAuthUser||!appPermissions.admin)return;
+  if(tpGooglePullRunning||tpGoogleKonfliktLaeuft||isWhiteboardUser()||isPublicWhiteboardMode()||!firebaseAuthUser||!appPermissions.admin)return;
   if(!tpCalendarSettings().clientId||!firebaseReady||!firestoreDb)return;
   if(!interactive&&(!tpGToken||Date.now()>=tpGTokenExp)){
     tpGooglePullStatus('Für den Google-Abgleich bitte einmal „Mit Google verbinden“ wählen.');return;
@@ -6815,7 +6843,7 @@ async function tpGooglePullLinkedChanges(interactive=false){
     if(updated||checked)save();
     if(updated){renderTournamentPlannerAdminList();if(document.getElementById('tournamentPlanner')?.classList.contains('active'))renderTournamentPlanner();}
     let msg='Google-Abgleich (ab heute): '+checked+' verknüpfte Termine geprüft, '+updated+' Änderung(en) übernommen.';
-    if(conflicts)msg+=' '+conflicts+' Konflikt(e) – bitte unten entscheiden.';
+    if(conflicts)msg+=' '+conflicts+' Unterschied(e) – bitte entscheiden.';
     if(missing)msg+=' '+missing+' fehlende/gelöschte Google-Termine – im Programm beibehalten.';
     if(linked.length>LIMIT)msg+=' '+(linked.length-LIMIT)+' weitere Termine noch nicht geprüft.';
     if(errors.length)msg+=' '+errors.length+' Fehler: '+errors.slice(0,2).join('; ');
