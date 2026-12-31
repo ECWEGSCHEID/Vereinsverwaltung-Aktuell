@@ -2229,8 +2229,13 @@ function ecwZurGruppe(g){
  const prev=ecwVorschauAktiv();if(prev){window.__ecwAdminHomeReturn=true;window.__adminPreviewMode=false;}
  showView('startseite');shOpen=g;shRender();try{shUpdateBack();}catch(e){}
 }
+// V3.1.322: Eingebettete Programme (Cupauswertung) haben eigene Ebenen: ecwEbeneZurueck(true) prüft nur, ohne true wird zurückgegangen.
+function ecwInnereEbene(nurPruefen){
+ try{return document.getElementById('externalFrame')?.contentWindow?.ecwEbeneZurueck?.(nurPruefen)===true;}catch(e){return false;}
+}
 function ecwEineEbeneZurueck(){
  const v=document.querySelector('section.view.active')?.id;
+ if(v==='externalPage'&&ecwInnereEbene(false)){ecwZurueckUpdate();return;}
  // V3.1.223: aus „Nützliches“/„Links“ (auch aus einem Ordner darin) geöffnet → dorthin zurück
  if(window.__ecwAusNuetzliches&&window.ecwUtility){
   const n=window.__ecwAusNuetzliches;window.__ecwAusNuetzliches=null;
@@ -2260,11 +2265,13 @@ function ecwZurueckUpdate(){
   // rechts unten würde sonst die Knöpfe des Programms verdecken.
   if(ext&&/wechsel-spielsystem\.html/i.test(document.getElementById('externalFrame')?.src||'')){box.replaceChildren();box.hidden=true;document.body.classList.remove('ecw-zl-aktiv');return;}
   if(ecwVorschauAktiv()||ausVerwaltung)knoepfe.push(['Zurück zur Verwaltung',zurVerwaltung,'verwaltung']);
+  const innen=ext&&ecwInnereEbene(true);
+  if(innen&&ausVerwaltung)knoepfe.push(['Eine Ebene zurück',ecwEineEbeneZurueck]);
   const normal=['tournamentPlanner','teams','teamDetail','tournaments','tournamentMonths','news','photos','sponsorPhotos','links','druckdokumente','externalPage'];
   if(v==='startseite'){
    if(shOpen>=0)knoepfe.push(['Zurück zum Startmenü',ecwZumStartmenue]);
   }else if(normal.includes(v)&&!ausVerwaltung){
-   const zweite=(ext&&externalPreviousView==='startseite'&&externalPreviousSubmenu>=0)||v==='teamDetail'||!!window.__ecwAusNuetzliches
+   const zweite=innen||(ext&&externalPreviousView==='startseite'&&externalPreviousSubmenu>=0)||v==='teamDetail'||!!window.__ecwAusNuetzliches
      ||(v==='tournaments'&&window.__ecwVorAnsicht==='tournamentMonths')||(!ext&&window.__ecwVonGruppe>=0);
    if(zweite)knoepfe.push(['Eine Ebene zurück',ecwEineEbeneZurueck]);
    knoepfe.push(['Zurück zum Startmenü',ecwZumStartmenue]);
@@ -2272,8 +2279,11 @@ function ecwZurueckUpdate(){
   box.replaceChildren(...knoepfe.map(([t,f,cls])=>{const b=document.createElement('button');b.type='button';b.className='ecw-zb'+(cls?' '+cls:'');b.textContent=t;b.onclick=e=>{e.preventDefault();f();};return b;}));
   box.hidden=!knoepfe.length;
   document.body.classList.toggle('ecw-zl-aktiv',knoepfe.length>0&&v!=='startseite');
-  // V3.1.256: Die Mitgliederverwaltung hat eigene Zurück-Knöpfe an derselben Stelle – „Zurück zur Verwaltung“ darunter setzen.
-  document.body.classList.toggle('ecw-zl-unten',v==='mitglieder'&&knoepfe.length>0);
+  // V3.1.256: Die Mitgliederverwaltung hat eigene Zurück-Knöpfe an derselben Stelle – „Zurück zur Verwaltung“ darüber setzen.
+  let mvStufen=0;
+  if(v==='mitglieder'&&knoepfe.length){mvStufen=1;try{const e=document.querySelector('#mitglieder iframe')?.contentWindow?.document.getElementById('mainMenuBtn');if(e&&e.style.display!=='none')mvStufen=2;}catch(e){}}
+  document.body.classList.toggle('ecw-zl-ueber1',mvStufen===1);
+  document.body.classList.toggle('ecw-zl-ueber2',mvStufen===2);
  }catch(e){console.warn('Zurück-Knöpfe',e);}
 }
 function ecwBackLabels(){ecwZurueckUpdate();}
@@ -3906,6 +3916,7 @@ async function openExternalPage(value,title){
  // V3.1.285: Browser zeigen PDF-Dateien in einem abgeschotteten Rahmen nicht an (leeres Fenster)
  if(!isEcwInternalApp&&ecwIstPdf(frameUrl))frame.removeAttribute('sandbox');
  updateWhiteboardScreenControls();frame.title=String(title||'Externe Webseite');frame.src=frameUrl;
+ ecwZurueckUpdate(); // erst jetzt steht die Adresse fest (Wechsel Spielsystem hat eigene Zurück-Knöpfe)
 }
 function setExternalReturnButton(){
  const b=document.querySelector('#ecwExternalHomeBar button');if(!b)return;
@@ -8386,7 +8397,7 @@ function adminSection(s){
  if(s==='docs'){ecwDocsAdmin();return}
  if(s==='homepage'){ // Homepage-Baukasten: Texte und Fotos der neuen Homepage mit Live-Vorschau
   const am=document.getElementById('adminMain');if(!am)return;
-  am.innerHTML='<div class="tv-admin-embed"><iframe title="Homepage-Baukasten" data-ecw-verlassen src="homepage-baukasten.html?v='+esc(APP_RELEASE)+'"></iframe></div><div class="hp-zurueck"><button type="button" class="ecw-zb" onclick="adminSection(\'homepageende\')">Zurück zur Verwaltung</button></div>';
+  am.innerHTML='<div class="tv-admin-embed"><iframe title="Homepage-Baukasten" data-ecw-verlassen src="homepage-baukasten.html?v='+esc(APP_RELEASE)+'"></iframe></div><div class="hp-zurueck"><button type="button" class="ecw-zb ecw-zurueck-unten" onclick="adminSection(\'homepageende\')">Zurück zur Verwaltung</button></div>';
   ecwHomepageVollbild(true);return}
  if(s==='ergebnisse'){ecwResults.admin();return}
  if(s==='ea'){if(window.ECWErgebnisAssistent)ECWErgebnisAssistent.open();return}

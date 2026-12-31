@@ -70,7 +70,7 @@ einfach('auslosung', lambda s: info(s, 'Ergebnisse Cups', 'Turnierauslosung', wa
 einfach('solopyramide', lambda s: info(s, 'Ergebnisse Cups', 'Solo Pyramide Herren', warte=5000), [('Muster Max', -.1, .5), ('vs. Probe Karl', -.1, .5), ('FREI', -.1, .5), ('Historie', 1, .5), ('Info', 1, .5), ('Statistik', 1, .5)])
 einfach('montagssolo', lambda s: extern(s, 'montags-solo.html', 4000, 'Montags Solo'), [('Vorrunde 1…', -.1, .5), ('Startliste', 1, .5), ('Finale…', 0, 0)])
 einfach('doppelko', lambda s: info(s, 'Neue Spielarten', 'Doppel KO', warte=5000), [('css:select', 0, .5), ('Turnier öffnen', 0, 0), ('+ Neues Turnier', 0, 0), ('Jetzt speichern', 0, 0), ('Abschließen / Archiv', 0, 0), ('Aktuelle Spielerliste', 0, .5)])
-einfach('wechsel', lambda s: info(s, 'Neue Spielarten', 'Wechsel', warte=4500), [('DUO WECHSELSYSTEM', -.1, 0), ('TRIO WECHSELSYSTEM', -.1, 0), ('ca. 2 Std. 18 Min.', -.1, .5), ('⛶ Vollbild', 0, 0)])
+einfach('wechsel', lambda s: info(s, 'Neue Spielarten', 'Wechsel', warte=4500), [('DUO WECHSELSYSTEM', -.1, 0), ('TRIO WECHSELSYSTEM', -.1, 0), ('ca. 2 Std. 18 Min.', -.1, .5), ('⛶ Vollbild', 0, 0), ('Eine Ebene zurück', 1, 0)])
 einfach('eigene', lambda s: info(s, 'Eigene Turniere', warte=3000), [('css:#tContent img', .08, .06), ('css:.own-live-turnier-btn', .2, .15), ('css:.own-live-status', -.05, .5), Z])
 einfach('startliste', lambda s: info(s, js="openWhiteboardLiveStartlist('l0')", warte=4500), [('LIVE', 1.6, .5), ('SV Beispieldorf', -.15, .5), ('Freier Startplatz', -.3, .5), Z])
 einfach('fotos', lambda s: info(s, 'Fotos Verein', js="pCollection='photos'", warte=4000), [('css:#photoContent img', .05, .05), Z])
@@ -136,7 +136,7 @@ def paar(name, a, na, b, nb):
     @bild(name)
     def f(st):
         x = mob(st, a, name, na); st.speichern(name, x, mob(st, b, name, [None] * len(na) + nb))
-paar('mobil-turniere', 'tileTv', [('Turnier verwalten', 1, 0), ('css:input[type=search],input[placeholder^=Turniername]', .9, .5), ('Neujahrsturnier', 1, .5)], 'tilePlanner', [('Vorhandenen Termin öffnen', 1, .5), ('Datum und Uhrzeit…', .9, .5)])
+paar('mobil-turniere', 'tileTv', [('css:#app header ~ nav button:nth-of-type(2),#navTurniere', 1, 0), ('Neujahrsturnier', 1, .5), ('css:#mobilStart', 0, 0)], 'tilePlanner', [('Vorhandenen Termin öffnen', 1, .5), ('Datum und Uhrzeit…', .9, .5)])
 paar('mobil-technik', 'tileTechnik', [('Messwerte im Detail anzeigen', .03, .5), ('Außen', 1, .5), ('StockTV', 1, .5), ('Druckaufträge', 1, .5)], 'tileSchuss', [('Neues Spiel', 1, .5), ('Spiele', 0, 0), ('Erfassen', 0, 0), ('Auswertung', 0, 0)])
 paar('mobil-nachricht', 'tileNews', [('Nachricht *', 1, .4), ('Darstellung', 1, .4), ('Anzeigen ab', 1, .4)], 'tileJm', [('Spieler *', 1, .4), ('Wertungsblatt *', 1, .4), ('Durchgang 1', 1, .4)])
 paar('mobil-cups', 'tileCups', [('Frauencup 2026/27', 1, .5)], 'tileLinks', [('Persönlicher Link für ein Mitglied', .94, -.1), ('Allgemeine Links…', 1, .5)])

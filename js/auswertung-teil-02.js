@@ -211,29 +211,54 @@
       const embeddedAdminView = window.ECW_EMBEDDED_ADMIN && (id === 'view-main' || id === 'view-admin');
       const cupLevel = ['view-main','view-groups','view-table','view-match','view-ko','view-admin'].includes(id)
         && !usesOuterBack && !embeddedAdminView;
-      document.documentElement.classList.toggle('cup-navigation-visible',cupLevel);
-      if (backBtn) backBtn.style.display = cupLevel ? 'block' : 'none';
+      document.documentElement.classList.toggle('cup-navigation-visible',cupLevel && !ecwLeisteAussen());
+      // In der Vereinsverwaltung übernimmt die gemeinsame Zurück-Leiste (siehe ecwEbeneZurueck).
+      const leiste = ecwLeisteAussen();
+      if (backBtn) backBtn.style.display = cupLevel && !leiste ? 'block' : 'none';
       if (backBtn) {
         if (id === 'view-match' || id === 'view-table' || id === 'view-groups' || id === 'view-ko') {
-          backBtn.textContent = 'Zurück';
-          backBtn.onclick = () => {
-            if (id === 'view-table') {
-              const detail = document.getElementById('playerMatchesContainer');
-              if (detail && detail.style.display !== 'none') { closePlayerMatches(); return; }
-              showView('view-groups');
-            } else if (id === 'view-groups') {
-              goToMainMenu();
-            } else {
-              showView('view-groups');
-            }
-          };
+          backBtn.textContent = 'Eine Ebene zurück';
+          backBtn.onclick = () => cupEbeneZurueck(id);
         } else {
           backBtn.textContent = 'Zurück zum Startmenü';
           backBtn.onclick = goBackToStartMenu;
         }
       }
       if (typeof updateHeader === 'function') updateHeader(id);
+      if (leiste) leiste.ecwZurueckUpdate();
     }
+
+    function cupEbeneZurueck(id) {
+      if (id === 'view-table') {
+        const detail = document.getElementById('playerMatchesContainer');
+        if (detail && detail.style.display !== 'none') { closePlayerMatches(); return; }
+        showView('view-groups');
+      } else if (id === 'view-groups') {
+        goToMainMenu();
+      } else {
+        showView('view-groups');
+      }
+    }
+
+    // Fenster der Vereinsverwaltung, wenn dieses Programm dort im Rahmen mit Zurück-Leiste läuft
+    function ecwLeisteAussen() {
+      try {
+        const host = window.parent;
+        if (host !== window && host.document.getElementById('externalFrame')?.contentWindow === window
+          && typeof host.ecwZurueckUpdate === 'function') return host;
+      } catch (e) { /* fremder Rahmen */ }
+      return null;
+    }
+
+    // Von der Zurück-Leiste aufgerufen: true = hier gibt es eine Ebene darüber (und ohne nurPruefen: ist zurückgegangen).
+    window.ecwEbeneZurueck = function(nurPruefen) {
+      const id = document.querySelector('.view.active')?.id;
+      if (!['view-table', 'view-match', 'view-groups', 'view-ko'].includes(id)) return false;
+      // Direkt über die Kachel des Cups geöffnet: Die Gruppenübersicht ist die oberste Ebene.
+      if (id === 'view-groups' && Object.hasOwn(directCupNames, directCup)) return false;
+      if (!nurPruefen) cupEbeneZurueck(id);
+      return true;
+    };
 
     function goToMainMenu() {
       renderMainButtons();

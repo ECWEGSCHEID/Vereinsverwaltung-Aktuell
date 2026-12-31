@@ -187,39 +187,6 @@ window.addEventListener('pagehide', event => { if (!event.persisted) stopObservi
         .navAdminOnly { display:none !important; }
         body.adminMode .navAdminOnly { display:block !important; }
 
-        /* Fester Beenden-Button: unten rechts auf allen Ansichten */
-        #exitToStartButton {
-            position: fixed;
-            right: 18px;
-            bottom: 18px;
-            z-index: 99999;
-            display: block;
-            min-width: 190px;
-            padding: 10px 16px;
-            border: 2px solid rgba(255,255,255,.65);
-            border-radius: 9px;
-            background: linear-gradient(135deg, #334155 0%, #111827 100%);
-            color: #fff;
-            font-size: 14px;
-            font-weight: 700;
-            line-height: 1.2;
-            box-shadow: 0 5px 14px rgba(0,0,0,.55);
-            cursor: pointer;
-            touch-action: manipulation;
-        }
-        #exitToStartButton:active {
-            transform: translateY(1px);
-        }
-        @media (max-width: 600px) {
-            #exitToStartButton {
-                right: 10px;
-                bottom: 10px;
-                min-width: 165px;
-                padding: 9px 12px;
-                font-size: 13px;
-            }
-        }
-
     </style>
     <!-- App-Icon / Startbildschirm -->
     <meta name="theme-color" content="#18181b">
@@ -232,27 +199,8 @@ window.addEventListener('pagehide', event => { if (!event.persisted) stopObservi
     <link rel="apple-touch-icon" sizes="512x512" href="icon-512.png">
     <link rel="manifest" href="manifest.webmanifest">
 
-<!-- Extra back button only for the management iframe; never duplicate the host navigation. -->
-<style id="ecwReservationReturnVisibility">
-#exitToStartButton{display:none!important}
-html.ecw-reservation-admin-entry #exitToStartButton{display:block!important}
-</style><script>(function(){
- const root=document.documentElement;
- root.classList.remove('ecw-reservation-admin-entry');
- if(window.self===window.top)return;
- root.classList.add('ecw-in-iframe');
- try{
-  const host=window.parent;
-  // The external viewer already supplies its own back button, including Whiteboard.
-  const external=host.document.getElementById('externalFrame');
-  if(external&&external.contentWindow===window)return;
-  const admin=host.document.getElementById('ecwReservationAdminFrame');
-  if(!admin||admin.contentWindow!==window)return;
-  if(typeof host.isWhiteboardUser==='function'&&host.isWhiteboardUser())return;
-  if(typeof host.isPublicWhiteboardMode==='function'&&host.isPublicWhiteboardMode())return;
-  root.classList.add('ecw-reservation-admin-entry');
- }catch(e){/* Standalone/foreign hosts do not need an additional back button. */}
-})();</script>
+<!-- Zurück-Knöpfe stellt immer die Vereinsverwaltung bzw. die Mitglieder-App bereit. -->
+<script>if(window.self!==window.top)document.documentElement.classList.add('ecw-in-iframe');</script>
 <style id="ecwReservationPhoneStyles">
 /* Smartphone: calendar must not collapse inside nested flex containers. */
 @media(max-width:768px){
@@ -260,11 +208,10 @@ html.ecw-reservation-admin-entry #exitToStartButton{display:block!important}
  #bookingModal>div,#bookingActionModal>div{max-height:calc(100vh - 16px);max-height:calc(100dvh - 16px);overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;box-sizing:border-box;margin:auto}
  #bookingModal input,#bookingModal select,#bookingModal textarea{font-size:16px!important;min-height:38px}
  #bookingModal button{min-height:38px}
- #exitToStartButton{position:static!important;display:block;margin:8px 8px max(8px,env(safe-area-inset-bottom));width:calc(100% - 16px);flex-shrink:0}
 }
 </style><style>
 #userLoginButton,#logoutBtn,[onclick^="openBookingModal("],button[onclick="openClubhouseModal()"],#navAdmin,#navMembers{display:none!important}
-</style><script src="ecw-site-base.js?v=3.1.321.311226"></script>
+</style><script src="ecw-site-base.js?v=3.1.323.311226"></script>
 <link rel="stylesheet" href="css/reservierung-layout.css?v=3.1.24.171126">
 </head>
 <body class="reservation-shared-session bg-gray-900 font-sans text-xs text-gray-100 h-screen flex flex-col overflow-hidden">
@@ -2350,55 +2297,9 @@ html.ecw-reservation-admin-entry #exitToStartButton{display:block!important}
             await window.ecwRasterBuchung?.submit(event);
         }
 
-        function exitToStartPage() {
-            const home = 'https://ecwegscheid.github.io/Vereinsverwaltung-Aktuell/index.html#startseite';
-            if (window.self !== window.top) {
-                try {
-                    const host = window.parent;
-                    const external = host.document.getElementById('externalFrame');
-                    const admin = host.document.getElementById('ecwReservationAdminFrame');
-                    if (external && external.contentWindow === window && typeof host.closeExternalPage === 'function') {
-                        host.closeExternalPage();
-                        return;
-                    }
-                    if (admin && admin.contentWindow === window && typeof host.renderAdminMenuLanding === 'function') {
-                        host.renderAdminMenuLanding();
-                        return;
-                    }
-                } catch (e) {
-                    // The host's existing return button remains usable across origins.
-                }
-                const msg = document.getElementById('exitMessage');
-                if (msg) msg.style.display = 'flex';
-                return;
-            }
-            // Use a defined destination; no logout, window closing or browser-history guess.
-            window.location.assign(home);
-        }
-
-        function closeExitMessage() {
-            const msg = document.getElementById('exitMessage');
-            if (msg) msg.style.display = 'none';
-        }
-
 </script>
 
-    <div id="exitMessage" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.78);z-index:100000;align-items:center;justify-content:center;padding:24px;">
-        <div style="max-width:520px;width:100%;background:#18181b;color:#fff;border:2px solid #b91c1c;border-radius:16px;padding:24px;text-align:center;box-shadow:0 10px 40px rgba(0,0,0,.7);">
-            <div style="font-size:42px;margin-bottom:10px;">⚠️</div>
-            <div style="font-size:22px;font-weight:800;margin-bottom:10px;">Zurück zum Startmenü</div>
-            <div style="font-size:16px;line-height:1.5;margin-bottom:20px;">
-                Bitte den Zurück-Button der übergeordneten Vereinsverwaltung verwenden. Die Reservierung ist hier in einem getrennten Fensterbereich eingebettet.
-            </div>
-            <button type="button" onclick="closeExitMessage()" style="padding:12px 20px;border-radius:10px;border:0;background:#b91c1c;color:white;font-weight:800;font-size:16px;">
-                Zurück zum Programm
-            </button>
-        </div>
-    </div>
 
-    <button id="exitToStartButton" type="button" onclick="exitToStartPage()" aria-label="Zurück zum Startmenü">
-        Zurück zum Startmenü
-    </button>
 <script>
 /* The local and GitHub-hosted reservation modules share the parent origin. */
 (function(){
