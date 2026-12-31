@@ -188,17 +188,32 @@ def schalten(eintrag, an):
 
 # ---------- Fenster-/Türsensoren (Shelly BLU über einen Plug als Bluetooth-Gateway) ----------
 def bthome_komponenten(ip):
-    """Alle angelernten BLU-Geräte und -Sensoren eines Gateways (Shelly.GetComponents, seitenweise)."""
-    alle, offset = [], 0
-    for _ in range(10):
+    """Alle angelernten BLU-Geräte und -Sensoren eines Gateways.
+    V3.1.320: Mit „status“ liefert der Plug weniger Einträge je Seite und blättert nicht zuverlässig weiter
+    (Kühlschrank 1: 18 statt 15, drei Fenster fehlten). Darum zuerst nur die Einstellungen seitenweise lesen
+    (doppelte Einträge werden übersprungen) und den Zustand danach je Eintrag einzeln abfragen."""
+    alle, gesehen, offset, total = [], set(), 0, None
+    for _ in range(20):
         antwort = rpc(ip, 'Shelly.GetComponents', {'offset': offset, 'dynamic_only': 'true',
-                                                    'include': json.dumps(['status', 'config'])},
-                     timeout=15, versuche=2)  # V3.1.319: Plugs mit Bluetooth antworten hier oft langsamer als 3 s
+                                                    'include': json.dumps(['config'])}, timeout=15, versuche=2)
         teil = antwort.get('components') or []
-        alle += teil
+        total = int(antwort.get('total') or 0)
+        neu = [c for c in teil if c.get('key') and c['key'] not in gesehen]
+        for c in neu:
+            gesehen.add(c['key'])
+            alle.append(c)
         offset += len(teil)
-        if not teil or offset >= int(antwort.get('total') or 0):
+        if not neu or len(gesehen) >= total:
             break
+    for c in alle:
+        art, _, nr = str(c.get('key') or '').partition(':')
+        methode = {'bthomedevice': 'BTHomeDevice.GetStatus', 'bthomesensor': 'BTHomeSensor.GetStatus'}.get(art)
+        if not methode or not nr.isdigit():
+            continue
+        try:
+            c['status'] = rpc(ip, methode, {'id': int(nr)}, timeout=5, versuche=2)
+        except ConnectionError:
+            c['status'] = {}
     return alle
 
 
@@ -224,13 +239,27 @@ def fenster_anlernen(mac, name, gateway):
     ip = treffer[0]['ip']
     vorhanden = [c for c in bthome_komponenten(ip) if str((c.get('config') or {}).get('addr') or '').lower() == mac]
     if not any(str(c.get('key')).startswith('bthomedevice:') for c in vorhanden):
-        print('Gerät:', rpc_post(ip, 'BTHome.AddDevice', {'config': {'addr': mac, 'name': name}}))
+        try:
+            print('Gerät:', rpc_post(ip, 'BTHome.AddDevice', {'config': {'addr': mac, 'name': name}}, timeout=60))
+        except OSError:
+            # V3.1.320: Der Plug trägt das Gerät oft ein, antwortet aber erst nach über 30 s – nachsehen statt abbrechen
+            print('Plug antwortet langsam – prüfe, ob das Gerät eingetragen wurde …')
+            time.sleep(5)
+            vorhanden = [c for c in bthome_komponenten(ip) if str((c.get('config') or {}).get('addr') or '').lower() == mac]
+            if not any(str(c.get('key')).startswith('bthomedevice:') for c in vorhanden):
+                raise SystemExit('Gerät wurde nicht eingetragen. Befehl bitte noch einmal ausführen.')
+            print('Gerät ist eingetragen')
     else:
         print('Gerät ist auf diesem Plug schon eingetragen')
     da = {(c.get('config') or {}).get('obj_id') for c in vorhanden if str(c.get('key')).startswith('bthomesensor:')}
     for obj, zusatz in ((BTHOME_FENSTER, ''), (BTHOME_DREHUNG, ' Winkel'), (BTHOME_BATTERIE, ' Batterie')):
         if obj not in da:
-            print('Sensor', obj, ':', rpc_post(ip, 'BTHome.AddSensor', {'config': {'addr': mac, 'obj_id': obj, 'idx': 0, 'name': name + zusatz}}))
+            try:
+                print('Sensor', obj, ':', rpc_post(ip, 'BTHome.AddSensor', {'config': {'addr': mac, 'obj_id': obj, 'idx': 0, 'name': name + zusatz}}, timeout=60))
+            except RuntimeError as exc:
+                if 'already exists' not in str(exc):
+                    raise
+                print('Sensor', obj, ': schon vorhanden')
     print('Fertig. Magnet einmal wegnehmen und wieder anlegen, dann  python3 ecw_shelly.py --fenster')
 
 
