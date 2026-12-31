@@ -192,7 +192,8 @@ def bthome_komponenten(ip):
     alle, offset = [], 0
     for _ in range(10):
         antwort = rpc(ip, 'Shelly.GetComponents', {'offset': offset, 'dynamic_only': 'true',
-                                                    'include': json.dumps(['status', 'config'])}, versuche=1)
+                                                    'include': json.dumps(['status', 'config'])},
+                     timeout=15, versuche=2)  # V3.1.319: Plugs mit Bluetooth antworten hier oft langsamer als 3 s
         teil = antwort.get('components') or []
         alle += teil
         offset += len(teil)
@@ -203,7 +204,7 @@ def bthome_komponenten(ip):
 
 def rpc_post(ip, methode, params, timeout=30):
     """RPC als POST (für Aufrufe mit verschachtelten Einstellungen wie BTHome.AddDevice)."""
-    req = urllib.request.Request(f'http://{ip}/rpc', data=json.dumps({'id': 1, 'method': methode, 'params': params}).encode(),
+    req = urllib.request.Request(f'http://{ip}/rpc', data=json.dumps({'id': 1, 'method': methode, 'params': params}, ensure_ascii=False).encode('utf-8'),  # V3.1.319: Umlaute nicht als \u00fc speichern
                                  headers={'Content-Type': 'application/json'})
     with urllib.request.urlopen(req, timeout=timeout) as antwort:
         r = json.load(antwort)
