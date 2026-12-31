@@ -2332,10 +2332,10 @@ span.tp-result-open{cursor:default}
 #admin.ecw-wide .ecw-embed,#admin.ecw-wide .tv-admin-embed{height:calc(100vh - 70px)}
 #admin.ecw-wide>#ecwWideOff{display:block;position:fixed;top:6px;left:50%;transform:translateX(-50%);z-index:60;padding:6px 14px;font-size:14px;opacity:.85}
 #admin.ecw-wide>#ecwWideOff:hover{opacity:1}
-/* Homepage-Baukasten: immer Vollbild, Zurück-Knopf in eigener Zeile rechts unten (verdeckt die Vorschau nicht) */
-.hp-zurueck{display:flex;justify-content:flex-end;padding-top:10px}
+/* Homepage-Baukasten: immer Vollbild, Zurück-Knopf in eigener Zeile rechts unten an der gleichen Stelle wie überall (verdeckt die Vorschau nicht) */
 #admin.hp-voll:has(.hp-zurueck)>#ecwWideOff{display:none}
-#admin.ecw-wide.hp-voll .tv-admin-embed{height:calc(100vh - 114px);min-height:360px}
+#admin.ecw-wide.hp-voll .tv-admin-embed{height:calc(100vh - 152px);min-height:360px}
+@media(max-width:760px){#admin.ecw-wide.hp-voll .tv-admin-embed{height:calc(100vh - 86px)}}
 
 /* V3.1.139: Eigene Turniere – Live-Startlisten im rechten Sechstel, Sechsecke versetzt */
 #tContent .own-live-hex-row.own-live-hex-col{flex:none;height:100%;padding:0;flex-direction:column;align-items:stretch;justify-content:flex-start;gap:10px}
@@ -2394,6 +2394,7 @@ button.ecw-zb,.ecw-zb{display:block!important;width:260px!important;max-width:10
 button.ecw-zb:hover{border-color:#fff!important;background:linear-gradient(#34353b,#1b1b1e)!important}
 button.ecw-zb.verwaltung{border-color:#ef4949!important;background:linear-gradient(#a50e17,#5e0a12)!important}
 /* alte Einzel-Knöpfe der Ansichten ausblenden – die gemeinsame Leiste übernimmt */
+body.ecw-zl #turnierverwaltung.tv-fullscreen #tvPreviewBack,
 body.ecw-zl :is(#shSubReturn,#shGear,#ecwExternalHomeBar,#externalPage .menu-return,#mvPreviewBack,#tvPreviewBack,#ecwDocsBackButton){display:none!important}
 body.ecw-zl .view .bottom button:is([onclick^="returnToPowerPoint"],[onclick="openTeams()"]){display:none!important}
 /* übrige Bedienknöpfe einer Ansicht (z. B. Voriger Monat) links neben die Zurück-Leiste */
@@ -2407,9 +2408,10 @@ body.ecw-zl-aktiv .view.active>.bottom{right:300px!important}
 @media(max-width:760px){.ecw-zb-stapel{right:10px!important;bottom:10px!important;width:min(260px,calc(100vw - 20px))}}
 button.ecw-zb[hidden],.ecw-zb-stapel button.ecw-zb[hidden]{display:none!important}
 
-/* V3.1.256: unter den eigenen Zurück-Knöpfen der Mitgliederverwaltung */
-body.ecw-zl-unten #ecwZurueck{bottom:12px}
-@media(max-width:760px){body.ecw-zl-unten #ecwZurueck{bottom:4px}}
+/* V3.1.322: „Zurück zur Verwaltung“ über den eigenen Zurück-Knöpfen der Mitgliederverwaltung (ein oder zwei Knöpfe) */
+body.ecw-zl-ueber1 #ecwZurueck{bottom:124px}
+body.ecw-zl-ueber2 #ecwZurueck{bottom:178px}
+@media(max-width:760px){body.ecw-zl-ueber1 #ecwZurueck{bottom:64px}body.ecw-zl-ueber2 #ecwZurueck{bottom:118px}}
 /* V3.1.256: Spielerfotos in der Mannschaftsanzeige */
 .team-players-fotos{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:14px}
 .team-player-karte{display:flex;flex-direction:column;align-items:center;text-align:center;gap:6px;font-size:clamp(15px,1.4vw,20px);line-height:1.25}

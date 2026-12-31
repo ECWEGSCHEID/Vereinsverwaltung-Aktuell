@@ -15,7 +15,7 @@
      Ebenen und Punkte laut Dokument „Schussbewertung – Punktevergabe“ (Maß, Wabbeln, Ansteller, Schuss).
      Mehrere Spiele (1–8) derselben Mannschaften, Kehrenergebnis 0–4 je Mannschaft, Gegner bewerten Ja/Nein.
      Speicherung: Firebase schussbewertung/spiel-JJJJMMTT-hhmmss-xxxx + Zwischenspeicher im Browser. -->
-<script src="ecw-site-base.js?v=3.1.321.311226"></script>
+<script src="ecw-site-base.js?v=3.1.322.311226"></script>
 <script src="https://www.gstatic.com/firebasejs/12.1.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/12.1.0/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/12.1.0/firebase-firestore-compat.js"></script>
@@ -38,7 +38,7 @@ header h1{font-size:19px;margin:0;line-height:1.15;flex:1}
 header h1 small{display:block;font-size:12px;color:#aaa;font-weight:400}
 header button{min-height:44px;padding:0 12px;font-size:15px}
 #cloud{font-size:12px;color:#ddd;text-align:right;max-width:9.5em;line-height:1.2}#cloud.warn{color:var(--mid)}#cloud.err{color:var(--bad)}
-main{max-width:980px;margin:0 auto;padding:12px 12px calc(92px + env(safe-area-inset-bottom))}
+main{max-width:980px;margin:0 auto;padding:12px 12px calc(150px + env(safe-area-inset-bottom))}
 .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px;box-shadow:0 8px 26px #0007}
 h2{font-size:22px;margin:0 0 10px}h3{font-size:18px;margin:0 0 8px}
 .row{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end}.row>*{flex:1 1 130px}
@@ -99,17 +99,17 @@ th:first-child,td:first-child{text-align:left}
 td small{display:block;color:var(--mut);font-size:12px}
 .scroll{overflow-x:auto}
 .tabs{display:flex;gap:6px;overflow-x:auto;margin-bottom:10px}.tabs button{flex:none;min-height:46px;font-size:15px}.tabs button.on{background:#b40000;border-color:#ff5555}
-nav.bottom{position:fixed;left:0;right:0;bottom:0;z-index:6;background:#090909f2;border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(3,1fr);padding:6px 8px calc(6px + env(safe-area-inset-bottom));gap:6px}
+nav.bottom{position:fixed;left:0;right:0;bottom:0;z-index:6;background:#090909f2;border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(3,1fr);padding:6px 12px calc(8px + env(safe-area-inset-bottom));gap:6px}
 nav.bottom button{min-height:54px;font-size:15px;background:transparent;border-color:transparent}
 nav.bottom button.on{background:#ffffff14;border-color:#ff5555}
-#toast{position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:30;width:min(92vw,520px);background:#222;border:1px solid #666;border-radius:12px;padding:10px 12px;display:flex;gap:12px;align-items:center;box-shadow:0 8px 30px #000a}
+nav.bottom #back{grid-column:1/-1;min-height:52px;background:linear-gradient(135deg,#475569,#1f2937);border-color:#ffffff6b;font-weight:800}
+#toast{position:fixed;left:50%;bottom:calc(142px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:30;width:min(92vw,520px);background:#222;border:1px solid #666;border-radius:12px;padding:10px 12px;display:flex;gap:12px;align-items:center;box-shadow:0 8px 30px #000a}
 #toast[hidden]{display:none}#toast span{flex:1}#toast button{min-height:42px;flex:none}
 @media print{body{background:#fff;color:#000}header,nav.bottom,#toast,.noprint{display:none!important}.card{background:#fff;border:1px solid #999;box-shadow:none;color:#000}th{background:#eee;color:#000}td small{color:#333}}
 </style>
 </head>
 <body>
 <header>
-  <button type="button" id="back" aria-label="Zurück">←</button>
   <h1>Schussbewertung<small id="sub">EC Wegscheid · V0.6 TEST</small></h1>
   <div id="cloud" role="status" aria-live="polite">Speicher wird geprüft …</div>
 </header>
@@ -178,6 +178,7 @@ nav.bottom button.on{background:#ffffff14;border-color:#ff5555}
   <button type="button" data-v="start">Spiele</button>
   <button type="button" data-v="play">Erfassen</button>
   <button type="button" data-v="stats">Auswertung</button>
+  <button type="button" id="back">Zurück zum Startmenü</button>
 </nav>
 
 <div class="sheet" id="sheet" hidden><div role="dialog" aria-modal="true" aria-labelledby="sheetT">
@@ -253,12 +254,14 @@ function show(v){
   if(v==='play'&&!S)v='start';
   if(v==='play'&&nurAnsicht){v='stats';sperrHinweis()}
   view=v;['start','play','stats'].forEach(x=>$('#v-'+x).hidden=x!==v);
-  $$('nav.bottom button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));
+  $$('nav.bottom [data-v]').forEach(b=>b.classList.toggle('on',b.dataset.v===v));
   $('nav.bottom [data-v="play"]').disabled=!S;
   if(v==='start')renderStart();if(v==='play')renderPlay();if(v==='stats')renderStats();
   window.scrollTo(0,0);
 }
-$$('nav.bottom button').forEach(b=>b.onclick=()=>show(b.dataset.v));
+$$('nav.bottom [data-v]').forEach(b=>b.onclick=()=>show(b.dataset.v));
+// In der Vereinsverwaltung geöffnet: dort steht die gemeinsame Zurück-Leiste.
+try{if(window.parent!==window&&window.parent.document.getElementById('externalFrame')?.contentWindow===window)$('#back').hidden=true}catch(e){}
 $('#back').onclick=()=>{try{if(window.parent!==window){window.parent.postMessage({type:'ecw-close-external'},location.origin);return}}catch(e){}
   try{if(document.referrer&&new URL(document.referrer).origin===location.origin){history.back();return}}catch(e){}location.href='mobile-zugang.html'};
 

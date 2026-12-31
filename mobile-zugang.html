@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="de">
-<head><script src="ecw-site-base.js?v=3.1.321.311226"></script>
+<head><script src="ecw-site-base.js?v=3.1.322.311226"></script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#650000">
@@ -63,9 +63,11 @@ textarea{min-height:130px;resize:vertical}
 .section-head h2{margin:0}
 .back{flex:0 0 auto!important}
 /* V3.1.208: Zurück-Knöpfe einheitlich unten (wie im Mitglieder-Smartphone), Abmelden bleibt oben.
-   Die Knöpfe werden per Skript ans Ende des Bereichs verschoben und bleiben unten am Bildschirm stehen. */
-.zurueck-leiste{position:sticky;bottom:calc(8px + env(safe-area-inset-bottom,0px));z-index:40;display:flex;flex-direction:column;gap:8px;margin-top:14px}
-.zurueck-leiste .back{flex:0 0 auto!important;width:100%;min-height:52px;box-shadow:0 4px 14px #000a}
+   Die Knöpfe werden per Skript ans Ende des Bereichs verschoben und stehen immer ganz unten am Bildschirm (V3.1.322).
+   Ohne backdrop-filter, sonst bezieht sich „fixed“ auf den Bereich statt auf den Bildschirm. */
+.panel.mit-zurueck{backdrop-filter:none;margin-bottom:calc(110px + env(safe-area-inset-bottom,0px))}
+.zurueck-leiste{position:fixed;left:0;right:0;bottom:0;z-index:40;display:flex;flex-direction:column;gap:8px;padding:8px 12px calc(8px + env(safe-area-inset-bottom,0px));background:#202023;border-top:1px solid #51434b}
+.section-head .zurueck-leiste .back,.zurueck-leiste .back{position:static;flex:0 0 auto!important;width:100%;min-height:52px!important}
 #cupsView:has(#cupsEditor.hidden) #cupsBackList{display:none!important}
 .login{max-width:520px;margin:9vh auto 0}
 .userline{font-size:.9rem;color:var(--muted);margin-bottom:12px}
@@ -3142,7 +3144,7 @@ document.addEventListener('DOMContentLoaded',()=>{
 });
 </script>
 <script src="ecw-smartphone-einstellungen.js?v=3.1.320"></script>
-<script src="ecw-mobile-navigation.js?v=3.1.223"></script>
+<script src="ecw-mobile-navigation.js?v=3.1.322"></script>
 <script>
 (function(){
  const toggle=document.getElementById('ecwMobileTempDetailsToggle');
@@ -3169,7 +3171,7 @@ document.addEventListener('DOMContentLoaded',()=>{
   if(!btns.length)return;
   const leiste=document.createElement('div');leiste.className='zurueck-leiste';
   btns.sort((a,b)=>(a.hasAttribute('data-home')?1:0)-(b.hasAttribute('data-home')?1:0)).forEach(b=>leiste.appendChild(b)); // oben „Eine Ebene zurück“, darunter „Zurück zum Startmenü“
-  p.appendChild(leiste);
+  p.appendChild(leiste);p.classList.add('mit-zurueck');
 });run();setTimeout(run,1500);setTimeout(run,4000);})();
 </script>
 </body>

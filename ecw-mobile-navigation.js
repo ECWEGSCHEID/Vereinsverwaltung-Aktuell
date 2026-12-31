@@ -2,12 +2,12 @@
 'use strict';
 const el=id=>document.getElementById(id),host=document.querySelector('main')||document.body;
 const tile=(id,icon,title,desc)=>`<button class="tile" id="${id}" type="button"><span class="ico">${icon}</span><span><h2>${title}</h2><p>${desc}</p></span></button>`;
-const more=document.createElement('section');more.id='moreView';more.className='panel hidden';more.innerHTML='<div class="section-head"><h2>Weitere Funktionen</h2><button type="button" class="secondary" data-home>← Übersicht</button></div><div class="grid" id="moreTiles"></div>';host.append(more);
+const more=document.createElement('section');more.id='moreView';more.className='panel hidden';more.innerHTML='<div class="section-head"><h2>Weitere Funktionen</h2><button type="button" class="secondary back" data-home>Zurück zum Startmenü</button></div><div class="grid" id="moreTiles"></div>';host.append(more);
 const grid=el('tileTv').parentElement;
 for(const id of ['tileNews','tileJm'])el('moreTiles').append(el(id));
 // V3.1.223: Kachel „Interne Cup“ entfernt – doppelt zu „Interne Cups“ im Startmenü
 grid.insertAdjacentHTML('beforeend',tile('tileBoardPoint','📝','Vorstandssitzung','Tagesordnungspunkt hinzufügen.')+tile('tileWorkPoint','🛠','Arbeitseinsatz','Arbeitspunkt hinzufügen.')+tile('tileMore','☰','Weitere Funktionen','Vereinsnachrichten und Ziel-Jahresmeisterschaft.'));
-const form=document.createElement('section');form.id='mobilePointView';form.className='panel hidden';form.innerHTML=`<div class="section-head"><h2 id="mobilePointHeading">Neuer Punkt</h2><button type="button" class="secondary" data-home>← Übersicht</button></div><p>Der Punkt wird direkt in Firebase gespeichert. Beim Öffnen der Versammlungen erscheint er automatisch in der aktuellen offenen Vorstandssitzung bzw. im aktiven offenen Arbeitseinsatz.</p><label>Titel</label><input id="mobilePointTitle" maxlength="160"><label>Beschreibung</label><textarea id="mobilePointDesc" maxlength="10000" rows="5"></textarea><button type="button" id="mobilePointSave">Punkt in Firebase speichern</button><div id="mobilePointStatus" class="status" role="status" aria-live="polite"></div>`;host.append(form);
+const form=document.createElement('section');form.id='mobilePointView';form.className='panel hidden';form.innerHTML=`<div class="section-head"><h2 id="mobilePointHeading">Neuer Punkt</h2><button type="button" class="secondary back" data-home>Zurück zum Startmenü</button></div><p>Der Punkt wird direkt in Firebase gespeichert. Beim Öffnen der Versammlungen erscheint er automatisch in der aktuellen offenen Vorstandssitzung bzw. im aktiven offenen Arbeitseinsatz.</p><label>Titel</label><input id="mobilePointTitle" maxlength="160"><label>Beschreibung</label><textarea id="mobilePointDesc" maxlength="10000" rows="5"></textarea><button type="button" id="mobilePointSave">Punkt in Firebase speichern</button><div id="mobilePointStatus" class="status" role="status" aria-live="polite"></div>`;host.append(form);
 let kind='board',busy=false,retry=null;
 const permitted=()=>can('vs')&&profile?.active!==false;
 const originalApply=applyTiles;applyTiles=function(){originalApply();for(const id of ['tileBoardPoint','tileWorkPoint']){el(id).disabled=!permitted();el(id).classList.toggle('locked',!permitted());}el('tileMore').disabled=!currentUser;};
@@ -31,7 +31,7 @@ async function submit(){
 document.addEventListener('DOMContentLoaded',()=>{
  el('tileBoardPoint').onclick=()=>openPoint('board');el('tileWorkPoint').onclick=()=>openPoint('work');el('tileMore').onclick=()=>{show('moreView');applyTiles();};el('mobilePointSave').onclick=submit;
  more.querySelector('[data-home]').onclick=()=>{show('homeView');applyTiles();};form.querySelector('[data-home]').onclick=()=>{show('homeView');applyTiles();};
- for(const id of ['newsView','jmView']){const back=el(id)?.querySelector('[data-home]');if(back){back.textContent='← Weitere Funktionen';back.onclick=()=>{show('moreView');applyTiles();};}}
+ for(const id of ['newsView','jmView']){const back=el(id)?.querySelector('[data-home]');if(back){const start=back.cloneNode(true);start.onclick=()=>{show('homeView');applyTiles();};back.after(start);back.removeAttribute('data-home');back.textContent='Eine Ebene zurück';back.onclick=()=>{show('moreView');applyTiles();};}}
  document.querySelectorAll('.qr-item').forEach(item=>{if(item.textContent.includes('Vereinsnachrichten')||item.textContent.includes('Ziel Jahresmeisterschaft'))item.append(document.createTextNode(' · unter Weitere Funktionen'));});
 });
 })();

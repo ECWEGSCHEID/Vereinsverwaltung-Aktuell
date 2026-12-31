@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="de">
-<head><script src="ecw-site-base.js?v=3.1.321.311226"></script>
+<head><script src="ecw-site-base.js?v=3.1.322.311226"></script>
 <script>if(window.self!==window.top)document.documentElement.classList.add("ecw-inside-frame");</script>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -489,7 +489,11 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 .mobile-mode input,.mobile-mode select{font-size:16px;} .mobile-mode #quickChannels{display:grid;grid-template-columns:1fr 1fr;gap:6px;} #quickChannels button{min-height:44px;} #quickChannels button.selected{background:#9d1720;color:white;outline:2px solid #9d1720;}
 #quickOptional{margin:9px 0;} #quickOptional summary{font-size:.92rem;} .mobile-mode #teamListDetails h3{display:none;}
 .mobile-mode #viewTurnierDetail:not(.hidden){display:flex;flex-direction:column;}
-.mobile-mode #viewTurnierDetail>.back-link{order:0;margin:0 0 6px;}
+.mobile-mode #viewTurnierDetail>.back-link{display:none!important;}
+.mobile-mode #mobilZurueck{position:fixed;left:0;right:0;bottom:0;z-index:40;display:flex;flex-direction:column;gap:8px;padding:8px 12px calc(8px + env(safe-area-inset-bottom,0px));background:#202023;border-top:1px solid #51434b;}
+#mobilZurueck button{width:100%;min-height:52px;margin:0;border:1px solid rgba(255,255,255,.42)!important;border-radius:10px;background:linear-gradient(135deg,#475569,#1f2937)!important;color:#fff!important;font:800 16px/1.2 "Segoe UI",Arial,sans-serif;}
+.mobile-mode main{padding-bottom:calc(150px + env(safe-area-inset-bottom,0px))!important;}
+.mobile-mode #message{bottom:calc(140px + env(safe-area-inset-bottom,0px));}
 .mobile-mode #viewTurnierDetail>.card:first-of-type{order:1;}
 .mobile-mode #teamListCard{order:2;padding:8px 10px;}
 .mobile-mode #registrationCard{order:3;}
@@ -1944,6 +1948,8 @@ setTimeout(() => {
         <p id="sStatus" role="status"></p></div>
     </section>
   </main>
+  <!-- V3.1.322: Verwaltung mobil – Zurück-Knöpfe unten wie in den übrigen Bereichen -->
+  <div id="mobilZurueck" class="mobile-only" role="navigation" aria-label="Zurück"><button type="button" id="mobilEbene" class="hidden">Eine Ebene zurück</button><button type="button" id="mobilStart">Zurück zum Startmenü</button></div>
 </div>
 
 <div id="mobileLinkDialog" class="link-dialog hidden" role="dialog" aria-modal="true" aria-labelledby="mobileLinkTitle"><div class="card"><div class="inline-actions"><h3 id="mobileLinkTitle">Smartphone-Zugang</h3><button class="secondary" id="mobileCloseBtn">Schließen</button></div><div id="mobileQr"></div><p class="meta" id="mobileLinkInfo"></p><label for="mobileUrl">Smartphone-Link</label><input id="mobileUrl" readonly><div class="inline-actions"><button class="secondary" id="mobileCopyBtn">Link kopieren</button><button class="secondary" id="mobileSaveQrBtn" disabled>QR-Code speichern</button></div></div></div>
@@ -5066,6 +5072,7 @@ const viewTurnierDetail = document.getElementById('viewTurnierDetail');
 const viewVereine = document.getElementById('viewVereine');
 const viewArchiv = document.getElementById('viewArchiv');
 function showView(viewId, navId) {
+  document.getElementById('mobilEbene').classList.toggle('hidden',viewId!=='viewTurnierDetail');
   document.body.classList.toggle('ecw-wide-view',['viewTurniereListe','viewTurnierDetail','viewArchiv','viewVereine','viewHistorie'].includes(viewId));
   if(mobileMode && !['viewTurniereListe','viewTurnierDetail','viewLiveStartliste'].includes(viewId)){viewId='viewTurniereListe';navId='navTurniere';}
   ['viewAnlegen','viewTurniereListe','viewLiveStartliste','viewArchiv','viewTurnierDetail','viewVereine','viewHistorie','viewDokumente','viewSenden','viewSmartphone'].forEach(id => document.getElementById(id).classList.toggle('hidden',id !== viewId));
@@ -5115,6 +5122,8 @@ document.getElementById('navHistorie').addEventListener('click',()=>navigate('#h
 document.getElementById('navDokumente').addEventListener('click',()=>navigate('#dokumente'));
 document.getElementById('navSenden').addEventListener('click',()=>navigate('#senden'));
 document.getElementById('navSmartphone').addEventListener('click',()=>navigate('#smartphone'));
+document.getElementById('mobilEbene').addEventListener('click',()=>navigate('#mobil'));
+document.getElementById('mobilStart').addEventListener('click',()=>{location.href='mobile-zugang.html';});
 document.getElementById('backToTurniere').addEventListener('click',()=>navigate(mobileMode?'#mobil':(document.body.classList.contains('ecw-archive-readonly')?'#archiv':'#verwalten')));
 document.getElementById('liveStartTurnierSelect').addEventListener('change',renderLiveStartliste);
 document.getElementById('archivSuche').addEventListener('input',renderArchiv);
