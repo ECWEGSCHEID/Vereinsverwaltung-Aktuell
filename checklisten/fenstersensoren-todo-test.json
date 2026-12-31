@@ -1,0 +1,26 @@
+{
+ "topics": [
+  {
+   "title": "Fenstersensoren: neue Dateien auf den ECWDRUCKSERVER kopieren (V3.1.321)",
+   "description": "Im aktuellen Programmordner am PC: scp ecw_shelly.py shelly-fensterzaehler.js administrator@ECWDRUCKSERVER.local:/home/administrator/",
+   "status": 0
+  },
+  {
+   "title": "Fenstersensoren: Zählskript neu auf die Plugs aufspielen (V3.1.321)",
+   "description": "Erst nach dem Kopieren der Dateien. Die Gateway-Plugs müssen Strom haben. ssh administrator@ECWDRUCKSERVER.local \"python3 ecw_shelly.py --fensterzaehler-installieren\" → für jeden Gateway-Plug muss „Zähl-Skript läuft“ erscheinen. Bisherige Zählerstände bleiben erhalten.",
+   "status": 0
+  }
+ ],
+ "tests": [
+  {
+   "title": "Fenstersensoren: jede Öffnung wird gezählt",
+   "description": "Jedes Fenster und jede Tür mit Shelly-Sensor einmal öffnen und schließen, etwa eine Minute warten → unter Aktivität Halle › Fenster und Türen steht bei jedem eine Öffnung mehr.",
+   "status": 0
+  },
+  {
+   "title": "Fenstersensoren: ein Gateway-Plug ohne Strom",
+   "description": "Nur wenn mehrere Plugs als Gateway dienen: einen davon kurz ausstecken und zwei Minuten warten → seine Fenster bleiben mit dem letzten Stand in der Anzeige. Plug danach wieder einstecken (Kühlschrank!).",
+   "status": 0
+  }
+ ]
+}
