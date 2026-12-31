@@ -6,8 +6,9 @@ WHITEBOARD (Samsung WM65B)
    einfügen und veröffentlichen.
 2. Am Whiteboard das Informationssystem einmal mit diesem Link öffnen:
      https://ecwegscheid.github.io/Vereinsverwaltung-Aktuell/?geraet=whiteboard
-   Danach meldet sich das Programm alle 2 Minuten. Ist das Whiteboard schon als
-   Whiteboard angemeldet, ist dieser Schritt nicht nötig.
+   Danach meldet sich das Programm alle 2 Minuten. Dieser Schritt ist immer nötig:
+   Seit V3.1.328 zählt nur das so festgelegte Gerät, nicht mehr jedes Gerät mit der
+   Anmeldung „Informationssystem“ (z. B. PC oder iPad).
    Rückgängig: ?geraet=kein-whiteboard
 3. Ein/Aus per Netzwerkprüfung: IP-Adresse in ecw_stocktv_status.py bei
    WHITEBOARD_IP eintragen und die Datei auf dem ECWDRUCKSERVER ersetzen
