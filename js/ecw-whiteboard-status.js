@@ -1,26 +1,25 @@
 // Lebenszeichen des Whiteboards (Samsung WM65B) für „Aktivität Halle“.
-// Nur das Whiteboard selbst meldet sich. Erkannt wird es an
-//  - der bestehenden Whiteboard-Anmeldung auf diesem Gerät oder
-//  - einmaligem Aufruf mit ?geraet=whiteboard (rückgängig: ?geraet=kein-whiteboard).
-// Andere Besucher der Seite schreiben nichts.
+// Seit V3.1.328 meldet sich nur das Gerät, das einmal mit ?geraet=whiteboard geöffnet wurde
+// (rückgängig: ?geraet=kein-whiteboard). Die Anmeldung als „Informationssystem“ reicht nicht mehr,
+// weil sie auch auf PC und iPad verwendet wird. Alle anderen Geräte schreiben nichts.
 // Geschrieben wird nur technik/whiteboardStatus, Regeln: firebase-regelblock-whiteboard-status.txt
 (function(){
   'use strict';
-  const FLAG='ecw_hallen_whiteboard', LOGIN_FLAG='ecw_whiteboard_trusted_device', INTERVAL=120000;
+  const FLAG='ecw_hallen_whiteboard', INTERVAL=120000;
   try{
     const u=new URL(location.href),g=u.searchParams.get('geraet');
     if(g==='whiteboard')localStorage.setItem(FLAG,'1');
     if(g==='kein-whiteboard'){localStorage.setItem(FLAG,'0');}
+    if(g==='whiteboard'||g==='kein-whiteboard'){
+      const text=g==='whiteboard'?'Dieses Gerät ist jetzt als Whiteboard in der Halle festgelegt.':'Dieses Gerät zählt nicht mehr als Whiteboard.';
+      window.addEventListener('load',()=>setTimeout(()=>{if(typeof showToast==='function')showToast(text,10000);},1500));
+    }
     if(g){u.searchParams.delete('geraet');history.replaceState(null,'',u.pathname+u.search+u.hash);}
   }catch(e){}
   const started=Date.now();
   let timer=null,lastError='';
   function isWhiteboardDevice(){
-    try{
-      const own=localStorage.getItem(FLAG);
-      if(own==='0')return false;
-      return own==='1'||localStorage.getItem(LOGIN_FLAG)==='1';
-    }catch(e){return false;}
+    try{return localStorage.getItem(FLAG)==='1';}catch(e){return false;}
   }
   function send(){
     if(!isWhiteboardDevice())return;
