@@ -164,7 +164,7 @@ data.settings=data.settings||{};data.settings.tpGoogleClientId='beispiel.apps.go
 def _(st):
     pg = verw(st, 'tp', js="[...document.querySelectorAll('button')].find(b=>b.textContent.trim()==='Nicht speichern')?.click();setTimeout(()=>{adminSection('tp');tpAdminSubSection('cal')},900)", warte=2500)
     pg.evaluate(GOOGLE); pg.wait_for_selector('#tpGoogleFehltFenster[open]'); pg.wait_for_timeout(500)
-    st.speichern('termin-google', st.foto(pg, 'termin-google', [('css:#tpGoogleFehltFenster input', -.6, .5), ('css:#tpGoogleFehltFenster h3:nth-of-type(2)', -.03, .5), ('Vergleichen', 1.15, .5), ('css:#tpGoogleFehltFenster .primary', 0, 0)]))
+    st.speichern('termin-google', st.foto(pg, 'termin-google', [('css:#tpGoogleFehltFenster input', -.6, .5), ('css:#tpGoogleFehltFenster h3:nth-of-type(2)', -.03, .5), ('css:#tpGoogleFehltFenster input[type=radio]', -.6, .5), ('css:#tpGoogleFehltFenster .primary', 0, 0)]))
     pg.evaluate("()=>{document.getElementById('tpGoogleFehltFenster').close();window.fetch=window.__fetchAlt;window.tpGoogleToken=window.__tokenAlt;data.settings.tpGoogleClientId='';tpGoogleHinweis()}")
 einfach('termin-liste', lambda s: verw(s, 'tp', js="[...document.querySelectorAll('button')].find(b=>b.textContent.trim()==='Nicht speichern')?.click();setTimeout(()=>{adminSection('tp');tpAdminSubSection('events')},900)", warte=2500), [('css:#tpSub-events select', 1.12, .5), ('Bearbeiten', -.15, .5), ('Löschen', 1.05, .5)])
 einfach('ergebnis-eingeben', lambda s: verw(s, 'ea'), [('– frei eingeben –', 0, .5), ('css:#adminMain input[type=date]', 0, .5), ('Interner Wettbewerb…', 0, .5), ('Ergebnisliste wählen…', 0, 0), ('📷 Fotos hinzufügen', 0, 0), ('📱 Aus WhatsApp (1)', 1, 0)])
