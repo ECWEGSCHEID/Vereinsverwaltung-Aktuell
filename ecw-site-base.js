@@ -5,7 +5,7 @@ window.ecwLocalUrl=function(value){try{const u=new URL(value,location.href);if(u
 })();
 
 /* Gemeinsamer Versionsstand der aktiven Vereinsverwaltung. version.json führt denselben Stand für den Update-Check. */
-window.ECW_APP_VERSION = '3.1.324.311226';
+window.ECW_APP_VERSION = '3.1.325.311226';
 (function () {
   const page = location.pathname.split('/').pop();
   if (/^START_VEREINSVERWALTUNG_|^ecw-versammlungen-v295[56]\.html$/.test(page)) return;
@@ -109,7 +109,12 @@ window.ecwTileLabel = function (title, menu) {
    Nicht automatisch neu laden – sonst gingen ungespeicherte Eingaben verloren. */
 (function () {
   if (!/\/(index\.html)?$/.test(location.pathname) || !/^https?:$/.test(location.protocol) ||
-      window.top !== window) return;
+      (window.top !== window && !inStartseitenApp())) return;
+  // V3.1.325: Die App „Startseite“ (startseite.html, z. B. auf dem iPad) zeigt diese Seite in einem Rahmen.
+  // Dort gibt es keinen Neuladen-Knopf des Browsers, deshalb muss der Hinweis auch hier erscheinen.
+  function inStartseitenApp() {
+    try { return window.parent === window.top && /\/startseite\.html$/.test(window.top.location.pathname); } catch { return false; }
+  }
   let shown = false;
   async function checkDesktopRelease() {
     if (shown) return;
@@ -127,15 +132,21 @@ window.ecwTileLabel = function (title, menu) {
         'background:#1f6f3f;color:#fff;padding:12px 16px;border-radius:10px;box-shadow:0 4px 18px rgba(0,0,0,.4);' +
         'font:15px system-ui,sans-serif;display:flex;gap:12px;align-items:center;max-width:92vw';
       const text = document.createElement('span');
-      text.textContent = 'Neue Version ' + latest + ' verfügbar. Bitte vorher speichern, dann aktualisieren.';
+      text.textContent = 'Neue Version ' + latest + ' verfügbar.' + (window.top === window ? ' Bitte vorher speichern, dann aktualisieren.' : '');
       const button = document.createElement('button');
       button.type = 'button';
       button.textContent = 'Jetzt aktualisieren';
       button.style.cssText = 'background:#fff;color:#1f6f3f;border:0;border-radius:6px;padding:7px 12px;font-weight:700;cursor:pointer';
-      button.addEventListener('click', () => {
+      button.addEventListener('click', async () => {
+        button.disabled = true; button.textContent = 'Wird geladen …';
         // V3.1.243: wie ein Neustart laden – ohne #startseite o. Ä., sonst läuft der langsame Direktaufruf-Start
         const target = new URL(location.pathname + location.search, location.href);
         target.searchParams.set('v', latest);
+        // Eine noch im Browser gemerkte alte Fassung vorher durch die neue ersetzen (höchstens 8 Sekunden warten)
+        await Promise.race([
+          fetch(target.href, {cache: 'reload'}).then(r => r.text()).catch(() => {}),
+          new Promise(done => setTimeout(done, 8000))
+        ]);
         window.ecwSeiteWechsel?.();location.replace(target.href);
       });
       bar.append(text, button);
