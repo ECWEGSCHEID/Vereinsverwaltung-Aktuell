@@ -1021,7 +1021,7 @@ tvById("tdPrintBtn").addEventListener("click", () => {
     + 'th,td{text-align:left;padding:6px 8px;border-bottom:1px solid #999}th{border-bottom:2px solid #000}'
     + 'tr{page-break-inside:avoid}.fuss{margin-top:16px;font-size:11px;color:#444}</style></head><body>'
     + '<h1>' + escapeHtml(daten.title) + '</h1>'
-    + (window.ecwFolgeUns ? window.ecwFolgeUns.html(18, "float:right;margin:0 0 3mm 5mm;", ["Facebook", "Instagram", "Homepage"]) : "")
+    + (window.ecwFolgeUns ? window.ecwFolgeUns.html(18, "float:right;margin:0 0 3mm 5mm;") : "")
     + daten.info.map((l) => "<p>" + escapeHtml(l) + "</p>").join("")
     + '<div style="clear:both"></div><table><thead><tr><th>#</th><th>Verein</th><th>Anmeldedatum</th><th>Angemeldet per</th></tr></thead><tbody>' + zeilen + '</tbody></table>'
     + '<div class="fuss">Gedruckt am ' + escapeHtml(daten.heute) + '</div></body></html>';
