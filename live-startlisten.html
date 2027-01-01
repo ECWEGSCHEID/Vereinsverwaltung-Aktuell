@@ -1,7 +1,8 @@
 <!doctype html>
 <html lang="de">
-<head><script src="ecw-site-base.js?v=3.1.333.010127"></script>
+<head><script src="ecw-site-base.js?v=3.1.334.010127"></script>
 <meta charset="utf-8">
+<script src="js/ecw-folge-uns.js?v=3.1.333"></script>
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
 <meta name="theme-color" content="#0d0f13">
 <title>EC Wegscheid – Live Startliste</title>
@@ -10,7 +11,8 @@
 html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#0d0f13;font-family:Arial,sans-serif}
 #stage{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;overflow:hidden;padding:8px}
 #paperWrap{position:relative;display:flex;align-items:center;justify-content:center;width:100%;height:100%;overflow:hidden}
-.paper{flex:none;width:210mm;height:297mm;min-height:297mm;background:#fff;color:#111;box-shadow:0 7px 28px rgba(0,0,0,.48);padding:2mm 25mm 18mm;font-family:Calibri,Arial,sans-serif;transform-origin:center center;overflow:hidden}
+.folge-links{display:none}
+.paper{position:relative;flex:none;width:210mm;height:297mm;min-height:297mm;background:#fff;color:#111;box-shadow:0 7px 28px rgba(0,0,0,.48);padding:2mm 25mm 18mm;font-family:Calibri,Arial,sans-serif;transform-origin:center center;overflow:hidden}
 .start-header{text-align:center;height:53.54mm;display:flex;align-items:center;justify-content:center}
 .start-header img{width:87.84mm;height:53.54mm;object-fit:contain;display:block}
 .start-title{font-size:25pt;font-weight:700;font-style:italic;text-decoration:underline;text-align:center;margin:1mm -12mm 11mm;line-height:1.08}
@@ -53,6 +55,9 @@ html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#0d0f13;fon
  .paper .start-date,.paper.rows-15-20 .start-date,.paper.rows-21plus .start-date{font-size:16px;margin:0 0 14px}
  .paper .start-entries td,.paper.rows-15-20 .start-entries td,.paper.rows-21plus .start-entries td{font-size:16px;line-height:1.25;padding:8px 0;border-bottom:1px solid #e3e3e3}
  .start-entries td:first-child{width:32px}
+ .paper .ecw-folge-uns{display:none!important}
+ .folge-links{display:flex;gap:10px;margin:22px 0 0}
+ .folge-links a{flex:1;padding:13px 6px;border-radius:10px;background:#8f101b;color:#fff;font-size:16px;font-weight:700;text-align:center;text-decoration:none}
  .start-entries td:nth-child(2){padding-right:10px;overflow-wrap:break-word;hyphens:auto}
  .paper .start-entries td:last-child{width:88px;font-size:13px!important;color:#555;white-space:normal}
  .paper .start-registration,.paper .start-closing,.paper.rows-15-20 .start-registration,.paper.rows-21plus .start-registration,.paper.rows-15-20 .start-closing,.paper.rows-21plus .start-closing{font-size:16px;margin:16px 0 0}
@@ -107,7 +112,7 @@ function render(){
  const r=rows(x),tpl=x.vorlage||{};
  const title='Startliste '+(x.name||'Turnier')+(/EC[ -]?Wegscheid/i.test(x.name||'')?'':' EC Wegscheid');
  const rowClass=r.length>=21?'rows-21plus':(r.length>=15?'rows-15-20':'');
- wrap.innerHTML=`<article class="paper ${rowClass}">
+ wrap.innerHTML=`<article class="paper ${rowClass}">${window.ecwFolgeUns?.html(24,'position:absolute;top:5mm;right:4mm;gap:5mm;')||''}
    <div class="start-header"><img alt="EC Wegscheid Logo" src="${safeLogo(tpl.logo)}"></div>
    <h2 class="start-title">${esc(title)} <span class="live">LIVE</span></h2>
    <p class="start-date">am ${esc(longDate(x.datum))} ${esc(reportTime(x))}</p>
@@ -118,6 +123,7 @@ function render(){
    }).join('')}</tbody></table>
    <p class="start-registration">${tpl.einschreibung==='auto'||!tpl.einschreibung?'Meldung '+(x.meldeUhrzeit?('ab '+esc(x.meldeUhrzeit)+' Uhr'):'½ Stunde vor Turnierbeginn'):'Meldung '+esc(tpl.einschreibung)}</p>
    <p class="start-closing">${esc(tpl.startGruss||'Der EC-Wegscheid wünscht viel Erfolg beim Turnier!')}</p>
+   <div class="folge-links">${(window.ecwFolgeUns?.kanaele||[]).map(k=>`<a href="${esc(k.url)}" target="_blank" rel="noopener">${esc(k.name)}</a>`).join('')}</div>
  </article>`;
  fitPaper();
 }
