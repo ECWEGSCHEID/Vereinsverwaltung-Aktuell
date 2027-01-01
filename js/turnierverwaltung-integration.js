@@ -949,8 +949,11 @@ function pdfBytesStartliste(daten) {
   };
   cur += text("F2", 16, M, y, daten.title);
   y -= 24;
+  const codes = window.ecwFolgeUns ? window.ecwFolgeUns.pdf(W - M, y + 10, 54) : "";
+  const unterCodes = codes ? y - 62 : y;
+  cur += codes;
   daten.info.forEach((l) => { cur += text("F1", 10, M, y, l); y -= 14; });
-  y -= 10;
+  y = Math.min(y, unterCodes) - 10;
   cur += kopf();
   const rows = daten.rows.length ? daten.rows : [["", "Noch keine Meldungen für dieses Turnier.", "", ""]];
   rows.forEach((r) => {
@@ -1018,8 +1021,9 @@ tvById("tdPrintBtn").addEventListener("click", () => {
     + 'th,td{text-align:left;padding:6px 8px;border-bottom:1px solid #999}th{border-bottom:2px solid #000}'
     + 'tr{page-break-inside:avoid}.fuss{margin-top:16px;font-size:11px;color:#444}</style></head><body>'
     + '<h1>' + escapeHtml(daten.title) + '</h1>'
+    + (window.ecwFolgeUns ? window.ecwFolgeUns.html(18, "float:right;margin:0 0 3mm 5mm;") : "")
     + daten.info.map((l) => "<p>" + escapeHtml(l) + "</p>").join("")
-    + '<table><thead><tr><th>#</th><th>Verein</th><th>Anmeldedatum</th><th>Angemeldet per</th></tr></thead><tbody>' + zeilen + '</tbody></table>'
+    + '<div style="clear:both"></div><table><thead><tr><th>#</th><th>Verein</th><th>Anmeldedatum</th><th>Angemeldet per</th></tr></thead><tbody>' + zeilen + '</tbody></table>'
     + '<div class="fuss">Gedruckt am ' + escapeHtml(daten.heute) + '</div></body></html>';
   const f = document.createElement("iframe");
   f.style.cssText = "position:fixed;right:0;bottom:0;width:0;height:0;border:0";
