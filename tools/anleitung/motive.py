@@ -72,7 +72,7 @@ einfach('montagssolo', lambda s: extern(s, 'montags-solo.html', 4000, 'Montags S
 einfach('doppelko', lambda s: info(s, 'Neue Spielarten', 'Doppel KO', warte=5000), [('css:select', 0, .5), ('Turnier öffnen', 0, 0), ('+ Neues Turnier', 0, 0), ('Jetzt speichern', 0, 0), ('Abschließen / Archiv', 0, 0), ('Aktuelle Spielerliste', 0, .5)])
 einfach('wechsel', lambda s: info(s, 'Neue Spielarten', 'Wechsel', warte=4500), [('DUO WECHSELSYSTEM', -.1, 0), ('TRIO WECHSELSYSTEM', -.1, 0), ('ca. 2 Std. 18 Min.', -.1, .5), ('⛶ Vollbild', 0, 0), ('Eine Ebene zurück', 1, 0)])
 einfach('eigene', lambda s: info(s, 'Eigene Turniere', warte=3000), [('css:#tContent img', .08, .06), ('css:.own-live-turnier-btn', .2, .15), ('css:.own-live-status', -.05, .5), Z])
-einfach('startliste', lambda s: info(s, js="openWhiteboardLiveStartlist('l0')", warte=4500), [('LIVE', 1.6, .5), ('SV Beispieldorf', -.15, .5), ('Freier Startplatz', -.3, .5), Z])
+einfach('startliste', lambda s: info(s, js="openWhiteboardLiveStartlist('l0')", warte=4500), [('LIVE', 1.6, .5), ('SV Beispieldorf', -.15, .5), ('Freier Startplatz', -.3, .5), Z, ('css:.ecw-folge-uns', -.1, .4)])
 einfach('fotos', lambda s: info(s, 'Fotos Verein', js="pCollection='photos'", warte=4000), [('css:#photoContent img', .05, .05), Z])
 einfach('mitgliederliste', lambda s: info(s, 'Mitgliederliste', warte=6000), [('Übersicht', 0, 0), ('Mitglieder', 0, 0), ('Mitglieder mit Spielerpässen', 0, 0), ('Geburtstagskalender', 0, 0), ('Bevorstehende Geburtstage', -.03, .5), ('Runde Geburtstage dieses Jahr', -.03, .5)])
 einfach('dokumente', lambda s: info(s, js="ecwDocsOpen('formulare')", warte=3000), [('← Alle Bereiche', 0, 0), ('Vorschau', 0, 0), ('Drucken', 0, 0), ('Über Hallendrucker drucken', 0, 0), Z])

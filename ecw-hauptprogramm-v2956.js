@@ -4633,7 +4633,7 @@ function wbRefreshLiveStartlistButtons(){
  requestAnimationFrame(wbFitLivePanel);
 }
 function openWhiteboardLiveStartlist(id){
- const u=SH_B+'live-startlisten.html?v=2.5.2&turnier='+encodeURIComponent(id);
+ const u=SH_B+'live-startlisten.html?v='+APP_RELEASE+'&turnier='+encodeURIComponent(id);
  openExternalPage(u,'Live Startliste');
 }
 // V3.1.282: Handy (hochkant): erst die Startlisten als gut lesbare Liste, darunter alle Einladungen zu zweit nebeneinander, scrollbar.
