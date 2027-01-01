@@ -204,6 +204,7 @@ window.cupPrintSiegerliste=function(){
  .final-table td{font-family:Georgia,'Times New Roman',serif;font-size:14px;font-weight:700;font-style:italic;padding:${spacing}mm 2mm}
  .final-table .place{width:13mm;text-align:left}.final-table .name{text-align:center}.final-table .group{text-align:right;width:30mm;font:11px Arial,sans-serif}
  .thanks{position:absolute;bottom:15mm;left:5mm;right:5mm;text-align:center;font-size:11px;font-style:italic;font-weight:700}
+ .folge{position:absolute;left:0;right:0;bottom:0}.mitfolge{padding-bottom:36mm}.mitfolge .thanks{bottom:26mm}
  .provisional{text-align:center;margin-top:12mm;font-weight:700;color:#555}
  .page2{break-before:page;page-break-before:always}.group-title{text-align:center;font-size:18px;font-style:italic;text-decoration:underline;margin:0 0 6mm}
  .groupblock{break-inside:avoid;margin:0 0 9mm}.groupblock h3{text-align:center;font-size:16px;font-style:italic;text-decoration:underline;font-weight:400;margin:6mm 0 4mm}
@@ -211,9 +212,9 @@ window.cupPrintSiegerliste=function(){
  .group-table td:first-child{text-align:left;width:20mm;font:11px Arial,sans-serif}.group-table td:nth-child(2){width:104mm}.group-table td:nth-child(3){width:20mm}
  .group-table .qualified td{font-weight:800}.group-table td:last-child{text-decoration:underline}
  @media screen{body{max-width:210mm;margin:15px auto}.sheet{border:1px solid #ddd;padding:10mm 14mm}.page2{margin-top:25px}}
- </style></head><body><section class="sheet"><div class="head"><img class="logo" src="${esc(logo)}" alt="EC Wegscheid"><span class="date">Wegscheid, den ${date}</span><h1>${esc(heading)}</h1><h2>${esc(t.name||'Interner Cup')}</h2></div>
+ </style></head><body><section class="sheet mitfolge"><div class="head"><img class="logo" src="${esc(logo)}" alt="EC Wegscheid"><span class="date">Wegscheid, den ${date}</span><h1>${esc(heading)}</h1><h2>${esc(t.name||'Interner Cup')}</h2></div>
  <table class="final-table"><thead><tr><th>Platz</th><th>Mannschaft / Spieler</th>${done&&f?.mode==='B'?'<th>Punkte</th><th>Stock +/−</th><th>Diff.</th>':done?'':'<th>Gruppe</th>'}</tr></thead><tbody>${tableRows}</tbody></table>
- ${done?'<div class="thanks">Der EC Wegscheid bedankt sich für die Teilnahme sowie die faire Spielweise recht herzlich.</div>':'<p class="provisional">Vorläufig – '+advancePerGroup(t)+' Aufsteiger je Gruppe; Finale noch nicht abgeschlossen</p>'}</section>
+ ${done?'<div class="thanks">Der EC Wegscheid bedankt sich für die Teilnahme sowie die faire Spielweise recht herzlich.</div>':'<p class="provisional">Vorläufig – '+advancePerGroup(t)+' Aufsteiger je Gruppe; Finale noch nicht abgeschlossen</p>'}<div class="folge">${window.ecwFolgeUns?.html(18)||''}</div></section>
  ${two?'<section class="sheet page2"><h2 class="group-title">Zwischenergebnisse nach der Vorrunde</h2>'+groupTables+'</section>':'<section class="sheet"><h2 class="group-title">Zwischenergebnisse nach der Vorrunde</h2>'+groupTables+'</section>'}
  </body></html>`;
  const w=window.open('','_blank');if(!w)return alert('Bitte Pop-ups für die Druckvorschau erlauben.');w.document.open();w.document.write(html);w.document.close();w.focus();setTimeout(()=>w.print(),600);

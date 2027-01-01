@@ -87,6 +87,9 @@ function normalize(d,j){
  // V3.1.283: Bedienungsanleitung (einmalig anlegen, danach frei verschiebbar/löschbar)
  if(j.anleitungItemAdded!==true&&!d.utilityItems.some(x=>x.u==='#ecw-anleitung'))d.utilityItems.push({t:'Bedienungsanleitung',u:'#ecw-anleitung'});
  d.anleitungItemAdded=true;
+ // V3.1.333: Folge uns – QR-Codes zu Facebook und Instagram (einmalig anlegen, danach frei verschiebbar/löschbar)
+ if(j.folgeUnsItemAdded!==true&&!d.utilityItems.some(x=>x.u==='#ecw-folge-uns'))d.utilityItems.push({t:'Folge uns',u:'#ecw-folge-uns'});
+ d.folgeUnsItemAdded=true;
  if(j.dealerLinksAdded!==true)addDealers(d);
  d.dealerLinksAdded=true;
  d.utilityMenuInitialized=true;return d;
@@ -137,7 +140,7 @@ function renderPage(){
  visible.forEach((item,i)=>{
   const [row,column]=cellMode?shSubCellPos(item.cell%pageSize):shStaggeredPosition(i,visible.length,columns);
   const isFolder=!folder&&Array.isArray(item.sub);
-  const b=(isFolder||item.u==='#ecw-info-halle'||item.u==='#ecw-werbung'||item.u==='#ecw-begruessung'||item.u==='#ecw-ruhebildschirm'||item.u==='#ecw-anleitung')?shMakeBtn({t:item.t,u:''},-1):shMakeBtn(item,-1);
+  const b=(isFolder||item.u==='#ecw-info-halle'||item.u==='#ecw-werbung'||item.u==='#ecw-begruessung'||item.u==='#ecw-ruhebildschirm'||item.u==='#ecw-anleitung'||item.u==='#ecw-folge-uns')?shMakeBtn({t:item.t,u:''},-1):shMakeBtn(item,-1);
   if(activeMenu==='useful')b.textContent=stockTvLabel(window.ecwTileLabel?.(item.t,'useful')??item.t);
   if(activeMenu==='links'&&item.partner)markPartner(b);
   b.classList.add('utility-hex-tile');
@@ -147,6 +150,7 @@ function renderPage(){
   else if(item.u==='#ecw-begruessung'){b.classList.remove('nolink');b.href='#';b.onclick=e=>{e.preventDefault();e.stopImmediatePropagation();begruessung();};}
   else if(item.u==='#ecw-ruhebildschirm'){b.classList.remove('nolink');b.href='#';b.onclick=e=>{e.preventDefault();e.stopImmediatePropagation();ruhebildschirm();};}
   else if(item.u==='#ecw-anleitung'){b.classList.remove('nolink');b.href='#';b.onclick=e=>{e.preventDefault();e.stopImmediatePropagation();anleitung();};}
+  else if(item.u==='#ecw-folge-uns'){b.classList.remove('nolink');b.href='#';b.onclick=e=>{e.preventDefault();e.stopImmediatePropagation();folgeUns();};}
   else if(item.u==='#ecw-werbung'){b.classList.remove('nolink');b.href='#';b.onclick=e=>{e.preventDefault();e.stopImmediatePropagation();werbung();};}
   else b.addEventListener('click',()=>{if(!b.classList.contains('nolink')&&!b.classList.contains('app-disabled')){
     // V3.1.223: merken, woher die Seite geöffnet wurde → „Eine Ebene zurück“ führt wieder hierher
@@ -176,6 +180,10 @@ function ruhebildschirm(){let d=document.getElementById('ecwRuheDialog');if(!d){
  if(!d.open)d.showModal();}
 // V3.1.283: Bedienungsanleitung im Vollbild-Dialog
 function anleitung(){let d=document.getElementById('ecwAnleitungDialog');if(!d){d=document.createElement('dialog');d.id='ecwAnleitungDialog';d.setAttribute('aria-label','Bedienungsanleitung');d.style.cssText='width:100vw;height:100dvh;max-width:none;max-height:none;margin:0;padding:0;background:#151515;color:white;border:0';document.body.append(d);}d.innerHTML='<iframe title="Bedienungsanleitung" src="anleitung.html?eingebettet=1&amp;v='+encodeURIComponent(typeof APP_RELEASE!=='undefined'?APP_RELEASE:'')+'" style="width:100%;height:100%;border:0;display:block"></iframe><div class="ecw-zb-stapel"><button type="button" class="ecw-zb" onclick="this.closest(\'dialog\').close()">Eine Ebene zurück</button><button type="button" class="ecw-zb" onclick="this.closest(\'dialog\').close();ecwUtility.home()">Zurück zum Startmenü</button></div>';if(!d.open)d.showModal();}
+// V3.1.333: „Folge uns“ – Bild mit den QR-Codes im Vollbild. Am Handy zusätzlich Knöpfe, weil man den eigenen Bildschirm nicht scannen kann.
+function folgeUns(){let d=document.getElementById('ecwFolgeUnsDialog');if(!d){d=document.createElement('dialog');d.id='ecwFolgeUnsDialog';d.setAttribute('aria-label','Folge uns auf Facebook und Instagram');document.body.append(d);
+  const st=document.createElement('style');st.textContent='#ecwFolgeUnsDialog{width:100vw;height:100dvh;max-width:none;max-height:none;margin:0;padding:0;border:0;color:#fff;background:#151515 url(assets/hintergrund-carbon-rot.jpg) center/cover;overflow:auto}#ecwFolgeUnsDialog picture{display:block;width:100%;height:100%}#ecwFolgeUnsDialog img{display:block;width:100%;height:100%;object-fit:contain}#ecwFolgeUnsDialog .fu-knoepfe{display:none}@media(max-width:760px),(max-height:500px){#ecwFolgeUnsDialog picture,#ecwFolgeUnsDialog img{height:auto}#ecwFolgeUnsDialog .fu-knoepfe{display:flex;gap:10px;padding:12px 12px 150px}#ecwFolgeUnsDialog .fu-knoepfe a{flex:1;padding:15px 6px;border-radius:12px;border:1px solid #ffffff80;background:#141416;color:#fff;font-weight:700;font-size:18px;text-align:center;text-decoration:none}}';document.head.append(st);}
+ d.innerHTML='<picture><source media="(orientation:portrait)" srcset="assets/folge-uns-hoch.webp?v=1"><img src="assets/folge-uns-quer.webp?v=1" alt="Folge uns auf Facebook und Instagram: QR-Codes zum Scannen mit dem Handy"></picture><div class="fu-knoepfe">'+(window.ecwFolgeUns?.kanaele||[]).map(k=>'<a href="'+esc(k.url)+'" target="_blank" rel="noopener">'+esc(k.name)+' öffnen</a>').join('')+'</div><div class="ecw-zb-stapel"><button type="button" class="ecw-zb" onclick="this.closest(\'dialog\').close()">Eine Ebene zurück</button><button type="button" class="ecw-zb" onclick="this.closest(\'dialog\').close();ecwUtility.home()">Zurück zum Startmenü</button></div>';if(!d.open)d.showModal();}
 function werbung(){let d=document.getElementById('ecwWerbungDialog');if(!d){d=document.createElement('dialog');d.id='ecwWerbungDialog';d.setAttribute('aria-label','Werbung auf StockTV');d.style.cssText='width:100vw;height:100dvh;max-width:none;max-height:none;margin:0;padding:0;background:#151515;color:white;border:0';document.body.append(d);}d.innerHTML='<iframe title="Werbung auf StockTV" src="ecw-werbung.html?v='+encodeURIComponent(typeof APP_RELEASE!=='undefined'?APP_RELEASE:'')+'" style="width:100%;height:100%;border:0;display:block"></iframe><div class="ecw-zb-stapel"><button type="button" class="ecw-zb" onclick="this.closest(\'dialog\').close()">Eine Ebene zurück</button><button type="button" class="ecw-zb" onclick="this.closest(\'dialog\').close();ecwUtility.home()">Zurück zum Startmenü</button></div>';if(!d.open)d.showModal();}
 function changePage(step){page=Math.max(0,page+step);renderPage()}
 function folderBack(){folder=null;page=0;renderPage()}

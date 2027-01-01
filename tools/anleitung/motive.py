@@ -77,7 +77,7 @@ einfach('fotos', lambda s: info(s, 'Fotos Verein', js="pCollection='photos'", wa
 einfach('mitgliederliste', lambda s: info(s, 'Mitgliederliste', warte=6000), [('Übersicht', 0, 0), ('Mitglieder', 0, 0), ('Mitglieder mit Spielerpässen', 0, 0), ('Geburtstagskalender', 0, 0), ('Bevorstehende Geburtstage', -.03, .5), ('Runde Geburtstage dieses Jahr', -.03, .5)])
 einfach('dokumente', lambda s: info(s, js="ecwDocsOpen('formulare')", warte=3000), [('← Alle Bereiche', 0, 0), ('Vorschau', 0, 0), ('Drucken', 0, 0), ('Über Hallendrucker drucken', 0, 0), Z])
 einfach('links', lambda s: info(s, js="ecwUtility.open('links')", warte=900), [('css:.utility-hex-tile', .5, .1), ('css:.ecw-partner', 0, 0), ('css:.utility-hex-tile:last-child', .5, .1), Z])
-einfach('nuetzliches', lambda s: info(s, js="ecwUtility.open()", warte=900), [(f'css:.utility-hex-tile:nth-of-type({i})', .5, .1) for i in (1, 2, 3, 4, 5, 6)])
+einfach('nuetzliches', lambda s: info(s, js="ecwUtility.open()", warte=900), [(f'css:.utility-hex-tile:nth-of-type({i})', .5, .1) for i in (1, 2, 3, 4, 5, 6, 7)])
 einfach('wlan', lambda s: nutz(s, 'W-Lan', 1500), [('css:dialog[open] svg,dialog[open] img,dialog[open] canvas', 0, 0), ('Gast-WLAN', -.1, .5), ('Beispiel1234', -.1, .5), ('Schließen', 0, 0)])
 einfach('infohalle', lambda s: nutz(s, 'INFO'), [('● HALLE GEÖFFNET', 0, .5), ('Bahn 1', .1, .5), ('Fenster und Türen:', 0, .5), ('Außen', .3, .5), ('Öffnungstage 2027', .2, .5), ('Heizleistung', .2, .5)])
 FREI = "(()=>{for(const p in __fsStore.docs)if(/^(licht|werbung|anmelde)Freigaben\\//.test(p)){Object.assign(__fsStore.docs[p],{status:'freigegeben',name:'Max Mustermann',freigegebenAm:__fs.TS.now()})}__fsStore.subs.forEach(f=>f())})()"
@@ -86,6 +86,7 @@ def werb(s):
 einfach('werbung', werb, [('🔒 Sperren', 1, .5), ('Werbung ist EIN…', -.1, .5), ('Bahn 1…', 0, 0), ('Alle Bahnen', 0, 0), ('Keine Bahn', 1, 0), ('Jede Bahn einzeln', -.05, .5), ('Durchlauf über die Bahnen', -.05, .5)])
 einfach('begruessung', lambda s: nutz(s, 'Begrüßung'), [('– neue Begrüßung –', 0, .5), ('css:input', 0, .5), ('Begrüßung EIN', 0, 0), ('Begrüßung AUS', 1, 0), ('Als Vorlage speichern', 0, 0), ('Bei Berührung Startseite zeigen', 0, 0), ('css:#pauseMin', 0, .5)])
 einfach('ruhe-einst', lambda s: nutz(s, 'Ruhebildschirm', 1500), [('Ruhebildschirm einschalten', 0, .5), ('css:[data-rb-zahl=minuten]', 1.08, .5), ('css:[data-rb-zahl=sekunden]', 1.08, .5), ('css:#ecwRuheEinst .row .card:nth-child(1) b', 0, .5), ('css:#ecwRuheEinst .row .card:nth-child(2) b', 0, .5), ('Ruhebildschirm speichern', 0, 0), ('Vorschau anzeigen', 1, 0)])
+einfach('folge-uns', lambda s: nutz(s, 'Folge uns', 1500), [('css:#ecwFolgeUnsDialog img', .48, .25), ('css:#ecwFolgeUnsDialog img', .722, .25), Z, E])
 def licht(s):
     pg = extern(s, 'ecw-lichtsteuerung.html', 6000, 'Lichtsteuerung'); pg.evaluate(FREI); pg.wait_for_timeout(2500)
     pg.evaluate("(()=>{for(const p in __fsStore.docs){const m=p.match(/^lichtWhiteboardAuftraege\\/(.+)/);if(m)__fsStore.docs['lichtWhiteboardAntworten/'+m[1]]={status:'ausgefuehrt',detail:'',erledigt:__fs.TS.now()}}__fsStore.subs.forEach(f=>f())})()"); pg.wait_for_timeout(2500); return pg
