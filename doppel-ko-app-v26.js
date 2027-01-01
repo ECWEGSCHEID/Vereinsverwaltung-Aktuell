@@ -655,6 +655,7 @@ function printResultSheet(){
  .sheet{min-height:0}
  .compact-16 .banner{height:24mm}.compact-16 .title{font-size:24pt;margin:5mm 0 4mm}
  .compact-16 .meta{font-size:9pt;margin-bottom:4mm}.compact-16 .result-title{font-size:15pt;margin:4mm 0 7mm}
+ .compact-16 .notice{margin:-4mm 0 5mm}
  .compact-16 table{font-size:10.5pt}.compact-16 th{padding:2mm}.compact-16 td{padding:2mm 2.5mm;line-height:1.13}
  .compact-32 .banner{height:18mm}.compact-32 .title{font-size:20pt;line-height:1.02;margin:3.5mm 0 3mm}
  .compact-32 .meta{font-size:8.5pt;gap:1mm 4mm;margin-bottom:3mm;line-height:1.15}
