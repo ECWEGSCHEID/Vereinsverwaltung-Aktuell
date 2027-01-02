@@ -336,10 +336,10 @@
           addLinkEditor(links, link, pages);
           const double = key === 'members' && builtInDuplicate(settings, link);
           if (!double) continue;
-          const note = document.createElement('p');
+          const note = document.createElement('div');
           note.className = 'small';
           note.textContent = 'Erscheint am Handy nicht zusätzlich, weil „' + double + '“ oben schon angehakt ist.';
-          links.lastElementChild.append(note);
+          links.lastElementChild.querySelector('summary').append(note);
         }
         editors[key] = links;
         box.append(links, add);
