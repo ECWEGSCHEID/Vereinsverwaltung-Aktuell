@@ -414,13 +414,22 @@ const soloStatusBanner=document.createElement('div');soloStatusBanner.id='soloSt
 const soloWarning=document.createElement('div');soloWarning.id='soloDataError';soloWarning.style.cssText='color:#ffb3b3;text-align:center;font-weight:bold';document.body.prepend(soloWarning);
 await initCentralFirebase();
 
+let soloSaveNr = 0, soloOffen = 0;
+// Direkt am Handy geöffnet: vor dem Schließen warnen, solange etwas noch nicht übertragen ist.
+window.addEventListener('beforeunload', e => { if(soloOffen && centralBackend === 'module'){ e.preventDefault(); e.returnValue = ''; } });
 window.save = function(){
   if(currentSession?.type==='infosystem')return;
   const payload = buildPayload();
   localStorage.setItem(FALLBACK_KEY, JSON.stringify(payload));
 
   if(useFirebase && dbRef){
-    centralWrite(payload).catch((error) => {
+    const nr = ++soloSaveNr, hinweis = document.getElementById('soloDataError');
+    soloOffen = nr;
+    setTimeout(() => { if(soloOffen === nr && hinweis) hinweis.textContent = 'Kein Internet – Eingabe ist gemerkt und wird automatisch übertragen. Seite bitte nicht schließen.'; }, 6000);
+    centralWrite(payload).then(() => {
+      if(soloOffen === nr){ soloOffen = 0; if(hinweis && hinweis.textContent.startsWith('Kein Internet')) hinweis.textContent = ''; }
+    }, (error) => {
+      if(soloOffen === nr) soloOffen = 0;
       console.error("Firebase Speicherfehler (Solo Pyramide): ", error);
       const el = document.getElementById('soloDataError');
       if(el) el.textContent = 'Nicht gespeichert – bitte im Mitgliederbereich bzw. am Whiteboard anmelden und erneut versuchen.';

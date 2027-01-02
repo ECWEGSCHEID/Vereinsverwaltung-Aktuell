@@ -15,7 +15,7 @@
      Ebenen und Punkte laut Dokument „Schussbewertung – Punktevergabe“ (Maß, Wabbeln, Ansteller, Schuss).
      Mehrere Spiele (1–8) derselben Mannschaften, Kehrenergebnis 0–4 je Mannschaft, Gegner bewerten Ja/Nein.
      Speicherung: Firebase schussbewertung/spiel-JJJJMMTT-hhmmss-xxxx + Zwischenspeicher im Browser. -->
-<script src="ecw-site-base.js?v=3.1.339.020127"></script>
+<script src="ecw-site-base.js?v=3.1.340.020127"></script>
 <script src="https://www.gstatic.com/firebasejs/12.1.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/12.1.0/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/12.1.0/firebase-firestore-compat.js"></script>
@@ -476,17 +476,35 @@ function freigeben(){/* eigene Sperre beim Wechsel zu einem anderen Spiel aufheb
     tx.set(ref,{data:JSON.stringify(s),revision:Math.max(1,s.throws.length),updatedAt:firebase.firestore.FieldValue.serverTimestamp(),updatedBy:cloud.user.uid})}).catch(()=>{});
 }
 let saveTimer=0;
+/* Noch nicht übertragene Spiele (Internetausfall) bleiben im Browser, bis die Datenbank sie bestätigt hat. */
+const OFFEN='ecw-schussbewertung-offen';
+function offene(){try{return JSON.parse(localStorage.getItem(OFFEN))||{}}catch(e){return {}}}
+function merke(s,da){const o=offene();if(da){if(!o[s.id]||(o[s.id].updatedAt||0)>(s.updatedAt||0))return;delete o[s.id]}else o[s.id]=s;try{localStorage.setItem(OFFEN,JSON.stringify(o))}catch(e){}}
+let holtNach=false;
+async function nachholen(){
+  if(holtNach||!cloud.ready||navigator.onLine===false)return;holtNach=true;
+  try{for(const s of Object.values(offene())){
+    if(!valid(s)||istGeloescht(s)){merke(s,true);continue}
+    if(S&&S.id===s.id&&!S.finished)continue;/* das laufende Spiel speichert sich selbst */
+    const ref=cloud.db.collection('schussbewertung').doc(s.id);
+    await cloud.db.runTransaction(async tx=>{const d=await tx.get(ref);if(d.exists){let f=null;try{f=JSON.parse(d.data().data)}catch(e){}if(f&&((f.updatedAt||0)>=(s.updatedAt||0)||fremdGesperrt(f)))return}
+      tx.set(ref,{data:JSON.stringify(s),revision:Math.max(1,s.throws.length),updatedAt:firebase.firestore.FieldValue.serverTimestamp(),updatedBy:cloud.user.uid})});
+    merke(s,true);const i=allGames.findIndex(x=>x.id===s.id);if(i<0)allGames.push(s);else if((allGames[i].updatedAt||0)<(s.updatedAt||0))allGames[i]=s;
+    cloudState('☁ Alles übertragen');
+  }}catch(e){console.warn('Schussbewertung – Nachholen',e)}finally{holtNach=false}
+}
+setInterval(nachholen,20000);window.addEventListener('online',()=>setTimeout(()=>{if(!cloud.ready&&cloud.user){cloud.ready=true;loadGames().then(nachholen)}else nachholen()},2000));
 function save(){
-  if(!S||nurAnsicht)return;S.updatedAt=Date.now();S.geraet=S.finished?null:{id:GERAET,ts:Date.now()};saveLocal();
+  if(!S||nurAnsicht)return;S.updatedAt=Date.now();S.geraet=S.finished?null:{id:GERAET,ts:Date.now()};saveLocal();merke(S);
   if(!cloud.ready){cloudState('Nur in diesem Browser gespeichert','warn');return}
   clearTimeout(saveTimer);cloudState('Speichere …');const s=JSON.parse(JSON.stringify(S));
   saveTimer=setTimeout(()=>{const ref=cloud.db.collection('schussbewertung').doc(s.id);
     cloud.db.runTransaction(async tx=>{const d=await tx.get(ref);
       if(d.exists){let f=null;try{f=JSON.parse(d.data().data)}catch(e){}if(fremdGesperrt(f)){const x=Error('gesperrt');x.spiel=f;throw x}}
       tx.set(ref,{data:JSON.stringify(s),revision:Math.max(1,s.throws.length),updatedAt:firebase.firestore.FieldValue.serverTimestamp(),updatedBy:cloud.user.uid})})
-    .then(()=>{cloudState('☁ Gespeichert '+new Date().toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'}));const i=allGames.findIndex(x=>x.id===s.id);if(i>=0)allGames[i]=s;else allGames.push(s)})
+    .then(()=>{merke(s,true);cloudState('☁ Gespeichert '+new Date().toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'}));const i=allGames.findIndex(x=>x.id===s.id);if(i>=0)allGames[i]=s;else allGames.push(s)})
     .catch(e=>{if(e.message==='gesperrt'&&e.spiel&&S&&S.id===s.id){S=e.spiel;nurAnsicht=true;try{localStorage.removeItem(LOCAL)}catch(x){}show('stats');sperrHinweis();return}
-      console.error('Schussbewertung – Speichern',e);cloudState(e.code==='permission-denied'?'Kein Firebase-Zugriff · nur im Browser':'Speichern fehlgeschlagen · nur im Browser','err')})},400);
+      console.error('Schussbewertung – Speichern',e);cloudState(e.code==='permission-denied'?'Kein Firebase-Zugriff · nur im Browser':'Kein Internet · im Browser gemerkt, wird automatisch übertragen','err')})},400);
 }
 /* Lebenszeichen: solange hier bewertet wird, jede Minute die Sperre erneuern. */
 setInterval(()=>{if(S&&!S.finished&&!nurAnsicht&&cloud.ready&&view==='play'&&!document.hidden)save()},60000);
@@ -507,7 +525,7 @@ function startCloud(){
     const app=firebase.apps.find(x=>x.name==='[DEFAULT]')||firebase.initializeApp(FB_CONFIG);cloud.db=app.firestore();
     app.auth().onAuthStateChanged(async user=>{cloud.user=user||null;cloud.ready=false;
       if(!user){setRoster([],'login');cloudState('Nur in diesem Browser · nicht angemeldet','warn');return}
-      cloud.ready=true;cloudState('☁ Firebase verbunden');loadRoster();await loadGames()});
+      cloud.ready=true;cloudState('☁ Firebase verbunden');loadRoster();await loadGames();nachholen()});
   }catch(e){setRoster([],'none');cloudState('Testbetrieb · nur in diesem Browser gespeichert','warn')}
 }
 

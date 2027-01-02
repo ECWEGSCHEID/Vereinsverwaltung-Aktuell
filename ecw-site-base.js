@@ -5,7 +5,7 @@ window.ecwLocalUrl=function(value){try{const u=new URL(value,location.href);if(u
 })();
 
 /* Gemeinsamer Versionsstand der aktiven Vereinsverwaltung. version.json führt denselben Stand für den Update-Check. */
-window.ECW_APP_VERSION = '3.1.339.020127';
+window.ECW_APP_VERSION = '3.1.340.020127';
 (function () {
   const page = location.pathname.split('/').pop();
   if (/^START_VEREINSVERWALTUNG_|^ecw-versammlungen-v295[56]\.html$/.test(page)) return;
@@ -30,6 +30,8 @@ window.ECW_APP_VERSION = '3.1.339.020127';
     if (labels.length) return;
 
     const badge = document.createElement('small');
+    badge.className = 'ecw-versionszeile';
+    document.head.insertAdjacentHTML('beforeend', '<style>@media print{.ecw-versionszeile{display:none!important}}</style>');
     badge.textContent = label;
     badge.style.cssText = 'position:fixed;left:6px;bottom:4px;z-index:20;padding:2px 5px;border-radius:4px;background:#18181be6;color:#fff;font:11px system-ui,sans-serif;pointer-events:none';
     if (/^reservierung\.html$/.test(page)) {

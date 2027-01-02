@@ -58,7 +58,7 @@ function printProtocol(){
  return `<div class="p-section">${headings[sec]}</div>`+(entries.length?entries.map(x=>`<div class="p-item"><div class="p-item-title">${esc(x.title)} <span class="p-status">(${esc(x.status)})</span></div>${x.desc?`<div class="p-desc">${x.desc.split(/\r?\n/).filter(line=>line.trim()).map(line=>`<div class="p-desc-line">${esc(line)}</div>`).join('')}</div>`:''}</div>`).join(''):'<div class="p-item">—</div>');
  }).join('');
  el('protocolPrint').innerHTML=`<h1 class="p-title">Mannschaftssitzung am ${esc(dateDE(m.date))}</h1><table class="p-info">${rows.map(([a,b])=>`<tr><td>${esc(a)}</td><td>${esc(b)}</td></tr>`).join('')}</table><div class="p-section p-section-main">Themen</div>${sections}<div class="p-footer"><span>Erstellt: Schriftführer</span><span>${esc(dateDE(m.date))}</span></div>`;
- realDocument.getElementById('protocolPrint').innerHTML=el('protocolPrint').innerHTML+lineupPrint();window.print();
+ realDocument.getElementById('protocolPrint').innerHTML=el('protocolPrint').innerHTML+lineupPrint();printBoardProtocol(m.date);
 }
 
 document.querySelectorAll('[data-tab]').forEach(b=>b.addEventListener('click',()=>{
@@ -98,7 +98,7 @@ function printProtocol(){
  return `<div class="p-section">${headings[sec]}</div>`+(entries.length?entries.map(x=>`<div class="p-item"><div class="p-item-title">${esc(x.title)} <span class="p-status">(${esc(x.status)})</span></div>${x.desc?`<div class="p-desc">${x.desc.split(/\r?\n/).filter(line=>line.trim()).map(line=>`<div class="p-desc-line">${esc(line)}</div>`).join('')}</div>`:''}</div>`).join(''):'<div class="p-item">—</div>');
  }).join('');
  el('protocolPrint').innerHTML=`<h1 class="p-title">Mannschaftssitzung am ${esc(dateDE(m.date))}</h1><table class="p-info">${rows.map(([a,b])=>`<tr><td>${esc(a)}</td><td>${esc(b)}</td></tr>`).join('')}</table><div class="p-section p-section-main">Themen</div>${sections}<div class="p-footer"><span>Erstellt: Schriftführer</span><span>${esc(dateDE(m.date))}</span></div>`;
- realDocument.getElementById('protocolPrint').innerHTML=el('protocolPrint').innerHTML+lineupPrint();window.print();
+ realDocument.getElementById('protocolPrint').innerHTML=el('protocolPrint').innerHTML+lineupPrint();printBoardProtocol(m.date);
 }
 
 document.querySelectorAll('[data-tab]').forEach(x=>x.classList.toggle('active',x===b));for(let id of ['meeting','collection','tasks','archive'])el(id).classList.toggle('hidden',id!==b.dataset.tab);scrollTo({top:0,behavior:'smooth'})}));render();
