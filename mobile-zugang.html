@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="de">
-<head><script src="ecw-site-base.js?v=3.1.346.020127"></script>
+<head><script src="ecw-site-base.js?v=3.1.347.020127"></script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#650000">
@@ -178,6 +178,7 @@ hr{border:0;border-top:1px solid var(--line);margin:18px 0}
         <button class="tile" id="tileJm" type="button"><span class="ico">🎯</span><span><h2>Ziel Jahresmeisterschaft</h2><p>Ergebnis für Spieler und Wertungsblatt eingeben.</p></span></button>
         <button class="tile hidden" id="tileCups" type="button" disabled><span class="ico">🏆</span><span><h2>Interne Cups</h2><p>Cups aufrufen, Gruppen und Spiele ansehen, falsche Ergebnisse korrigieren.</p></span></button>
         <button class="tile hidden" id="tileLinks" type="button" disabled><span class="ico">🔗</span><span><h2>Links versenden</h2><p>Persönlichen Link für ein Mitglied oder allgemeine Links teilen.</p></span></button>
+        <button class="tile hidden" id="tileTodo" type="button" disabled><span class="ico">☑️</span><span><h2>To-do-Liste</h2><p>Aufgaben und Testpunkte ansehen, abhaken und neue eintragen.</p></span></button>
       </div>
       <div id="homeStatus" class="status"></div>
     </div>
@@ -201,6 +202,16 @@ hr{border:0;border-top:1px solid var(--line);margin:18px 0}
     <h3>Allgemeine Links (ohne persönliche Aktivierung)</h3>
     <p class="small">Für alle, die schon ein eigenes Kennwort haben. Link auswählen, Text bei Bedarf anpassen und teilen. Das Icon erscheint in der Vorschau beim Empfänger.</p>
     <div id="linksList"></div>
+  </section>
+  <section id="todoView" class="panel hidden" aria-labelledby="todoHeading">
+    <div class="section-head"><h2 id="todoHeading">☑️ To-do-Liste</h2><button class="secondary back" data-home type="button">Zurück zum Startmenü</button></div>
+    <div id="todoReiter"></div>
+    <div id="todoStatus" class="status" role="status"></div>
+    <details id="todoNeu" hidden><summary>Punkt hinzufügen</summary><form id="todoNeuForm">
+      <label for="todoTitel">Titel *</label><input id="todoTitel" maxlength="120" required>
+      <label for="todoText">Kurze Erklärung</label><textarea id="todoText" maxlength="600"></textarea>
+      <div class="actions"><button class="primary" type="submit">Eintragen</button></div></form></details>
+    <div id="todoPunkte"></div>
   </section>
   <section id="technikView" class="panel hidden" aria-labelledby="technikHeading">
     <div class="section-head"><h2 id="technikHeading" tabindex="-1">Technik</h2><button class="secondary back" data-home type="button">Zurück zum Startmenü</button></div>
@@ -2616,7 +2627,7 @@ function setStatus(id,text,type=''){
   const el=$(id);if(!el)return;el.textContent=text||'';el.className='status'+(type?' '+type:'');
 }
 function show(id){
-  ['qrView','loginView','homeView','newsView','plannerView','jmView','cupsView','moreView','mobilePointView','technikView','linksView'].forEach(x=>$(x)?.classList.add('hidden'));
+  ['qrView','loginView','homeView','newsView','plannerView','jmView','cupsView','moreView','mobilePointView','technikView','linksView','todoView'].forEach(x=>$(x)?.classList.add('hidden'));
   $(id)?.classList.remove('hidden');
   window.ecwTechnik?.setVisible(id==='technikView');
   if(id==='technikView')$('technikHeading').focus();
@@ -2714,6 +2725,8 @@ function applyTiles(){
   $('tileCups').disabled=!can('admin');
   $('tileLinks').classList.toggle('hidden',!can('admin'));
   $('tileLinks').disabled=!can('admin');
+  $('tileTodo').classList.toggle('hidden',!can('admin'));
+  $('tileTodo').disabled=!can('admin');
   $('userLine').textContent=(currentUser?.email||'')+(profile?.admin?' · Administrator':'');
   const count=map.filter(x=>can(x[1])).length+Number(can('admin'));
   setStatus('homeStatus',count?count+' mobile Funktion(en) freigegeben.':'Für dieses Konto ist noch keine mobile Funktion freigegeben.');
@@ -3163,7 +3176,8 @@ document.addEventListener('DOMContentLoaded',()=>{
 </script>
 <script src="js/ecw-technik-config.js?v=20261114a"></script><script src="js/ecw-technik-bridge.js?v=20261114a"></script><script src="js/ecw-technik.js?v=20261114a"></script><script src="js/ecw-aktivierung.js?v=3"></script>
 <script src="js/ecw-mobile-spielerliste.js?v=2"></script>
-<script src="js/ecw-mobile-extras.js?v=3.1.320"></script>
+<script src="js/ecw-mobile-todo.js?v=3.1.347"></script>
+<script src="js/ecw-mobile-extras.js?v=3.1.347"></script>
 <script>
 /* V3.1.208: Zurück-Knöpfe (außer Abmelden und Dialogen) ans Ende des jeweiligen Bereichs, dort stehen sie unten fest. */
 (function(){const run=()=>document.querySelectorAll('section.panel').forEach(p=>{

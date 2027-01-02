@@ -141,6 +141,10 @@ paar('mobil-turniere', 'tileTv', [('css:#app header ~ nav button:nth-of-type(2),
 paar('mobil-technik', 'tileTechnik', [('Messwerte im Detail anzeigen', .03, .5), ('Außen', 1, .5), ('StockTV', 1, .5), ('Druckaufträge', 1, .5)], 'tileSchuss', [('Neues Spiel', 1, .5), ('Spiele', 0, 0), ('Erfassen', 0, 0), ('Auswertung', 0, 0)])
 paar('mobil-nachricht', 'tileNews', [('Nachricht *', 1, .4), ('Darstellung', 1, .4), ('Anzeigen ab', 1, .4)], 'tileJm', [('Spieler *', 1, .4), ('Wertungsblatt *', 1, .4), ('Durchgang 1', 1, .4)])
 paar('mobil-cups', 'tileCups', [('Frauencup 2026/27', 1, .5)], 'tileLinks', [('Persönlicher Link für ein Mitglied', .94, -.1), ('Allgemeine Links…', 1, .5)])
+@bild('mobil-todo')
+def _(st):
+    n = [('css:#todoReiter button:nth-of-type(1)', .03, .05), ('css:#todoNeu summary', .62, .5), ('css:.todo-wahl button:nth-of-type(3)', .97, .05), ('css:.todo-fertig summary', .35, .5)]
+    st.speichern('mobil-todo', mob(st, 'tileTodo', 'mobil-todo', n))
 @bild('freigabe')
 def _(st):
     pg = info(st, js='switchUserLogin()', warte=2500); a = st.foto(pg, 'freigabe', [('css:#ecwQrBox', 0, 0), ('css:#ecwQrNeu', 0, 0), ('css:#ecwQrAbbr', 1, 0)]); pg.evaluate("document.getElementById('ecwQrAbbr').click()")
@@ -240,7 +244,7 @@ SICHERUNG_JS = '''(()=>{const z=new Date().toISOString();__fsStore.docs['appSett
  window.__FN.ecwSicherungsstatus=async()=>({letzte:{zeit:z},anzahl:8,zeitplan:[{rhythmus:'wöchentlich (So 03:00)'}]});ecwSicherungErinnerung.status(true);setTimeout(()=>document.getElementById('sicherungsStatus').scrollIntoView({block:'center'}),800)})()'''
 einfach('sicherung-anzeige', lambda s: verw(s, 'backup', js=SICHERUNG_JS, warte=2000), [('css:#sicherungsStatus>div:nth-of-type(1)', -.1, .3), ('css:#sicherungsStatus>div:nth-of-type(2)', 1, .5), ('css:#sicherungsStatus>div:nth-of-type(4)', 1, .5)])
 einfach('handyzugaenge', lambda s: verw(s, None, js='ECWSmartphoneNavigation.open()', warte=3000, h=1200), [('Mitglieder', 0, .5), ('Verwaltung', 0, .5), ('Laufende Wettbewerbe…', 0, .3), ('+ Menüpunkt hinzufügen', 0, 0), ('QR-Codes zur Anmeldung', -.02, .5)])
-einfach('todo', lambda s: verw(s, 'checklists', warte=2500), [('css:#adminMain input[type=file]', 0, .5), ('Punkt hinzufügen', -.2, .5), ('Offen', -.1, .5), ('Nachprüfung', -.1, .5), ('Fertig', -.1, .5)])
+einfach('todo', lambda s: verw(s, 'checklists', warte=2500), [('css:#adminMain input[type=file]', 0, .5), ('Punkt hinzufügen', -.2, .5), ('css:#adminMain section section:nth-child(1) h4', .4, .5), ('css:#adminMain section section:nth-child(2) h4', .4, .5), ('css:#adminMain section section:nth-child(3) h4', .4, .5)])
 einfach('system', lambda s: verw(s, 'sysconfig', warte=2500), [('1 · Farbe und Hintergrund', -.1, .5), ('Blau Silber – mit Logo', 0, .5)])
 
 # ---------------- Deckblatt (ohne Nummern) ----------------

@@ -1,5 +1,5 @@
 {
-"version": "3.1.346.020127",
+"version": "3.1.347.020127",
 "dateien": [
 "anleitung.html",
 "apple-touch-icon.png",
@@ -153,6 +153,7 @@
 "js/ecw-meisterschaft-ergebnis.js",
 "js/ecw-mobile-extras.js",
 "js/ecw-mobile-spielerliste.js",
+"js/ecw-mobile-todo.js",
 "js/ecw-montags-solo.js",
 "js/ecw-offline-schutz.js",
 "js/ecw-offline-start.js",

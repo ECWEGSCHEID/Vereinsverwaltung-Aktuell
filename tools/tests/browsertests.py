@@ -126,6 +126,20 @@ def mitglieder_menue(st):
 
 # ---------------- Drucken ----------------
 @test
+def todo_handy(st):
+    """To-do-Liste in der Verwaltung am Handy: abhaken, eintragen, Änderungen vom PC behalten, nur für Administratoren."""
+    pg = st.start('mobil'); LAGER = "()=>JSON.parse(JSON.stringify(__fsStore.docs['adminChecklists/state']))"
+    soll('Kachel sichtbar', pg.evaluate("()=>!!document.getElementById('tileTodo').offsetParent")); pg.click('#tileTodo'); warten(pg, pg, "()=>document.querySelector('.todo-karte')")
+    soll('offene Punkte', pg.evaluate("()=>[...document.querySelectorAll('#todoPunkte>.todo-karte>b')].map(b=>b.textContent)"), ['Bahn 2: Lampe tauschen', 'Getränke bestellen'])
+    pg.evaluate("()=>{const d=__fsStore.docs['adminChecklists/state'];d.topics=[...d.topics,{id:'pc',title:'Vom PC',description:'',status:0}]}")
+    pg.click('.todo-karte .todo-wahl button:nth-of-type(3)'); warten(pg, pg, "()=>document.getElementById('todoStatus').textContent.startsWith('Gespeichert')")
+    d = pg.evaluate(LAGER); soll('fertig gespeichert, PC-Eintrag bleibt', [(x['id'], x['status']) for x in d['topics']], [('1', 3), ('2', 2), ('3', 3), ('pc', 0)])
+    pg.click('#todoReiter button:nth-of-type(2)'); pg.click('#todoNeu summary'); pg.fill('#todoTitel', '<b>Neu</b>'); pg.click('#todoNeuForm button'); warten(pg, pg, "()=>document.querySelectorAll('.todo-karte').length===2")
+    soll('neuer Testpunkt', pg.evaluate(LAGER)['tests'][-1], lambda x: x['title'] == '<b>Neu</b>' and x['status'] == 0 and x['id']); soll('Text wird nicht als Code gelesen', pg.evaluate("()=>document.querySelectorAll('.todo-karte b b').length"), 0)
+    pg.evaluate("()=>history.back()"); pg.wait_for_timeout(500); soll('Zurück-Taste führt zum Startmenü', pg.evaluate("()=>!!document.getElementById('homeView').offsetParent&&!document.getElementById('todoView').offsetParent"))
+    pg.evaluate("()=>{profile={admin:false,tv:true};applyTiles()}"); soll('ohne Administratorrecht keine Kachel', pg.evaluate("()=>!!document.getElementById('tileTodo').offsetParent"), False)
+
+@test
 def serienbrief(st):
     pg = verwaltung(st, 'mv'); f = rahmen(pg, "typeof serialOpen==='function'"); f.evaluate('serialOpen()')
     q = pg.context.new_page(); q.set_content('<p>Seite eins PDF</p><p style="break-before:page">Seite zwei PDF</p>'); brief = q.pdf(format='A4'); q.close()
