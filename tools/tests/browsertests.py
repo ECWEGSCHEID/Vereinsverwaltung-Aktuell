@@ -111,6 +111,19 @@ def sicherung(st):
     soll('PDF wieder da', pg.evaluate("__fsStore.dateien['turnierarchiv/x1/ergebnisliste.pdf']?.size"), 13)
     os.remove(datei)
 
+# ---------------- Menü der Mitglieder-App ----------------
+@test
+def mitglieder_menue(st):
+    pg = st.start('app'); LISTE = "()=>[...document.querySelectorAll('#menu nav button')].filter(b=>!b.hidden).map(b=>b.textContent.replace('›','').trim())"
+    vorher = pg.evaluate(LISTE); soll('feste Punkte da', vorher.count('Turniereinladungen'), 1)
+    def setzen(fest):
+        pg.evaluate("""fest=>{const u=x=>new URL(x,location.href).href;__fsStore.docs['appSettings/smartphoneNavigation']={members:{invitations:fest},customLinks:{members:[
+          {title:'Turniereinladungen',url:u('index.html#turniere'),visible:true},{title:'Einladungen Monate',url:u('index.html#turniere-monatsuebersicht'),visible:true},
+          {title:'Halle',url:'https://example.org/halle',visible:true},{title:'Eigener Link',url:'https://example.org/',visible:true}]}};document.dispatchEvent(new Event('visibilitychange'))}""", fest)
+        warten(pg, pg, "()=>document.querySelector('[data-smartphone-custom]')"); pg.wait_for_timeout(800); return pg.evaluate(LISTE)
+    soll('eingeschaltet: nichts doppelt', setzen(True), vorher + ['Eigener Link'])
+    soll('ausgeschaltet: eigener Link bleibt', setzen(False), [x for x in vorher if x != 'Turniereinladungen'] + ['Turniereinladungen', 'Einladungen Monate', 'Eigener Link'])
+
 # ---------------- Drucken ----------------
 @test
 def serienbrief(st):
