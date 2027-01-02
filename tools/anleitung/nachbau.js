@@ -7,6 +7,9 @@ let root=null;try{root=(window.top&&window.top.__fsStore)||(window.opener&&windo
 const store=window.__fsStore=root||{docs:{},subs:new Set()};
 function FVc(){};const mf=o=>Object.assign(new FVc(),o);const SV=mf({__sv:1}),DEL=mf({__del:1});
 const fix=v=>{if(v===null||typeof v!=='object')return v;if(v.__sv)return TS.now();if('seconds'in v&&'nanoseconds'in v)return new TS(v.seconds,v.nanoseconds);if(v instanceof Date||Object.prototype.toString.call(v)==='[object Date]')return TS.fromDate(v);if(Array.isArray(v))return Array.from(v,fix);const o={};for(const k in v)if(v[k]!==undefined)o[k]=fix(v[k]);return o};
+// Wie das echte Firebase: Objekte aus einem anderen Fenster (iframe) und Listen direkt in Listen werden abgelehnt
+const pruef=(v,liste)=>{if(v===null||typeof v!=='object')return;if(Array.isArray(v)){if(liste)throw Error('Nested arrays are not supported');v.forEach(x=>pruef(x,true));return}
+if(v instanceof FVc||v instanceof TS||v instanceof Date||v.toMillis)return;const p=Object.getPrototypeOf(v);if(p!==Object.prototype&&p!==null)throw Error('Function DocumentReference.set() called with invalid data. Data must be an object, but it was: a custom Object object');for(const k in v)pruef(v[k])};
 const setPath=(o,p,v)=>{const a=p.split('.');let x=o;while(a.length>1){const k=a.shift();x=x[k]=x[k]&&typeof x[k]==='object'?x[k]:{}}if(v&&v.__del)delete x[a[0]];else if(v&&v.__un)x[a[0]]=[...(x[a[0]]||[]),...v.__un];else if(v&&v.__inc)x[a[0]]=(x[a[0]]||0)+v.__inc;else x[a[0]]=fix(v)};
 if(!root){for(const p in (window.__SEED||{}))if(/^(technik|sensors|statistik)/.test(p)){const d=window.__SEED[p];for(const k of ['updatedAt','zuletztAktiv'])if(d[k])d[k]={seconds:(Date.now()/1000|0)-20,nanoseconds:0}}for(const p in (window.__SEED||{}))store.docs[p]=window.__SEED[p]}
 const fire=()=>setTimeout(()=>store.subs.forEach(f=>{try{f()}catch(e){}}),0);
@@ -27,8 +30,8 @@ async add(d){const r=this.doc();await r.set(d);return r}}
 class D{constructor(path,m){this.path=path;this.id=path.split('/').pop();this._m=m}
 get parent(){return new Q(this.path.split('/').slice(0,-1).join('/'),[],this._m)}
 async get(){return new Snap(this,store.docs[this.path])}
-async set(d,o){if(o&&(o.merge||o.mergeFields)){const x=fix(store.docs[this.path]||{});for(const k in d)setPath(x,k,d[k]);store.docs[this.path]=x}else store.docs[this.path]=fix(d);fire()}
-async update(d){const x=fix(store.docs[this.path]||{});for(const k in d)setPath(x,k,d[k]);store.docs[this.path]=x;fire()}
+async set(d,o){pruef(d);if(o&&(o.merge||o.mergeFields)){const x=fix(store.docs[this.path]||{});for(const k in d)setPath(x,k,d[k]);store.docs[this.path]=x}else store.docs[this.path]=fix(d);fire()}
+async update(d){pruef(d);const x=fix(store.docs[this.path]||{});for(const k in d)setPath(x,k,d[k]);store.docs[this.path]=x;fire()}
 async delete(){delete store.docs[this.path];fire()}
 collection(n){return new Q(this.path+'/'+n,[],this._m)}
 onSnapshot(...a){let f=a.find(x=>typeof x==='function')||a.find(x=>x&&x.next)?.next;const g=()=>f(new Snap(this,store.docs[this.path]));store.subs.add(g);setTimeout(g,0);return()=>store.subs.delete(g)}}

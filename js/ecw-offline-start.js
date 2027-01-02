@@ -136,9 +136,10 @@
   if (OFFLINE) {
     // Lesezugriffe warten, bis die Kopie geladen ist
     const bereit = laden().then(n => { window.ECWOfflineStart.dokumente = n; return n; }, e => { console.warn('Kopie nicht ladbar:', e); return 0; });
+    let geladen = false; bereit.then(() => { geladen = true; });
     for (const proto of [fs.Query.prototype, fs.DocumentReference.prototype]) {
       const lauschen = proto.onSnapshot, lesen = proto.get;
-      proto.get = function (...a) { return bereit.then(() => lesen.apply(this, a)); };
+      proto.get = function (...a) { return geladen ? lesen.apply(this, a) : bereit.then(() => lesen.apply(this, a)); };   // danach sofort: ecw-offline-schutz.js braucht den Stand vor der Eingabe
       proto.onSnapshot = function (...a) { let ende = false, ab = () => {}; bereit.then(() => { if (!ende) ab = lauschen.apply(this, a); }); return () => { ende = true; ab(); }; };
     }
     if (document.body) zeigen(); else addEventListener('DOMContentLoaded', zeigen);
