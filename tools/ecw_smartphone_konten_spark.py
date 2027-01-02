@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Prepare the seven new EC Wegscheid member accounts on Firebase Spark."""
+"""Prepare new EC Wegscheid member accounts on Firebase Spark."""
 
 import argparse
 import hashlib
@@ -20,10 +20,8 @@ DOCS = f"https://firestore.googleapis.com/v1/projects/{PROJECT}/databases/(defau
 LEGACY_DOC = "https://firestore.googleapis.com/v1/projects/reservierungssystem-wegscheid/databases/(default)/documents/appData/members"
 DIRECTORY = f"{DOCS}/smartphoneAnmeldung/mitglieder"
 DOMAIN = "login.ec-wegscheid.de"
-PLAYERS = (
-    "Breitenfellner Lisa", "Eberhardt Toni", "Hogger Diana", "Hogger Matthias",
-    "Neussl Josef", "Stögmüller Gerhard", "Weiss Wolfgang",
-)
+# Namen nur lokal eintragen ("Nachname Vorname", …), nie ins öffentliche Repository.
+PLAYERS = ()
 
 
 def key(name):

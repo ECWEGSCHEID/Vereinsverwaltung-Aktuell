@@ -305,6 +305,7 @@ exports.ecwTurnierMail = require('./mail').ecwTurnierMail;
 // KI-Belegerkennung der Finanzverwaltung
 exports.ecwBelegLesen = require('./beleg').ecwBelegLesen;
 exports.ecwSicherungsstatus = require('./sicherung').ecwSicherungsstatus;
+exports.ecwSicherungDaten = require('./sicherung').ecwSicherungDaten;
 exports.ecwQrAnmeldung = require('./anmeldung').ecwQrAnmeldung;
 // Smartphone-Konto für ein Mitglied anlegen (Verwaltung › Spielerliste › Smartphone-Freigaben)
 exports.ecwSmartphoneKonto = require('./smartphone-konto').ecwSmartphoneKonto;

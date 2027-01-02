@@ -1053,21 +1053,30 @@ async function serialPdfPages(file){
  }
  return pages;
 }
+// Word-Anzeige aus dem Programm laden (js/lib, wie beim Word-Import); sie braucht JSZip.
+let serialDocxLaden=null;
+function serialDocxBibliothek(){
+ if(!serialDocxLaden)serialDocxLaden=(async()=>{
+  const skript=src=>new Promise((ok,err)=>{const s=document.createElement("script");s.src=new URL("js/lib/"+src,document.baseURI).href;s.onload=ok;s.onerror=()=>{s.remove();err(new Error("Word-Bibliothek konnte nicht geladen werden. Bitte Internetverbindung prüfen."));};document.head.appendChild(s);});
+  if(!window.JSZip)await skript("jszip.min.js?v=3.10.1");
+  if(!window.docx?.renderAsync)await skript("docx-preview.min.js?v=0.4.1");
+ })().catch(e=>{serialDocxLaden=null;throw e;});
+ return serialDocxLaden;
+}
 async function serialDocxPages(file){
- if(!window.docx||!window.docx.renderAsync)throw new Error("Word-Bibliothek konnte nicht geladen werden. Bitte Internetverbindung prüfen.");
- let holder=document.createElement("div");holder.className="docx-wrapper";holder.style.display="none";document.body.appendChild(holder);
- await window.docx.renderAsync(file,holder,null,{breakPages:true,ignoreLastRenderedPageBreak:false,experimental:true});
- let secs=[...holder.querySelectorAll(":scope > section")];
- if(!secs.length)secs=[...holder.children];
- let pages=secs.map(sec=>{
-  let page=document.createElement("div");page.className="serialPage serialDocumentPage";
-  let clone=sec.cloneNode(true);page.appendChild(clone);return page
- });
- if(!pages.length){
-  let page=document.createElement("div");page.className="serialPage serialDocumentPage";
-  let clone=holder.cloneNode(true);clone.style.display="block";page.appendChild(clone);pages=[page]
- }
- holder.remove();return pages;
+ await serialDocxBibliothek();
+ // Die Formate des Dokuments müssen stehen bleiben, solange seine Seiten angezeigt oder gedruckt werden.
+ let styles=document.getElementById("serialDocxStyles");
+ if(!styles){styles=document.createElement("div");styles.id="serialDocxStyles";styles.hidden=true;document.body.appendChild(styles);}
+ let holder=document.createElement("div");holder.style.cssText="position:absolute;left:-10000px;top:0;width:210mm";document.body.appendChild(holder);
+ try{
+  await window.docx.renderAsync(file,holder,styles,{inWrapper:false,breakPages:true,ignoreLastRenderedPageBreak:false,experimental:true});
+  await Promise.all([...holder.querySelectorAll("img")].map(i=>i.decode?.().catch(()=>{})));
+  return [...holder.querySelectorAll("section")].map(sec=>{
+   let page=document.createElement("div");page.className="serialPage serialDocumentPage";
+   let clone=sec.cloneNode(true);clone.style.margin="0";clone.style.boxShadow="none";page.appendChild(clone);return page;
+  });
+ }finally{holder.remove();}
 }
 async function serialDocumentPages(file){return serialFileType==="pdf"?serialPdfPages(file):serialDocxPages(file)}
 

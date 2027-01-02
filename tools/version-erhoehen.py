@@ -4,6 +4,7 @@
 Aktualisiert an allen Stellen denselben Versionsstand, damit Handys und
 Browser die neue Version erkennen und neu laden:
   - version.json (Update-Check der Smartphone-Seiten)
+  - offline-dateien.json (Kopie für den Start ohne Internet am Whiteboard)
   - ecw-site-base.js (angezeigte Version)
   - index.html (Versionsanzeige und Cache-Parameter)
   - alle Einbindungen von ecw-site-base.js?v=...
@@ -14,6 +15,9 @@ import json
 import os
 import re
 import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+offline_liste = __import__('offline-liste')  # Dateiname mit Bindestrich
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
 PATTERN = re.compile(r'^\d+\.\d+\.\d+\.\d{6}$')
@@ -50,8 +54,9 @@ def main():
             if n != t:
                 open(p, 'w', encoding='utf-8').write(n)
                 changed.append(os.path.relpath(p, ROOT))
+    offline_liste.schreiben(ROOT)
     print(f'Version {old} -> {new}')
-    print('Geändert: version.json, ecw-site-base.js, ' + ', '.join(sorted(changed)))
+    print('Geändert: version.json, offline-dateien.json, ecw-site-base.js, ' + ', '.join(sorted(changed)))
 
 
 if __name__ == '__main__':

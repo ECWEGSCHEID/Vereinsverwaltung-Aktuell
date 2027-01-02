@@ -31,3 +31,6 @@ Kapitel: 1 Startseite, 2 Smartphoneanbindung, 3 Smartphoneverwaltung, 4 Vereinsv
 
 - Die Anleitung zeigt immer die Version der Vereinsverwaltung an (`ecw-site-base.js`). In den Bildern werden Versionsnummern automatisch entfernt, damit nichts veraltet.
 - Auf Finanzseiten werden Zahlen automatisch entfernt. Neue Bilder mit Beträgen bei `GELD` in `bilder.py` eintragen.
+
+## Browser-Tests
+`python3 tools/tests/browsertests.py` bedient das Programm automatisch mit denselben Beispieldaten: Sicherung und Wiederherstellung, Serienbrief, Spendenbestätigung, Auslosung, Excel, Internetausfall und Start ohne Internet. Die Tests laufen bei jedem Pull Request von selbst. Nach einer neuen oder gelöschten Datei ohne Versionswechsel `python3 tools/offline-liste.py` ausführen.

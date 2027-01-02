@@ -5,6 +5,7 @@
    Einträge als Datei heruntergeladen, damit auch dieser Schritt rückgängig gemacht werden kann. */
 (function () {
   'use strict';
+  const PDF = 'Turnier-PDFs';
   const NAMEN = { users: 'Benutzer und Rechte', tournamentPlanner: 'Termine', tournamentInvitations: 'Turniereinladungen', ownTournamentInvitations: 'Eigene Turniere (Einladungen)',
     pressReports: 'Zeitungsberichte', news: 'Nachrichten', photos: 'Fotos Verein', sponsorPhotos: 'Sponsoren-Bilder', teams: 'Mannschaften', turniere: 'Turnierverwaltung: Turniere',
     vereine: 'Turnierverwaltung: Vereine', meldungen: 'Turnierverwaltung: Meldungen', einstellungen: 'Einstellungen Turnierverwaltung', ecw: 'Mitglieder', linkPreferences: 'Links',
@@ -13,10 +14,12 @@
     turnierWirtschaftlichkeitSicherungen: 'Turnierwirtschaftlichkeit: Sicherungen', finanzen: 'Finanzen', finanzpruefung: 'Kassenprüfung', versammlungen: 'Versammlungen',
     versammlungenChunks: 'Versammlungen: Inhalte', versammlungenMobile: 'Versammlungen mobil', meisterschaftsFotos: 'Meisterschaftsfotos', smartphoneFreigaben: 'Smartphone-Freigaben',
     smartphoneBetrieb: 'Smartphone: laufende Wettbewerbe', adminChecklists: 'To-do-Listen', spielerFotos: 'Spielerfotos', begruessung: 'Begrüßung', ergebnisdateien: 'Ergebnis-Dateien (PDF/Bilder)',
-    statistik: 'Öffnungsstatistik Halle', werbung: 'Werbung: Status', werbung_medien: 'Werbung: Bilder und Videos', werbung_quellen: 'Werbung: Vorlagen', werbung_anzeigen: 'Werbung: Bahnen' };
+    statistik: 'Öffnungsstatistik Halle', werbung: 'Werbung: Status', werbung_medien: 'Werbung: Bilder und Videos', werbung_quellen: 'Werbung: Vorlagen', werbung_anzeigen: 'Werbung: Bahnen',
+    appData: 'Vereinsheim-Anlässe', reservierungBuchungstage: 'Bahnreservierungen', reservierungZugaenge: 'Bahnreservierung: Buchungsrechte', reservierungMigration: 'Bahnreservierungen: Altbestand',
+    smartphoneAnmeldung: 'Smartphone: Anmeldeverzeichnis', [PDF]: 'Turnierverwaltung: Original-PDFs' };
   // Diese Bereiche gehören zusammen und werden gemeinsam zurückgeholt
   const MIT = { versammlungen: 'versammlungenChunks' };
-  let sicherung = null, vergleich = null, laeuft = false;
+  let pdfs = new Map(), sicherung = null, vergleich = null, laeuft = false;
   const el = id => document.getElementById(id);
   const esc = t => String(t ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const melde = t => { const s = el('ecwRueckStatus'); if (s) s.textContent = t; };
@@ -42,24 +45,26 @@
     const b = new Uint8Array(await datei.arrayBuffer()), d = new DataView(b.buffer);
     let ende = b.length - 22; while (ende >= 0 && d.getUint32(ende, true) !== 0x06054b50) ende--;
     if (ende < 0) throw Error('Keine gültige ZIP-Datei.');
-    let p = d.getUint32(ende + 16, true);
+    let p = d.getUint32(ende + 16, true), json = null;
     for (let i = d.getUint16(ende + 10, true); i > 0; i--) {
       const art = d.getUint16(p + 10, true), groesse = d.getUint32(p + 20, true), n = d.getUint16(p + 28, true), start = d.getUint32(p + 42, true);
       const name = new TextDecoder().decode(b.subarray(p + 46, p + 46 + n));
+      const von = start + 30 + d.getUint16(start + 26, true) + d.getUint16(start + 28, true);
+      if (art === 0 && name.startsWith(PDF + '/')) pdfs.set(name.slice(PDF.length + 1), b.subarray(von, von + groesse));
       if (/(^|\/)Firestore_Sicherung_.*\.json$/.test(name)) {
-        const von = start + 30 + d.getUint16(start + 26, true) + d.getUint16(start + 28, true);
         let teil = new Blob([b.subarray(von, von + groesse)]);
         if (art === 8) teil = teil.stream().pipeThrough(new DecompressionStream('deflate-raw'));
         else if (art !== 0) throw Error('Diese ZIP-Art wird nicht unterstützt.');
-        return JSON.parse(await new Response(teil).text());
+        json = JSON.parse(await new Response(teil).text());
       }
       p += 46 + n + d.getUint16(p + 30, true) + d.getUint16(p + 32, true);
     }
+    if (json) return json;
     throw Error('In der ZIP-Datei fehlt „Firestore_Sicherung_….json“.');
   }
 
   async function laden(datei) {
-    sicherung = vergleich = null; el('ecwRueckListe').innerHTML = '';
+    sicherung = vergleich = null; pdfs = new Map(); el('ecwRueckListe').innerHTML = '';
     if (!datei) return;
     melde('Sicherung wird gelesen …');
     try {
@@ -70,9 +75,10 @@
       melde('Sicherung vom ' + new Date(x.completedAt || x.startedAt).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' }) + ' Uhr. Bereich auswählen und vergleichen. Dabei wird noch nichts geändert.');
     } catch (e) { melde('Nicht möglich: ' + e.message); }
   }
-  const eintraege = b => sicherung.documents.filter(d => bereichVon(d.path) === b || MIT[b] && bereichVon(d.path) === MIT[b]);
+  const eintraege = b => b === PDF ? [...pdfs.keys()].map(p => ({ path: PDF + '/' + p, pdf: p, data: {} })) : sicherung.documents.filter(d => bereichVon(d.path) === b || MIT[b] && bereichVon(d.path) === MIT[b]);
   function auswahl() {
     const zahl = {}; for (const d of sicherung.documents) { const b = bereichVon(d.path); zahl[b] = (zahl[b] || 0) + 1; }
+    if (pdfs.size) zahl[PDF] = pdfs.size;
     const versteckt = new Set(Object.values(MIT));
     const liste = Object.keys(zahl).filter(b => !versteckt.has(b)).map(b => [b, NAMEN[b] || b]).sort((a, b) => a[1].localeCompare(b[1], 'de'));
     el('ecwRueckListe').innerHTML = '<label>Bereich<select id="ecwRueckBereich" data-no-dirty>' + liste.map(([b, n]) => '<option value="' + esc(b) + '">' + esc(n) + ' (' + zahl[b] + ')</option>').join('')
@@ -92,8 +98,13 @@
     if (laeuft || !sicherung) return; laeuft = true;
     const b = el('ecwRueckBereich').value, r = { bereich: b, fehlt: [], anders: [], gleich: 0, fehler: 0, heute: new Map() };
     try {
+      // Reservierungen usw. darf nur der Server lesen
+      const vomServer = APP_BACKUP_SERVER.includes(b) ? new Map((await backupServerLesen(b)).map(d => [d.path, d.data])) : null;
+      const speicher = b === PDF ? await backupStorage() : null;
       await jeStapel(eintraege(b), async d => {
         try {
+          if (d.pdf) { try { await speicher.ref(d.pdf).getMetadata(); r.gleich++; } catch (e) { if (e.code !== 'storage/object-not-found') throw e; r.fehlt.push(d); } return; }
+          if (vomServer) { const h = vomServer.get(d.path); if (!h) return r.fehlt.push(d); r.heute.set(d.path, h); if (text(h) === text(d.data)) r.gleich++; else r.anders.push(d); return; }
           const s = await firestoreDb.doc(d.path).get({ source: 'server' });
           if (!s.exists) return r.fehlt.push(d);
           const heute = backupEncode(s.data()); r.heute.set(d.path, heute);
@@ -113,6 +124,30 @@
         + r.fehlt.map(d => zeile(d, true, 'fehlt heute')).join('') + r.anders.map(d => zeile(d, false, 'heute anders')).join('') + '</div><button type="button" class="primary" id="ecwRueckStart">Angehakte Einträge zurückholen</button>' : '');
     if (nur) el('ecwRueckStart').onclick = zurueckholen;
   }
+  // Über den Server zurückschreiben: viele Firebase-Regeln verlangen eine frische Serverzeit und würden alte Daten abweisen.
+  // false = Server-Funktion nicht erreichbar, dann direkt schreiben (soweit die Regeln es erlauben).
+  async function ueberServer(liste, fehler) {
+    if (!liste.length) return true;
+    const ruf = firebase.app().functions('europe-west3').httpsCallable('ecwSicherungDaten', { timeout: 120000 });
+    const pakete = [[]]; let groesse = 0;
+    for (const d of liste) {
+      const n = JSON.stringify(d.data).length;
+      if (pakete.at(-1).length && (groesse + n > 4e6 || pakete.at(-1).length >= 50)) { pakete.push([]); groesse = 0; }
+      pakete.at(-1).push({ path: d.path, data: d.data }); groesse += n;
+    }
+    let fertig = 0;
+    for (const p of pakete) {
+      try {
+        const x = (await ruf({ action: 'restore', documents: p })).data.ergebnisse;
+        x.filter(e => !e.ok).forEach(e => fehler.push(e.path + ' (' + e.grund + ')'));
+      } catch (e) {
+        if (!fertig && /not-found|internal|unavailable/.test(e.code || '') && !APP_BACKUP_SERVER.includes(bereichVon(p[0].path))) return false;
+        p.forEach(d => fehler.push(d.path + ' (' + (e.message || e.code) + ')'));
+      }
+      fertig += p.length; melde('Hole zurück ' + fertig + ' von ' + liste.length + ' …');
+    }
+    return true;
+  }
   async function zurueckholen() {
     if (laeuft || !vergleich || appPermissions.admin !== true) return;
     const r = vergleich, wahl = new Set([...document.querySelectorAll('[data-rueck]:checked')].map(x => x.dataset.rueck));
@@ -125,8 +160,9 @@
       const fehler = [];
       // Inhalte (Blöcke) zuerst, das Hauptdokument zuletzt
       const zuletzt = d => bereichVon(d.path) === r.bereich && MIT[r.bereich];
-      for (const teil of [liste.filter(d => !zuletzt(d)), liste.filter(zuletzt)]) await jeStapel(teil, async d => {
-        try { await firestoreDb.doc(d.path).set(dekodieren(d.data)); } catch (e) { fehler.push(titel(d) + ' (' + (e.code === 'permission-denied' ? 'von den Firebase-Regeln nicht erlaubt' : e.code || e.message) + ')'); }
+      const speicher = r.bereich === PDF ? await backupStorage() : null;
+      for (const teil of [liste.filter(d => !zuletzt(d)), liste.filter(zuletzt)]) if (speicher || !await ueberServer(teil, fehler)) await jeStapel(teil, async d => {
+        try { if (speicher) await speicher.ref(d.pdf).put(new Blob([pdfs.get(d.pdf)], { type: 'application/pdf' }), { contentType: 'application/pdf' }); else await firestoreDb.doc(d.path).set(dekodieren(d.data)); } catch (e) { fehler.push(titel(d) + ' (' + (e.code === 'permission-denied' ? 'von den Firebase-Regeln nicht erlaubt' : e.code || e.message) + ')'); }
       }, 'Hole zurück');
       el('ecwRueckErgebnis').innerHTML = ''; vergleich = null;
       melde((liste.length - fehler.length) + ' Einträge zurückgeholt.' + (fehler.length ? ' Nicht möglich: ' + fehler.slice(0, 5).join(', ') + (fehler.length > 5 ? ' und ' + (fehler.length - 5) + ' weitere.' : '.') : ' Bitte die Vereinsverwaltung neu laden.'));

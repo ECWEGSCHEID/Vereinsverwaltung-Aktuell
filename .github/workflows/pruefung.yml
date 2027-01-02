@@ -28,3 +28,29 @@ jobs:
       - name: Bedienungsanleitung mitgeändert?
         if: github.event_name == 'pull_request'
         run: python3 tools/anleitung/pruefen.py --pflicht "$(git merge-base origin/${{ github.base_ref }} HEAD)"
+
+  # Programm im Browser bedienen: Drucken, Internetausfall, Sicherung, Excel, Start ohne Internet.
+  # Nur erfundene Beispieldaten, keine Verbindung zur echten Datenbank (tools/tests/browsertests.py).
+  browser:
+    name: Browser-Tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Browser und Hilfsprogramme einrichten
+        run: |
+          pip install playwright==1.66.1 pillow
+          python3 -m playwright install --with-deps chromium
+          sudo apt-get install -y poppler-utils
+          mkdir -p "$RUNNER_TEMP/module" && cd "$RUNNER_TEMP/module"
+          npm install --no-audit --no-fund --ignore-scripts pdfjs-dist@3.11.174 xlsx@0.18.5
+      - name: Browser-Tests
+        env:
+          ANLEITUNG_NODE_MODULES: ${{ runner.temp }}/module/node_modules
+        run: python3 tools/tests/browsertests.py
+      - name: Server-Funktionen testen
+        run: |
+          for t in functions/test/*.js; do node "$t"; done
