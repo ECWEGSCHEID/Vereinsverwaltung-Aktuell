@@ -2,8 +2,8 @@
 """Smartphone-Konto eines Mitglieds auf eine geänderte Schreibweise umstellen.
 
 Beispiel (Google Cloud Shell, Projekt ec-wegscheid-verwaltung-neu):
-  python3 ecw_smartphone_konto_umbenennen.py --alt "Hogger Matthias" --neu "Hogger Mathias"
-  python3 ecw_smartphone_konto_umbenennen.py --alt "Hogger Matthias" --neu "Hogger Mathias" --ausfuehren
+  python3 ecw_smartphone_konto_umbenennen.py --alt "Exempel Matthias" --neu "Exempel Mathias"
+  python3 ecw_smartphone_konto_umbenennen.py --alt "Exempel Matthias" --neu "Exempel Mathias" --ausfuehren
 
 Für den neuen Namen wird ein Konto nach derselben Regel wie bei der Erstanlage angelegt
 (UID ecw-mobile-<Kennung aus dem Namen>). Dazu passen die Smartphone-Freigaben, die in der

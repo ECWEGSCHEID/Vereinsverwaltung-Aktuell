@@ -245,6 +245,13 @@ def main():
     except FileNotFoundError:
         pass
 
+    # Kopie für den Start ohne Internet (Whiteboard): Dateiliste muss zum Stand passen
+    if os.path.exists(os.path.join(ROOT, 'offline-dateien.json')):
+        sys.path.insert(0, os.path.join(ROOT, 'tools'))
+        soll = __import__('offline-liste').erstellen(ROOT)
+        if json.load(open(os.path.join(ROOT, 'offline-dateien.json'), encoding='utf-8')) != soll:
+            fehler.append('offline-dateien.json ist nicht aktuell (python3 tools/offline-liste.py ausführen)')
+
     # Bedienungsanleitung: Bilder, Nummern und Menüpunkte müssen zusammenpassen
     if os.path.exists(os.path.join(ROOT, 'tools', 'anleitung', 'pruefen.py')):
         sys.path.insert(0, os.path.join(ROOT, 'tools', 'anleitung'))

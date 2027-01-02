@@ -27,18 +27,18 @@ const call = (uid, data) => handle({auth: {uid}, data}, {db, auth});
 const fehler = async (p, code) => { try { await p; } catch (e) { assert.strictEqual(e.code, code, e.message); return; } assert.fail('kein Fehler: ' + code); };
 
 (async () => {
-  assert.strictEqual(aliasFuer('Hogger  Matthias'), '7d3b5e75bf3f752e6ab2fdd9044d8a87');
+  assert.strictEqual(aliasFuer('Exempel  Matthias'), 'eaad9d1dee40c65d24f99ac16e4fd7ca');
   docs['users/ADMIN'] = {admin: true}; docs['users/M'] = {admin: false};
-  docs['appSettings/playerList'] = {players: ['Hogger Mathias', 'Neu Anna', 'Alt Bert']};
-  const altAlias = aliasFuer('Hogger Matthias');
-  docs['smartphoneAnmeldung/mitglieder'] = {members: [{name: 'Hogger Matthias', alias: altAlias}, {name: 'Alt Bert', alias: aliasFuer('Alt Bert')}], andere: 1};
-  konten['ecw-mobile-' + altAlias] = {email: altAlias + '@login.ec-wegscheid.de', displayName: 'Hogger Matthias', disabled: false};
+  docs['appSettings/playerList'] = {players: ['Exempel Mathias', 'Neu Anna', 'Alt Bert']};
+  const altAlias = aliasFuer('Exempel Matthias');
+  docs['smartphoneAnmeldung/mitglieder'] = {members: [{name: 'Exempel Matthias', alias: altAlias}, {name: 'Alt Bert', alias: aliasFuer('Alt Bert')}], andere: 1};
+  konten['ecw-mobile-' + altAlias] = {email: altAlias + '@login.ec-wegscheid.de', displayName: 'Exempel Matthias', disabled: false};
 
   await fehler(call('M', {aktion: 'pruefen', name: 'Neu Anna'}), 'permission-denied');
   await fehler(call(undefined, {aktion: 'pruefen', name: 'Neu Anna'}), 'permission-denied');
 
-  let r = await call('ADMIN', {aktion: 'pruefen', name: 'Hogger Mathias'});
-  assert.deepStrictEqual(r, {vorhanden: false, verwaist: ['Hogger Matthias']});
+  let r = await call('ADMIN', {aktion: 'pruefen', name: 'Exempel Mathias'});
+  assert.deepStrictEqual(r, {vorhanden: false, verwaist: ['Exempel Matthias']});
   assert.strictEqual((await call('ADMIN', {aktion: 'pruefen', name: 'Alt Bert'})).vorhanden, true);
 
   await fehler(call('ADMIN', {aktion: 'anlegen', name: 'Fremd Xaver'}), 'failed-precondition');
@@ -54,12 +54,12 @@ const fehler = async (p, code) => { try { await p; } catch (e) { assert.strictEq
   assert.strictEqual(docs['smartphoneAnmeldung/mitglieder'].andere, 1);
 
   // Alte Schreibweise ersetzen: neuer Eintrag an gleicher Stelle, altes Konto gesperrt
-  r = await call('ADMIN', {aktion: 'anlegen', name: 'Hogger Mathias', ersetzt: 'Hogger Matthias'});
+  r = await call('ADMIN', {aktion: 'anlegen', name: 'Exempel Mathias', ersetzt: 'Exempel Matthias'});
   const m = docs['smartphoneAnmeldung/mitglieder'].members;
-  assert.deepStrictEqual(m[0], {name: 'Hogger Mathias', alias: aliasFuer('Hogger Mathias')});
-  assert.ok(!m.some(e => e.name === 'Hogger Matthias'));
+  assert.deepStrictEqual(m[0], {name: 'Exempel Mathias', alias: aliasFuer('Exempel Mathias')});
+  assert.ok(!m.some(e => e.name === 'Exempel Matthias'));
   assert.strictEqual(konten['ecw-mobile-' + altAlias].disabled, true);
-  assert.strictEqual(konten['ecw-mobile-' + aliasFuer('Hogger Mathias')].displayName, 'Hogger Mathias');
-  await fehler(call('ADMIN', {aktion: 'anlegen', name: 'Hogger Mathias'}), 'already-exists');
+  assert.strictEqual(konten['ecw-mobile-' + aliasFuer('Exempel Mathias')].displayName, 'Exempel Mathias');
+  await fehler(call('ADMIN', {aktion: 'anlegen', name: 'Exempel Mathias'}), 'already-exists');
   console.log('ecwSmartphoneKonto: alle Tests bestanden');
 })().catch(e => { console.error(e); process.exit(1); });

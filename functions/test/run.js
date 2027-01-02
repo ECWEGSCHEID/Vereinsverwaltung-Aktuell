@@ -21,9 +21,9 @@ const orig=Module._load;Module._load=function(r,...a){return mocks[r]??orig.call
 require(path.join(__dirname,'..','index.js'));
 const call=(uid,data,email)=>handler({auth:{uid,token:{email}},data});
 store.set('users/ADMIN',{admin:true});store.set('users/MEMBER',{admin:false});
-store.set('appSettings/playerList',{players:['Stadler Martin','Resch Michael','Freund Heiner']});
-store.set('reservierungMigration/buchungen_20261112',{list:[{date:D(1),resource:'Bahn 1',timeFrom:'18:00',timeTo:'20:00',bookedBy:'Freund Heiner',mode:'Duo Cup',homeTeam:['Freund Heiner'],guestTeam:[]}]});
-const live={id:'a'.repeat(64),date:D(1),resource:'Bahn 2',timeFrom:'18:00',timeTo:'20:00',ownerUid:'OTHER',bookedBy:'Resch Michael',mode:'Freies Training (Standard)',homeTeam:[],guestTeam:[]};
+store.set('appSettings/playerList',{players:['Muster Max','Beispiel Hans','Probe Karl']});
+store.set('reservierungMigration/buchungen_20261112',{list:[{date:D(1),resource:'Bahn 1',timeFrom:'18:00',timeTo:'20:00',bookedBy:'Probe Karl',mode:'Duo Cup',homeTeam:['Probe Karl'],guestTeam:[]}]});
+const live={id:'a'.repeat(64),date:D(1),resource:'Bahn 2',timeFrom:'18:00',timeTo:'20:00',ownerUid:'OTHER',bookedBy:'Beispiel Hans',mode:'Freies Training (Standard)',homeTeam:[],guestTeam:[]};
 store.set('reservierungBuchungstage/'+D(1),{list:[live]});
 (async()=>{
  // Admin sieht alles mit own + Kennung
@@ -35,17 +35,17 @@ store.set('reservierungBuchungstage/'+D(1),{list:[live]});
  r=await call('MEMBER',{action:'list',date:D(1),view:'whiteboard'});
  assert(r.bookings.every(b=>!b.own&&!b.legacyKey));
  // Mitglied darf fremde nicht stornieren
- store.set('reservierungZugaenge/MEMBER',{reservieren:true,spielerName:'Stadler Martin'});
+ store.set('reservierungZugaenge/MEMBER',{reservieren:true,spielerName:'Muster Max'});
  await assert.rejects(call('MEMBER',{action:'cancel',date:D(1),id:live.id}),e=>e.code==='permission-denied');
  await assert.rejects(call('MEMBER',{action:'cancelImported',date:D(1),key}),e=>e.code==='permission-denied');
  // Admin ändert übernommene Buchung (anderes Feld)
  const rid='11111111-2222-3333-4444-555555555555';
- r=await call('ADMIN',{action:'adminReplace',date:D(1),key,requestId:rid,booking:{date:D(1),resource:'Bahn 3',timeFrom:'18:00',timeTo:'19:00',bookedBy:'Freund Heiner',mode:'Duo Cup',homeTeam:['Freund Heiner'],guestTeam:[]}});
+ r=await call('ADMIN',{action:'adminReplace',date:D(1),key,requestId:rid,booking:{date:D(1),resource:'Bahn 3',timeFrom:'18:00',timeTo:'19:00',bookedBy:'Probe Karl',mode:'Duo Cup',homeTeam:['Probe Karl'],guestTeam:[]}});
  assert.strictEqual(store.get('reservierungMigration/buchungen_20261112').list.length,0);
  assert.strictEqual(store.get('reservierungBuchungstage/'+D(1)).list.length,2);
  // Admin verschiebt Live-Buchung auf anderen Tag; Kollision wird erkannt
- await assert.rejects(call('ADMIN',{action:'adminReplace',date:D(1),id:live.id,requestId:'21111111-2222-3333-4444-555555555555',booking:{date:D(1),resource:'Bahn 3',timeFrom:'18:30',timeTo:'19:30',bookedBy:'Resch Michael',mode:'Freies Training (Standard)',homeTeam:[],guestTeam:[]}}),e=>e.code==='already-exists');
- await call('ADMIN',{action:'adminReplace',date:D(1),id:live.id,requestId:'31111111-2222-3333-4444-555555555555',booking:{date:D(2),resource:'Bahn 2',timeFrom:'18:00',timeTo:'20:00',bookedBy:'Resch Michael',mode:'Freies Training (Standard)',homeTeam:[],guestTeam:[]}});
+ await assert.rejects(call('ADMIN',{action:'adminReplace',date:D(1),id:live.id,requestId:'21111111-2222-3333-4444-555555555555',booking:{date:D(1),resource:'Bahn 3',timeFrom:'18:30',timeTo:'19:30',bookedBy:'Beispiel Hans',mode:'Freies Training (Standard)',homeTeam:[],guestTeam:[]}}),e=>e.code==='already-exists');
+ await call('ADMIN',{action:'adminReplace',date:D(1),id:live.id,requestId:'31111111-2222-3333-4444-555555555555',booking:{date:D(2),resource:'Bahn 2',timeFrom:'18:00',timeTo:'20:00',bookedBy:'Beispiel Hans',mode:'Freies Training (Standard)',homeTeam:[],guestTeam:[]}});
  assert.strictEqual(store.get('reservierungBuchungstage/'+D(1)).list.length,1);
  const moved=store.get('reservierungBuchungstage/'+D(2)).list[0];assert.strictEqual(moved.ownerUid,'OTHER');
  // Admin löscht
@@ -53,7 +53,7 @@ store.set('reservierungBuchungstage/'+D(1),{list:[live]});
  assert.strictEqual(store.get('reservierungBuchungstage/'+D(2)).list.length,0);
  // Normales Buchen weiter möglich (Mitglied)
  await call('MEMBER',{action:'book',date:D(3),resource:'Bahn 1',timeFrom:'10:00',timeTo:'11:00',requestId:'41111111-2222-3333-4444-555555555555',mode:'Freies Training (Standard)'});
- assert.strictEqual(store.get('reservierungBuchungstage/'+D(3)).list[0].bookedBy,'Stadler Martin');
+ assert.strictEqual(store.get('reservierungBuchungstage/'+D(3)).list[0].bookedBy,'Muster Max');
  for (const [m,ok] of [['Geburtstagsfeier',true],['Gremlins Heimspiel',true],['Duo Cup',false]]) { const p=call('MEMBER',{action:'book',date:D(4),resource:'Vereinsheim',timeFrom:ok?'1'+(m.length%9)+':00':'08:00',timeTo:ok?'1'+(m.length%9)+':30':'08:30',requestId:(m.length+'1111111-2222-3333-4444-555555555555').slice(-36),mode:m}); if(ok) await p; else await assert.rejects(p,e=>e.code==='invalid-argument'); }
  await call('MEMBER',{action:'book',date:D(5),resource:'Vereinsheim',timeFrom:'18:00',timeTo:'23:00',requestId:'91111111-2222-3333-4444-555555555555',mode:'Geburtstagsfeier',note:'  Mustermann '});
  const l=await call('MEMBER',{action:'list',date:D(5),view:'reservierungen'}); assert.strictEqual(l.bookings[0].note,'Mustermann');
@@ -61,12 +61,12 @@ store.set('reservierungBuchungstage/'+D(1),{list:[live]});
  await call('MEMBER',{action:'book',date:D(6),resource:'Bahn 1',timeFrom:'18:00',timeTo:'19:00',requestId:'a1111111-2222-3333-4444-555555555555',mode:'Freies Training (Standard)',note:'x'}); assert(!('note' in store.get('reservierungBuchungstage/'+D(6)).list[0]));
  await assert.rejects(call('MEMBER',{action:'book',date:D(7),resource:'Vereinsheim',timeFrom:'18:00',timeTo:'19:00',requestId:'b1111111-2222-3333-4444-555555555555',mode:'Turnier',note:'y'.repeat(61)}),e=>e.code==='invalid-argument');
  // Vorstandssitzung: Teilnehmer aus der Spielerliste werden gespeichert, fremde Namen abgelehnt
- await call('MEMBER',{action:'book',date:D(8),resource:'Vereinsheim',timeFrom:'19:00',timeTo:'21:00',requestId:'c1111111-2222-3333-4444-555555555555',mode:'Vorstandssitzung',homeTeam:['Stadler Martin','Resch Michael','Freund Heiner']});
- assert.deepStrictEqual(store.get('reservierungBuchungstage/'+D(8)).list[0].homeTeam,['Stadler Martin','Resch Michael','Freund Heiner']);
+ await call('MEMBER',{action:'book',date:D(8),resource:'Vereinsheim',timeFrom:'19:00',timeTo:'21:00',requestId:'c1111111-2222-3333-4444-555555555555',mode:'Vorstandssitzung',homeTeam:['Muster Max','Beispiel Hans','Probe Karl']});
+ assert.deepStrictEqual(store.get('reservierungBuchungstage/'+D(8)).list[0].homeTeam,['Muster Max','Beispiel Hans','Probe Karl']);
  await assert.rejects(call('MEMBER',{action:'book',date:D(9),resource:'Vereinsheim',timeFrom:'19:00',timeTo:'21:00',requestId:'d1111111-2222-3333-4444-555555555555',mode:'Vorstandssitzung',homeTeam:['Unbekannt Hans']}),e=>e.code==='invalid-argument');
- await assert.rejects(call('MEMBER',{action:'book',date:D(9),resource:'Vereinsheim',timeFrom:'19:00',timeTo:'21:00',requestId:'e1111111-2222-3333-4444-555555555555',mode:'Geburtstagsfeier',homeTeam:['Resch Michael']}),e=>e.code==='invalid-argument');
+ await assert.rejects(call('MEMBER',{action:'book',date:D(9),resource:'Vereinsheim',timeFrom:'19:00',timeTo:'21:00',requestId:'e1111111-2222-3333-4444-555555555555',mode:'Geburtstagsfeier',homeTeam:['Beispiel Hans']}),e=>e.code==='invalid-argument');
  // Teilnehmer der Sitzung können zur selben Zeit eine Bahn haben (keine Spieler-Kollision mit dem Vereinsheim)
- store.set('reservierungZugaenge/MEMBER2',{reservieren:true,spielerName:'Resch Michael'});store.set('smartphoneFreigaben/MEMBER2',{reservierungenLesen:true});store.set('users/MEMBER2',{admin:false});
+ store.set('reservierungZugaenge/MEMBER2',{reservieren:true,spielerName:'Beispiel Hans'});store.set('smartphoneFreigaben/MEMBER2',{reservierungenLesen:true});store.set('users/MEMBER2',{admin:false});
  await call('MEMBER2',{action:'book',date:D(8),resource:'Bahn 1',timeFrom:'19:00',timeTo:'20:00',requestId:'f1111111-2222-3333-4444-555555555555',mode:'Freies Training (Standard)'});
  // Finanzverwaltung: KI-Belegerkennung nur für Admin / Berechtigung „fi“, nie Whiteboard, Eingaben geprüft
  const beleg=require(path.join(__dirname,'..','index.js')).ecwBelegLesen;

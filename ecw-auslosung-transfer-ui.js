@@ -53,7 +53,7 @@ function sync(){
   });$('transfer-teams').append(details);
  });refresh();status('Auslosung bereit. Mannschaftsnamen können vor der Übernahme angepasst werden.');
 }
-const panel=document.createElement('section');panel.className='section';panel.id='draw-transfer-panel';panel.style.cssText='background:white;color:#172033;padding:20px;margin:20px auto;max-width:1100px;border-radius:12px;box-sizing:border-box';
+const panel=document.createElement('section');panel.className='section no-print';panel.id='draw-transfer-panel';panel.style.cssText='background:white;color:#172033;padding:20px;margin:20px auto;max-width:1100px;border-radius:12px;box-sizing:border-box';
 panel.innerHTML=`<h2>4. Auslosung übernehmen</h2>
 <p>Mannschaften und Spieler in ein bereits angelegtes Cupturnier übernehmen oder eine vorhandene SKMR-Vorlage befüllen.</p>
 <label for="transfer-name-mode">Anzeige / Mannschaftsbezeichnung:</label>

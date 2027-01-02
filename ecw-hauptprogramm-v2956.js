@@ -611,6 +611,7 @@ async function firestoreRestCollection(collection, fields=[], documentId=''){
   }finally{clearTimeout(timer);}
 }
 async function centralServerGet(collection){
+  if(window.ECW_OFFLINE_START===true)return firestoreDb.collection(collection).get();
   try{return await fbTimeout(firestoreDb.collection(collection).get({source:'server'}),6000,'Vereinsdaten laden');}
   catch(error){
     if(['permission-denied','unauthenticated'].includes(error.code))throw error;
@@ -1110,9 +1111,25 @@ function applyAppPermissionsUI(){
   try{if(typeof shRender==='function')shRender()}catch(e){}
 }
 const APP_BACKUP_COLLECTIONS=['users','tournamentPlanner','tournamentInvitations','ownTournamentInvitations','pressReports','news','photos','sponsorPhotos','teams','turniere','vereine','meldungen','einstellungen','ecw','linkPreferences','appSettings','soloPyramide','liveStartlisten','turnierauswertung','turnierWirtschaftlichkeit','turnierWirtschaftlichkeitSicherungen','finanzen',
- 'finanzpruefung','versammlungen','versammlungenChunks','versammlungenMobile','schussbewertung','wechselSpielsystem','meisterschaftsFotos','smartphoneFreigaben','smartphoneBetrieb','adminChecklists','doppelKoTurniere','spielerFotos','begruessung','ergebnisdateien','statistik','werbung','werbung_medien','werbung_quellen','werbung_anzeigen'];
+ 'finanzpruefung','versammlungen','versammlungenChunks','versammlungenMobile','schussbewertung','wechselSpielsystem','meisterschaftsFotos','smartphoneFreigaben','smartphoneBetrieb','adminChecklists','doppelKoTurniere','spielerFotos','begruessung','ergebnisdateien','statistik','werbung','werbung_medien','werbung_quellen','werbung_anzeigen','appData'];
 // Ab V3.1.199 ergänzt; fehlt hier eine Berechtigung, wird der Bereich übersprungen statt die ganze Sicherung abzubrechen.
-const APP_BACKUP_OPTIONAL=['turnierWirtschaftlichkeit','turnierWirtschaftlichkeitSicherungen','finanzen','finanzpruefung','versammlungen','versammlungenChunks','versammlungenMobile','schussbewertung','wechselSpielsystem','meisterschaftsFotos','smartphoneFreigaben','smartphoneBetrieb','adminChecklists','doppelKoTurniere','spielerFotos','begruessung','ergebnisdateien','statistik','werbung','werbung_medien','werbung_quellen','werbung_anzeigen'];
+const APP_BACKUP_OPTIONAL=['turnierWirtschaftlichkeit','turnierWirtschaftlichkeitSicherungen','finanzen','finanzpruefung','versammlungen','versammlungenChunks','versammlungenMobile','schussbewertung','wechselSpielsystem','meisterschaftsFotos','smartphoneFreigaben','smartphoneBetrieb','adminChecklists','doppelKoTurniere','spielerFotos','begruessung','ergebnisdateien','statistik','werbung','werbung_medien','werbung_quellen','werbung_anzeigen','appData'];
+// Ab V3.1.341: Bereiche, die nur der Server lesen darf (Server-Funktion ecwSicherungDaten), und Original-PDFs der Turnierverwaltung.
+const APP_BACKUP_SERVER=['reservierungBuchungstage','reservierungZugaenge','reservierungMigration','smartphoneAnmeldung'];
+async function backupServerLesen(name){
+ const ruf=firebase.app().functions('europe-west3').httpsCallable('ecwSicherungDaten',{timeout:120000}),out=[];let nach='';
+ do{const r=(await ruf({action:'export',sammlung:name,nach})).data;out.push(...r.documents);if(r.weiter===nach&&nach)throw Error('Server liefert keine weiteren Seiten.');nach=r.weiter;}while(nach);
+ return out;
+}
+let backupStoragePromise=null;
+function backupStorage(){ // Dateispeicher erst bei Bedarf laden
+ return backupStoragePromise||(backupStoragePromise=(typeof firebase.app().storage==='function'?Promise.resolve():new Promise((ok,nein)=>{const s=document.createElement('script');s.src='https://www.gstatic.com/firebasejs/12.1.0/firebase-storage-compat.js';s.onload=ok;s.onerror=()=>{s.remove();nein(Error('Dateispeicher nicht ladbar'));};document.head.appendChild(s);}))
+  .then(()=>firebase.app().storage()).catch(e=>{backupStoragePromise=null;throw e;}));
+}
+function backupPdfPfade(documents){
+ const out=new Set(),suche=v=>{if(!v||typeof v!=='object')return;if(typeof v.path==='string'&&/^turnierarchiv\/[^/]+\/[\w.-]+\.pdf$/.test(v.path))out.add(v.path);Object.values(v).forEach(suche);};
+ documents.filter(d=>d.path.startsWith('turniere/')).forEach(d=>suche(d.data));return [...out];
+}
 let appBackupBusy=false;
 // ZIP-Sicherungen: fester, vom Admin selbst gewählter Ordner (z. B. in OneDrive), nur die neuesten APP_BACKUP_KEEP behalten.
 const APP_BACKUP_KEEP=2,APP_BACKUP_NAME=/^EC_Wegscheid_App_Datensicherung_.*\.zip$/i;
@@ -1250,6 +1267,7 @@ async function exportAppBackup(){
     // Dokumente, die nur einzeln gelesen werden dürfen
     if(name==='begruessung')fixedDocs.begruessung=['state'];
     if(name==='werbung')fixedDocs.werbung=['status'];
+    if(name==='appData')fixedDocs.appData=['clubhouseTemplates'];
     if(name==='statistik')fixedDocs.statistik=Array.from({length:new Date().getFullYear()-2024},(_,i)=>'oeffnung-'+(2025+i));
     if(name==='ergebnisdateien'){ // Ergebnislisten (PDF/Bilder) liegen in Blöcken unter jeder Datei, das Verzeichnis steht im Ergebnis-Archiv
       const dateien=new Map(),suche=v=>{if(!v||typeof v!=='object')return;if(/^result-[\w-]+$/.test(v.file?.id||'')&&v.file.parts>0)dateien.set(v.file.id,Math.min(60,v.file.parts));Object.values(v).forEach(suche)};
@@ -1284,11 +1302,26 @@ async function exportAppBackup(){
      throw new Error('Firestore-Zugriff bei „'+name+'“ fehlgeschlagen ('+code+'): '+reason);
    }
   }
+  for(const name of APP_BACKUP_SERVER){
+   if(status)status.textContent='Sichere '+name+' …';
+   try{const teil=await backupServerLesen(name);counts[name]=teil.length;documents.push(...teil);}
+   catch(e){console.warn('Sicherung '+name,e);skippedCollections.push(name);counts[name]='NICHT GESICHERT ('+(e.code||e.message)+')';}
+  }
+  const pdfPfade=backupPdfPfade(documents),pdfDateien=[],pdfFehlt=[];
+  if(pdfPfade.length){
+   let speicher=null;try{speicher=await backupStorage();}catch(e){console.warn('Turnier-PDFs',e);}
+   for(const [i,pfad] of pdfPfade.entries()){
+    if(status)status.textContent='Sichere Turnier-PDF '+(i+1)+' von '+pdfPfade.length+' …';
+    try{if(!speicher)throw Error('Dateispeicher nicht ladbar');const a=await fetch(await speicher.ref(pfad).getDownloadURL());if(!a.ok)throw Error('Fehler '+a.status);pdfDateien.push({name:'Turnier-PDFs/'+pfad,content:new Uint8Array(await a.arrayBuffer())});}
+    catch(e){console.warn('Turnier-PDF '+pfad,e);pdfFehlt.push(pfad);}
+   }
+  }
+  counts['Turnier-PDFs']=pdfDateien.length+(pdfFehlt.length?' (NICHT GESICHERT: '+pdfFehlt.join(', ')+')':'');
   const members=documents.find(d=>d.path==='ecw/state');
   if(!members||!Array.isArray(members.data.members))throw new Error('Vollständige Mitgliederdaten fehlen (ecw/state). Keine vollständige App-Sicherung erstellt.');
   const label=backupDateLabel(),entries=[];
   const add=(name,data)=>entries.push({name,content:JSON.stringify(data,null,2)});
-  add('Firestore_Sicherung_'+label+'.json',{format:'ecw-firestore-v1',appVersion:APP_VERSION,projectId:firebaseConfig.projectId,startedAt,completedAt:new Date().toISOString(),collections:APP_BACKUP_COLLECTIONS.filter(name=>!skippedCollections.includes(name)),skippedCollections,documents});
+  add('Firestore_Sicherung_'+label+'.json',{format:'ecw-firestore-v1',appVersion:APP_VERSION,projectId:firebaseConfig.projectId,startedAt,completedAt:new Date().toISOString(),collections:[...APP_BACKUP_COLLECTIONS,...APP_BACKUP_SERVER].filter(name=>!skippedCollections.includes(name)),skippedCollections,documents});
   add('Mitglieder_Sicherung_'+label+'.json',members.data);
   add('Benutzer_und_Rechte_'+label+'.json',documents.filter(d=>d.path.startsWith('users/')));
   const local={};for(const key of [DBKEY,OLD_DBKEY,SH_KEY,TEAMS_KEY,'verein_base_url','verein_startseite_url','verein_admin_email'])local[key]=localStorage.getItem(key);
@@ -1297,8 +1330,9 @@ async function exportAppBackup(){
   const media=await mediaAll(),mediaEntries=[];
   for(const item of media){if(!item.blob)throw new Error('Lokale Mediendatei ohne Inhalt: '+item.id);mediaEntries.push({id:item.id,dataUrl:await backupBlobDataUrl(item.blob)});}
   add('Lokale_Medien_'+label+'.json',mediaEntries);
-  add('Sicherungsprotokoll_'+label+'.json',{appVersion:APP_VERSION,projectId:firebaseConfig.projectId,startedAt,completedAt:new Date().toISOString(),collections:counts,skippedCollections,localMediaCount:media.length,scope:'Alle zugänglichen bekannten Sammlungen der App und lokale App-Daten dieses Browsers; nicht gesicherte Sammlungen stehen unter skippedCollections.',excluded:['Firebase Authentication samt Passwort-Hashes','veröffentlichte Regeln und Indizes','Cloud Storage außerhalb der App','Realtime Database','Hosting','andere Browser und Geräte'],consistentSnapshot:false});
-  entries.push({name:'HINWEISE.txt',content:(skippedCollections.length?'ACHTUNG: Nicht gesicherte Sammlungen: '+skippedCollections.join(', ')+'. Diese Finanzdaten bitte separat sichern, sobald Firebase-Berechtigungen eingerichtet sind.\n\n':'')+'App-Datensicherung '+APP_VERSION+'. Mit dem Versionspaket gemeinsam aufbewahren. Authentication-Konten separat exportieren. Die Mitglieder-JSON kann bei fehlendem ecw/state über die Übernahmefunktion eingelesen werden. Für eine vollständige Wiederherstellung siehe Anleitung. Benutzerrechte sind Firestore-Profile; sie enthalten keine Firebase-Anmeldepasswörter.'});
+  add('Sicherungsprotokoll_'+label+'.json',{appVersion:APP_VERSION,projectId:firebaseConfig.projectId,startedAt,completedAt:new Date().toISOString(),collections:counts,skippedCollections,localMediaCount:media.length,scope:'Alle zugänglichen bekannten Sammlungen der App und lokale App-Daten dieses Browsers; nicht gesicherte Sammlungen stehen unter skippedCollections.',excluded:['Firebase Authentication samt Passwort-Hashes','veröffentlichte Regeln und Indizes','WhatsApp-Eingang (nur Zwischenablage für neue Bilder)','Cloud Storage außerhalb der App','Realtime Database','Hosting','andere Browser und Geräte'],consistentSnapshot:false});
+  entries.push({name:'HINWEISE.txt',content:(skippedCollections.length?'ACHTUNG: Nicht gesicherte Sammlungen: '+skippedCollections.join(', ')+'. Diese Bereiche bitte separat sichern.\n\n':'')+'App-Datensicherung '+APP_VERSION+'. Mit dem Versionspaket gemeinsam aufbewahren. Authentication-Konten separat exportieren. Die Mitglieder-JSON kann bei fehlendem ecw/state über die Übernahmefunktion eingelesen werden. Für eine vollständige Wiederherstellung siehe Anleitung. Benutzerrechte sind Firestore-Profile; sie enthalten keine Firebase-Anmeldepasswörter.'});
+  entries.push(...pdfDateien);
   const zipName='EC_Wegscheid_App_Datensicherung_'+label+'.zip',zipBlob=backupZip(entries);let ablage='';
   if(ordner){
    if(status)status.textContent='Speichere in den OneDrive-Ordner …';
@@ -1311,7 +1345,7 @@ async function exportAppBackup(){
   const dauerSek=Math.max(1,Math.round((Date.now()-Date.parse(startedAt))/1000));
    // Zeitpunkt und Dauer für die Erinnerung beim Öffnen der Vereinsverwaltung merken (js/ecw-sicherung-erinnerung.js)
    try{await firestoreDb.collection('appSettings').doc('datensicherung').set({letzteZip:new Date().toISOString(),dauerSek,von:String(firebaseAuthUser?.email||''),appVersion:APP_VERSION,uebersprungen:skippedCollections,ablage:ablage?'onedrive':'download'},{merge:true});window.ecwSicherungErinnerung?.erledigt?.();}catch(e){console.warn('Sicherungszeitpunkt nicht gespeichert:',e);}
-  if(status)status.textContent=(skippedCollections.length?'Teilsicherung erstellt! NICHT gesichert: '+skippedCollections.join(', ')+'. ':'Sicherung erstellt: ')+documents.length+' Dokumente, '+members.data.members.length+' Mitglieder, '+media.length+' lokale Mediendateien, Dauer '+backupDauerText(dauerSek)+'. '+ordnerHinweis+(ablage?'Gespeichert: '+ablage:'ZIP liegt im Downloadordner – bitte in den Sicherungsordner in OneDrive verschieben.');
+  if(status)status.textContent=(skippedCollections.length?'Teilsicherung erstellt! NICHT gesichert: '+skippedCollections.join(', ')+'. ':'Sicherung erstellt: ')+documents.length+' Dokumente, '+members.data.members.length+' Mitglieder, '+media.length+' lokale Mediendateien, '+pdfDateien.length+' Turnier-PDFs'+(pdfFehlt.length?' ('+pdfFehlt.length+' nicht abrufbar)':'')+', Dauer '+backupDauerText(dauerSek)+'. '+ordnerHinweis+(ablage?'Gespeichert: '+ablage:'ZIP liegt im Downloadordner – bitte in den Sicherungsordner in OneDrive verschieben.');
  }catch(e){if(status)status.textContent='Sicherung abgebrochen: '+e.message;}
  finally{appBackupBusy=false;if(button)button.disabled=false;}
 }
