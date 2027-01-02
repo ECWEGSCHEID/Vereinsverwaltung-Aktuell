@@ -10,8 +10,8 @@ function jetzt() {
   return Math.floor(Shelly.getComponentStatus("sys").unixtime);
 }
 
-function speichern(id) {
-  Shelly.call("KVS.Set", { key: "ecwf_" + id, value: JSON.stringify(S[id]) }, null);
+function speichern(id, danach) {
+  Shelly.call("KVS.Set", { key: "ecwf_" + id, value: JSON.stringify(S[id]) }, danach || null);
 }
 
 function aendern(id, offen) {
@@ -41,8 +41,13 @@ let gesehen = {};
 let anzahl = 0;
 let sensoren = [];
 
+// V3.1.346: Den Zähler gleich beim Start mit 0 anlegen. Vorher entstand er erst mit der ersten Öffnung:
+// bis dahin stand in der Anzeige „Zähl-Skript fehlt“, und diese erste Öffnung wurde nicht mitgezählt.
+let fertig = false;
+let suchtNeu = false;
+
 function anmelden(nr) {
-  if (nr >= sensoren.length) return;
+  if (nr >= sensoren.length) { fertig = true; return; }
   let id = sensoren[nr].id;
   let addr = sensoren[nr].addr;
   Shelly.call("KVS.Get", { key: "ecwf_" + id }, function (r) {
@@ -50,14 +55,16 @@ function anmelden(nr) {
     if (r && r.value) {
       try { s = JSON.parse(r.value); } catch (e) { s = null; }
     }
-    if (!s || s.a !== addr) s = { a: addr, n: 0, d: 0, o: 0, auf: 0, zu: 0, l: 0 };
+    let neu = !s || s.a !== addr;
+    if (neu) s = { a: addr, n: 0, d: 0, o: 0, auf: 0, zu: 0, l: 0 };
     S[id] = s;
     Shelly.call("BTHomeSensor.GetStatus", { id: parseInt(id, 10) }, function (st) {
       let wert = st ? st.value : null;
       // Zustand beim Start übernehmen (z. B. nach Stromausfall), ohne eine Öffnung zu zählen
-      if (wert === true && !s.o) { s.o = jetzt(); speichern(id); }
-      if (wert === false && s.o) aendern(id, false);
-      anmelden(nr + 1);
+      if (wert === true && !s.o) { s.o = jetzt(); neu = true; }
+      if (wert === false && s.o) { aendern(id, false); neu = false; }
+      if (neu) speichern(id, function () { anmelden(nr + 1); });
+      else anmelden(nr + 1);
     });
   });
 }
@@ -84,5 +91,17 @@ suchen(0);
 Shelly.addStatusHandler(function (e) {
   if (!e || typeof e.component !== "string" || e.component.indexOf("bthomesensor:") !== 0) return;
   if (!e.delta || typeof e.delta.value !== "boolean") return;
-  aendern(e.component.slice(13), e.delta.value);
+  let id = e.component.slice(13);
+  let offen = e.delta.value;
+  if (S[id]) { aendern(id, offen); return; }
+  // V3.1.346: Sensor wurde erst nach dem Start angelernt – nachtragen, sonst zählt er bis zum nächsten Neustart nicht
+  if (!fertig || suchtNeu) return;
+  suchtNeu = true;
+  Shelly.call("BTHomeSensor.GetConfig", { id: parseInt(id, 10) }, function (c) {
+    suchtNeu = false;
+    if (!c || c.obj_id !== 45 || S[id]) return;
+    S[id] = { a: c.addr, n: 0, d: 0, o: 0, auf: 0, zu: 0, l: 0 };
+    if (offen) aendern(id, true);
+    else speichern(id);
+  });
 });
