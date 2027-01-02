@@ -140,6 +140,39 @@ def serienbrief(st):
         f.evaluate("window.dispatchEvent(new Event('afterprint'))"); pg.wait_for_timeout(300)
 
 @test
+def mitgliederliste(st):
+    """Ausgetretene und Verstorbene: nur auf Wunsch in der Liste, nie in Briefen, Geburtstagen oder Passlisten."""
+    pg = verwaltung(st, 'mv', 'Mitglieder bearbeiten'); f = rahmen(pg, "typeof mvListeOpen==='function'&&S.members?.length>5")
+    f.evaluate("""()=>{const j=new Date().getFullYear(),p={address:'Musterweg 99',zip:'00000',city:'Musterstadt',phoneMobile:'0000 / 999',email:'weg@beispiel.de',birthDate:(j-70)+'-12-30'};
+      S.members.push({...p,id:'x1',lastName:'Weggang',firstName:'Willi',exitType:'departed',exitDate:j+'-01-01'},{...p,id:'x2',lastName:'Gedenk',firstName:'Gustl',exitType:'deceased',exitDate:(j-1)+'-05-05'});
+      S.passes.push({id:901,memberId:'x1',lastName:'Weggang',firstName:'Willi',passportNo:'P-901'},{id:902,lastName:'Gedenk',firstName:'Gustl',passportNo:'P-902'});
+      window.__w=[];window.open=()=>{const w={document:{write:h=>__w.push(h),close(){}},focus(){},print(){}};return w};renderM();renderMembersPasses();renderSerialMembers();calendar()}""")
+    frei = lambda t: 'Weggang' not in t and 'Gedenk' not in t
+    for was, feld in (('Mitgliederliste', '#mb'), ('Serienbrief', '#serialMembers'), ('Passliste', '#mpb'), ('Geburtstagskalender', '#cal')):
+        soll(was + ' ohne Ausgetretene und Verstorbene', f.evaluate("s=>document.querySelector(s).textContent", feld), lambda t: frei(t) and 'Muster' in t)
+    f.evaluate("()=>serialSelectAll(true)"); soll('„Alle auswählen“ nimmt nur aktuelle', f.evaluate("()=>serialSelected.has('x1')||serialSelected.has('x2')"), False)
+    f.evaluate("()=>printRound()"); soll('runde Geburtstage ohne Ausgetretene und Verstorbene', f.evaluate("()=>__w.pop()"), frei)
+    def druck(*an):
+        f.evaluate("an=>{mvListeOpen();for(const k of ['active','departed','deceased'])document.getElementById('ml_'+k).checked=an.includes(k);mvListeStand();mvListeDrucken()}", list(an)); return f.evaluate("()=>__w.pop()||''")
+    f.evaluate("()=>mvListeOpen()"); soll('Vorauswahl', f.evaluate("()=>['active','departed','deceased'].map(k=>document.getElementById('ml_'+k).checked)"), [True, False, False])
+    soll('Druck aktuelle', druck('active'), lambda t: frei(t) and 'Muster' in t)
+    soll('Druck ausgetretene', druck('departed'), lambda t: 'Weggang' in t and 'Gedenk' not in t and 'Max' not in t)
+    soll('Druck verstorbene', druck('deceased'), lambda t: 'Gedenk' in t and 'Weggang' not in t)
+    alle = druck('active', 'departed', 'deceased')
+    soll('alle in eigenen Abschnitten', alle.count('<section>'), 3); soll('keine Kontaktdaten Ausgetretener und Verstorbener', alle, lambda t: 'Musterweg 99' not in t and 'weg@beispiel' not in t and '0000 / 999' not in t)
+    soll('leere Auswahl sperrt die Knöpfe', (druck(), f.evaluate("()=>[...document.querySelectorAll('#mvListeModal [data-ml]')].every(b=>b.disabled)")), ('', True))
+    f.evaluate("()=>{for(const k of ['active','departed','deceased'])document.getElementById('ml_'+k).checked=true;mvListeStand()}")
+    with pg.expect_download(timeout=15000) as d: f.evaluate("()=>mvListeExcel()")
+    mappe = zipfile.ZipFile(d.value.path()).read('xl/workbook.xml').decode(); soll('Excel mit drei Blättern', all(f'name="{n}"' in mappe for n in ('Aktuelle', 'Ausgetretene', 'Verstorbene')))
+    with pg.expect_download(timeout=15000) as d: f.evaluate("()=>mvListeCsv()")
+    csv = open(d.value.path(), encoding='utf-8-sig').read(); soll('CSV mit Status', csv, lambda t: '"Verstorben"' in t and '"Ausgetreten"' in t and '"Aktuell"' in t and 'Musterweg 99' not in t)
+    # Wieder eingelesen dürfen sie nicht als aktuelle Mitglieder entstehen
+    f.evaluate("()=>{window.confirm=()=>true;window.alert=()=>{};S.members=S.members.filter(m=>m.id!=='x1'&&m.id!=='x2')}")
+    f.evaluate("t=>importMemberFile(new File([t],'m.csv'))", csv); pg.wait_for_timeout(800)
+    soll('Import behält den Status', f.evaluate("()=>['Weggang','Gedenk'].map(n=>{const m=S.members.find(x=>x.lastName===n);return m?.exitType+' '+/^\\d{4}-/.test(m?.exitDate)})"), ['departed true', 'deceased true'])
+    f.evaluate("()=>{S.members.push({id:'x3',lastName:'Gedenk',firstName:'Gustl'});renderM()}"); soll('Hinweis bei doppeltem Eintrag', f.inner_text('#memberDoppelt'), lambda t: 'Gustl Gedenk (verstorben)' in t)
+
+@test
 def spendenbestaetigung(st):
     pg = verwaltung(st, 'mv'); f = rahmen(pg, "typeof printSponsorReceipt==='function'&&S.sponsors?.length>0"); f.evaluate("()=>{printSponsorReceipt(S.sponsors[0].id)}")
     warten(pg, f, "()=>document.querySelector('select[data-p]')")

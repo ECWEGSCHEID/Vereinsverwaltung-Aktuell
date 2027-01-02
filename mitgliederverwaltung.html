@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><script>/* Nur eingebettet lauffähig: direkt geöffnet zur Verwaltung weiterleiten. */try{if(window.parent===window)location.replace("index.html")}catch(e){}</script><script src="ecw-site-base.js?v=3.1.344.020127"></script><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<!doctype html><html lang="de"><head><script>/* Nur eingebettet lauffähig: direkt geöffnet zur Verwaltung weiterleiten. */try{if(window.parent===window)location.replace("index.html")}catch(e){}</script><script src="ecw-site-base.js?v=3.1.346.020127"></script><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -54,7 +54,7 @@ body:has(#members.active) main.container{max-width:min(1960px,99vw);padding:0 8p
 <section id="admin" class="page"><h2>Admin</h2><details class="mv-help"><summary><span class="mv-info" aria-hidden="true">i</span> Bedienungshinweise</summary><ul><li>Hier werden Vereinsdaten und Einstellungen gepflegt. Die Reiter sind entsprechend ihrer Berechtigung verfügbar.</li><li>Vor einer Änderung zunächst die Erklärung im jeweiligen Reiter lesen. Änderungen an Beitrag, Altersgrenzen oder Stammdaten sorgfältig prüfen und speichern.</li></ul></details><div id="adm"></div></section>
 
 <section id="members" class="page">
-<div style="display:flex;justify-content:space-between;align-items:center"><h2 id="membersTitle">Mitglieder</h2><button id="newMemberBtn" class="btn primary" onclick="newM()" style="display:none">+ Mitglied</button></div><details class="mv-help"><summary><span class="mv-info" aria-hidden="true">i</span> Bedienungshinweise</summary><ul><li>Über die Suche können Name, Ort, E-Mail und Mitgliedsnummer gefunden werden. Filter für Eintrittsjahr und Geburtstag lassen sich kombinieren. Leere Filter zeigen alle Mitglieder.</li><li>Mit Bearbeitungsberechtigung kann ein Mitglied geöffnet oder neu angelegt werden. Status und Kontaktdaten regelmäßig kontrollieren. Persönliche Informationen nur für Vereinsaufgaben verwenden.</li></ul></details>
+<div style="display:flex;justify-content:space-between;align-items:center"><h2 id="membersTitle">Mitglieder</h2><button id="newMemberBtn" class="btn primary" onclick="newM()" style="display:none">+ Mitglied</button></div><details class="mv-help"><summary><span class="mv-info" aria-hidden="true">i</span> Bedienungshinweise</summary><ul><li>Über die Suche können Name, Ort, E-Mail und Mitgliedsnummer gefunden werden. Filter für Eintrittsjahr und Geburtstag lassen sich kombinieren. Leere Filter zeigen alle aktuellen Mitglieder.</li><li>Ausgetretene und Verstorbene stehen nicht in dieser Liste, sondern im eigenen Fenster „Ausgetretene / Verstorbene“. Über „Liste drucken / exportieren“ lässt sich auswählen, wer in den Ausdruck oder die Datei kommt.</li><li>Mit Bearbeitungsberechtigung kann ein Mitglied geöffnet oder neu angelegt werden. Status und Kontaktdaten regelmäßig kontrollieren. Persönliche Informationen nur für Vereinsaufgaben verwenden.</li></ul></details>
 <div class="card">
 <div class="toolbar">
 <div class="field"><label>Suche</label><input id="q" oninput="renderM()" placeholder="Name, Ort, E-Mail …"></div>
@@ -63,6 +63,7 @@ body:has(#members.active) main.container{max-width:min(1960px,99vw);padding:0 8p
 <div class="field" id="birthdayFilterBox"><label>Geburtstagsfilter</label><select id="bf" onchange="renderM()"><option value="">Alle</option><option value="round">Runde Geburtstage</option><option value="10">Alter durch 10 teilbar</option><option value="18">18 Jahre und älter</option><option value="exempt">Unter 18 Jahren – beitragsbefreit</option></select></div>
 </div>
 <div id="memberTools" style="margin-top:8px"></div>
+<div id="memberDoppelt"></div>
 <div id="memberTableArea"></div>
 </div></section>
 
@@ -93,7 +94,7 @@ body:has(#members.active) main.container{max-width:min(1960px,99vw);padding:0 8p
 <h3>2. Mitglieder auswählen</h3>
 <div class="toolbar"><div class="field" style="min-width:240px;flex:1"><label>Mitglied suchen</label><input id="serialSearch" oninput="renderSerialMembers()" placeholder="Name, Vorname, Ort …"></div><button class="btn" onclick="serialSelectAll(true)">Alle auswählen</button><button class="btn" onclick="serialSelectAll(false)">Alle abwählen</button></div>
 <label class="checkline" style="margin:10px 0"><input id="serialFamilyMode" type="checkbox" onchange="renderSerialMembers()"> <span><b>Familienbrief:</b> Mitglieder mit gleicher Anschrift als einen gemeinsamen Brief zusammenfassen</span></label>
-<div id="serialMembers" class="serialMemberList"></div>
+<div id="serialDoppelt"></div><div id="serialMembers" class="serialMemberList"></div>
 </div>
 <div class="card" style="margin-top:12px">
 <h3>3. Druck</h3>

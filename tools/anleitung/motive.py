@@ -202,7 +202,16 @@ einfach('ergebnisse-verwalten', lambda s: verw(s, 'ergebnisse'), [('💾 Speiche
 einfach('nachrichten-verwalten', lambda s: verw(s, 'n'), [('css:#adminMain input[type=text]', 0, .5), ('Überschrift oben anzeigen', 1, .5), ('css:#adminMain textarea', 0, .2), ('Feststehend', 0, 0), ('Startdatum', 1, .5), ('💾 Speichern', 0, 0), ('Ausblenden', 0, 0)])
 einfach('fotos-verwalten', lambda s: verw(s, 'p', js="setTimeout(()=>adminSection('p'),9000)", warte=11000), [('📷 Fotos hinzufügen', 0, 0), ('Diashow – Karussell', 0, .5), ('css:#adminMain input[type=number]', 1, .5), ('✕', 1, 0), ('Speichern', 0, 0)])
 einfach('zeitung-verwalten', lambda s: verw(s, 'zr', warte=4000), [('💾 Speichern', 0, 0), ('📰 Berichte hinzufügen', 0, 0), ('Doppelte suchen', 0, 0), ('⋯', 0, 1)])
-einfach('mitglieder', lambda s: verw(s, 'mv', 'Admin', 'Mitglieder bearbeiten', warte=6000), [('+ Mitglied', 0, 0), ('Suche', -.3, .5), ('Mitglied seit von', -.1, .5), ('Gesamtliste drucken', 0, 0), ('Bearbeiten', 0, .5)])
+AUSGESCHIEDENE_JS = """[['y1','Weggang','Willi','departed','2026-03-31'],['y2','Ruhe','Rosa','deceased','2026-05-04']].forEach(([id,lastName,firstName,exitType,exitDate])=>S.members.some(m=>m.id===id)||S.members.push({id,lastName,firstName,exitType,exitDate,birthDate:'1948-02-02',memberSince:'1980'}));renderM();"""
+def mitglieder(s, js=''):
+    pg = verw(s, 'mv', 'Admin', 'Mitglieder bearbeiten', warte=6000)
+    for f in pg.frames:
+        try:
+            if f.evaluate("typeof mvListeOpen==='function'&&S.members.length>5"): f.evaluate('()=>{' + AUSGESCHIEDENE_JS + js + '}')
+        except Exception: pass
+    pg.wait_for_timeout(800); return pg
+einfach('mitglieder-liste', lambda s: mitglieder(s, "mvListeOpen();['departed','deceased'].forEach(k=>document.getElementById('ml_'+k).checked=true);mvListeStand()"), [('css:#mvListeModal label.checkline', -.02, .5), ('css:#ml_jahr', -.02, .5), ('css:#mvListeModal [data-ml]:nth-of-type(1)', .5, 1.55), ('css:#mvListeModal [data-ml]:nth-of-type(2)', .5, 1.55), ('css:#mvListeModal [data-ml]:nth-of-type(3)', .5, 1.55)])
+einfach('mitglieder', mitglieder, [('+ Mitglied', 0, 0), ('Suche', -.3, .5), ('Mitglied seit von', -.1, .5), ('Liste drucken / exportieren', 0, 0), ('Ausgetretene / Verstorbene (2)', 1, 0), ('Bearbeiten', 0, .5)])
 einfach('mitglieder-admin', lambda s: verw(s, 'mv', 'Admin', 'Altersgrenzen & Beitrag', warte=6000), [('Altersgrenzen & Beitrag', 0, 0), ('Import & Export', 0, 0), ('Anzeige', 0, 0), ('Aufnahmeantrag', 0, 0), ('Serienbrief', 0, 0), ('Sponsoren', 0, 0), ('Mitglieder bearbeiten', 0, 0), ('Spielerpässe bearbeiten', 0, 0)])
 einfach('sponsoren', lambda s: verw(s, 'mv', 'Admin', 'Sponsoren', warte=6000), [('+ Sponsor anlegen', 0, 0), ('⬆ Sponsorenliste importieren', 0, 0), ('Bearbeiten', 0, 0), ('Rechnung', 0, 0), ('Spendenbestätigung', 0, 0), ('E-Mail', 0, 0)])
 einfach('mannschaften', lambda s: verw(s, 'm', warte=3000), [('+ Mannschaft hinzufügen', 0, 0), ('Speichern', 0, 0), ('css:#adminMain .card input[type=text],#adminMain .card input:not([type])', 0, .5), ('↑', 0, 0), ('– keiner –', 0, .5), ('css:#adminMain textarea', 0, .15), ('Spielerfotos…', -.02, .5)])

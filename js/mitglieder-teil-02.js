@@ -376,9 +376,10 @@ function renderM(){
  }).join("")+"</tr>").join("")||`<tr><td colspan="${cols.length}">Keine Treffer</td></tr>`;
  let tools="";
  if(S.settings.showBankButton&&U?.bank)tools+='<button class="btn" onclick="toggleBank()">Bankdaten ein-/ausblenden</button> ';
- tools+='<button class="btn" onclick="printMembers()">Gesamtliste drucken</button> <button class="btn" onclick="printRound()">Runde Geburtstage drucken</button>';
+ tools+='<button class="btn" onclick="mvListeOpen()">Liste drucken / exportieren</button> <button class="btn" onclick="printRound()">Runde Geburtstage drucken</button>';
  {const ex=(S.members||[]).filter(m=>m.exitType==="departed"||m.exitType==="deceased").length;
   if(ex)tools+=` <button class="btn" onclick="exitedOpen()">Ausgetretene / Verstorbene (${ex})</button>`;}
+ $("memberDoppelt").innerHTML=mvDoppelHinweis();
  $("memberTools").innerHTML=tools+` <span class="muted"> · ${a.length} Treffer</span>`;
  $("birthdayFilterBox").style.display=S.settings.showBirthdayFilters?"":"none";
  {const t=$("membersTitle"),nb=$("newMemberBtn");if(t)t.textContent=canEditMembers?"Mitglieder bearbeiten":"Mitglieder";if(nb)nb.style.display=canEditMembers?"":"none";}
@@ -421,15 +422,16 @@ function renderMembersPasses(){
    if(th1)th1.textContent='Passgruppe diese Saison ('+seasonLabel(seasonNow)+')';
    if(th2)th2.textContent='Passgruppe nächste Saison ('+seasonLabel(seasonNext)+')';
  }catch(e){console.warn('Spielerpass-Saisonberechnung:',e);}
- let unlinked=0,groupErrors=0;
+ let unlinked=0,groupErrors=0,weg=0;
  const rows=[];
  for(const p of passes){
    if(!p)continue;
    let m=p.memberId!=null?memberIds.get(String(p.memberId)):null;
    if(!m&&p.memberNo!=null)m=memberIds.get(String(p.memberNo));
+   if(mvPassAusgeschieden(p)){weg++;continue;}   // V3.1.345: Pässe Ausgetretener/Verstorbener nicht mehr anzeigen
    if(!m){
      const k=(String(p.lastName||'').trim()+'|'+String(p.firstName||'').trim()).toLocaleLowerCase('de-DE');
-     const matches=memberNames.get(k)||[];
+     const alle=memberNames.get(k)||[],aktiv=alle.filter(x=>!mvAusgeschieden(x)),matches=aktiv.length?aktiv:alle;
      if(matches.length===1)m=matches[0];
    }
    if(!m)unlinked++;
@@ -458,7 +460,7 @@ function renderMembersPasses(){
    rows.push({last,first,current,next,number:String(p.passportNo||''),expiry,status,passCss});
  }
  rows.sort((a,b)=>a.last.localeCompare(b.last,'de-DE')||a.first.localeCompare(b.first,'de-DE'));
- if(count)count.textContent=rows.length+' von '+passes.length+' Spielerpässen'+(unlinked?' · '+unlinked+' ohne eindeutige Mitgliedszuordnung':'')+(groupErrors?' · '+groupErrors+' Berechnungsfehler':'');
+ if(count)count.textContent=rows.length+' von '+(passes.length-weg)+' Spielerpässen'+(unlinked?' · '+unlinked+' ohne eindeutige Mitgliedszuordnung':'')+(groupErrors?' · '+groupErrors+' Berechnungsfehler':'');
  target.innerHTML=rows.map(r=>'<tr class="'+safe(r.passCss)+'"><td>'+safe(r.last)+'</td><td>'+safe(r.first)+'</td><td>'+safe(r.current||'–')+'</td><td>'+safe(r.next||'–')+'</td><td>'+safe(r.number||'–')+'</td><td>'+safe(r.expiry||'–')+'</td><td>'+safe(r.status)+'</td></tr>').join('')||'<tr><td colspan="7">Keine Spielerpässe nach aktuellen Filtern. Bitte Suche, Passgruppe und Buchstabenfilter zurücksetzen.</td></tr>';
 }
 
@@ -474,7 +476,7 @@ function renderPasses(){
  let cols=[["Nr.","id"],["Name","name"],["Passgruppe","passportGroup"],["Pass-Nr.","passportNo"],["Gültig bis","passportExpiry"],["Status","status"],["","act"]];
  $("ph").innerHTML="<tr>"+cols.map(x=>`<th>${x[0]}</th>`).join("")+"</tr>";
  $("pb").innerHTML=a.map(p=>{let cl=passportClass(p),status=cl==="expired"?"Abgelaufen":cl==="warn"?"Läuft in 6 Monaten ab":cl==="passok"?"Gültig":"Kein Ablaufdatum";return "<tr>"+cols.map(x=>{
-   if(x[1]==="name"){let m=p.memberId!=null?(S.members||[]).find(x=>String(x.id)===String(p.memberId)):null;return `<td><b>${esc(m?.lastName||p.lastName||"")}, ${esc(m?.firstName||p.firstName||"")}</b></td>`;}
+   if(x[1]==="name"){let m=p.memberId!=null?(S.members||[]).find(x=>String(x.id)===String(p.memberId)):null;return `<td><b>${esc(m?.lastName||p.lastName||"")}, ${esc(m?.firstName||p.firstName||"")}</b>${mvPassAusgeschieden(p)?`<br><span class="muted">${mvStatusText(mvPassMitglied(p))} – Pass wird nicht mehr angezeigt</span>`:""}</td>`;}
    if(x[1]==="passportExpiry")return `<td class="${cl}">${esc(fd(p.passportExpiry))}${cl==="warn"?" ⚠":""}${cl==="expired"?" ✕":""}</td>`;
    if(x[1]==="status")return `<td class="${cl}">${status}</td>`;
    if(x[1]==="act")return `<td><button class="btn" onclick="editPass(${p.id})">Bearbeiten</button></td>`;
@@ -499,7 +501,7 @@ function checkExpiredNonRenewalPasses(){
 }
 function populatePassMemberSelect(selectedId){
  const el=$("pxMember"); if(!el)return;
- const members=(S.members||[]).filter(m=>m&&String(m.lastName||"").trim()||String(m.firstName||"").trim()).slice().sort((a,b)=>normName(a.lastName).localeCompare(normName(b.lastName),"de-DE")||normName(a.firstName).localeCompare(normName(b.firstName),"de-DE"));
+ const members=(S.members||[]).filter(m=>m&&(String(m.lastName||"").trim()||String(m.firstName||"").trim())&&(!mvAusgeschieden(m)||String(m.id)===String(selectedId))).slice().sort((a,b)=>normName(a.lastName).localeCompare(normName(b.lastName),"de-DE")||normName(a.firstName).localeCompare(normName(b.firstName),"de-DE"));
  el.innerHTML='<option value="">— Mitglied auswählen —</option>'+members.map(m=>`<option value="${esc(String(m.id))}">${esc(m.lastName||"")}, ${esc(m.firstName||"")}${m.birthDate?` · ${esc(fd(m.birthDate))}`:""}</option>`).join("");
  if(selectedId!=null)el.value=String(selectedId);
 }
@@ -747,7 +749,7 @@ function admin(){
  $("adminSectionImport").innerHTML=`<div class="settings-sections">
  <div class="card settings-section"><h3>1 · Mitglieder</h3>
   <div class="ie-grid">
-   <div class="ie-item"><b>Mitglieder exportieren</b><span class="smallnote">Alle Mitglieder als CSV-Datei (z. B. für Excel).</span><button class="btn" onclick="csv()">⬇ Mitglieder-CSV exportieren</button></div>
+   <div class="ie-item"><b>Mitglieder exportieren oder drucken</b><span class="smallnote">Aktuelle, ausgetretene oder verstorbene Mitglieder auswählen. Als Ausdruck, Excel- oder CSV-Datei.</span><button class="btn" onclick="mvListeOpen()">⬇ Liste drucken / exportieren</button></div>
    <div class="ie-item"><b>Mitgliederliste vergleichen</b><span class="smallnote">CSV-Datei prüfen: neue Mitglieder, mögliche Doppelte und geänderte Adressen, Telefon, E-Mail … Danach Auswahl übernehmen.</span><button class="btn primary" onclick="$('memberCompareFile').click()">🔍 CSV-Datei vergleichen</button><input id="memberCompareFile" type="file" accept=".csv,.txt" style="display:none" onchange="memberCompareFileLoad(this.files[0]);this.value=''"></div>
    <div class="ie-item"><b>Mitglieder importieren</b><span class="smallnote">CSV-Datei direkt übernehmen (ohne Vorschau). Besser zuerst vergleichen.</span><button class="btn" onclick="$('memberFileAdmin').click()">⬆ Mitglieder-CSV importieren</button><input id="memberFileAdmin" type="file" accept=".csv,.txt" style="display:none" onchange="if(confirm('CSV-Datei ohne Vorschau übernehmen? Vorhandene Mitglieder werden aktualisiert.'))importMemberFile(this.files[0]);this.value=''"></div>
   </div>
@@ -832,7 +834,7 @@ function importMemberFile(file){
   lines.slice(1).forEach(line=>{let p=line.split(sep),nr=val(p,["id","nr","mitgliedsnummer"]),last=val(p,["nachname","name"]),first=val(p,["vorname"]);
    if(!last&&!first&&!nr) return;
    let m=S.members.find(x=>nr&&String(x.id)===String(nr)||(last&&first&&String(x.lastName||"").toLowerCase()===last.toLowerCase()&&String(x.firstName||"").toLowerCase()===first.toLowerCase()));
-   if(!m){m={id:Math.max(0,...S.members.map(x=>+x.id))+1};S.members.push(m);added++}else updated++;
+   if(!m){m={id:Math.max(0,...S.members.map(x=>+x.id))+1};const aus=mvImportStatus(val(p,["status","austrittsstatus"]));if(aus){m.exitType=aus;m.exitDate=mvIsoDatum(val(p,["austrittsdatum"]));}S.members.push(m);added++}else updated++;
    m.lastName=last||m.lastName||"";m.firstName=first||m.firstName||"";m.birthDate=mvIsoDatum(val(p,["geburtsdatum","birthdate"]))||m.birthDate||"";m.memberSince=val(p,["mitglied seit","mitgliedseit","membersince"])||m.memberSince||"";m.address=val(p,["adresse"])||m.address||"";m.country=val(p,["land"])||m.country||"";m.zip=val(p,["plz"])||m.zip||"";m.city=val(p,["ort","stadt"])||m.city||"";m.phoneMobile=val(p,["mobil","handy"])||m.phoneMobile||"";m.phoneFixed=val(p,["festnetz"])||m.phoneFixed||"";m.email=val(p,["email","e-mail"])||m.email||"";});
   S.members=S.members.filter(m=>m&&[m.lastName,m.firstName,m.birthDate,m.memberSince,m.address,m.zip,m.city,m.phoneMobile,m.phoneFixed,m.email,m.accountHolder,m.iban,m.bic,m.bank,m.notes].some(v=>String(v??"").trim()!==""));
   S.members.forEach(normalizePaymentMethod);
@@ -854,6 +856,7 @@ function memberCompareFileLoad(file){
    const p=line.split(sep),nr=val(p,["id","nr","mitgliedsnummer"]),last=val(p,["nachname","name"]),first=val(p,["vorname"]);
    if(!last&&!first&&!nr)return null;
    const data={lastName:last,firstName:first};MC_FIELDS.forEach(([k,,n])=>data[k]=val(p,n));data.birthDate=mvIsoDatum(data.birthDate);
+   const aus={exitType:mvImportStatus(val(p,["status","austrittsstatus"])),exitDate:mvIsoDatum(val(p,["austrittsdatum"]))};
    const key=norm(last)+"|"+norm(first);
    const byNr=nr?S.members.filter(x=>String(x.id)===String(nr)):[];
    const byName=S.members.filter(x=>norm(x.lastName)===norm(last)&&norm(x.firstName)===norm(first));
@@ -869,7 +872,8 @@ function memberCompareFileLoad(file){
     status=changes.length?"geändert":"gleich";
    }
    seen.set(key,idx);
-   return {idx,nr,data,member:m,status,changes,note,apply:status==="neu"||status==="geändert"};
+   if(status==="neu"&&aus.exitType)note=mvStatusText(aus)+" – wird nicht als aktuelles Mitglied geführt";
+   return {idx,nr,data,aus,member:m,status,changes,note,apply:status==="neu"||status==="geändert"};
   }).filter(Boolean);
   memberCompareRender();
  };r.readAsText(file,"utf-8");
@@ -895,7 +899,7 @@ function memberCompareApply(){
  let added=0,updated=0;
  sel.forEach(r=>{
   if(r.member&&r.status!=="neu"){r.changes.forEach(c=>r.member[c.k]=c.neu);if(r.status==="doppelt"&&r.member){MC_FIELDS.forEach(([k])=>{if(r.data[k])r.member[k]=r.data[k]})}updated++;}
-  else{const m={id:Math.max(0,...S.members.map(x=>+x.id||0))+1,lastName:r.data.lastName,firstName:r.data.firstName};MC_FIELDS.forEach(([k])=>m[k]=r.data[k]||"");normalizePaymentMethod(m);S.members.push(m);added++;}
+  else{const m={id:Math.max(0,...S.members.map(x=>+x.id||0))+1,lastName:r.data.lastName,firstName:r.data.firstName};MC_FIELDS.forEach(([k])=>m[k]=r.data[k]||"");if(r.aus?.exitType)Object.assign(m,r.aus);normalizePaymentMethod(m);S.members.push(m);added++;}
  });
  save();renderM();dashboard();memberCompareRows=[];$("memberCompareResult").innerHTML="";
  alert(added+" neue Mitglieder angelegt, "+updated+" Mitglieder aktualisiert.");
@@ -952,7 +956,7 @@ function sponsorSendEmail(id){
 let serialFileData=null;
 let serialFileType="";
 let serialSelected=new Set();
-function serialActiveMembers(){return (Array.isArray(S.members)?S.members:[]).filter(m=>m&&!m.exitType);}
+function serialActiveMembers(){return (Array.isArray(S.members)?S.members:[]).filter(m=>m&&!mvAusgeschieden(m));}
 function serialMemberKey(m){
  if(m&&m.id!=null&&String(m.id).trim()!=="")return String(m.id);
  if(m&&m.memberNo!=null&&String(m.memberNo).trim()!=="")return "no:"+String(m.memberNo);
@@ -1018,6 +1022,7 @@ function renderSerialMembers(){
    let key=serialMemberKey(m),name=`${m.lastName || ""} ${m.firstName || ""}`.trim()||"Ohne Namen",addr=[m.address,m.zip,m.city].filter(Boolean).join(", ");
    return `<label class="serialMemberRow"><input type="checkbox" data-serial-key="${encodeURIComponent(key)}" ${serialSelected.has(key)?"checked":""}><span><b>${esc(name)}</b><br><span class="serialMeta">${esc(addr||"Keine Adresse hinterlegt")}</span></span></label>`
  }).join("")||'<div class="smallnote" style="padding:12px">Keine passenden aktiven Mitglieder gefunden.</div>';
+ $("serialDoppelt").innerHTML=mvDoppelHinweis();
  $("serialCount").textContent=`${serialSelected.size} Mitglieder ausgewählt.`;
  $("serialMembers")?.querySelectorAll("input[data-serial-key]").forEach(cb=>{
    cb.addEventListener("change",()=>serialToggleMember(decodeURIComponent(cb.getAttribute("data-serial-key")||""),cb.checked));
@@ -1124,13 +1129,7 @@ async function serialPrint(){
   window.addEventListener("afterprint",cleanup);setTimeout(()=>window.print(),300);
  }catch(e){root.remove();document.body.classList.remove("serialPrinting");alert("Serienbrief konnte nicht vorbereitet werden: "+(e?.message||e));console.error(e)}
 }
-function printMembers(){
- let cols=[["Nr.","id"]];if(S.settings.showBirthDate)cols.push(["Geburtsdatum","birthDate"]);cols.push(["Nachname","lastName"],["Vorname","firstName"]);if(S.settings.showMemberSince)cols.push(["Mitglied seit","memberSince"]);if(S.settings.showAddress)cols.push(["Adresse","address"],["PLZ","zip"],["Ort","city"]);if(S.settings.showContact)cols.push(["Mobil","phoneMobile"],["E-Mail","email"]);
- let rows=S.members.filter(m=>m.exitType!=="departed"&&m.exitType!=="deceased").sort((a,b)=>(a.lastName||"").localeCompare(b.lastName||"","de")).map((m,i)=>"<tr>"+cols.map(x=>`<td>${x[1]==="id"?i+1:esc(x[1]==="birthDate"?fd(m[x[1]]):m[x[1]])}</td>`).join("")+"</tr>").join("");
- let w=window.open("","_blank");w.document.write(`<html><head><title>Gesamtliste</title><style>body{font-family:Arial}table{width:100%;border-collapse:collapse;font-size:10px}th,td{border:1px solid #999;padding:4px;text-align:left}@media(max-width:1050px){.navTabs{gap:2px;margin-left:4px}.navTabs button{padding:5px 5px;font-size:11px}} @media(max-width:820px){.navTabs{flex-wrap:wrap;overflow:visible}.navTabs button{font-size:11px}} </style></head><body><h1>EC Wegscheid – Gesamtliste Mitglieder</h1><table><tr>${cols.map(x=>`<th>${x[0]}</th>`).join("")}</tr>${rows}</table><style>@media print{#mainMenuBox{display:none!important}}</style><div id="mainMenuBox" style="position:fixed;right:18px;bottom:18px;z-index:25;display:flex;flex-direction:column;align-items:stretch;gap:8px"><button id="startPageBtn" class="btn primary" onclick="try{window.opener.focus()}catch(e){}window.close()" style="box-shadow:0 4px 14px #0008">Zurück zum Startmenü</button></div>
-<script>window.addEventListener("load",()=>{const v=document.getElementById("versionLabel");if(v)v.textContent="2.5.2";setTimeout(()=>window.ecwFirebaseRefresh?.(),300);});<\/script></body></html>`);w.document.close();w.print();
-}
-function printRound(){let y=new Date().getFullYear(),a=S.members.filter(m=>round(m,y)).sort((x,z)=>age(x.birthDate,y)-age(z.birthDate,y)),rows=a.map(m=>`<tr><td>${esc(m.firstName)} ${esc(m.lastName)}</td><td>${esc(fd(m.birthDate))}</td><td>${esc(age(m.birthDate,y))}</td><td>${esc(m.phoneMobile)}</td><td>${esc(m.email)}</td></tr>`).join(""),w=window.open("","_blank");w.document.write(`<html><head><title>Runde Geburtstage</title><style>body{font-family:Arial}table{width:100%;border-collapse:collapse}th,td{border:1px solid #999;padding:6px;text-align:left}@media(max-width:1050px){.navTabs{gap:2px;margin-left:4px}.navTabs button{padding:5px 5px;font-size:11px}} @media(max-width:820px){.navTabs{flex-wrap:wrap;overflow:visible}.navTabs button{font-size:11px}} 
+function printRound(){let y=new Date().getFullYear(),a=S.members.filter(m=>!mvAusgeschieden(m)&&round(m,y)).sort((x,z)=>age(x.birthDate,y)-age(z.birthDate,y)),rows=a.map(m=>`<tr><td>${esc(m.firstName)} ${esc(m.lastName)}</td><td>${esc(fd(m.birthDate))}</td><td>${esc(age(m.birthDate,y))}</td><td>${esc(m.phoneMobile)}</td><td>${esc(m.email)}</td></tr>`).join(""),w=window.open("","_blank");w.document.write(`<html><head><title>Runde Geburtstage</title><style>body{font-family:Arial}table{width:100%;border-collapse:collapse}th,td{border:1px solid #999;padding:6px;text-align:left}@media(max-width:1050px){.navTabs{gap:2px;margin-left:4px}.navTabs button{padding:5px 5px;font-size:11px}} @media(max-width:820px){.navTabs{flex-wrap:wrap;overflow:visible}.navTabs button{font-size:11px}} 
 /* Eigene Turniere: Live-Startlisten-Kachel in Größe einer Einladung */
 .own-live-startlist-tile{
   border:0!important;
@@ -1247,29 +1246,6 @@ function exportContributionExempt(){
 }
 // V3.1.256: 28.11.1977 / 28/11/1977 → 1977-11-28 (Import der eigenen Exportdatei)
 function mvIsoDatum(v){const t=String(v||"").trim(),x=t.match(/^(\d{1,2})[./](\d{1,2})[./](\d{4})$/);return x?`${x[3]}-${x[2].padStart(2,"0")}-${x[1].padStart(2,"0")}`:t;}
-function csv(){
-  if(!U.export)return alert("Keine Berechtigung für den Mitglieder-Export.");
-  // V3.1.256: deutsche Überschriften, gleiche Spalten, Reihenfolge und Datumsformat wie die Mitgliederliste.
-  // „Lfd. Nr.“ ist nur eine Zählung (wird beim Import nicht als Mitgliedsnummer gelesen).
-  const labels=memberDisplayLabels(),skip=new Set(['exitType','exitDate']);
-  const keys=memberDisplayOrder().filter(k=>labels[k]&&!skip.has(k)&&memberFieldVisible(k)&&(!memberSensitiveFields.has(k)||U?.bank));
-  const aktiv=(S.members||[]).filter(m=>m.exitType!=="departed"&&m.exitType!=="deceased")
-    .sort((x,y)=>(x.lastName||"").localeCompare(y.lastName||"","de")||(x.firstName||"").localeCompare(y.firstName||"","de"));
-  const wert=(m,k)=>k==="countryCode"?memberCountryCode(m.country):["birthDate"].includes(k)?fd(m[k]):(m[k]??"");
-  const withExempt=aktiv.some(m=>contributionExemptUntil(m));
-  const head=["Lfd. Nr.",...keys.map(k=>labels[k]),...(withExempt?["Beitragsbefreit bis"]:[])];
-  let now=new Date(),year=now.getFullYear(),exportDate=fmtDate(now);
-  let rows=[[`Kalenderjahr ${year}`],[`Exportdatum: ${exportDate}`],[`Aktive Mitglieder: ${aktiv.length}`],[],head,
-    ...aktiv.map((m,i)=>[i+1,...keys.map(k=>wert(m,k)),...(withExempt?[fd(contributionExemptUntil(m))]:[])])];
-  let csvText="\ufeff"+rows.map(r=>r.map(csvCell).join(";")).join("\r\n");
-  let a=document.createElement("a");
-  a.href=URL.createObjectURL(new Blob([csvText],{type:"text/csv;charset=utf-8"}));
-  a.download="EC_Wegscheid_Mitglieder.csv";
-  a.click();
-  setTimeout(()=>URL.revokeObjectURL(a.href),1000);
-}
-
-
 // === EC Wegscheid V2.9.9: Mitgliederverwaltung Sammelkorrekturen ===
 const memberSensitiveFields=new Set(['accountHolder','iban','bic','bank','paymentMethod']);
 function memberDisplayLabels(){return {lastName:'Nachname',firstName:'Vorname',birthDate:'Geburtsdatum',memberSince:'Mitglied seit',address:'Adresse',countryCode:'Länderkennung',country:'Land',zip:'PLZ',city:'Ort',phoneMobile:'Mobil',phoneFixed:'Festnetz',email:'E-Mail',notes:'Notizen',exitType:'Austrittsstatus',exitDate:'Austrittsdatum',accountHolder:'Kontoinhaber',iban:'IBAN',bic:'BIC',bank:'Kreditinstitut',paymentMethod:'Zahlungsart'};}
@@ -1363,11 +1339,105 @@ async function memberApplicationRefresh(){
 async function memberApplicationOpen(){if(!memberApplicationPdfUrl||memberApplicationLastFee!==memberFeeEuro())await memberApplicationRefresh();if(!memberApplicationPdfUrl)return;window.open(memberApplicationPdfUrl,'_blank','noopener');}
 async function memberApplicationDownload(){if(!memberApplicationPdfUrl||memberApplicationLastFee!==memberFeeEuro())await memberApplicationRefresh();if(!memberApplicationPdfUrl)return;const a=document.createElement('a');a.href=memberApplicationPdfUrl;a.download='Mitgliedsantrag_EC_Wegscheid_Aktuell.pdf';document.body.appendChild(a);a.click();a.remove();}
 
+/* V3.1.345: Mitgliederliste drucken / exportieren mit Auswahl aktuelle – ausgetretene – verstorbene.
+   Ausgetretene und Verstorbene stehen immer in eigenen Abschnitten und ohne Anschrift, Telefon und E-Mail,
+   damit aus der Liste keine Einladung an sie verschickt werden kann. */
+function mvAusgeschieden(m){return !!m?.exitType;}
+function mvStatusText(m){return m?.exitType==="deceased"?"Verstorben":m?.exitType?"Ausgetreten":"Aktuell";}
+function mvImportStatus(v){const s=String(v||"").trim().toLowerCase();return s.startsWith("verstorb")||s==="deceased"?"deceased":s.startsWith("ausgetret")||s==="departed"?"departed":"";}
+const mvNameKey=m=>(String(m?.lastName||"").trim()+"|"+String(m?.firstName||"").trim()).toLocaleLowerCase("de-DE");
+// Mitglied zu einem Spielerpass: über die Nummer, sonst über den Namen (bei Namensgleichheit zählt das aktuelle Mitglied)
+function mvPassMitglied(p){
+ const a=S.members||[],nr=x=>x!=null&&x!==""?a.find(m=>String(m?.id)===String(x)):null,k=mvNameKey(p);
+ return nr(p?.memberId)||nr(p?.memberNo)||a.find(m=>mvNameKey(m)===k&&!mvAusgeschieden(m))||a.find(m=>mvNameKey(m)===k)||null;
+}
+function mvPassAusgeschieden(p){return mvAusgeschieden(mvPassMitglied(p));}
+// Steht jemand als ausgetreten/verstorben UND noch einmal als aktuelles Mitglied in der Liste?
+function mvDoppelte(){
+ const aus=(S.members||[]).filter(mvAusgeschieden);
+ return (S.members||[]).filter(m=>m&&!mvAusgeschieden(m)).flatMap(m=>{const x=aus.find(e=>mvNameKey(e)===mvNameKey(m)&&(!e.birthDate||!m.birthDate||e.birthDate===m.birthDate));return x?[{m,x}]:[];});
+}
+function mvDoppelHinweis(){
+ const d=canEditMemberData()?mvDoppelte():[];if(!d.length)return "";
+ return `<div class="notice" style="margin:10px 0"><b>Bitte prüfen:</b> doppelt eingetragen, einmal als aktuelles Mitglied und einmal als ausgetreten oder verstorben: ${d.map(({m,x})=>`${esc(m.firstName)} ${esc(m.lastName)} (${mvStatusText(x).toLowerCase()})`).join(", ")}</div>`;
+}
+function mvListeOpen(ausgeschieden){
+ let d=document.getElementById("mvListeModal");
+ if(!d){d=document.createElement("div");d.id="mvListeModal";d.className="modal";d.style.zIndex="36";
+  d.addEventListener("click",e=>{if(e.target===d)mvListeClose();});document.body.appendChild(d);}
+ const n=k=>mvListeGruppe(k).length,jahre=[...new Set(exitedMembers().map(exitedYear))].sort((a,b)=>b.localeCompare(a));
+ const wahl=(k,text,an)=>`<label class="checkline" style="font-size:17px;padding:8px 0"><input type="checkbox" id="ml_${k}" ${an?"checked":""} onchange="mvListeStand()"> <span>${text} <span class="muted">(${n(k)})</span></span></label>`;
+ d.innerHTML=`<div class="modalbox" style="max-width:640px"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><h3 style="margin:0">Mitgliederliste drucken / exportieren</h3><button class="btn" onclick="mvListeClose()">Schließen</button></div>
+  <p class="smallnote">Welche Mitglieder sollen in die Liste?</p>
+  ${wahl("active","Aktuelle Mitglieder",!ausgeschieden)}${wahl("departed","Ausgetretene",!!ausgeschieden)}${wahl("deceased","Verstorbene",!!ausgeschieden)}
+  <div class="field" id="ml_jahrFeld" style="margin:6px 0 10px"><label>Jahr des Austritts / Todes</label><select id="ml_jahr" onchange="mvListeStand()"><option value="">Alle Jahre</option>${jahre.map(j=>`<option value="${esc(j)}">${j==="0000"?"ohne Datum":esc(j)}</option>`).join("")}</select></div>
+  <p class="smallnote">Ausgetretene und Verstorbene stehen in eigenen Abschnitten und ohne Anschrift, Telefon und E-Mail.</p>
+  <p id="ml_stand" role="status"></p>
+  <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn primary" data-ml onclick="mvListeDrucken()">Drucken</button>${U?.export?'<button class="btn" data-ml onclick="mvListeExcel()">Excel-Datei</button><button class="btn" data-ml onclick="mvListeCsv()">CSV-Datei</button>':""}</div></div>`;
+ if(ausgeschieden){$("ml_jahr").value=$("exJahr")?.value||"";const art=$("exArt")?.value;if(art)["departed","deceased"].forEach(k=>$("ml_"+k).checked=k===art);}
+ d.style.display="flex";mvListeStand();
+}
+function mvListeClose(){const d=document.getElementById("mvListeModal");if(d)d.style.display="none";}
+function mvListeGruppe(k,jahr){
+ const nm=(x,y)=>(x.lastName||"").localeCompare(y.lastName||"","de")||(x.firstName||"").localeCompare(y.firstName||"","de");
+ return (S.members||[]).filter(m=>m&&(k==="active"?!mvAusgeschieden(m):mvAusgeschieden(m)&&(k==="deceased")===(m.exitType==="deceased")&&(!jahr||exitedYear(m)===jahr))).sort(nm);
+}
+// Gewählte Abschnitte: [{art, titel, kopf, zeilen}]
+function mvListeDaten(bank){
+ const labels=memberDisplayLabels(),jahr=$("ml_jahr").value,jt=jahr?(jahr==="0000"?" ohne Datum":" "+jahr):"",out=[];
+ if($("ml_active").checked){
+  const a=mvListeGruppe("active"),keys=memberDisplayOrder().filter(k=>labels[k]&&!["exitType","exitDate"].includes(k)&&memberFieldVisible(k)&&(!memberSensitiveFields.has(k)||(bank&&U?.bank)));
+  const wert=(m,k)=>k==="countryCode"?memberCountryCode(m.country):k==="birthDate"?fd(m[k]):(m[k]??""),frei=a.some(m=>contributionExemptUntil(m));
+  out.push({art:"active",titel:"Aktuelle Mitglieder",kopf:["Lfd. Nr.",...keys.map(k=>labels[k]),...(frei?["Beitragsbefreit bis"]:[])],
+   zeilen:a.map((m,i)=>[i+1,...keys.map(k=>wert(m,k)),...(frei?[fd(contributionExemptUntil(m))]:[])])});
+ }
+ for(const [k,titel] of [["departed","Ausgetretene Mitglieder"],["deceased","Verstorbene Mitglieder"]])if($("ml_"+k).checked)
+  out.push({art:k,titel:titel+jt,kopf:["Lfd. Nr.","Nachname","Vorname","Status","Austrittsdatum","Geburtsdatum","Mitglied seit","Alter","Ort"],
+   zeilen:mvListeGruppe(k,jahr).map((m,i)=>[i+1,m.lastName||"",m.firstName||"",mvStatusText(m),fd(m.exitDate)||"",fd(m.birthDate)||"",m.memberSince||"",exitedAge(m)??"",m.city||""])});
+ return out;
+}
+function mvListeStand(){
+ const aus=$("ml_departed").checked||$("ml_deceased").checked;$("ml_jahrFeld").style.display=aus?"":"none";
+ const n=mvListeDaten().reduce((s,g)=>s+g.zeilen.length,0);
+ $("ml_stand").textContent=n?`${n} ${n===1?"Mitglied":"Mitglieder"} in der Liste.`:"Zu dieser Auswahl gibt es keine Mitglieder.";
+ document.querySelectorAll("#mvListeModal [data-ml]").forEach(b=>b.disabled=!n);
+}
+function mvListeName(g){return "EC_Wegscheid_Mitglieder_"+g.map(x=>({active:"aktuelle",departed:"ausgetretene",deceased:"verstorbene"})[x.art]).join("_");}
+function mvListeHtml(g){
+ return `<!DOCTYPE html><html lang="de"><head><meta charset="utf-8"><title>EC Wegscheid – Mitgliederliste</title><style>@page{size:A4 landscape;margin:10mm}body{font-family:Arial,sans-serif;color:#000;background:#fff;margin:12px}h1{font-size:20px;margin:0 0 4px}h2{font-size:16px;margin:16px 0 6px}section+section{break-before:page}table{width:100%;border-collapse:collapse;font-size:11px}thead{display:table-header-group}tr{break-inside:avoid}th,td{border:1px solid #999;padding:4px;text-align:left}th{background:#eee}button{position:fixed;right:18px;bottom:18px;font-size:16px;padding:10px 14px}@media print{body{margin:0}button{display:none}}</style></head><body><h1>EC Wegscheid – Mitgliederliste</h1><div>Stand: ${esc(fmtDate(new Date()))}</div>${g.map(x=>{
+  const sp=x.kopf.map((_,i)=>i).filter(i=>i<3||x.kopf[i]!=="Status"&&x.zeilen.some(z=>String(z[i]??"").trim()!==""));   // leere Spalten weglassen
+  return `<section><h2>${esc(x.titel)} (${x.zeilen.length})</h2><table><thead><tr>${sp.map(i=>`<th>${esc(!i?"Nr.":x.kopf[i]==="Austrittsdatum"?(x.art==="deceased"?"Verstorben am":"Ausgetreten am"):x.kopf[i])}</th>`).join("")}</tr></thead><tbody>${x.zeilen.map(z=>`<tr>${sp.map(i=>`<td>${esc(z[i])}</td>`).join("")}</tr>`).join("")}</tbody></table></section>`;}).join("")}<button onclick="window.close()">Schließen</button></body></html>`;
+}
+function mvListeDrucken(){
+ const g=mvListeDaten().filter(x=>x.zeilen.length);if(!g.length)return;
+ const w=window.open("","_blank");if(!w)return alert("Das Druckfenster wurde vom Browser blockiert. Bitte Pop-ups für diese Seite erlauben.");
+ w.document.write(mvListeHtml(g));w.document.close();w.focus();w.print();
+}
+function mvListeSpeichern(name,blob){const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);}
+function mvListeExcel(){
+ if(!U?.export)return alert("Keine Berechtigung für den Mitglieder-Export.");
+ if(!window.XLSX)return alert("Das Excel-Modul ist gerade nicht erreichbar. Bitte die CSV-Datei verwenden.");
+ const g=mvListeDaten(true).filter(x=>x.zeilen.length),b=XLSX.utils.book_new();if(!g.length)return;
+ g.forEach(x=>{const s=XLSX.utils.aoa_to_sheet([x.kopf,...x.zeilen]);
+  s["!cols"]=x.kopf.map((k,i)=>({wch:Math.min(40,Math.max(String(k).length,...x.zeilen.map(z=>String(z[i]??"").length))+2)}));
+  XLSX.utils.book_append_sheet(b,s,({active:"Aktuelle",departed:"Ausgetretene",deceased:"Verstorbene"})[x.art]);});
+ mvListeSpeichern(mvListeName(g)+".xlsx",new Blob([XLSX.write(b,{bookType:"xlsx",type:"array"})],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"}));
+}
+function mvListeCsv(){
+ if(!U?.export)return alert("Keine Berechtigung für den Mitglieder-Export.");
+ const g=mvListeDaten(true).filter(x=>x.zeilen.length);if(!g.length)return;
+ // Eine gemeinsame Tabelle; der Import liest Status und Austrittsdatum wieder ein
+ const kopf=[...new Set(["Lfd. Nr.",...(g.some(x=>x.art!=="active")?["Status"]:[]),...g.flatMap(x=>x.kopf)])];
+ let nr=0;const zeilen=g.flatMap(x=>x.zeilen.map(z=>kopf.map(k=>k==="Lfd. Nr."?++nr:k==="Status"&&x.art==="active"?"Aktuell":x.kopf.includes(k)?z[x.kopf.indexOf(k)]:"")));
+ const jetzt=new Date(),alle=[[`Kalenderjahr ${jetzt.getFullYear()}`],[`Exportdatum: ${fmtDate(jetzt)}`],[g.map(x=>`${x.titel}: ${x.zeilen.length}`).join(" · ")],[],kopf,...zeilen];
+ mvListeSpeichern(mvListeName(g)+".csv",new Blob(["\ufeff"+alle.map(r=>r.map(csvCell).join(";")).join("\r\n")],{type:"text/csv;charset=utf-8"}));
+}
+
 /* V3.1.256: Ausgetretene und verstorbene Mitglieder in eigenem Fenster, nach Jahren gruppiert */
 function exitedOpen(){
  let d=document.getElementById("exitedModal");
  if(!d){d=document.createElement("div");d.id="exitedModal";d.className="modal";d.style.zIndex="35";
-  d.innerHTML=`<div class="modalbox" style="max-width:1100px"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><h3 style="margin:0">Ausgetretene und verstorbene Mitglieder</h3><button class="btn" onclick="exitedClose()">Schließen</button></div>
+  d.innerHTML=`<div class="modalbox" style="max-width:1100px"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><h3 style="margin:0">Ausgetretene und verstorbene Mitglieder</h3><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn primary" onclick="mvListeOpen(true)">Drucken / Exportieren</button><button class="btn" onclick="exitedClose()">Schließen</button></div></div>
   <div style="display:flex;gap:10px;flex-wrap:wrap;margin:12px 0">
    <div class="field"><label>Art</label><select id="exArt" onchange="exitedRender()"><option value="">Alle</option><option value="deceased">Verstorben</option><option value="departed">Ausgetreten</option></select></div>
    <div class="field"><label>Jahr</label><select id="exJahr" onchange="exitedRender()"></select></div>

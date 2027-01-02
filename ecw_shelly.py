@@ -327,6 +327,9 @@ def fenster_lesen(konfig, messungen, gelesen=None):
         if any(str(c.get('key') or '').startswith('bthomesensor:') for c in komp):
             for z in zaehler_lesen(e['ip']):   # V3.1.311: Öffnungszähler des Skripts auf dem Plug
                 alt = zaehler.get(z['a'])
+                staende = (alt or {}).get('gws') or {}
+                staende[e.get('name') or key] = {'n': int(z.get('n') or 0), 'd': float(z.get('d') or 0)}
+                z['gws'] = staende   # Zählerstand je Gateway (V3.1.346)
                 if not alt or z.get('n', 0) > alt.get('n', 0) or (z.get('n') == alt.get('n') and z.get('zu', 0) > alt.get('zu', 0)):
                     zaehler[z['a']] = z
         for c in komp:
@@ -376,12 +379,18 @@ SKRIPT_URL = 'https://raw.githubusercontent.com/ECWEGSCHEID/Vereinsverwaltung-Ak
 def zaehler_lesen(ip):
     """KVS-Einträge ecwf_* des Skripts: [{a, n, d, o, auf, zu, l}, …] (leer, wenn das Skript fehlt)."""
     try:
-        r = rpc(ip, 'KVS.GetMany', {'match': 'ecwf_*'}, versuche=1)
+        # V3.1.346: Der Plug liefert die Einträge seitenweise – alle Seiten lesen, sonst fehlen Zähler
+        items = []
+        for _ in range(20):
+            r = rpc(ip, 'KVS.GetMany', dict({'match': 'ecwf_*'}, **({'offset': len(items)} if items else {})), versuche=2)
+            teil = r.get('items') or []
+            if isinstance(teil, dict):
+                teil = [dict(v, key=k) for k, v in teil.items()]
+            items += teil
+            if not teil or len(items) >= int(r.get('total') or 0):
+                break
     except Exception:
         return []
-    items = r.get('items') or []
-    if isinstance(items, dict):
-        items = [dict(v, key=k) for k, v in items.items()]
     out = []
     for it in items:
         try:
@@ -403,11 +412,18 @@ def oeffnungen_fortschreiben(st, z, jetzt):
             if feld == 'monat':
                 st['laengsteS'], st['laengsteAm'] = 0, None
     n, d = int(z.get('n') or 0), float(z.get('d') or 0)
-    if 'n' in st:
-        dn = n - st['n'] if n >= st['n'] else n      # Zähler neu (Skript neu aufgespielt)
-        dd = d - st['d'] if d >= st['d'] else d
-    else:
-        dn = dd = 0                                  # erste Abfrage: nur Startwerte merken
+    # V3.1.346: Jeden Plug nur mit seinem eigenen letzten Stand vergleichen. Empfangen mehrere Plugs denselben
+    # Sensor und fällt einer kurz aus, entstanden sonst Öffnungen, die es nicht gab.
+    basis = st.setdefault('gw', {})
+    dn, dd = 0, 0.0
+    for gw, w in (z.get('gws') or {'': {'n': n, 'd': d}}).items():
+        alt = basis.get(gw)
+        if alt is None and 'n' in st and len(basis) == 0 and w['n'] == n:
+            alt = {'n': st['n'], 'd': st['d']}       # Umstieg vom bisherigen gemeinsamen Stand
+        if alt:                                      # sonst erste Abfrage: nur Startwerte merken
+            dn = max(dn, w['n'] - alt['n'] if w['n'] >= alt['n'] else w['n'])   # kleiner: Skript neu aufgespielt
+            dd = max(dd, w['d'] - alt['d'] if w['d'] >= alt['d'] else w['d'])
+        basis[gw] = dict(w)
     for feld in ('tag', 'monat', 'jahr'):
         st[feld + 'N'] += dn
         st[feld + 'S'] += dd
