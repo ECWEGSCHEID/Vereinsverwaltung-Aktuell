@@ -88,7 +88,8 @@
         Array.from({length:6}, (_,i) => `Mannschaft ${i+1}`).join('\n');
     }
 
-    let cupSaveQueue=Promise.resolve();
+    let cupSaveQueue=Promise.resolve();   // letzte Speicherung, darauf wartet die Cupübernahme der Auslosung
+    let cupSaveNr=0;
     let cupSaveStatusTimer=null;
 
     function showCupSaveStatus(text,type='busy'){
@@ -136,23 +137,26 @@
       const snapshot=JSON.parse(JSON.stringify(tournaments));
       showCupSaveStatus('☁ Firebase: Speicherung läuft …','busy');
 
-      cupSaveQueue=cupSaveQueue
-        .catch(()=>{})
+      // Sofort an Firestore geben (behält die Reihenfolge selbst bei). Nicht auf die Bestätigung des
+      // vorigen Ergebnisses warten: Ohne Internet kommt sie nicht, und weitere Ergebnisse gingen verloren.
+      const nr=++cupSaveNr;let fertig=false;
+      setTimeout(()=>{if(!fertig&&nr===cupSaveNr)showCupSaveStatus('Kein Internet – Ergebnis ist gemerkt und wird automatisch übertragen','busy')},6000);
+      cupSaveQueue=Promise.resolve()
         .then(()=>window.fbSet(
           window.fbRef(window.db,'cup/public/tournaments'),
           snapshot
         ))
         .then(()=>{
+          fertig=true;if(nr!==cupSaveNr)return true;
           showCupSaveStatus('✓ Firebase: erfolgreich gespeichert','ok');
           return true;
         })
         .catch(err=>{
-          console.error('Cup Firebase speichern:',err);
+          fertig=true;console.error('Cup Firebase speichern:',err);
           const msg=String(err?.message||err||'Unbekannter Fehler');
           showCupSaveStatus('✗ Firebase-Speicherung fehlgeschlagen: '+msg,'error');
           return false;
         });
-
       return cupSaveQueue;
     }
 

@@ -9,7 +9,7 @@
 const DOC_PATH=['turnierauswertung','montagsSolo'];
 const MAX_PLAYERS=9, FINAL_PER_ROUND=3, ROUND_KEYS=['v1','v2','v3'];
 const ROUND_LABEL={v1:'Vorrunde 1',v2:'Vorrunde 2',v3:'Vorrunde 3',finale:'Finale'};
-let state=null, busy=false, lastError='';
+let state=null, saveNr=0, lastError='';
 
 const esc=s=>String(s??'').replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
 const clean=s=>String(s??'').replace(/\s+/g,' ').trim();
@@ -150,13 +150,18 @@ async function load(){
 }
 async function save(msg){
   if(!isAdmin()){toast('Nur Administratoren dürfen speichern.');return false;}
-  if(busy)return false;busy=true;
+  const nr=++saveNr;
   try{
     state.updatedAt=new Date().toISOString();
-    await db().collection(DOC_PATH[0]).doc(DOC_PATH[1]).set(JSON.parse(JSON.stringify(state)));
-    if(msg)toast(msg);lastError='';return true;
-  }catch(e){lastError='Speichern fehlgeschlagen: '+(e.code||e.message);toast(lastError,7000);return false;}
-  finally{busy=false;render();}
+    // Jede Eingabe sofort weitergeben (die Datenbank hält die Reihenfolge ein). Ohne Internet bestätigt sie
+    // erst später: nicht darauf warten, sonst ginge die nächste Eingabe verloren.
+    const gespeichert=db().collection(DOC_PATH[0]).doc(DOC_PATH[1]).set(JSON.parse(JSON.stringify(state))).then(()=>true);
+    gespeichert.catch(()=>{});
+    render();
+    if(!await Promise.race([gespeichert,new Promise(r=>setTimeout(r,6000,false))]))msg='Kein Internet – Eingabe ist gemerkt und wird automatisch übertragen.';
+    if(nr===saveNr){if(msg)toast(msg);lastError='';}
+    return true;
+  }catch(e){lastError='Speichern fehlgeschlagen: '+(e.code||e.message);toast(lastError,7000);render();return false;}
 }
 
 /* ---------- Terminplaner ---------- */

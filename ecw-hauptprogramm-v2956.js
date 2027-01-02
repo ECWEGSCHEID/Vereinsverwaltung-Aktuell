@@ -1110,9 +1110,9 @@ function applyAppPermissionsUI(){
   try{if(typeof shRender==='function')shRender()}catch(e){}
 }
 const APP_BACKUP_COLLECTIONS=['users','tournamentPlanner','tournamentInvitations','ownTournamentInvitations','pressReports','news','photos','sponsorPhotos','teams','turniere','vereine','meldungen','einstellungen','ecw','linkPreferences','appSettings','soloPyramide','liveStartlisten','turnierauswertung','turnierWirtschaftlichkeit','turnierWirtschaftlichkeitSicherungen','finanzen',
- 'finanzpruefung','versammlungen','versammlungenChunks','versammlungenMobile','schussbewertung','wechselSpielsystem','meisterschaftsFotos','smartphoneFreigaben','smartphoneBetrieb','adminChecklists'];
+ 'finanzpruefung','versammlungen','versammlungenChunks','versammlungenMobile','schussbewertung','wechselSpielsystem','meisterschaftsFotos','smartphoneFreigaben','smartphoneBetrieb','adminChecklists','doppelKoTurniere','spielerFotos','begruessung','ergebnisdateien','statistik','werbung','werbung_medien','werbung_quellen','werbung_anzeigen'];
 // Ab V3.1.199 ergänzt; fehlt hier eine Berechtigung, wird der Bereich übersprungen statt die ganze Sicherung abzubrechen.
-const APP_BACKUP_OPTIONAL=['turnierWirtschaftlichkeit','turnierWirtschaftlichkeitSicherungen','finanzen','finanzpruefung','versammlungen','versammlungenChunks','versammlungenMobile','schussbewertung','wechselSpielsystem','meisterschaftsFotos','smartphoneFreigaben','smartphoneBetrieb','adminChecklists'];
+const APP_BACKUP_OPTIONAL=['turnierWirtschaftlichkeit','turnierWirtschaftlichkeitSicherungen','finanzen','finanzpruefung','versammlungen','versammlungenChunks','versammlungenMobile','schussbewertung','wechselSpielsystem','meisterschaftsFotos','smartphoneFreigaben','smartphoneBetrieb','adminChecklists','doppelKoTurniere','spielerFotos','begruessung','ergebnisdateien','statistik','werbung','werbung_medien','werbung_quellen','werbung_anzeigen'];
 let appBackupBusy=false;
 // ZIP-Sicherungen: fester, vom Admin selbst gewählter Ordner (z. B. in OneDrive), nur die neuesten APP_BACKUP_KEEP behalten.
 const APP_BACKUP_KEEP=2,APP_BACKUP_NAME=/^EC_Wegscheid_App_Datensicherung_.*\.zip$/i;
@@ -1206,7 +1206,7 @@ function renderStorageAdminHtml(){
 
 function renderBackupAdmin(){
  if(appPermissions.admin!==true)return;
- document.getElementById('adminMain').innerHTML='<h2>Datensicherung – Version '+APP_VERSION+'</h2><div class="card"><p>Die App-Sicherung enthält alle von dieser App verwendeten Firestore-Sammlungen, Benutzerprofile mit Rechten, die vollständigen Mitgliederdaten und die lokalen Einstellungen und Medien dieses Browsers.</p><button class="primary" id="appBackupButton" onclick="exportAppBackup()">App-Daten als ZIP sichern</button> <button id="memberBackupButton" onclick="exportMemberBackup()">Mitglieder als JSON sichern</button><p id="appBackupStatus" role="status"></p><p class="small" id="appBackupOrt">Ablageort wird geprüft …</p><p class="small">Die Dateien tragen das Sicherungsdatum. Firebase-Anmeldekonten samt Passwort-Hashes, veröffentlichte Regeln, Indizes und eventuell separat verwendete Storage-Dateien sind zusätzlich nach der Anleitung im Sicherungspaket zu sichern. Während des Exports bitte keine Daten ändern.</p></div><details class="card" style="margin-top:12px"><summary>Lokale Browserdaten wiederherstellen</summary><p>Aus der Sicherungs-ZIP Lokale_Einstellungen und Lokale_Medien auswählen. Firebase-Daten werden hierdurch nicht geändert.</p><label>Lokale Einstellungen (JSON)<input type="file" accept=".json" onchange="selectAppLocalRestore(\'settings\',this.files[0])"></label><label>Lokale Medien (JSON)<input type="file" accept=".json" onchange="selectAppLocalRestore(\'media\',this.files[0])"></label><button onclick="restoreAppLocalBackup()">Lokale Daten wiederherstellen und App neu laden</button><p id="localRestoreStatus" role="status"></p></details>' +renderStorageAdminHtml();
+ document.getElementById('adminMain').innerHTML='<h2>Datensicherung – Version '+APP_VERSION+'</h2><div class="card"><p>Die App-Sicherung enthält alle von dieser App verwendeten Firestore-Sammlungen, Benutzerprofile mit Rechten, die vollständigen Mitgliederdaten und die lokalen Einstellungen und Medien dieses Browsers.</p><button class="primary" id="appBackupButton" onclick="exportAppBackup()">App-Daten als ZIP sichern</button> <button id="memberBackupButton" onclick="exportMemberBackup()">Mitglieder als JSON sichern</button><p id="appBackupStatus" role="status"></p><p class="small" id="appBackupOrt">Ablageort wird geprüft …</p><p class="small">Die Dateien tragen das Sicherungsdatum. Firebase-Anmeldekonten samt Passwort-Hashes, veröffentlichte Regeln, Indizes und eventuell separat verwendete Storage-Dateien sind zusätzlich nach der Anleitung im Sicherungspaket zu sichern. Während des Exports bitte keine Daten ändern.</p></div><details class="card" style="margin-top:12px"><summary>Lokale Browserdaten wiederherstellen</summary><p>Aus der Sicherungs-ZIP Lokale_Einstellungen und Lokale_Medien auswählen. Firebase-Daten werden hierdurch nicht geändert.</p><label>Lokale Einstellungen (JSON)<input type="file" accept=".json" onchange="selectAppLocalRestore(\'settings\',this.files[0])"></label><label>Lokale Medien (JSON)<input type="file" accept=".json" onchange="selectAppLocalRestore(\'media\',this.files[0])"></label><button onclick="restoreAppLocalBackup()">Lokale Daten wiederherstellen und App neu laden</button><p id="localRestoreStatus" role="status"></p></details>' +(window.ECWWiederherstellen?.html()||'')+renderStorageAdminHtml();
  showStorageInfo();
  appBackupOrtAnzeigen();
 }
@@ -1247,6 +1247,20 @@ async function exportAppBackup(){
     }
     // Finanzen: Regeln erlauben nur state und archiv-JJJJ einzeln (keine Sammlungsabfrage)
     if(name==='finanzen')fixedDocs.finanzen=['state'];
+    // Dokumente, die nur einzeln gelesen werden dürfen
+    if(name==='begruessung')fixedDocs.begruessung=['state'];
+    if(name==='werbung')fixedDocs.werbung=['status'];
+    if(name==='statistik')fixedDocs.statistik=Array.from({length:new Date().getFullYear()-2024},(_,i)=>'oeffnung-'+(2025+i));
+    if(name==='ergebnisdateien'){ // Ergebnislisten (PDF/Bilder) liegen in Blöcken unter jeder Datei, das Verzeichnis steht im Ergebnis-Archiv
+      const dateien=new Map(),suche=v=>{if(!v||typeof v!=='object')return;if(/^result-[\w-]+$/.test(v.file?.id||'')&&v.file.parts>0)dateien.set(v.file.id,Math.min(60,v.file.parts));Object.values(v).forEach(suche)};
+      documents.filter(d=>d.path.startsWith('appSettings/')||d.path.startsWith('linkPreferences/')).forEach(d=>suche(d.data));suche(SH?.results);
+      const teile=[...dateien].flatMap(([id,n])=>Array.from({length:n},(_,i)=>id+'/blocks/'+i));counts[name]=0;
+      for(let i=0;i<teile.length;i+=10){
+        if(status)status.textContent='Sichere Ergebnis-Dateien '+i+' von '+teile.length+' …';
+        for(const doc of await Promise.all(teile.slice(i,i+10).map(t=>firestoreDb.doc(name+'/'+t).get({source:'server'}))))if(doc.exists){counts[name]++;documents.push({path:doc.ref.path,data:backupEncode(doc.data())});}
+      }
+      continue;
+    }
     if(name==='smartphoneFreigaben')fixedDocs.smartphoneFreigaben=documents.filter(d=>d.path.startsWith('users/')).map(d=>d.path.slice(6));
     if(Object.prototype.hasOwnProperty.call(fixedDocs,name)){
       counts[name]=0;

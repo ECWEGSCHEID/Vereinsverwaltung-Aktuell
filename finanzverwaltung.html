@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="de">
 <head>
-<script src="ecw-site-base.js?v=3.1.339.020127"></script>
+<script src="ecw-site-base.js?v=3.1.340.020127"></script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Finanzverwaltung EC Wegscheid</title>
@@ -588,7 +588,7 @@ function renderRep(){
   $('#anl-k').addEventListener('change',renderRep);
 }
 const dl=async(name,data,type)=>{const blob=data instanceof Blob?data:new Blob([data],{type});try{const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),1000);return true}catch(e){return false}};
-$('#r-print').addEventListener('click',()=>{try{window.print()}catch(e){}});$('#r-pdf').addEventListener('click',()=>{window.print()});
+$('#r-print').addEventListener('click',()=>{document.body.classList.remove('audit-print');try{window.print()}catch(e){}});$('#r-pdf').addEventListener('click',()=>{document.body.classList.remove('audit-print');window.print()});
 $('#r-csv').addEventListener('click',async()=>{const rows=[['Datum','Beleg','Art','Kategorie','Bereich','Text','Konto','Zielkonto','Betrag','USt %']].concat(inY(Y).sort((a,b)=>a.d.localeCompare(b.d)).map(b=>[dfmt(b.d),b.beleg,{E:'Einnahme',A:'Ausgabe',U:'Umbuchung'}[b.art],b.art==='U'?'':katOf(b.kat).name,b.art==='U'?'':SPH[katOf(b.kat).sph],b.text,kontoOf(b.k),b.zk?kontoOf(b.zk):'',String(b.art==='A'?-b.betrag:b.betrag).replace('.',','),b.ust||0]));
   const csv='﻿'+rows.map(r=>r.map(c=>'"'+String(c).replace(/"/g,'""')+'"').join(';')).join('\r\n');await dl('Kassabuch_'+Y+'.csv',csv,'text/csv');$('#r-msg').textContent='CSV erstellt.'});
 
@@ -638,7 +638,7 @@ function renderAudit(){if(auditYear!==Y){auditYear=Y;auditVersion=0;auditData={}
 $('#audit-load').onclick=async()=>{if(!fiReady)return;try{const y=Y,s=await fiDb.collection('finanzpruefung').doc(y).get({source:'server'});if(Y!==y)return;auditData=s.data()||{};auditVersion=auditData.version||0;renderAudit();$('#audit-msg').textContent='Geladen.'}catch(e){$('#audit-msg').textContent=e.message}};
 $('#audit-save').onclick=async()=>{if(!fiReady||!fiAudit)return;const y=Y,vermerke={};for(const b of inY(y)){const ok=$$('[data-ac]').find(x=>x.dataset.ac===b.id)?.checked,note=$$('[data-an]').find(x=>x.dataset.an===b.id)?.value||'';if(ok||note)vermerke[b.id]={ok:!!ok,note,fingerprint:fingerprint(b)}}const d={name1:$('#audit-name1').value.slice(0,120),name2:$('#audit-name2').value.slice(0,120),datum:$('#audit-date').value,notiz:$('#audit-note').value.slice(0,8000),vermerke,revision:fiRev,version:auditVersion+1,updatedBy:fiUser.uid,updatedAt:firebase.firestore.FieldValue.serverTimestamp()};try{await fiDb.runTransaction(async tx=>{const ref=fiDb.collection('finanzpruefung').doc(y),old=await tx.get(ref);if((old.data()?.version||0)!==auditVersion)throw Error('Prüfung wurde inzwischen geändert. Bitte neu laden.');tx.set(ref,d)});if(Y===y){auditData=d;auditVersion=d.version;$('#audit-msg').textContent='Gespeichert.'}}catch(e){$('#audit-msg').textContent='Nicht gespeichert: '+e.message}};
 $('#audit-list').onclick=async e=>{const b=S.b.find(x=>x.id===e.target.dataset.af);if(!b)return;const url=await idb.get(b.id);if(url){await zeigeFoto(b,url);$('#ov-save').hidden=true}else alert(typeof b.foto==='string'?'OneDrive: '+b.foto:'Kein Beleg auf diesem Gerät.')};
-$('#audit-print').onclick=()=>{document.body.classList.add('audit-print');window.print();document.body.classList.remove('audit-print')};
+$('#audit-print').onclick=()=>{document.body.classList.add('audit-print');const weg=()=>{document.body.classList.remove('audit-print');removeEventListener('afterprint',weg)};addEventListener('afterprint',weg);window.print();setTimeout(weg,60000)};
 
 function renderAbschluss(){const el=$('#abschluss');if(!el)return;const y=String(Y),darf=fiReady&&!fiReviewer;
   let h='<h3>Jahresabschluss '+esc(y)+'</h3>';

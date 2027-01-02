@@ -75,7 +75,7 @@ function calculate(){graph=buildGraph();let changed=false;
  }
  if(changed)persist();return graph;
 }
-function persist(){safeStorage.setItem(STORE,JSON.stringify(state));scheduleCloudSave(false)}
+function persist(){safeStorage.setItem(STORE,JSON.stringify(state));if(!cloudLoading&&state.players.length)safeStorage.setItem(STORE+'_offen','1');scheduleCloudSave(false)}
 // Turnierleitung: Sieger- und Verliererrunden bewusst abwechselnd spielen.
 // Innerhalb einer Runde sind alle Begegnungen gleichzeitig zur Eingabe freigegeben.
 function stageDefinitions(){
@@ -774,7 +774,7 @@ let cloudWatchStop=null,cloudList=[];
 const cloudAPI=()=>{try{return window.parent!==window?window.parent.ECW_DKO_API:null}catch(e){return null}};
 function cloudStatus(message,kind=''){const el=$('cloudStatus');if(el){el.textContent=message;el.className=kind}}
 function cloudEnsureId(){if(!cloudId){cloudId='dko_'+Date.now().toString(36)+'_'+Math.random().toString(36).slice(2,10);cloudRevision=0;safeStorage.setItem(STORE+'_id',cloudId)}return cloudId}
-function cloudResetSelection(){if(cloudTimer)clearTimeout(cloudTimer);cloudId=null;cloudRevision=0;cloudDirty=false;cloudQueued=false;safeStorage.removeItem(STORE+'_id');$('cloudSelect').value=''}
+function cloudResetSelection(){if(cloudTimer)clearTimeout(cloudTimer);cloudId=null;cloudRevision=0;cloudDirty=false;cloudQueued=false;safeStorage.removeItem(STORE+'_id');safeStorage.removeItem(STORE+'_offen');safeStorage.removeItem(STORE+'_rev');$('cloudSelect').value=''}
 function cloudSnapshot(){return {name:String(state.name||'Doppel KO'),date:String(state.date||''),archived:!!state.archived,state:JSON.parse(JSON.stringify(state))}}
 function scheduleCloudSave(immediate=false){
  if(cloudLoading||!cloudReady||!state.players.length)return;
@@ -783,6 +783,9 @@ function scheduleCloudSave(immediate=false){
  if(cloudTimer)clearTimeout(cloudTimer);
  if(immediate)void cloudFlush();else cloudTimer=setTimeout(()=>void cloudFlush(),350);
 }
+const cloudOffline=e=>navigator.onLine===false||/unavailable|offline|network/i.test(String(e?.code||'')+' '+String(e?.message||''));
+// gleicher Turnierstand = gleicher Text, unabhängig von der Reihenfolge der Felder
+const cloudText=v=>JSON.stringify(v,(k,x)=>x&&typeof x==='object'&&!Array.isArray(x)?Object.fromEntries(Object.keys(x).sort().map(i=>[i,x[i]])):x);
 async function cloudFlush(){
  if(cloudTimer){clearTimeout(cloudTimer);cloudTimer=null}
  if(!cloudReady||cloudLoading||!cloudDirty||!state.players.length)return;
@@ -793,11 +796,19 @@ async function cloudFlush(){
  cloudStatus('☁ Speichern …');
  cloudSavePromise=(async()=>{
   try{
-   const next=await api.save(id,snapshot,rev);
-   cloudRevision=next;
+   let next;
+   try{next=await api.save(id,snapshot,rev)}
+   catch(err){
+    // Ging beim Internetausfall nur die Antwort verloren, steht genau dieser Stand schon in der Datenbank.
+    const da=String(err?.message).includes('KONFLIKT')?await api.get(id):null;
+    if(!da||cloudText(da.state)!==cloudText(snapshot.state))throw err;
+    next=Number(da.revision||0);
+   }
+   cloudRevision=next;safeStorage.setItem(STORE+'_rev',String(next));
+   if(!cloudDirty)safeStorage.removeItem(STORE+'_offen');
    cloudStatus('✓ Firebase gespeichert · Version '+next,'ok');
    await cloudRefreshList(false);
-  }catch(err){cloudDirty=true;cloudStatus('✗ Firebase: '+(err.message||err),'error');console.error('Doppel KO speichern',err)}
+  }catch(err){cloudDirty=true;cloudStatus(cloudOffline(err)?'Kein Internet · Turnier ist auf diesem Gerät gespeichert und wird automatisch übertragen':'✗ Firebase: '+(err.message||err),'error');console.error('Doppel KO speichern',err)}
   finally{cloudSaving=false;if(cloudQueued&&!String($('cloudStatus').textContent).includes('KONFLIKT')){cloudQueued=false;void cloudFlush()}}
  })();return cloudSavePromise;
 }
@@ -817,7 +828,7 @@ function cloudApply(data){
   soloPrintQueue.length=0;soloQueueStatus();
   state={...data.state,turns:normalizeTurns(data.state.turns),sheetPrompts:Array.isArray(data.state.sheetPrompts)?data.state.sheetPrompts:[],autoSheets:data.state.autoSheets===true};
   cloudId=data.id;cloudRevision=Number(data.revision||0);cloudDirty=false;
-  safeStorage.setItem(STORE,JSON.stringify(state));safeStorage.setItem(STORE+'_id',cloudId);
+  safeStorage.setItem(STORE,JSON.stringify(state));safeStorage.setItem(STORE+'_id',cloudId);safeStorage.setItem(STORE+'_rev',String(cloudRevision));safeStorage.removeItem(STORE+'_offen');
   $('players').value=state.players.filter((_,i)=>!(state.withdrawn||[]).includes(i)).join('\n');
   $('fastMode').checked=!!state.fastMode;rosterChecked.clear();lastRosterCount=inputNames().length;
   correctionMode=false;activeTab='winner';render();renderRoster();
@@ -844,15 +855,34 @@ async function initCloud(){
   cloudLoading=true;
   const savedId=safeStorage.getItem(STORE+'_id');
   await cloudRefreshList(false);
+  let nachtragen=false;
   if(!setupEdited&&savedId&&cloudList.some(item=>item.id===savedId)){
    const saved=await api.get(savedId);
-   if(saved&&!setupEdited&&safeStorage.getItem(STORE+'_id')===savedId)cloudApply(saved);
+   if(saved&&!setupEdited&&safeStorage.getItem(STORE+'_id')===savedId){
+    // Auf diesem Gerät wurde ohne Internet weitergespielt: den neueren Stand nicht mit dem alten überschreiben.
+    const offen=safeStorage.getItem(STORE+'_offen')==='1'&&state.players.length>0,gleich=Number(saved.revision||0)===Number(safeStorage.getItem(STORE+'_rev')||-1);
+    if(offen&&(gleich||cloudText(saved.state)!==cloudText(state)&&confirm('Auf diesem Gerät gibt es Doppel-KO-Ergebnisse, die ohne Internet eingetragen und noch nicht übertragen wurden.\n\nInzwischen hat auch ein anderes Gerät gespeichert.\n\nOK = Stand dieses Geräts übernehmen\nAbbrechen = Stand aus der Datenbank laden'))){
+     cloudId=savedId;cloudRevision=Number(saved.revision||0);nachtragen=true;
+    }else cloudApply(saved);
+   }
+  }else if(!setupEdited&&state.players.length&&safeStorage.getItem(STORE+'_offen')==='1'){
+   if(savedId){cloudId=savedId;cloudRevision=Number(safeStorage.getItem(STORE+'_rev')||0)}
+   nachtragen=true;
   }
-  cloudReady=true;
+  cloudReady=true;cloudInitFehler=false;
+  if(nachtragen){cloudLoading=false;scheduleCloudSave(true)}
   if(!cloudId)cloudStatus('✓ Firebase bereit · Turnier auswählen oder neu anlegen','ok');
- }catch(e){cloudStatus('✗ Firebase: '+e.message,'error')}
+ }catch(e){cloudInitFehler=true;cloudStatus(cloudOffline(e)?'Kein Internet · Turnier wird auf diesem Gerät gespeichert':'✗ Firebase: '+e.message,'error')}
  finally{cloudLoading=false}
 }
+// Nach einem Internetausfall selbst weitermachen: neu verbinden und Ausstehendes übertragen.
+let cloudInitFehler=false;
+function cloudNachholen(){
+ if(cloudLoading||cloudSaving||navigator.onLine===false)return;
+ if(cloudInitFehler){cloudInitFehler=false;void initCloud()}
+ else if(cloudReady&&cloudDirty&&!cloudTimer&&!String($('cloudStatus').textContent).includes('KONFLIKT'))void cloudFlush();
+}
+window.addEventListener('online',()=>setTimeout(cloudNachholen,2000));setInterval(cloudNachholen,15000);
 $('cloudOpen').onclick=cloudOpenSelected;
 $('cloudLogin').onclick=()=>{$('cloudLoginForm').classList.remove('hidden')};
 $('cloudLoginCancel').onclick=()=>{$('cloudLoginForm').classList.add('hidden')};
