@@ -10,10 +10,10 @@ const KANAL=[
 ];
 const striche=k=>k.d.split(' ').map(s=>s.split(',').map(Number));
 const svg=k=>'data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="'+k.n*12+'" height="'+k.n*12+'" viewBox="0 0 '+k.n+' '+k.n+'" shape-rendering="crispEdges"><path fill="#000" d="'+striche(k).map(([x,y,w])=>'M'+x+' '+y+'h'+w+'v1h-'+w+'z').join('')+'"/></svg>');
-/* HTML für Druckseiten. mm = Kantenlänge eines Codes, stil = zusätzliche Angaben zur Lage, namen = nur diese Codes (sonst alle) */
-function html(mm,stil,namen){
+/* HTML für Druckseiten. mm = Kantenlänge eines Codes, stil = zusätzliche Angaben zur Lage. Die Codes stehen auf allen Listen mittig am unteren Seitenrand. */
+function html(mm,stil){
  return '<div class="ecw-folge-uns" style="display:flex;justify-content:center;gap:'+Math.max(4,mm/4)+'mm;break-inside:avoid;page-break-inside:avoid;color:#111;'+(stil||'')+'">'
-  +KANAL.filter(k=>!namen||namen.includes(k.name)).map(k=>'<div style="text-align:center;font:bold 7pt Arial,sans-serif;line-height:1.2;width:'+mm+'mm"><img alt="QR-Code '+k.name+'" src="'+svg(k)+'" style="display:block;position:static;width:'+mm+'mm;height:'+mm+'mm;max-width:none;margin:0 0 1mm;padding:0;object-fit:fill">'+k.name+'</div>').join('')+'</div>';
+  +KANAL.map(k=>'<div style="text-align:center;font:bold 7pt Arial,sans-serif;line-height:1.2;width:'+mm+'mm"><img alt="QR-Code '+k.name+'" src="'+svg(k)+'" style="display:block;position:static;width:'+mm+'mm;height:'+mm+'mm;max-width:none;margin:0 0 1mm;padding:0;object-fit:fill">'+k.name+'</div>').join('')+'</div>';
 }
 /* Für gezeichnete Listen: rechte obere Ecke, feld = Bildpunkte je Feld. Gibt die Breite zurück. */
 function zeichnen(ctx,rechts,oben,feld){

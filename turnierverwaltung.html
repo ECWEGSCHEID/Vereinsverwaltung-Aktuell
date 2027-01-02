@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="de">
-<head><script src="ecw-site-base.js?v=3.1.337.020127"></script>
+<head><script src="ecw-site-base.js?v=3.1.338.020127"></script>
 <script>if(window.self!==window.top)document.documentElement.classList.add("ecw-inside-frame");</script>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -257,7 +257,7 @@
   .inv-signatures { display:grid; grid-template-columns:1fr 1fr; text-align:center; gap:10mm; break-inside:avoid; }
   .signature-role { font-size:8pt; font-weight:bold; margin-bottom:2mm; } .signature-name { font-size:12pt; font-weight:bold; }
   .signature-email { font-size:6pt; font-weight:bold; color:#0563c1; text-decoration:underline; margin-top:2mm; }
-  .start-paper { position:relative; padding:2mm 25mm 20mm; font-family:Calibri,"ECW_StartFallback",Arial,sans-serif; font-size:15pt; line-height:1.14; }
+  .start-paper { position:relative; padding:2mm 25mm 30mm; font-family:Calibri,"ECW_StartFallback",Arial,sans-serif; font-size:15pt; line-height:1.14; }
   .start-header { text-align:center; height:53.54mm; } .start-header img { width:87.84mm; height:53.54mm; object-fit:contain; }
   .paper .start-title { font-size:25pt; font-weight:bold; font-style:italic; text-decoration:underline; text-align:center; margin:1mm -12mm 13mm; line-height:1.1; overflow-wrap:anywhere; }
   .paper .start-date { text-align:center; font-size:18pt; font-style:italic; margin:0 0 16mm; }
@@ -4659,7 +4659,7 @@ var qrcode = function() {
     return qrcode;
 }));
 </script>
-<script src="js/ecw-folge-uns.js?v=3.1.336"></script>
+<script src="js/ecw-folge-uns.js?v=3.1.338"></script>
 <script src="js/turnier-historie-core.js?v=history-20261103-1"></script>
 <script src="js/ecw-listen-import.js?v=3.1.280.231226"></script><script src="js/turnier-importe.js?v=3.1.280.231226"></script>
 <script src="js/ecw-onedrive-server.js?v=3.1.222"></script>
@@ -5554,7 +5554,7 @@ function liveStartlistHtml(x){
   const tt={name:x.name||'Turnier',datum:x.datum||'',uhrzeit:x.uhrzeit||'',meldeUhrzeit:x.meldeUhrzeit||'',maxMannschaften:x.maxMannschaften||null};
   const rows=liveStartlistRows(x),groups=[];if(rows.length){for(let i=0;i<rows.length;i+=14)groups.push(rows.slice(i,i+14));}else groups.push([]);
   const title='Startliste '+(tt.name||'Turnier')+(/EC[ -]?Wegscheid/i.test(tt.name||'')?'':' EC Wegscheid');
-  return groups.map((part,page)=>`<article class="paper start-paper">${window.ecwFolgeUns?.html(24,'position:absolute;top:5mm;right:4mm;gap:5mm;',['Facebook','Instagram'])||''}${window.ecwFolgeUns?.html(24,'position:absolute;top:5mm;left:4mm;',['Homepage'])||''}<div class="start-header">${c.titelbild?`<img alt="Ausgewählter Briefkopf" style="max-height:65px;max-width:65%;object-fit:contain" src="${safeDocumentImage(c.titelbild,DEFAULT_TITLE_IMAGE)}">`:``}<img alt="EC Wegscheid Logo" src="${safeDocumentImage(c.logo,DEFAULT_START_LOGO)}"></div><h2 class="start-title">${escapeHtml(title)} <span class="live-badge">LIVE</span></h2><p class="start-date">am ${escapeHtml(longDate(tt.datum))} ${escapeHtml(reportTime(tt))}</p><table class="start-entries"><tbody>${part.map((m,i)=>{const nr=page*14+i+1;if(m.free)return `<tr class="start-free"><td>${nr}.</td><td>Freier Startplatz</td><td></td></tr>`;return `<tr><td>${nr}.</td><td>${escapeHtml(m.vereinName||'')}${m.teamZusatz?' · '+escapeHtml(m.teamZusatz):''}</td><td>${m.anmeldedatum?'gem. am '+escapeHtml(formatDatum(m.anmeldedatum)):''}</td></tr>`;}).join('')}</tbody></table>${part.length?'':'<p>Noch keine Mannschaften gemeldet.</p>'}<p class="start-registration">${c.einschreibung==='auto'?'Meldung'+(registrationTime(tt)?' ab '+escapeHtml(registrationTime(tt)):' ½ Stunde vor Turnierbeginn'):'Meldung '+escapeHtml(c.einschreibung)}</p><p class="start-closing">${escapeHtml(c.startGruss)}</p></article>`).join('');
+  return groups.map((part,page)=>`<article class="paper start-paper">${window.ecwFolgeUns?.html(24,'position:absolute;left:0;right:0;bottom:4mm;')||''}<div class="start-header">${c.titelbild?`<img alt="Ausgewählter Briefkopf" style="max-height:65px;max-width:65%;object-fit:contain" src="${safeDocumentImage(c.titelbild,DEFAULT_TITLE_IMAGE)}">`:``}<img alt="EC Wegscheid Logo" src="${safeDocumentImage(c.logo,DEFAULT_START_LOGO)}"></div><h2 class="start-title">${escapeHtml(title)} <span class="live-badge">LIVE</span></h2><p class="start-date">am ${escapeHtml(longDate(tt.datum))} ${escapeHtml(reportTime(tt))}</p><table class="start-entries"><tbody>${part.map((m,i)=>{const nr=page*14+i+1;if(m.free)return `<tr class="start-free"><td>${nr}.</td><td>Freier Startplatz</td><td></td></tr>`;return `<tr><td>${nr}.</td><td>${escapeHtml(m.vereinName||'')}${m.teamZusatz?' · '+escapeHtml(m.teamZusatz):''}</td><td>${m.anmeldedatum?'gem. am '+escapeHtml(formatDatum(m.anmeldedatum)):''}</td></tr>`;}).join('')}</tbody></table>${part.length?'':'<p>Noch keine Mannschaften gemeldet.</p>'}<p class="start-registration">${c.einschreibung==='auto'?'Meldung'+(registrationTime(tt)?' ab '+escapeHtml(registrationTime(tt)):' ½ Stunde vor Turnierbeginn'):'Meldung '+escapeHtml(c.einschreibung)}</p><p class="start-closing">${escapeHtml(c.startGruss)}</p></article>`).join('');
 }
 function renderLiveStartliste(){
   const select=document.getElementById('liveStartTurnierSelect'),preview=document.getElementById('liveStartPreview'),status=document.getElementById('liveStartStatus');if(!select||!preview||!status)return;
@@ -6726,7 +6726,7 @@ function invitationHtml(t,c){
 function startlistHtml(t,c){
   const title='Startliste '+(t.name||'Turnier')+( /EC[ -]?Wegscheid/i.test(t.name||'')?'':' EC Wegscheid');
   const groups=[];for(let i=0;i<Math.max(1,dokumenteMeldungen.length);i+=14)groups.push(dokumenteMeldungen.slice(i,i+14));
-  return groups.map((rows,page)=>`<article class="paper start-paper">${window.ecwFolgeUns?.html(18,'position:absolute;top:8mm;right:10mm;',['Facebook','Instagram'])||''}${window.ecwFolgeUns?.html(18,'position:absolute;top:8mm;left:10mm;',['Homepage'])||''}<div class="start-header"><img alt="EC Wegscheid Logo" src="${safeDocumentImage(c.logo,DEFAULT_START_LOGO)}"></div><h2 class="start-title" id="${page===0?'printTurnierName':'printTurnierName_'+page}">${escapeHtml(title)}</h2><p class="start-date" id="${page===0?'printTurnierMeta':'printTurnierMeta_'+page}">am ${escapeHtml(longDate(t.datum))} ${escapeHtml(reportTime(t))}</p>
+  return groups.map((rows,page)=>`<article class="paper start-paper">${window.ecwFolgeUns?.html(18,'position:absolute;left:0;right:0;bottom:6mm;')||''}<div class="start-header"><img alt="EC Wegscheid Logo" src="${safeDocumentImage(c.logo,DEFAULT_START_LOGO)}"></div><h2 class="start-title" id="${page===0?'printTurnierName':'printTurnierName_'+page}">${escapeHtml(title)}</h2><p class="start-date" id="${page===0?'printTurnierMeta':'printTurnierMeta_'+page}">am ${escapeHtml(longDate(t.datum))} ${escapeHtml(reportTime(t))}</p>
   <table class="start-entries"><tbody id="${page===0?'printBody':'printBody_'+page}">${rows.map((m,i)=>`<tr><td>${page*14+i+1}.</td><td>${escapeHtml(m.vereinName||'')}${m.teamZusatz?' · '+escapeHtml(m.teamZusatz):''}</td><td>${m.anmeldedatum?'gem. am '+escapeHtml(formatDatum(m.anmeldedatum)):''}</td></tr>`).join('')}</tbody></table>${rows.length?'':'<p id="printEmpty">Noch keine Mannschaften gemeldet.</p>'}
   <p class="start-registration">${c.einschreibung==='auto'?'Meldung'+(registrationTime(t)?' ab '+escapeHtml(registrationTime(t)):' ½ Stunde vor Turnierbeginn'):'Meldung '+escapeHtml(c.einschreibung)}</p><p class="start-closing">${editable('startGruss',c)}</p></article>`).join('');
 }

@@ -949,15 +949,13 @@ function pdfBytesStartliste(daten) {
   };
   cur += text("F2", 16, M, y, daten.title);
   y -= 24;
-  const codes = window.ecwFolgeUns ? window.ecwFolgeUns.pdf(W - M, y + 10, 54) : "";
-  const unterCodes = codes ? y - 62 : y;
-  cur += codes;
+  const codes = window.ecwFolgeUns ? window.ecwFolgeUns.pdf(W / 2 + 95, 84, 54) : "";   // auf jeder Seite mittig unten
   daten.info.forEach((l) => { cur += text("F1", 10, M, y, l); y -= 14; });
-  y = Math.min(y, unterCodes) - 10;
+  y -= 10;
   cur += kopf();
   const rows = daten.rows.length ? daten.rows : [["", "Noch keine Meldungen für dieses Turnier.", "", ""]];
   rows.forEach((r) => {
-    if (y < 70) { pages.push(cur); cur = ""; y = H - M; cur += kopf(); }
+    if (y < (codes ? 96 : 70)) { pages.push(cur); cur = ""; y = H - M; cur += kopf(); }
     cols.forEach((c, i) => {
       let v = String(r[i] === undefined ? "" : r[i]);
       if (v.length > c.max) v = v.slice(0, c.max - 3) + "...";
@@ -976,7 +974,7 @@ function pdfBytesStartliste(daten) {
   objs[3] = "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>";
   objs[4] = "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>";
   pages.forEach((p, i) => {
-    const content = p + text("F1", 8, M, 30, "Gedruckt am " + daten.heute + "  –  Seite " + (i + 1) + " von " + n);
+    const content = p + codes + text("F1", 8, M, 30, "Gedruckt am " + daten.heute) + text("F1", 8, W - M - 55, 30, "Seite " + (i + 1) + " von " + n);
     objs[5 + 2 * i] = "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 " + W + " " + H + "] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents " + (6 + 2 * i) + " 0 R >>";
     objs[6 + 2 * i] = "<< /Length " + content.length + " >>\nstream\n" + content + "endstream";
   });
@@ -1019,11 +1017,11 @@ tvById("tdPrintBtn").addEventListener("click", () => {
     + 'h1{font-size:20px;margin:0 0 8px}p{margin:2px 0;font-size:13px}'
     + 'table{width:100%;border-collapse:collapse;margin-top:14px;font-size:13px}'
     + 'th,td{text-align:left;padding:6px 8px;border-bottom:1px solid #999}th{border-bottom:2px solid #000}'
-    + 'tr{page-break-inside:avoid}.fuss{margin-top:16px;font-size:11px;color:#444}</style></head><body>'
+    + 'tr{page-break-inside:avoid}tfoot td{border:0;height:25mm;padding:0}.fuss{position:fixed;left:0;bottom:0;font-size:11px;color:#444}</style></head><body>'
     + '<h1>' + escapeHtml(daten.title) + '</h1>'
-    + (window.ecwFolgeUns ? window.ecwFolgeUns.html(18, "float:right;margin:0 0 3mm 5mm;") : "")
+    + (window.ecwFolgeUns ? window.ecwFolgeUns.html(18, "position:fixed;left:0;right:0;bottom:0;") : "")
     + daten.info.map((l) => "<p>" + escapeHtml(l) + "</p>").join("")
-    + '<div style="clear:both"></div><table><thead><tr><th>#</th><th>Verein</th><th>Anmeldedatum</th><th>Angemeldet per</th></tr></thead><tbody>' + zeilen + '</tbody></table>'
+    + '<table><thead><tr><th>#</th><th>Verein</th><th>Anmeldedatum</th><th>Angemeldet per</th></tr></thead><tbody>' + zeilen + '</tbody><tfoot><tr><td colspan="4"></td></tr></tfoot></table>'   // tfoot hält auf jeder Seite unten Platz für die QR-Codes
     + '<div class="fuss">Gedruckt am ' + escapeHtml(daten.heute) + '</div></body></html>';
   const f = document.createElement("iframe");
   f.style.cssText = "position:fixed;right:0;bottom:0;width:0;height:0;border:0";
