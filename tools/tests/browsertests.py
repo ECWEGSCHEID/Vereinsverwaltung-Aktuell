@@ -243,6 +243,21 @@ def ausfall_montags_solo(st):
     pg.evaluate(AN); pg.wait_for_timeout(1000); soll('übertragen', pg.evaluate("()=>JSON.stringify(__fsStore.docs)"), lambda t: 'Offline Otto' in t and 'Offline Emil' in t); soll('Merker leer', pg.evaluate(MERKER), 0)
 
 @test
+def doppel_ko(st):
+    """Doppel KO am Whiteboard: in der Datenbank speichern, ändern, archivieren, wieder öffnen und löschen."""
+    pg = st.start('info'); pg.evaluate("()=>{window.confirm=()=>true}"); DOK = "()=>Object.entries(__fsStore.docs).filter(([k,d])=>k.startsWith('doppelKoTurniere/')&&d.name==='Speichertest')"
+    import bilder
+    for k in ('Neue Spielarten', 'Doppel KO'): pg.evaluate(bilder.KACHEL, k); pg.wait_for_timeout(500)
+    f = rahmen(pg, "!!document.getElementById('cloudSelect')&&/bereit|geladen/.test(document.getElementById('cloudStatus').textContent)"); f.evaluate("()=>{window.confirm=()=>true;window.alert=()=>{}}")
+    STATUS = "()=>{const t=document.getElementById('cloudStatus').textContent;return /gespeichert|✗/.test(t)&&t}"
+    f.evaluate("()=>{document.getElementById('cloudNew').click();document.getElementById('example').click();document.getElementById('tournamentName').value='Speichertest';document.getElementById('create').click()}")
+    soll('in Firebase gespeichert', warten(pg, f, STATUS), lambda t: t and '✓ Firebase gespeichert' in t)
+    d = pg.evaluate(DOK); soll('ein Turnier mit 9 Spielern', [len(x['state']['players']) for _, x in d], [9])
+    soll('nur erlaubte Felder', d and sorted(d[0][1]), ['archived', 'date', 'name', 'revision', 'state', 'updatedAt', 'updatedBy'])
+    f.evaluate("()=>document.getElementById('cloudArchive').click()"); pg.wait_for_timeout(1200); soll('Änderung gespeichert', pg.evaluate(DOK), lambda x: x and x[0][1]['archived'] is True and x[0][1]['revision'] > d[0][1]['revision'])
+    f.evaluate("()=>document.getElementById('cloudDelete').click()"); pg.wait_for_timeout(1000); soll('gelöscht', pg.evaluate(DOK), [])
+
+@test
 def ausfall_pyramide(st):
     import bilder
     pg = neu(st); pg.evaluate("()=>openExternalPage(soloPyramideAdminUrl(false),'Solo Pyramide')"); f = rahmen(pg, "typeof save==='function'&&typeof saveAdminSettings==='function'"); pg.wait_for_timeout(2500); pg.evaluate(AUS)
@@ -306,9 +321,12 @@ def start_ohne_internet(st):
     if os.environ.get('ECW_TEST_BILD'): pg.wait_for_timeout(3000); pg.screenshot(path=os.environ['ECW_TEST_BILD'].replace('.png', '-start.png'))
     pg.evaluate(bilder.KACHEL, 'Ergebnisse Cups'); pg.wait_for_timeout(600); pg.evaluate(bilder.KACHEL, 'Duo Cup'); f = rahmen(pg, "typeof saveData==='function'&&typeof tournaments!=='undefined'&&Object.keys(tournaments).length>0", 30)
     soll('Cup-Ergebnisse aus der Kopie', f.evaluate("()=>JSON.stringify(tournaments).length"), lambda n: n > 500)
+    vorher = pg.evaluate("async()=>ECWOffline._kurz((await firestoreDb.doc('turnierauswertung/cup').get({source:'cache'})).data())")
     f.evaluate("()=>{for(const t of Object.values(tournaments))for(const g in t.groups)for(const x of Object.values(t.groups[g].matches||{}))if(!x.completed){Object.assign(x,{completed:true,pointsA:77,pointsB:1,games:[]});saveData();return}}")
     soll('neue Eingabe auf dem Gerät gemerkt', warten(pg, pg, "()=>JSON.stringify(ECWOffline.gemerkt()).includes('77')"))
     if os.environ.get('ECW_TEST_BILD'): pg.screenshot(path=os.environ['ECW_TEST_BILD'])
+
+    soll('Stand vor der Eingabe richtig gemerkt (sonst fälschlich Frage nach anderem Gerät)', pg.evaluate("()=>Object.values(ECWOffline.gemerkt()).find(x=>x.pfad==='turnierauswertung/cup')?.basis"), vorher)
 
     # 4. Gerät ohne Kopie (Handy, PC): kurzer Hinweis wie bisher
     pg.evaluate("async()=>{for(const n of await caches.keys())await caches.delete(n)}"); pg.close(run_before_unload=False); pg = c.new_page(); pg.goto(U); soll('ohne Kopie: Hinweis', 'Keine Internetverbindung' in pg.content())

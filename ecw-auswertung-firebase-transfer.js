@@ -236,7 +236,8 @@
           const current=present?Number(existing.data().revision||0):0;
           if(current!==Number(expectedRevision||0))throw new Error('KONFLIKT: Dieses Turnier wurde auf einem anderen Gerät geändert. Bitte den Firebase-Stand erneut laden.');
           const revision=current+1;
-          tx.set(ref,{...input,revision,updatedAt:new Date().toISOString(),updatedBy:user.uid});
+          // V3.1.348: im Hauptfenster neu aufbauen, sonst lehnt Firebase die Daten aus diesem Rahmen ab
+          tx.set(ref,parentRealmJson({...input,revision,updatedAt:new Date().toISOString(),updatedBy:user.uid}));
           return revision;
         };
         return CENTRAL_PARENT?CENTRAL_PARENT.firestoreDb.runTransaction(saveFn):runTransaction(db,saveFn);

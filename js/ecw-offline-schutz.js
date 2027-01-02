@@ -131,5 +131,5 @@
   const starten = () => nachtragen(window.firebaseAuth?.currentUser);
   window.firebaseAuth?.onAuthStateChanged(u => { if (u) setTimeout(starten, 1500); });
   window.addEventListener('online', () => setTimeout(starten, 3000));
-  window.ECWOffline = { offen: () => offen.size, gemerkt: lesen, nachtragen: starten };
+  window.ECWOffline = { offen: () => offen.size, gemerkt: lesen, nachtragen: starten, _kurz: kurz };
 })();
