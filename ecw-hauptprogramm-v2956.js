@@ -3022,7 +3022,10 @@ let teamPassListe=null;
 async function teamPassListeLaden(){
   if(teamPassListe)return teamPassListe;
   try{const d=await firestoreDb.collection('ecw').doc('publicMembers').get();const x=d.exists?d.data():{};
-    teamPassListe=(Array.isArray(x.passes)?x.passes:[]).map(p=>({name:(String(p.firstName||'')+' '+String(p.lastName||'')).trim(),
+    // V3.1.345: Ausgetretene und Verstorbene nicht mehr zur Auswahl anbieten
+    const mg=Array.isArray(x.members)?x.members:[],nk=m=>(String(m.lastName||'').trim()+'|'+String(m.firstName||'').trim()).toLocaleLowerCase('de-DE');
+    const weg=p=>{const m=(p.memberId!=null&&mg.find(a=>String(a.id)===String(p.memberId)))||mg.find(a=>nk(a)===nk(p)&&!a.exitType)||mg.find(a=>nk(a)===nk(p));return !!m?.exitType;};
+    teamPassListe=(Array.isArray(x.passes)?x.passes:[]).filter(p=>!weg(p)).map(p=>({name:(String(p.firstName||'')+' '+String(p.lastName||'')).trim(),
       gruppe:(Array.isArray(p.passportGroups)?p.passportGroups:String(p.passportGroup||'').split(/[,;|]+/)).map(g=>String(g).trim().replace(/^Jugend\s+/i,'')).filter(Boolean).join(', ')}))
       .filter(p=>p.name).sort((a,b)=>a.name.split(' ').slice(-1)[0].localeCompare(b.name.split(' ').slice(-1)[0],'de')||a.name.localeCompare(b.name,'de'));
   }catch(e){console.warn('Spielerpässe',e);teamPassListe=[];}
