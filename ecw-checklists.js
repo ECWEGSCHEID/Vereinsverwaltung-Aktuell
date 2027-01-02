@@ -182,7 +182,7 @@ function openECWChecklists() {
         let currentChoice;
         for (const [status, label] of statuses) {
           const option = element('label', '', controls);
-          option.style.cssText = 'display:inline-flex;align-items:center;gap:5px;cursor:pointer';
+          option.style.cssText = 'flex:0 0 auto;overflow-wrap:normal;white-space:nowrap;display:inline-flex;align-items:center;gap:5px;cursor:pointer';
           const input = element('input', '', option);
           input.type = 'radio';
           input.name = 'ecw-check-' + kind + '-' + item.id;

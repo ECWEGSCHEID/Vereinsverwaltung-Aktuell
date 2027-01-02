@@ -143,7 +143,7 @@ for k in (1,2): S[f'werbung_anzeigen/bahn{k}']=dict(bahn=k,zuletzt=T)
 S['begruessung/state']=dict(aktiv=False,aktuell=None,vorlagen=[])
 R_=lambda n,s,i_,so:dict(name=n,ist=i_,soll=so,feuchte=45,online=True,fensterOffen=False)
 S['technik/onedriveStatus']=dict(bereit=True,ziel='EC Wegscheid',updatedAt=T)
-S['adminChecklists/state']=dict(topics=[dict(id='1',title='Beispielaufgabe',done=False)],tests=[])
+S['adminChecklists/state']=dict(topics=[dict(id='1',title='Bahn 2: Lampe tauschen',description='Ersatzlampe liegt im Lager.',status=0),dict(id='2',title='Getränke bestellen',description='Für das Neujahrsturnier.',status=2),dict(id='3',title='Schaukasten aufräumen',description='',status=3)],tests=[dict(id='4',title='Fenster und Türen zählen',description='Jedes Fenster einmal öffnen und schließen.',status=0)])
 bl=I['foto'][1].split(',')[1]
 S['whatsappEingang/wa'+'0'*18]=dict(name='Bild 1.jpg',mime='image/jpeg',groesse=len(bl),teile=1,aufgenommen='2026-12-24T18:00:00',eingang=T);S['whatsappEingang/wa'+'0'*18+'/blocks/0']=dict(data=bl)
 del S['news/n2'];S['appSettings/startseite']=dict(updatedAt=iso,updatedBy='admin@beispiel.de',config=dict(wlan=dict(ssid='Gast-WLAN',**{'pass':'Beispiel1234'}),internActive=dict(montagsSolo=True)))

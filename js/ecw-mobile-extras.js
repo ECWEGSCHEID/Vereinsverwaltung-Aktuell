@@ -35,8 +35,9 @@
     if(!window.currentUser&&typeof currentUser!=='undefined'&&!currentUser)return;
     restoring=true;try{window.show(id);if(typeof applyTiles==='function')applyTiles();}finally{restoring=false;}
     if(id==='cupView')renderCups();
+    if(id==='todoView')window.ecwMobileTodo?.();
   });
-  function openView(id){if(id==='cupView'){window.show('cupView');renderCups();}else if(id==='plannerView'){$('tilePlanner')?.click();}else if($(id)){window.show(id);}}
+  function openView(id){if(id==='cupView'){window.show('cupView');renderCups();}else if(id==='plannerView'){$('tilePlanner')?.click();}else if($(id)){window.show(id);if(id==='todoView')window.ecwMobileTodo?.();}}
 
   /* ---------- 2. Termin anlegen Schritt für Schritt ---------- */
   function buildPlannerSteps(){
