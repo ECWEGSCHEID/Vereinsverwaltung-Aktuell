@@ -375,9 +375,9 @@ function printList(){
   const sum=(r,c)=>r.parts.filter(p=>p.category===c).reduce((a,p)=>a+p.points,0);
   const tbl=list=>{const cats=CATEGORIES.filter(c=>list.some(r=>r.parts.some(p=>p.category===c)));
     return '<table><thead><tr><th>Pl.</th><th>Name</th>'+cats.map(c=>'<th class="r">'+esc(c)+'</th>').join('')+'<th class="r">Gesamt</th></tr></thead><tbody>'+list.map(r=>'<tr><td>'+r.rank+'.</td><td>'+esc(r.name)+(r.all?' ★':'')+'</td>'+cats.map(c=>'<td class="r">'+(sum(r,c)||'–')+'</td>').join('')+'<td class="r"><b>'+r.total+'</b></td></tr>').join('')+'</tbody><tfoot><tr><td colspan="'+(cats.length+3)+'"></td></tr></tfoot></table>';};   // tfoot hält auf jeder Seite unten Platz für die QR-Codes
-  const latest=countingSeasons();
+  const latest=countingSeasons(),codes=window.ecwFolgeUns?.html(17,'position:fixed;left:0;right:0;bottom:0;')||'';
   const w=window.open('','_blank');if(!w)return toast('Bitte Pop-ups erlauben.');
-  w.document.write('<!DOCTYPE html><html lang="de"><head><meta charset="utf-8"><title>Vereinsrangliste</title><style>@page{size:A4;margin:12mm}body{font:10pt Arial}h1{font-size:17pt;margin:0 0 3px}p{font-size:8.5pt;color:#444;margin:0 0 8px}table{width:100%;border-collapse:collapse}th,td{border-bottom:1px solid #bbb;padding:3px 5px;text-align:left}th{background:#8b0000;color:#fff;font-size:8.5pt}.r{text-align:right}tfoot td{border:0;height:24mm;padding:0}</style></head><body>'+(window.ecwFolgeUns?.html(17,'position:fixed;left:0;right:0;bottom:0;')||'')+'<h1>Rangliste Herren EC Wegscheid</h1><p>Stand '+new Date(result.updatedAt).toLocaleDateString('de-DE')+' · gezählt: '+esc(Object.entries(latest).map(([c,s])=>c+' '+s).join(' · '))+' · ★ = bei allen Wettbewerben dabei</p>'+tbl(result.rows)+((result.rowsFrauen||[]).length?'<h1 style="margin-top:18px;page-break-before:always">Rangliste Damen EC Wegscheid</h1><p>Frauencup · Vereinsmeisterschaft · Frauen Solo Pyramide</p>'+tbl(result.rowsFrauen):'')+'<script>onload=()=>print()<\/script></body></html>');
+  w.document.write('<!DOCTYPE html><html lang="de"><head><meta charset="utf-8"><title>Vereinsrangliste</title><style>@page{size:A4;margin:12mm}body{font:10pt Arial}h1{font-size:17pt;margin:0 0 3px}p{font-size:8.5pt;color:#444;margin:0 0 8px}table{width:100%;border-collapse:collapse}th,td{border-bottom:1px solid #bbb;padding:3px 5px;text-align:left}th{background:#8b0000;color:#fff;font-size:8.5pt}.r{text-align:right}tfoot td{border:0;height:'+(codes?24:0)+'mm;padding:0}</style></head><body>'+codes+'<h1>Rangliste Herren EC Wegscheid</h1><p>Stand '+new Date(result.updatedAt).toLocaleDateString('de-DE')+' · gezählt: '+esc(Object.entries(latest).map(([c,s])=>c+' '+s).join(' · '))+' · ★ = bei allen Wettbewerben dabei</p>'+tbl(result.rows)+((result.rowsFrauen||[]).length?'<h1 style="margin-top:18px;page-break-before:always">Rangliste Damen EC Wegscheid</h1><p>Frauencup · Vereinsmeisterschaft · Frauen Solo Pyramide</p>'+tbl(result.rowsFrauen):'')+'<script>onload=()=>print()<\/script></body></html>');
   w.document.close();
 }
 
@@ -485,7 +485,7 @@ async function onClick(e){
   const b=e.target.closest('button');if(!b||!cfg)return;const d=b.dataset;const root=document.getElementById('rlRoot');
   try{
     if('rlPublish' in d)await publish();
-    else if('rlPrint' in d)printList();
+    else if('rlPrint' in d){if(result?.rows.length&&window.ecwFolgeUns)window.ecwFolgeUns.fragen(printList);else printList();}
     else if('rlAdd' in d){b.disabled=true;try{await addEvent(root);}finally{b.disabled=false;}render();}
     else if('rlSeed' in d){await importSeed();render();}
     else if('rlWomen' in d){cfg.women=[...new Set(String(document.getElementById('rlWomen').value||'').split(/\n/).map(clean).filter(Boolean))];await saveConfig();await publish();}

@@ -993,8 +993,11 @@ function pdfBytesStartliste(daten) {
   return bytes;
 }
 
-tvById("tdPdfBtn").addEventListener("click", () => {
+const mitQrFrage = (drucken) => () => {
   if (!aktuellesTurnier) return;
+  if (window.ecwFolgeUns) window.ecwFolgeUns.fragen(drucken); else drucken();
+};
+tvById("tdPdfBtn").addEventListener("click", mitQrFrage(() => {
   const daten = startlisteDaten();
   const blob = new Blob([pdfBytesStartliste(daten)], { type: "application/pdf" });
   const a = document.createElement("a");
@@ -1004,10 +1007,10 @@ tvById("tdPdfBtn").addEventListener("click", () => {
   document.body.appendChild(a);
   a.click();
   setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
-});
+}));
 
-tvById("tdPrintBtn").addEventListener("click", () => {
-  if (!aktuellesTurnier) return;
+tvById("tdPrintBtn").addEventListener("click", mitQrFrage(() => {
+  const codes = window.ecwFolgeUns ? window.ecwFolgeUns.html(18, "position:fixed;left:0;right:0;bottom:0;") : "";
   const daten = startlisteDaten();
   const zeilen = daten.rows.length
     ? daten.rows.map((r) => "<tr><td>" + escapeHtml(r[0]) + "</td><td>" + escapeHtml(r[1]) + "</td><td>" + escapeHtml(r[2]) + "</td><td>" + escapeHtml(r[3]) + "</td></tr>").join("")
@@ -1017,9 +1020,9 @@ tvById("tdPrintBtn").addEventListener("click", () => {
     + 'h1{font-size:20px;margin:0 0 8px}p{margin:2px 0;font-size:13px}'
     + 'table{width:100%;border-collapse:collapse;margin-top:14px;font-size:13px}'
     + 'th,td{text-align:left;padding:6px 8px;border-bottom:1px solid #999}th{border-bottom:2px solid #000}'
-    + 'tr{page-break-inside:avoid}tfoot td{border:0;height:25mm;padding:0}.fuss{position:fixed;left:0;bottom:0;font-size:11px;color:#444}</style></head><body>'
+    + 'tr{page-break-inside:avoid}tfoot td{border:0;height:' + (codes ? 25 : 8) + 'mm;padding:0}.fuss{position:fixed;left:0;bottom:0;font-size:11px;color:#444}</style></head><body>'
     + '<h1>' + escapeHtml(daten.title) + '</h1>'
-    + (window.ecwFolgeUns ? window.ecwFolgeUns.html(18, "position:fixed;left:0;right:0;bottom:0;") : "")
+    + codes
     + daten.info.map((l) => "<p>" + escapeHtml(l) + "</p>").join("")
     + '<table><thead><tr><th>#</th><th>Verein</th><th>Anmeldedatum</th><th>Angemeldet per</th></tr></thead><tbody>' + zeilen + '</tbody><tfoot><tr><td colspan="4"></td></tr></tfoot></table>'   // tfoot hält auf jeder Seite unten Platz für die QR-Codes
     + '<div class="fuss">Gedruckt am ' + escapeHtml(daten.heute) + '</div></body></html>';
@@ -1033,7 +1036,7 @@ tvById("tdPrintBtn").addEventListener("click", () => {
     f.contentWindow.print();
     setTimeout(() => f.remove(), 3000);
   }, 300);
-});
+}));
 
 // ---------- Hilfsfunktionen ----------
 function formatDatum(isoDate) {

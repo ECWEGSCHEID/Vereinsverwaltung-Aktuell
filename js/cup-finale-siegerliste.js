@@ -169,7 +169,11 @@ window.cupSkmrImport=function(){
 };
 window.cupPrintSiegerliste=function(){
  if(!requireAdmin())return;
- const t=cup();if(!t)return alert('Bitte Cup auswählen.');
+ if(!cup())return alert('Bitte Cup auswählen.');
+ if(window.ecwFolgeUns)window.ecwFolgeUns.fragen(druckeSiegerliste);else druckeSiegerliste();
+};
+function druckeSiegerliste(){
+ const t=cup();
  const groupData=standings(t),f=cfg(t),r=ranking(t),done=!!f&&r.complete;
  const advances=qualified(t),advanceSet=new Set(advances.map(x=>x.group+'::'+x.id));
  // Vor dem Abschluss des Finales werden ausschließlich die Aufsteiger gezeigt.
