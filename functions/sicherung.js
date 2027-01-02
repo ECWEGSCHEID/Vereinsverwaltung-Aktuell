@@ -92,14 +92,14 @@ async function status(request, deps = {}) {
 //          Gelöscht wird nie etwas. Archivierte Finanzjahre werden nur neu angelegt, nie überschrieben.
 // Jede Wiederherstellung wird in sicherungProtokoll festgehalten.
 // ---------------------------------------------------------------------------
-const NUR_SERVER = ['reservierungBuchungstage', 'reservierungZugaenge', 'reservierungMigration', 'smartphoneAnmeldung'];
+const NUR_SERVER = ['reservierungBuchungstage', 'reservierungZugaenge', 'reservierungMigration', 'smartphoneAnmeldung', 'appData'];
 const BEREICHE = new Set([...NUR_SERVER, 'users', 'tournamentPlanner', 'tournamentInvitations', 'ownTournamentInvitations',
   'pressReports', 'news', 'photos', 'sponsorPhotos', 'teams', 'turniere', 'vereine', 'meldungen', 'einstellungen', 'ecw',
   'linkPreferences', 'appSettings', 'soloPyramide', 'liveStartlisten', 'turnierauswertung', 'turnierWirtschaftlichkeit',
   'turnierWirtschaftlichkeitSicherungen', 'finanzen', 'finanzpruefung', 'versammlungen', 'versammlungenChunks',
   'versammlungenMobile', 'schussbewertung', 'wechselSpielsystem', 'meisterschaftsFotos', 'smartphoneFreigaben',
   'smartphoneBetrieb', 'adminChecklists', 'doppelKoTurniere', 'spielerFotos', 'begruessung', 'ergebnisdateien', 'statistik',
-  'werbung', 'werbung_medien', 'werbung_quellen', 'werbung_anzeigen', 'appData']);
+  'werbung', 'werbung_medien', 'werbung_quellen', 'werbung_anzeigen']);
 const SEITE_BYTES = 5_000_000, SEITE_DOKUMENTE = 300, MAX_RESTORE = 50;
 
 // Gleiche Schreibweise wie backupEncode in der Vereinsverwaltung

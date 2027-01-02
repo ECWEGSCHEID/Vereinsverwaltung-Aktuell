@@ -78,7 +78,7 @@ def word(absaetze):
 def sicherung(st):
     pg = verwaltung(st, 'backup')
     pg.evaluate("""()=>{window.showDirectoryPicker=undefined;const d=__fsStore.docs;d['appSettings/zeit']={a:__fs.TS.fromMillis(5000),l:[{b:1}]};
-      d['reservierungBuchungstage/2027-01-02']={bahn:'3',name:'Muster Max'};d['smartphoneAnmeldung/mitglieder']={players:[{name:'Muster Max'}]};
+      d['reservierungBuchungstage/2027-01-02']={bahn:'3',name:'Muster Max'};d['smartphoneAnmeldung/mitglieder']={players:[{name:'Muster Max'}]};d['appData/clubhouseTemplates']={list:[{id:1,name:'Feier'}]};
       const t=Object.keys(d).find(k=>k.startsWith('turniere/'));window.T=t;d[t].archivErgebnisPdf={path:'turnierarchiv/x1/ergebnisliste.pdf'};
       __fsStore.dateien['turnierarchiv/x1/ergebnisliste.pdf']=new Blob(['%PDF-Beispiel'],{type:'application/pdf'});window.VOR=JSON.stringify(d)}""")
     with pg.expect_download(timeout=60000) as d: pg.evaluate("()=>document.getElementById('appBackupButton').click()")
@@ -98,6 +98,7 @@ def sicherung(st):
     # Messwerte und der WhatsApp-Eingang (Zwischenablage) werden bewusst nicht gesichert
     soll('alle Datenbereiche in der Sicherung', [b for b in fehlt if b not in ('technik', 'sensors', 'statistik', 'whatsappEingang')], [])
     soll('Bahnreservierungen gesichert', 'reservierungBuchungstage/2027-01-02' in pfade)
+    soll('Vereinsheim-Anlässe gesichert', 'appData/clubhouseTemplates' in pfade)
     soll('Turnier-PDF gesichert', z.read('Turnier-PDFs/turnierarchiv/x1/ergebnisliste.pdf'), b'%PDF-Beispiel')
     pg.evaluate("()=>{const d=__fsStore.docs;delete d[T];delete d['appSettings/zeit'];delete d['reservierungBuchungstage/2027-01-02'];delete __fsStore.dateien['turnierarchiv/x1/ergebnisliste.pdf'];document.getElementById('ecwRueck').open=true}")
     pg.set_input_files('#ecwRueckDatei', datei); warten(pg, pg, "()=>document.querySelectorAll('#ecwRueckBereich option').length>3")

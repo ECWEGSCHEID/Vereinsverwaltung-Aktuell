@@ -1111,11 +1111,11 @@ function applyAppPermissionsUI(){
   try{if(typeof shRender==='function')shRender()}catch(e){}
 }
 const APP_BACKUP_COLLECTIONS=['users','tournamentPlanner','tournamentInvitations','ownTournamentInvitations','pressReports','news','photos','sponsorPhotos','teams','turniere','vereine','meldungen','einstellungen','ecw','linkPreferences','appSettings','soloPyramide','liveStartlisten','turnierauswertung','turnierWirtschaftlichkeit','turnierWirtschaftlichkeitSicherungen','finanzen',
- 'finanzpruefung','versammlungen','versammlungenChunks','versammlungenMobile','schussbewertung','wechselSpielsystem','meisterschaftsFotos','smartphoneFreigaben','smartphoneBetrieb','adminChecklists','doppelKoTurniere','spielerFotos','begruessung','ergebnisdateien','statistik','werbung','werbung_medien','werbung_quellen','werbung_anzeigen','appData'];
+ 'finanzpruefung','versammlungen','versammlungenChunks','versammlungenMobile','schussbewertung','wechselSpielsystem','meisterschaftsFotos','smartphoneFreigaben','smartphoneBetrieb','adminChecklists','doppelKoTurniere','spielerFotos','begruessung','ergebnisdateien','statistik','werbung','werbung_medien','werbung_quellen','werbung_anzeigen'];
 // Ab V3.1.199 ergänzt; fehlt hier eine Berechtigung, wird der Bereich übersprungen statt die ganze Sicherung abzubrechen.
-const APP_BACKUP_OPTIONAL=['turnierWirtschaftlichkeit','turnierWirtschaftlichkeitSicherungen','finanzen','finanzpruefung','versammlungen','versammlungenChunks','versammlungenMobile','schussbewertung','wechselSpielsystem','meisterschaftsFotos','smartphoneFreigaben','smartphoneBetrieb','adminChecklists','doppelKoTurniere','spielerFotos','begruessung','ergebnisdateien','statistik','werbung','werbung_medien','werbung_quellen','werbung_anzeigen','appData'];
+const APP_BACKUP_OPTIONAL=['turnierWirtschaftlichkeit','turnierWirtschaftlichkeitSicherungen','finanzen','finanzpruefung','versammlungen','versammlungenChunks','versammlungenMobile','schussbewertung','wechselSpielsystem','meisterschaftsFotos','smartphoneFreigaben','smartphoneBetrieb','adminChecklists','doppelKoTurniere','spielerFotos','begruessung','ergebnisdateien','statistik','werbung','werbung_medien','werbung_quellen','werbung_anzeigen'];
 // Ab V3.1.341: Bereiche, die nur der Server lesen darf (Server-Funktion ecwSicherungDaten), und Original-PDFs der Turnierverwaltung.
-const APP_BACKUP_SERVER=['reservierungBuchungstage','reservierungZugaenge','reservierungMigration','smartphoneAnmeldung'];
+const APP_BACKUP_SERVER=['reservierungBuchungstage','reservierungZugaenge','reservierungMigration','smartphoneAnmeldung','appData'];
 async function backupServerLesen(name){
  const ruf=firebase.app().functions('europe-west3').httpsCallable('ecwSicherungDaten',{timeout:120000}),out=[];let nach='';
  do{const r=(await ruf({action:'export',sammlung:name,nach})).data;out.push(...r.documents);if(r.weiter===nach&&nach)throw Error('Server liefert keine weiteren Seiten.');nach=r.weiter;}while(nach);
@@ -1267,7 +1267,6 @@ async function exportAppBackup(){
     // Dokumente, die nur einzeln gelesen werden dürfen
     if(name==='begruessung')fixedDocs.begruessung=['state'];
     if(name==='werbung')fixedDocs.werbung=['status'];
-    if(name==='appData')fixedDocs.appData=['clubhouseTemplates'];
     if(name==='statistik')fixedDocs.statistik=Array.from({length:new Date().getFullYear()-2024},(_,i)=>'oeffnung-'+(2025+i));
     if(name==='ergebnisdateien'){ // Ergebnislisten (PDF/Bilder) liegen in Blöcken unter jeder Datei, das Verzeichnis steht im Ergebnis-Archiv
       const dateien=new Map(),suche=v=>{if(!v||typeof v!=='object')return;if(/^result-[\w-]+$/.test(v.file?.id||'')&&v.file.parts>0)dateien.set(v.file.id,Math.min(60,v.file.parts));Object.values(v).forEach(suche)};
