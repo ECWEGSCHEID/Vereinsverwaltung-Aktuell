@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="de">
-<head><script src="ecw-site-base.js?v=3.1.336.010127"></script>
+<head><script src="ecw-site-base.js?v=3.1.339.020127"></script>
 <script>if(window.self!==window.top)document.documentElement.classList.add("ecw-inside-frame");</script>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -257,7 +257,7 @@
   .inv-signatures { display:grid; grid-template-columns:1fr 1fr; text-align:center; gap:10mm; break-inside:avoid; }
   .signature-role { font-size:8pt; font-weight:bold; margin-bottom:2mm; } .signature-name { font-size:12pt; font-weight:bold; }
   .signature-email { font-size:6pt; font-weight:bold; color:#0563c1; text-decoration:underline; margin-top:2mm; }
-  .start-paper { position:relative; padding:2mm 25mm 20mm; font-family:Calibri,"ECW_StartFallback",Arial,sans-serif; font-size:15pt; line-height:1.14; }
+  .start-paper { position:relative; padding:2mm 25mm 30mm; font-family:Calibri,"ECW_StartFallback",Arial,sans-serif; font-size:15pt; line-height:1.14; }
   .start-header { text-align:center; height:53.54mm; } .start-header img { width:87.84mm; height:53.54mm; object-fit:contain; }
   .paper .start-title { font-size:25pt; font-weight:bold; font-style:italic; text-decoration:underline; text-align:center; margin:1mm -12mm 13mm; line-height:1.1; overflow-wrap:anywhere; }
   .paper .start-date { text-align:center; font-size:18pt; font-style:italic; margin:0 0 16mm; }
@@ -4659,7 +4659,7 @@ var qrcode = function() {
     return qrcode;
 }));
 </script>
-<script src="js/ecw-folge-uns.js?v=3.1.336"></script>
+<script src="js/ecw-folge-uns.js?v=3.1.339"></script>
 <script src="js/turnier-historie-core.js?v=history-20261103-1"></script>
 <script src="js/ecw-listen-import.js?v=3.1.280.231226"></script><script src="js/turnier-importe.js?v=3.1.280.231226"></script>
 <script src="js/ecw-onedrive-server.js?v=3.1.222"></script>
@@ -5554,7 +5554,7 @@ function liveStartlistHtml(x){
   const tt={name:x.name||'Turnier',datum:x.datum||'',uhrzeit:x.uhrzeit||'',meldeUhrzeit:x.meldeUhrzeit||'',maxMannschaften:x.maxMannschaften||null};
   const rows=liveStartlistRows(x),groups=[];if(rows.length){for(let i=0;i<rows.length;i+=14)groups.push(rows.slice(i,i+14));}else groups.push([]);
   const title='Startliste '+(tt.name||'Turnier')+(/EC[ -]?Wegscheid/i.test(tt.name||'')?'':' EC Wegscheid');
-  return groups.map((part,page)=>`<article class="paper start-paper">${window.ecwFolgeUns?.html(24,'position:absolute;top:5mm;right:4mm;gap:5mm;',['Facebook','Instagram'])||''}${window.ecwFolgeUns?.html(24,'position:absolute;top:5mm;left:4mm;',['Homepage'])||''}<div class="start-header">${c.titelbild?`<img alt="Ausgewählter Briefkopf" style="max-height:65px;max-width:65%;object-fit:contain" src="${safeDocumentImage(c.titelbild,DEFAULT_TITLE_IMAGE)}">`:``}<img alt="EC Wegscheid Logo" src="${safeDocumentImage(c.logo,DEFAULT_START_LOGO)}"></div><h2 class="start-title">${escapeHtml(title)} <span class="live-badge">LIVE</span></h2><p class="start-date">am ${escapeHtml(longDate(tt.datum))} ${escapeHtml(reportTime(tt))}</p><table class="start-entries"><tbody>${part.map((m,i)=>{const nr=page*14+i+1;if(m.free)return `<tr class="start-free"><td>${nr}.</td><td>Freier Startplatz</td><td></td></tr>`;return `<tr><td>${nr}.</td><td>${escapeHtml(m.vereinName||'')}${m.teamZusatz?' · '+escapeHtml(m.teamZusatz):''}</td><td>${m.anmeldedatum?'gem. am '+escapeHtml(formatDatum(m.anmeldedatum)):''}</td></tr>`;}).join('')}</tbody></table>${part.length?'':'<p>Noch keine Mannschaften gemeldet.</p>'}<p class="start-registration">${c.einschreibung==='auto'?'Meldung'+(registrationTime(tt)?' ab '+escapeHtml(registrationTime(tt)):' ½ Stunde vor Turnierbeginn'):'Meldung '+escapeHtml(c.einschreibung)}</p><p class="start-closing">${escapeHtml(c.startGruss)}</p></article>`).join('');
+  return groups.map((part,page)=>`<article class="paper start-paper">${window.ecwFolgeUns?.html(24,'position:absolute;left:0;right:0;bottom:4mm;')||''}<div class="start-header">${c.titelbild?`<img alt="Ausgewählter Briefkopf" style="max-height:65px;max-width:65%;object-fit:contain" src="${safeDocumentImage(c.titelbild,DEFAULT_TITLE_IMAGE)}">`:``}<img alt="EC Wegscheid Logo" src="${safeDocumentImage(c.logo,DEFAULT_START_LOGO)}"></div><h2 class="start-title">${escapeHtml(title)} <span class="live-badge">LIVE</span></h2><p class="start-date">am ${escapeHtml(longDate(tt.datum))} ${escapeHtml(reportTime(tt))}</p><table class="start-entries"><tbody>${part.map((m,i)=>{const nr=page*14+i+1;if(m.free)return `<tr class="start-free"><td>${nr}.</td><td>Freier Startplatz</td><td></td></tr>`;return `<tr><td>${nr}.</td><td>${escapeHtml(m.vereinName||'')}${m.teamZusatz?' · '+escapeHtml(m.teamZusatz):''}</td><td>${m.anmeldedatum?'gem. am '+escapeHtml(formatDatum(m.anmeldedatum)):''}</td></tr>`;}).join('')}</tbody></table>${part.length?'':'<p>Noch keine Mannschaften gemeldet.</p>'}<p class="start-registration">${c.einschreibung==='auto'?'Meldung'+(registrationTime(tt)?' ab '+escapeHtml(registrationTime(tt)):' ½ Stunde vor Turnierbeginn'):'Meldung '+escapeHtml(c.einschreibung)}</p><p class="start-closing">${escapeHtml(c.startGruss)}</p></article>`).join('');
 }
 function renderLiveStartliste(){
   const select=document.getElementById('liveStartTurnierSelect'),preview=document.getElementById('liveStartPreview'),status=document.getElementById('liveStartStatus');if(!select||!preview||!status)return;
@@ -6726,7 +6726,7 @@ function invitationHtml(t,c){
 function startlistHtml(t,c){
   const title='Startliste '+(t.name||'Turnier')+( /EC[ -]?Wegscheid/i.test(t.name||'')?'':' EC Wegscheid');
   const groups=[];for(let i=0;i<Math.max(1,dokumenteMeldungen.length);i+=14)groups.push(dokumenteMeldungen.slice(i,i+14));
-  return groups.map((rows,page)=>`<article class="paper start-paper">${window.ecwFolgeUns?.html(18,'position:absolute;top:8mm;right:10mm;',['Facebook','Instagram'])||''}${window.ecwFolgeUns?.html(18,'position:absolute;top:8mm;left:10mm;',['Homepage'])||''}<div class="start-header"><img alt="EC Wegscheid Logo" src="${safeDocumentImage(c.logo,DEFAULT_START_LOGO)}"></div><h2 class="start-title" id="${page===0?'printTurnierName':'printTurnierName_'+page}">${escapeHtml(title)}</h2><p class="start-date" id="${page===0?'printTurnierMeta':'printTurnierMeta_'+page}">am ${escapeHtml(longDate(t.datum))} ${escapeHtml(reportTime(t))}</p>
+  return groups.map((rows,page)=>`<article class="paper start-paper">${window.ecwFolgeUns?.html(18,'position:absolute;left:0;right:0;bottom:6mm;')||''}<div class="start-header"><img alt="EC Wegscheid Logo" src="${safeDocumentImage(c.logo,DEFAULT_START_LOGO)}"></div><h2 class="start-title" id="${page===0?'printTurnierName':'printTurnierName_'+page}">${escapeHtml(title)}</h2><p class="start-date" id="${page===0?'printTurnierMeta':'printTurnierMeta_'+page}">am ${escapeHtml(longDate(t.datum))} ${escapeHtml(reportTime(t))}</p>
   <table class="start-entries"><tbody id="${page===0?'printBody':'printBody_'+page}">${rows.map((m,i)=>`<tr><td>${page*14+i+1}.</td><td>${escapeHtml(m.vereinName||'')}${m.teamZusatz?' · '+escapeHtml(m.teamZusatz):''}</td><td>${m.anmeldedatum?'gem. am '+escapeHtml(formatDatum(m.anmeldedatum)):''}</td></tr>`).join('')}</tbody></table>${rows.length?'':'<p id="printEmpty">Noch keine Mannschaften gemeldet.</p>'}
   <p class="start-registration">${c.einschreibung==='auto'?'Meldung'+(registrationTime(t)?' ab '+escapeHtml(registrationTime(t)):' ½ Stunde vor Turnierbeginn'):'Meldung '+escapeHtml(c.einschreibung)}</p><p class="start-closing">${editable('startGruss',c)}</p></article>`).join('');
 }
@@ -6960,7 +6960,9 @@ document.getElementById('dTitleImageInput')?.addEventListener('change',async e=>
 });
 document.getElementById('dOriginalImagesBtn').addEventListener('click',()=>{const d=currentDraft();if(!d)return;d.values.logo='';d.values.titelbild='';d.dirty=true;renderDocumentPreview();});
 async function waitForDocumentImages(){await Promise.all([...document.querySelectorAll('#printArea img')].map(img=>img.decode?.().catch(()=>{})||Promise.resolve()));await document.fonts?.ready;}
-document.getElementById('dPrintBtn').addEventListener('click',async()=>{if(!dokumenteGeladen||imageBusy)return;const external=currentExternalInvitation();if(external){await openInvitationPdf(()=>readExternalInvitation(external));return;}if(!prizesChosen())return;await waitForDocumentImages();window.print();});
+document.getElementById('dPrintBtn').addEventListener('click',async()=>{if(!dokumenteGeladen||imageBusy)return;const external=currentExternalInvitation();if(external){await openInvitationPdf(()=>readExternalInvitation(external));return;}if(!prizesChosen())return;mitQrFrage(async()=>{await waitForDocumentImages();window.print();});});
+// Startliste: vor dem Drucken fragen, ob die QR-Codes mit aufs Blatt sollen. Die Einladung hat keine Codes.
+function mitQrFrage(drucken){if(document.getElementById('dDokumentArt').value==='startliste'&&window.ecwFolgeUns)window.ecwFolgeUns.fragen(drucken);else drucken(true);}
 
 // Word export uses the supplied DOCX packages and keeps their original run formatting.
 const W_NS='http://schemas.openxmlformats.org/wordprocessingml/2006/main';
@@ -7042,6 +7044,7 @@ document.getElementById('dWordBtn').addEventListener('click',async()=>{
 
 // A4 exports use an unscaled clone so mobile preview zoom never affects output.
 let exportBusy=false;
+function ohneQrCodes(markup){const t=document.createElement('template');t.innerHTML=markup;t.content.querySelectorAll('.ecw-folge-uns').forEach(e=>e.remove());return t.innerHTML;}
 function documentBasename(t,kind){return (kind==='einladung'?'Einladung_':'Startliste_')+(t.name||'Turnier').replace(/[^\p{L}\p{N}_-]+/gu,'_').slice(0,80)+(t.datum?'_'+t.datum:'');}
 function downloadBlob(blob,name){const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);}
 async function renderExportPages(markup){
@@ -7104,7 +7107,7 @@ function pagesToPdf(pages){
   pages.forEach((page,i)=>{if(i)pdf.addPage();pdf.addImage(page.toDataURL('image/jpeg',.96),'JPEG',0,0,210,297,undefined,'FAST');});
   return pdf.output('blob');
 }
-async function exportCurrentDocument(format){
+async function exportCurrentDocument(format,mitQr=true){
   const t=selectedTournament();if(!t||!dokumenteGeladen||imageBusy||exportBusy)return;
   exportBusy=true;updateDraftStatus();document.getElementById('dStatus').textContent='Export wird erstellt …';
   const kind=document.getElementById('dDokumentArt').value,name=documentBasename(t,kind),markup=document.getElementById('printArea').innerHTML;
@@ -7115,7 +7118,7 @@ async function exportCurrentDocument(format){
       document.getElementById('dStatus').textContent='PDF-Einladung heruntergeladen.';
       return;
     }
-    const pages=await renderExportPages(markup);
+    const pages=await renderExportPages(mitQr?markup:ohneQrCodes(markup));
     if(format==='pdf')downloadBlob(pagesToPdf(pages),name+'.pdf');
     else if(pages.length===1)downloadBlob(await new Promise(r=>pages[0].toBlob(r,'image/png')),name+'.png');
     else {const zip=new JSZip();for(let i=0;i<pages.length;i++)zip.file(name+'_Seite_'+(i+1)+'.png',await new Promise(r=>pages[i].toBlob(r,'image/png')));downloadBlob(await zip.generateAsync({type:'blob'}),name+'_PNG.zip');}
@@ -7123,8 +7126,8 @@ async function exportCurrentDocument(format){
   }catch(err){notify('Export fehlgeschlagen: '+(err.message||'Bitte erneut versuchen.'),true);document.getElementById('dStatus').textContent='Export konnte nicht erstellt werden.';}
   finally{exportBusy=false;updateDraftStatus();}
 }
-document.getElementById('dPdfBtn').addEventListener('click',()=>{if(currentExternalInvitation()||prizesChosen())exportCurrentDocument('pdf');});
-document.getElementById('dPngBtn').addEventListener('click',()=>{if(currentExternalInvitation()||prizesChosen())exportCurrentDocument('png');});
+document.getElementById('dPdfBtn').addEventListener('click',()=>{if(currentExternalInvitation()||prizesChosen())mitQrFrage(mit=>exportCurrentDocument('pdf',mit));});
+document.getElementById('dPngBtn').addEventListener('click',()=>{if(currentExternalInvitation()||prizesChosen())mitQrFrage(mit=>exportCurrentDocument('png',mit));});
 
 // Mail is composed locally; the user's mail application performs the actual sending.
 let selectedRecipients=new Set(),sendBusy=false,currentInvitePhase=1,currentInviteCategory='Alle';

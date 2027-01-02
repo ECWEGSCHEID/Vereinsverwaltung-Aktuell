@@ -169,7 +169,11 @@ window.cupSkmrImport=function(){
 };
 window.cupPrintSiegerliste=function(){
  if(!requireAdmin())return;
- const t=cup();if(!t)return alert('Bitte Cup auswählen.');
+ if(!cup())return alert('Bitte Cup auswählen.');
+ if(window.ecwFolgeUns)window.ecwFolgeUns.fragen(druckeSiegerliste);else druckeSiegerliste();
+};
+function druckeSiegerliste(){
+ const t=cup();
  const groupData=standings(t),f=cfg(t),r=ranking(t),done=!!f&&r.complete;
  const advances=qualified(t),advanceSet=new Set(advances.map(x=>x.group+'::'+x.id));
  // Vor dem Abschluss des Finales werden ausschließlich die Aufsteiger gezeigt.
@@ -204,7 +208,7 @@ window.cupPrintSiegerliste=function(){
  .final-table td{font-family:Georgia,'Times New Roman',serif;font-size:14px;font-weight:700;font-style:italic;padding:${spacing}mm 2mm}
  .final-table .place{width:13mm;text-align:left}.final-table .name{text-align:center}.final-table .group{text-align:right;width:30mm;font:11px Arial,sans-serif}
  .thanks{position:absolute;bottom:15mm;left:5mm;right:5mm;text-align:center;font-size:11px;font-style:italic;font-weight:700}
- .folge{position:absolute;left:0;right:0;bottom:0}.mitfolge{padding-bottom:36mm}.mitfolge .thanks{bottom:26mm}
+ .folge{position:absolute;left:0;right:0;bottom:0}.sheet.mitfolge{padding-bottom:36mm;min-height:269mm}.mitfolge .thanks{bottom:26mm}
  .provisional{text-align:center;margin-top:12mm;font-weight:700;color:#555}
  .page2{break-before:page;page-break-before:always}.group-title{text-align:center;font-size:18px;font-style:italic;text-decoration:underline;margin:0 0 6mm}
  .groupblock{break-inside:avoid;margin:0 0 9mm}.groupblock h3{text-align:center;font-size:16px;font-style:italic;text-decoration:underline;font-weight:400;margin:6mm 0 4mm}

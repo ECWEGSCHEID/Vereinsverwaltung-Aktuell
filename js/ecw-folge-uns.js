@@ -10,13 +10,16 @@ const KANAL=[
 ];
 const striche=k=>k.d.split(' ').map(s=>s.split(',').map(Number));
 const svg=k=>'data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="'+k.n*12+'" height="'+k.n*12+'" viewBox="0 0 '+k.n+' '+k.n+'" shape-rendering="crispEdges"><path fill="#000" d="'+striche(k).map(([x,y,w])=>'M'+x+' '+y+'h'+w+'v1h-'+w+'z').join('')+'"/></svg>');
-/* HTML für Druckseiten. mm = Kantenlänge eines Codes, stil = zusätzliche Angaben zur Lage, namen = nur diese Codes (sonst alle) */
-function html(mm,stil,namen){
+/* HTML für Druckseiten. mm = Kantenlänge eines Codes, stil = zusätzliche Angaben zur Lage. Die Codes stehen auf allen Listen mittig am unteren Seitenrand. */
+let aus=false;   // beim Drucken „Ohne QR-Codes“ gewählt
+function html(mm,stil){
+ if(aus)return '';
  return '<div class="ecw-folge-uns" style="display:flex;justify-content:center;gap:'+Math.max(4,mm/4)+'mm;break-inside:avoid;page-break-inside:avoid;color:#111;'+(stil||'')+'">'
-  +KANAL.filter(k=>!namen||namen.includes(k.name)).map(k=>'<div style="text-align:center;font:bold 7pt Arial,sans-serif;line-height:1.2;width:'+mm+'mm"><img alt="QR-Code '+k.name+'" src="'+svg(k)+'" style="display:block;position:static;width:'+mm+'mm;height:'+mm+'mm;max-width:none;margin:0 0 1mm;padding:0;object-fit:fill">'+k.name+'</div>').join('')+'</div>';
+  +KANAL.map(k=>'<div style="text-align:center;font:bold 7pt Arial,sans-serif;line-height:1.2;width:'+mm+'mm"><img alt="QR-Code '+k.name+'" src="'+svg(k)+'" style="display:block;position:static;width:'+mm+'mm;height:'+mm+'mm;max-width:none;margin:0 0 1mm;padding:0;object-fit:fill">'+k.name+'</div>').join('')+'</div>';
 }
 /* Für gezeichnete Listen: rechte obere Ecke, feld = Bildpunkte je Feld. Gibt die Breite zurück. */
 function zeichnen(ctx,rechts,oben,feld){
+ if(aus)return 0;
  const abstand=feld*8,breite=KANAL.reduce((a,k)=>a+k.n*feld,0)+abstand*(KANAL.length-1);let x=rechts-breite;
  ctx.save();ctx.fillStyle='#000';ctx.font='bold '+feld*5+'px Arial, sans-serif';ctx.textAlign='center';
  for(const k of KANAL){for(const [a,b,w] of striche(k))ctx.fillRect(x+a*feld,oben+b*feld,w*feld,feld);ctx.fillText(k.name,x+k.n*feld/2,oben+(k.n+6)*feld);x+=k.n*feld+abstand;}
@@ -24,10 +27,25 @@ function zeichnen(ctx,rechts,oben,feld){
 }
 /* Für selbst geschriebene PDF-Seiten (Ursprung unten links), groesse in Punkt */
 function pdf(rechts,oben,groesse){
+ if(aus)return '';
  let s='0 g\n',x=rechts-KANAL.length*groesse-(KANAL.length-1)*14;const z=v=>v.toFixed(2);
  for(const k of KANAL){const f=groesse/k.n;for(const [a,b,w] of striche(k))s+=z(x+a*f)+' '+z(oben-(b+1)*f)+' '+z(w*f)+' '+z(f)+' re\n';
   s+='f\nBT /F2 7 Tf '+z(x+groesse/2-k.name.length*1.95)+' '+z(oben-groesse-9)+' Td ('+k.name+') Tj ET\n';x+=groesse+14;}
  return s;
 }
-window.ecwFolgeUns={kanaele:KANAL.map(k=>({name:k.name,url:k.url})),html,zeichnen,pdf};
+/* Fragt vor dem Drucken, ob die QR-Codes mit aufs Blatt sollen, und ruft dann drucken(mit) auf.
+   Während drucken() läuft, liefern html(), zeichnen() und pdf() bei „Ohne“ nichts. Für window.print() blendet
+   die Klasse ecw-ohne-qr die Codes der Seite nur im Ausdruck aus. danach() läuft nach dem Drucken. */
+function fragen(drucken,danach){
+ document.getElementById('ecwQrFrage')?.remove();
+ const d=document.createElement('dialog');d.id='ecwQrFrage';d.setAttribute('aria-labelledby','ecwQrFrageTitel');
+ d.innerHTML='<style>#ecwQrFrage{box-sizing:border-box;width:min(430px,calc(100vw - 32px));margin:auto;padding:22px;border:1px solid #ffffff60;border-radius:16px;background:#1b1214;color:#fff;font-family:Arial,sans-serif;text-align:center}#ecwQrFrage::backdrop{background:#000a}#ecwQrFrage h2{margin:0 0 8px;font-size:22px;color:#fff}#ecwQrFrage p{margin:0 0 18px;font-size:16px;line-height:1.4;color:#eee}#ecwQrFrage button{display:block;box-sizing:border-box;width:100%;min-height:52px;margin:10px 0 0;padding:12px;border:1px solid #ffffff70;border-radius:12px;background:#2a2c30;color:#fff;font:bold 18px Arial,sans-serif;cursor:pointer}#ecwQrFrage button[value=mit]{background:#a5141f}#ecwQrFrage button[value=ab]{background:none;font-weight:normal;font-size:16px}@media print{#ecwQrFrage{display:none!important}}</style><h2 id="ecwQrFrageTitel">QR-Codes mitdrucken?</h2><p>Facebook, Instagram und Homepage ganz unten auf der Seite</p><button type="button" value="mit">Mit QR-Codes</button><button type="button" value="ohne">Ohne QR-Codes</button><button type="button" value="ab">Abbrechen</button>';
+ if(!document.getElementById('ecwQrDruck')){const s=document.createElement('style');s.id='ecwQrDruck';s.textContent='@media print{.ecw-ohne-qr .ecw-folge-uns{visibility:hidden!important}}';document.head.append(s);}
+ d.addEventListener('close',()=>d.remove());
+ d.addEventListener('click',e=>{const w=e.target.closest('button')?.value;if(!w)return;d.close();d.remove();if(w==='ab')return;
+  const mit=w==='mit';document.documentElement.classList.toggle('ecw-ohne-qr',!mit);aus=!mit;
+  try{drucken(mit);}finally{aus=false;danach?.();}});
+ document.body.append(d);d.showModal();
+}
+window.ecwFolgeUns={kanaele:KANAL.map(k=>({name:k.name,url:k.url})),html,zeichnen,pdf,fragen};
 })();

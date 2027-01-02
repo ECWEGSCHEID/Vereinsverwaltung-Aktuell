@@ -652,36 +652,39 @@ function printResultSheet(){
  table{width:100%;border-collapse:collapse;font-size:12pt}th{text-align:left;border-bottom:2px solid #555;padding:3mm 3mm}td{padding:3.3mm 3mm;vertical-align:top}th:first-child,td:first-child{width:20mm;text-align:center}tbody tr:nth-child(even){background:#f0f0f0}tr{break-inside:avoid}td small{display:block;color:#666;font-size:9pt;margin-top:1mm}
  .notice{text-align:center;color:#9d2737;font-weight:800;font-size:11pt;margin:-8mm 0 8mm}.print-actions{margin:15px auto;display:flex;gap:10px;justify-content:center}.print-actions button{background:#8f2131;border:0;color:white;padding:12px 18px;border-radius:8px;cursor:pointer;font-size:15px}
  /* V1.6: die vollständige Rangliste passt auch mit 32 Spielern auf genau ein A4-Blatt. */
- .sheet{min-height:0}
+ .sheet{min-height:0;padding-bottom:40mm}
+ @media screen{.sheet .ecw-folge-uns{bottom:8mm!important}}
  .compact-16 .banner{height:24mm}.compact-16 .title{font-size:24pt;margin:5mm 0 4mm}
  .compact-16 .meta{font-size:9pt;margin-bottom:4mm}.compact-16 .result-title{font-size:15pt;margin:4mm 0 7mm}
+ .compact-16 .notice{margin:-4mm 0 5mm}
  .compact-16 table{font-size:10.5pt}.compact-16 th{padding:2mm}.compact-16 td{padding:2mm 2.5mm;line-height:1.13}
  .compact-32 .banner{height:18mm}.compact-32 .title{font-size:20pt;line-height:1.02;margin:3.5mm 0 3mm}
  .compact-32 .meta{font-size:8.5pt;gap:1mm 4mm;margin-bottom:3mm;line-height:1.15}
  .compact-32 .meta label{min-width:23mm}.compact-32 .line{margin-top:2mm}
  .compact-32 .result-title{font-size:14pt;letter-spacing:4px;margin:3mm 0 5mm}
  .compact-32 table{font-size:9.5pt;line-height:1.08;table-layout:fixed}
- .compact-32 th{padding:1.3mm 2mm}.compact-32 td{padding:1.3mm 2mm;line-height:1.08}
+ .compact-32 th{padding:1.3mm 2mm}.compact-32 td{padding:1.1mm 2mm;line-height:1.08}
  .compact-32 th:first-child,.compact-32 td:first-child{width:15mm}
  .compact-32 td small{display:inline;font-size:7pt;margin-top:0;line-height:1.0}
  .compact-32 .notice{font-size:9pt;margin:-2mm 0 2mm}
  @media print{
   @page{size:A4 portrait;margin:8mm 11mm}
   html,body{width:100%;margin:0;padding:0;background:white;-webkit-print-color-adjust:exact;print-color-adjust:exact}
-  .sheet{width:100%;min-height:0;height:auto;margin:0;padding:0;box-shadow:none;break-inside:avoid;page-break-inside:avoid}
+  .sheet{width:100%;min-height:280mm;height:auto;margin:0;padding:0 0 25mm;box-shadow:none;break-inside:avoid;page-break-inside:avoid}
   .print-actions{display:none!important}
+  .sheet.compact-32{padding-bottom:20mm}
   .sheet .banner{max-width:100%}
   .sheet table{break-inside:auto;page-break-inside:auto}
   .sheet tr{break-inside:avoid;page-break-inside:avoid}
  }
 
  </style></head><body><div class="print-actions"><button onclick="window.print()">Drucken / Als PDF speichern</button><button onclick="window.close()">Schließen</button></div>
- <div class="sheet ${printClass}" style="position:relative">${printClass==='compact-32'?'<div style="position:relative;height:0">'+(window.ecwFolgeUns?.html(12.5,'position:absolute;top:0;right:0;background:#fff;padding:.8mm 2mm 0;height:18mm;')||'')+'</div>':''}<img class="banner" src="${ECW_PRINT_BANNER}"><div class="title">${safe(sheetTitle)}</div><div class="meta"><div><label>Austragungsort:</label><strong>${safe(venue)}</strong></div><div><label>Datum:</label><strong>${safe(date)}</strong></div><div><label>Veranstalter:</label><strong>${safe(organizer)}</strong></div><div><label>Durchführer:</label><strong>${safe(director)}</strong></div></div><div class="line"></div><div class="result-title">ERGEBNIS</div>${finished?'':'<div class="notice">ZWISCHENSTAND – Platzierungen noch nicht endgültig</div>'}<table><thead><tr><th>Rang</th><th>Spieler</th></tr></thead><tbody>${rows}</tbody></table>${printClass==='compact-32'?'':window.ecwFolgeUns?.html(18,'margin-top:8mm;')||''}</div></body></html>`;
+ <div class="sheet ${printClass}" style="position:relative"><img class="banner" src="${ECW_PRINT_BANNER}"><div class="title">${safe(sheetTitle)}</div><div class="meta"><div><label>Austragungsort:</label><strong>${safe(venue)}</strong></div><div><label>Datum:</label><strong>${safe(date)}</strong></div><div><label>Veranstalter:</label><strong>${safe(organizer)}</strong></div><div><label>Durchführer:</label><strong>${safe(director)}</strong></div></div><div class="line"></div><div class="result-title">ERGEBNIS</div>${finished?'':'<div class="notice">ZWISCHENSTAND – Platzierungen noch nicht endgültig</div>'}<table><thead><tr><th>Rang</th><th>Spieler</th></tr></thead><tbody>${rows}</tbody></table>${window.ecwFolgeUns?.html(printClass==='compact-32'?15:18,'position:absolute;left:0;right:0;bottom:0;')||''}</div></body></html>`;
  const w=window.open('','_blank');
  if(!w){alert('Der Browser hat das Druckfenster blockiert. Bitte Pop-ups erlauben.');return;}
  w.document.open();w.document.write(html);w.document.close();
 }
-$('printResults').onclick=printResultSheet;
+$('printResults').onclick=()=>state.players.length&&window.ecwFolgeUns?window.ecwFolgeUns.fragen(printResultSheet):printResultSheet();
 
 $('export').onclick=()=>{let blob=new Blob([JSON.stringify({app:'ECW_DOPPEL_KO',version:1,...state},null,2)],{type:'application/json'});let a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=`ECW_Doppel_KO_${new Date().toISOString().slice(0,10)}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)};$('import').onclick=()=>$('importFile').click();$('importFile').onchange=async e=>{let f=e.target.files[0];if(!f)return;try{let x=JSON.parse(await f.text());if(x.app!=='ECW_DOPPEL_KO'||![8,16,32].includes(x.size)||!Array.isArray(x.players)||x.players.length<2||x.players.length>x.size||!x.results||typeof x.results!=='object')throw Error('Keine gültige Doppel-KO-Sicherung');if(!confirm('Vorhandenes Turnier durch die Sicherung ersetzen?'))return;state={size:x.size,name:String(x.name||'Doppel KO'),date:String(x.date||''),players:x.players.map(String),results:x.results,fastMode:!!x.fastMode,withdrawn:Array.isArray(x.withdrawn)?x.withdrawn:[],venue:x.venue||'Stocksporthalle EC Wegscheid',organizer:x.organizer||'EC Wegscheid',director:x.director||'EC Wegscheid',turns:normalizeTurns(x.turns),autoSheets:x.autoSheets===true,sheetPrompts:Array.isArray(x.sheetPrompts)?x.sheetPrompts:[]};correctionMode=false;persist();$('players').value=state.players.filter((_,i)=>!(state.withdrawn||[]).includes(i)).join('\n');lastRosterCount=inputNames().length;render();renderRoster()}catch(err){alert('Import fehlgeschlagen: '+err.message)}finally{e.target.value=''}};
 
