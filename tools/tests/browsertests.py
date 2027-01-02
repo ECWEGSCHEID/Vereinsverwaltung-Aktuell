@@ -82,6 +82,15 @@ def sicherung(st):
       const t=Object.keys(d).find(k=>k.startsWith('turniere/'));window.T=t;d[t].archivErgebnisPdf={path:'turnierarchiv/x1/ergebnisliste.pdf'};
       __fsStore.dateien['turnierarchiv/x1/ergebnisliste.pdf']=new Blob(['%PDF-Beispiel'],{type:'application/pdf'});window.VOR=JSON.stringify(d)}""")
     with pg.expect_download(timeout=60000) as d: pg.evaluate("()=>document.getElementById('appBackupButton').click()")
+    A = "()=>document.getElementById('sicherungsStatus').innerText"
+    warten(pg, pg, "()=>/Umfang/.test(document.getElementById('sicherungsStatus').textContent)")
+    soll('Anzeige: vollständig mit PDF', pg.evaluate(A), lambda t: 'Umfang: vollständig' in t and '1 Turnier-PDFs' in t and 'Es fehlt' not in t)
+    for name, dok, erwartet in (
+        ('Bereich fehlt', "{letzteZip:z,uebersprungen:['finanzen'],ergebnis:{zeit:z,mitglieder:5,pdfs:0,dokumente:9,pdfFehlt:0,pdfWeg:0}}", 'Es fehlt: Finanzen'),
+        ('PDF fehlt', "{letzteZip:z,uebersprungen:[],ergebnis:{zeit:z,mitglieder:5,pdfs:0,dokumente:9,pdfFehlt:2,pdfWeg:0}}", 'Es fehlt: 2 Turnier-PDFs (Abruf nicht möglich)'),
+        ('ältere Sicherung', "{letzteZip:z,uebersprungen:[],ergebnis:{zeit:'alt',pdfFehlt:3}}", 'ab der nächsten Sicherung')):
+        pg.evaluate("()=>{const z=new Date().toISOString();__fsStore.docs['appSettings/datensicherung']=%s;ecwSicherungErinnerung.status(true)}" % dok); pg.wait_for_timeout(600)
+        soll('Anzeige: ' + name, pg.evaluate(A), lambda t, e=erwartet: e in t and 'Umfang: vollständig' not in t)
     datei = tempfile.mktemp(suffix='.zip'); d.value.save_as(datei); z = zipfile.ZipFile(datei)
     j = json.loads(z.read(next(n for n in z.namelist() if n.startswith('Firestore_Sicherung')))); pfade = {x['path'] for x in j['documents']}
     vor = json.loads(pg.evaluate('VOR'))

@@ -1307,13 +1307,13 @@ async function exportAppBackup(){
    try{const teil=await backupServerLesen(name);counts[name]=teil.length;documents.push(...teil);}
    catch(e){console.warn('Sicherung '+name,e);skippedCollections.push(name);counts[name]='NICHT GESICHERT ('+(e.code||e.message)+')';}
   }
-  const pdfPfade=backupPdfPfade(documents),pdfDateien=[],pdfFehlt=[];
+  const pdfPfade=backupPdfPfade(documents),pdfDateien=[],pdfFehlt=[];let pdfWeg=0;
   if(pdfPfade.length){
    let speicher=null;try{speicher=await backupStorage();}catch(e){console.warn('Turnier-PDFs',e);}
    for(const [i,pfad] of pdfPfade.entries()){
     if(status)status.textContent='Sichere Turnier-PDF '+(i+1)+' von '+pdfPfade.length+' …';
     try{if(!speicher)throw Error('Dateispeicher nicht ladbar');const a=await fetch(await speicher.ref(pfad).getDownloadURL());if(!a.ok)throw Error('Fehler '+a.status);pdfDateien.push({name:'Turnier-PDFs/'+pfad,content:new Uint8Array(await a.arrayBuffer())});}
-    catch(e){console.warn('Turnier-PDF '+pfad,e);pdfFehlt.push(pfad);}
+    catch(e){console.warn('Turnier-PDF '+pfad,e);pdfFehlt.push(pfad);if(/object-not-found/.test(String(e?.code||'')))pdfWeg++;}
    }
   }
   counts['Turnier-PDFs']=pdfDateien.length+(pdfFehlt.length?' (NICHT GESICHERT: '+pdfFehlt.join(', ')+')':'');
@@ -1344,8 +1344,10 @@ async function exportAppBackup(){
   try{appBackupOrtAnzeigen();}catch(e){}
   const dauerSek=Math.max(1,Math.round((Date.now()-Date.parse(startedAt))/1000));
    // Zeitpunkt und Dauer für die Erinnerung beim Öffnen der Vereinsverwaltung merken (js/ecw-sicherung-erinnerung.js)
-   try{await firestoreDb.collection('appSettings').doc('datensicherung').set({letzteZip:new Date().toISOString(),dauerSek,von:String(firebaseAuthUser?.email||''),appVersion:APP_VERSION,uebersprungen:skippedCollections,ablage:ablage?'onedrive':'download'},{merge:true});window.ecwSicherungErinnerung?.erledigt?.();}catch(e){console.warn('Sicherungszeitpunkt nicht gespeichert:',e);}
-  if(status)status.textContent=(skippedCollections.length?'Teilsicherung erstellt! NICHT gesichert: '+skippedCollections.join(', ')+'. ':'Sicherung erstellt: ')+documents.length+' Dokumente, '+members.data.members.length+' Mitglieder, '+media.length+' lokale Mediendateien, '+pdfDateien.length+' Turnier-PDFs'+(pdfFehlt.length?' ('+pdfFehlt.length+' nicht abrufbar)':'')+', Dauer '+backupDauerText(dauerSek)+'. '+ordnerHinweis+(ablage?'Gespeichert: '+ablage:'ZIP liegt im Downloadordner – bitte in den Sicherungsordner in OneDrive verschieben.');
+   // „ergebnis“ zeigt das Verwaltungsmenü an; zeit = letzteZip, damit es sicher zu dieser Sicherung gehört
+   const letzteZip=new Date().toISOString(),ergebnis={zeit:letzteZip,dokumente:documents.length,mitglieder:members.data.members.length,pdfs:pdfDateien.length,pdfFehlt:pdfFehlt.length,pdfWeg};
+   try{await firestoreDb.collection('appSettings').doc('datensicherung').set({letzteZip,ergebnis,dauerSek,von:String(firebaseAuthUser?.email||''),appVersion:APP_VERSION,uebersprungen:skippedCollections,ablage:ablage?'onedrive':'download'},{merge:true});window.ecwSicherungErinnerung?.erledigt?.();}catch(e){console.warn('Sicherungszeitpunkt nicht gespeichert:',e);}
+  if(status)status.textContent=(skippedCollections.length?'Teilsicherung erstellt! NICHT gesichert: '+skippedCollections.map(n=>window.ecwBereichName?.(n)||n).join(', ')+'. ':'Sicherung erstellt: ')+documents.length+' Dokumente, '+members.data.members.length+' Mitglieder, '+media.length+' lokale Mediendateien, '+pdfDateien.length+' Turnier-PDFs'+(pdfFehlt.length?' ('+pdfFehlt.length+' nicht abrufbar)':'')+', Dauer '+backupDauerText(dauerSek)+'. '+ordnerHinweis+(ablage?'Gespeichert: '+ablage:'ZIP liegt im Downloadordner – bitte in den Sicherungsordner in OneDrive verschieben.');
  }catch(e){if(status)status.textContent='Sicherung abgebrochen: '+e.message;}
  finally{appBackupBusy=false;if(button)button.disabled=false;}
 }
