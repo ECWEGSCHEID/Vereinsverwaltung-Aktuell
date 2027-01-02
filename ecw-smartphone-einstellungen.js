@@ -105,6 +105,14 @@
     return url && item.title ? JSON.stringify([String(item.title), url]) : '';
   }
 
+  // Eigener Link, den es im Mitgliedermenü schon als eingeschalteten festen Punkt gibt (gleicher Name oder Turniereinladungen)
+  function builtInDuplicate(settings, item) {
+    const name = value => String(value || '').replace(/\s+/g, ' ').trim().toLocaleLowerCase('de-DE');
+    const url = linkUrl(item?.url);
+    return Object.entries(groups.members.items).find(([key, title]) => visible(settings, 'members', key) &&
+      (name(title) === name(item?.title) || (key === 'invitations' && url && isInvitationRoute(url))))?.[1] || '';
+  }
+
   function memberItems(settings) {
     const entries = Object.entries(groups.members.items).map(([key, title]) =>
       (key === 'invitations'
@@ -113,7 +121,7 @@
     const customKeys = new Set();
     for (const item of readLinks(settings, 'members')) {
       const key = memberLinkKey(item);
-      if (!key || customKeys.has(key)) continue;
+      if (!key || customKeys.has(key) || builtInDuplicate(settings, item)) continue;
       customKeys.add(key);
       entries.push({key, title: item.title, custom: true});
     }
@@ -127,6 +135,7 @@
       const url = linkUrl(item?.url);
       if (!url || !item.title || item.visible === false) continue;
       if (group === 'members' && (
+        builtInDuplicate(settings, item) ||
         permissions?.gesperrteLinks?.includes(memberLinkKey(item)) ||
         (isInvitationRoute(url) && !memberFeatureAllowed(permissions, 'invitations')) ||
         (permissions?.reservierungenLesen === false && String(item.title).trim().toLocaleLowerCase('de-DE') === 'reservierungssystem')
@@ -323,7 +332,15 @@
         add.type = 'button';
         add.textContent = '+ Menüpunkt hinzufügen';
         add.addEventListener('click', () => addLinkEditor(links, {}, pages).focus());
-        for (const link of readLinks(settings, key)) addLinkEditor(links, link, pages);
+        for (const link of readLinks(settings, key)) {
+          addLinkEditor(links, link, pages);
+          const double = key === 'members' && builtInDuplicate(settings, link);
+          if (!double) continue;
+          const note = document.createElement('div');
+          note.className = 'small';
+          note.textContent = 'Erscheint am Handy nicht zusätzlich, weil „' + double + '“ oben schon angehakt ist.';
+          links.lastElementChild.querySelector('summary').append(note);
+        }
         editors[key] = links;
         box.append(links, add);
         form.querySelector('#smartphone-settings-groups').append(box);
