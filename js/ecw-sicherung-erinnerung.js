@@ -91,6 +91,18 @@
   const zeile = (label, text, warn) => '<div style="margin-top:3px">' + label + ': <b style="color:' + (warn ? '#ff8a80' : '#9be7a6') + '">' + text + '</b></div>';
   const esc = t => String(t ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
 
+  /* Ist alles in der ZIP-Sicherung? Ergebnis der letzten Sicherung aus appSettings/datensicherung. */
+  function umfangZeilen(d) {
+    const fehlt = (Array.isArray(d.uebersprungen) ? d.uebersprungen : []).map(b => window.ecwBereichName?.(b) || b);
+    const e = d.ergebnis && d.ergebnis.zeit === d.letzteZip ? d.ergebnis : null;   // sonst mit einer älteren Version gesichert
+    const pdf = Number(e?.pdfFehlt) || 0, weg = Number(e?.pdfWeg) || 0;
+    if (pdf) fehlt.push(pdf + ' Turnier-PDF' + (pdf === 1 ? '' : 's') + (weg === pdf ? ' (Datei nicht mehr vorhanden)' : weg ? ' (davon ' + weg + ' nicht mehr vorhanden)' : ' (Abruf nicht möglich)'));
+    const zahlen = e ? '<div style="opacity:.8">' + Number(e.mitglieder) + ' Mitglieder · ' + Number(e.pdfs) + ' Turnier-PDFs · ' + Number(e.dokumente) + ' Einträge</div>' : '';
+    if (fehlt.length) return zeile('Umfang', 'unvollständig', true) + '<div style="color:#ff8a80">Es fehlt: ' + esc(fehlt.join(', ')) + '</div>' + zahlen;
+    if (!e) return '<div style="opacity:.8">Umfang: wird ab der nächsten Sicherung angezeigt</div>';
+    return zeile('Umfang', 'vollständig') + zahlen;
+  }
+
   async function cloudStatus() {
     try { const c = JSON.parse(sessionStorage.getItem(CLOUD_CACHE) || 'null'); if (c && Date.now() - c.t < CLOUD_CACHE_MS) return c.r; } catch (e) {}
     const fb = window.firebase;
@@ -113,6 +125,7 @@
       html += Number.isFinite(t)
         ? zeile('ZIP', datum(t) + ' (' + vorTagen(t) + ')', Date.now() - t > TAGE_BIS_ERINNERUNG * TAG)
         : zeile('ZIP', 'noch keine', true);
+      if (Number.isFinite(t)) html += umfangZeilen(d);
     } catch (e) { html += zeile('ZIP', 'nicht abrufbar', true); }
     try {
       if (neu) try { sessionStorage.removeItem(CLOUD_CACHE); } catch (e) {}

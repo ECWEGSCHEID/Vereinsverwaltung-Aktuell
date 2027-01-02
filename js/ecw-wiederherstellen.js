@@ -17,6 +17,7 @@
     statistik: 'Öffnungsstatistik Halle', werbung: 'Werbung: Status', werbung_medien: 'Werbung: Bilder und Videos', werbung_quellen: 'Werbung: Vorlagen', werbung_anzeigen: 'Werbung: Bahnen',
     appData: 'Vereinsheim-Anlässe', reservierungBuchungstage: 'Bahnreservierungen', reservierungZugaenge: 'Bahnreservierung: Buchungsrechte', reservierungMigration: 'Bahnreservierungen: Altbestand',
     smartphoneAnmeldung: 'Smartphone: Anmeldeverzeichnis', [PDF]: 'Turnierverwaltung: Original-PDFs' };
+  window.ecwBereichName = b => NAMEN[b] || b;
   // Diese Bereiche gehören zusammen und werden gemeinsam zurückgeholt
   const MIT = { versammlungen: 'versammlungenChunks' };
   let pdfs = new Map(), sicherung = null, vergleich = null, laeuft = false;
